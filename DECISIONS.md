@@ -459,8 +459,12 @@ follow `forkNestedTools.ts` and `askUserQuestionState.ts` in ibetitsmike/coder
   Voice mode refuses spoken words only in the turn that asked. An async one can
   stay open for long, and the user must be able to go on.
 - **`fork_activity.waits_for_answer`** on an idle chat means "Needs you" in the
-  list, the widget and the launcher, without reading its messages. An alert still
+  list, the widget and the launcher, without reading its messages. Widget and
+  launcher look at the 50 newest idle chats, as they did before. An alert still
   comes when the turn ends, because it shows the question.
+- **A saved copy** of a chat has the `bash` calls but not the journal, so offline
+  the question or plan shows as the command that sent it. It cannot be answered
+  offline anyway, and the card is back with the connection.
 
 ### O18 A pasted session token is the backup sign-in (2026-12-29)
 
