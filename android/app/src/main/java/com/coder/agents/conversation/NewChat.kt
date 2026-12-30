@@ -127,7 +127,7 @@ internal class NewChat(
     }
 
     private suspend fun options(org: String): NewChatOptions = coroutineScope {
-        val models = async { ModelCatalog.decode(session.get(origin.models(org)), org) }
+        val models = async { session.modelCatalog(org) }
         val personal = async { rootOverride(session.get(requests.overrides(org))) }
         val mcp = McpServers.decode(session.get(origin.mcpServers(org)), preference(mcpKey(org)))
         NewChatOptions(org, models.await(), personal.await(), mcp)
@@ -371,19 +371,11 @@ internal class NewChat(
         val selected = state.selectedWorkspace ?: return
         val action = selected.bound?.startAction() ?: return
         if (state.starting) return
-        val update = action == StartAction.Update
-        val version = if (update) selected.bound.activeVersion else selected.bound.templateVersion
-        if (version == null) {
-            state = state.copy(startError = StartError(null))
-            return
-        }
         state = state.copy(starting = true, startError = null)
         passFiles()
         try {
-            session.request(builds.start(selected.id, version, update))
-            refreshWorkspace()
-        } catch (e: IOException) {
-            state = state.copy(startError = StartError.of(e))
+            val error = session.startWorkspace(builds, selected.id, selected.bound, action)
+            if (error == null) refreshWorkspace() else state = state.copy(startError = error)
         } finally {
             state = state.copy(starting = false)
             passFiles()

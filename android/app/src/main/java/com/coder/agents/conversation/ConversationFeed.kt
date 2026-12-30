@@ -128,15 +128,11 @@ internal class ConversationFeed(
         val workspaceId = before.record?.workspaceId ?: return
         val action = before.workspace?.startAction() ?: return
         if (before.starting) return
-        val update = action == StartAction.Update
-        val version = before.workspace.run { if (update) activeVersion else templateVersion }
-        if (version == null) return state.update { it.copy(startError = StartError(null)) }
         state.update { it.copy(starting = true, startError = null) }
         scope.launch {
             try {
-                session.request(builds.start(workspaceId, version, update))
-            } catch (e: IOException) {
-                state.update { it.copy(startError = StartError.of(e)) }
+                val error = session.startWorkspace(builds, workspaceId, before.workspace, action)
+                state.update { it.copy(startError = error) }
             } finally {
                 state.update { it.copy(starting = false) }
             }
@@ -790,7 +786,7 @@ internal class ConversationFeed(
         while (true) {
             val record = state.value.record ?: return@coroutineScope
             val org = record.settings?.organization?.takeIf(::validResourceId) ?: return@coroutineScope
-            val models = async { optionalRequest { ModelCatalog.decode(session.get(session.account.origin.models(org)), org) } }
+            val models = async { optionalRequest { session.modelCatalog(org) } }
             val mcp = optionalRequest {
                 McpServers.decode(session.get(session.account.origin.mcpServers(org)), preference(mcpKey(org)))
             }

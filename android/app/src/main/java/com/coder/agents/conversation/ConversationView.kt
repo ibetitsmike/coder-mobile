@@ -1,11 +1,9 @@
 package com.coder.agents.conversation
 
 import androidx.compose.runtime.Immutable
-import com.coder.agents.auth.HttpFailure
 import com.coder.agents.chats.ChatStatus
 import com.coder.agents.chats.ChatSummary
 import com.coder.agents.workspaces.Region
-import java.io.IOException
 import java.time.Instant
 
 internal data class DisplayPreferences(
@@ -46,13 +44,6 @@ internal enum class LoadFailure { Missing, Failed }
 internal enum class StreamNotice { Reconnecting, Malformed }
 internal enum class ContextRefresh { Idle, Refreshing, Done, Failed }
 internal enum class Paging { Ready, Loading, Failed }
-
-// A 400 with validations means the version needs parameters first.
-internal class StartError(val message: String?, val parameters: Boolean = false) {
-    companion object {
-        fun of(error: IOException) = (error as? HttpFailure).let { StartError(it?.apiMessage, it?.status == 400 && it.validations > 0) }
-    }
-}
 
 @Immutable
 internal data class ConversationView(

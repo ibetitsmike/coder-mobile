@@ -59,7 +59,7 @@ internal class SettingsRows(private val session: Session) {
         val organization = optionalRequest { session.memberOrganizations() }?.firstOrNull()?.id
         launch {
             defaultModel = organization?.let { id ->
-                optionalRequest { ModelCatalog.decode(session.get(origin.models(id)), id, includeUnavailable = true) }
+                optionalRequest { session.modelCatalog(id, includeUnavailable = true) }
             }?.let { it.model(it.defaultId)?.label }
         }
         launch {
