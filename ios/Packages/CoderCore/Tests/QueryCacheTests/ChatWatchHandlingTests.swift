@@ -101,6 +101,30 @@ struct ChatWatchHandlingTests {
         #expect(try #require(cache.data(.chatEntity(chatID: root.id), as: Chat.self)).forkActivity?.waitsForAnswer == false)
     }
 
+    @Test("Fork activity invalidates searches only when updates exist")
+    func forkActivityInvalidatesSearches() throws {
+        let searchKey = QueryKey.chatSearch(q: "root")
+        let chat = try Fixture.chat()
+        let cache = QueryCache()
+        cache.setData(searchKey, as: [Chat].self) { _ in [] }
+        cache.applyChatWatchEvent(try forkEvent(chat.id, waitsForAnswer: true), activeChatID: nil, hasPRStatusFilter: false)
+        #expect(cache.state(searchKey).isInvalidated)
+
+        let noUpdates: [ChatWatchEvent.ForkChange?] = [
+            nil,
+            ChatWatchEvent.ForkChange(activity: nil),
+            ChatWatchEvent.ForkChange(activity: [])
+        ]
+        for forkChange in noUpdates {
+            var event = try forkEvent(chat.id, waitsForAnswer: true)
+            event.forkChange = forkChange
+            let emptyCache = QueryCache()
+            emptyCache.setData(searchKey, as: [Chat].self) { _ in [] }
+            emptyCache.applyChatWatchEvent(event, activeChatID: nil, hasPRStatusFilter: false)
+            #expect(!emptyCache.state(searchKey).isInvalidated)
+        }
+    }
+
     @Test("Fork activity updates a cached parent entity only")
     func forkActivityUpdatesCachedParent() throws {
         var root = try Fixture.chat()

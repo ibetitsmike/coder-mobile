@@ -11,7 +11,9 @@ extension QueryCache {
     @discardableResult
     public func applyChatWatchEvent(_ event: ChatWatchEvent, activeChatID: String?, hasPRStatusFilter: Bool) -> ChatStatus? {
         if event.kind == .forkChange {
-            mergeForkActivity(event.forkChange?.activity ?? [])
+            let activity = event.forkChange?.activity ?? []
+            mergeForkActivity(activity)
+            if !activity.isEmpty { invalidateChatSearches() }
             return nil
         }
         let chat = event.chat
