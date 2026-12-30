@@ -205,10 +205,16 @@ struct HarnessRegular: View {
         )
     }
 
+    private var showsUsageRings: Bool {
+        selection == .agents && !sidebarHidden && !agents.isOffline
+            && agents.isWatchConnected != false && usage?.sections.isEmpty == false
+    }
+
     @ViewBuilder private var trailing: some View {
         JumpButton(action: {})
         InboxBellButton(count: 0, action: {})
-        AccountMenu(usage: usage)
+        if showsUsageRings, let usage { UsageIndicatorButton(model: usage) }
+        AccountMenu(usage: usage, showsRings: showsUsageRings)
             .task { await usage?.observe(username: UsageHarness.username) }
     }
 

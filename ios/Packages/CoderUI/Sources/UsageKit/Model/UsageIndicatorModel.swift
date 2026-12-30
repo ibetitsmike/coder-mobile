@@ -64,6 +64,20 @@ public struct UsageSection: Identifiable, Hashable, Sendable {
     public var help: String?
 }
 
+extension [UsageSection] {
+    /// `triggerAriaLabel` (`UsageIndicator.tsx:156-157`).
+    public var ringsLabel: String {
+        count == 1 ? self[0].title : L10n.string("usage.title")
+    }
+
+    public var ringsValue: String {
+        if count == 1 {
+            return "\(Int(self[0].percent.rounded()))%"
+        }
+        return map { "\($0.title) \(Int($0.percent.rounded()))%" }.joined(separator: ", ")
+    }
+}
+
 /// AI spend and its limit in micros (`ViewedSpend`, `viewedSpend.ts:14-19`).
 /// A nil limit is unlimited.
 public struct ViewedSpend: Hashable, Sendable {
@@ -260,11 +274,6 @@ public final class UsageIndicatorModel {
     /// Empty hides the ring (`UsageIndicator.tsx:146-148`).
     public var sections: [UsageSection] {
         [spendSection, quotaSection].compactMap { $0 }
-    }
-
-    /// `triggerAriaLabel` (`UsageIndicator.tsx:156-157`).
-    public var triggerLabel: String {
-        sections.count == 1 ? sections[0].title : L10n.string("usage.title")
     }
 
     /// The organization whose spend the menus show, for the session. Nil,

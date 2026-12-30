@@ -716,6 +716,17 @@
         }
       }
     },
+    "Account and usage": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Account and usage"
+          }
+        }
+      }
+    },
     "Switch account": {
       "extractionState": "manual",
       "localizations": {
