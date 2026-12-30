@@ -6,8 +6,8 @@ private final class DeepStackBox<T>: @unchecked Sendable {
 }
 
 enum MarkdownNesting {
-    /// Deeper levels show as their text.
-    static let maxBlocks = 16
+    /// Deeper levels show as their text. Each level indents the text, so more would leave no width on a phone.
+    static let maxBlocks = 8
     /// Deeper levels show as their text.
     static let maxInlines = 32
     /// Delimiters that can nest. Up to this many cannot fill the main thread's stack.

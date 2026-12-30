@@ -86,7 +86,7 @@ import Testing
     func deeplyNestedMarkdownIsBounded(n: Int) {
         for source in sources(n) {
             let blocks = parseMarkdown(source)
-            #expect(blockDepth(blocks) <= 17)
+            #expect(blockDepth(blocks) <= 9)
             #expect(inlineDepth(blocks) <= 33)
             #expect(text(blocks).contains("x"))
         }
@@ -97,7 +97,7 @@ import Testing
         for source in sources(n) {
             let parser = MarkdownStreamParser(repair: { text, _ in text })
             let blocks = parser.parse(source, options: MarkdownParseOptions()).blocks
-            #expect(blockDepth(blocks) <= 17)
+            #expect(blockDepth(blocks) <= 9)
             #expect(inlineDepth(blocks) <= 33)
             #expect(text(blocks).contains("x"))
         }
@@ -112,7 +112,9 @@ import Testing
     }
 
     @Test func shallowNestingKeepsItsStructure() {
-        #expect(blockDepth(parseMarkdown(String(repeating: ">", count: 10) + " x")) == 10)
+        #expect(blockDepth(parseMarkdown(String(repeating: ">", count: 8) + " x")) == 8)
+        #expect(blockDepth(parseMarkdown(String(repeating: ">", count: 9) + " x")) == 8)
+        #expect(text(parseMarkdown(String(repeating: ">", count: 9) + " x")).contains("x"))
         #expect(inlineDepth(parseMarkdown(nestedEmphasis(10))) == 10)
         #expect(MarkdownNesting.delimiters("- - x") == 2)
         #expect(MarkdownNesting.delimiters("+ 1. 2) x") == 3)
