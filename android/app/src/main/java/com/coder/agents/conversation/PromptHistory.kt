@@ -1,6 +1,15 @@
 package com.coder.agents.conversation
 
+import com.coder.agents.auth.optionalRequest
 import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import okhttp3.HttpUrl
 import org.json.JSONException
 import org.json.JSONObject
@@ -20,6 +29,62 @@ internal fun parsePrompts(body: String): List<String> {
 
 internal data class CachedPrompts(val revision: Long, val fetched: Long, val texts: List<String>) {
     fun fresh(current: Long, now: Long) = revision == current && now - fetched in 0 until TimeUnit.SECONDS.toNanos(30)
+}
+
+/** The prompts the up arrow steps through, read again when the transcript has changed. */
+internal class RecentPrompts(
+    private val state: MutableStateFlow<ConversationView>,
+    private val load: suspend () -> List<String>,
+) {
+    private val lock = Mutex()
+    private var cached: CachedPrompts? = null
+    // Only the up arrow uses the prompts; some on-screen keyboards have one too, and its first press loads them.
+    private val ahead = MutableStateFlow(false)
+
+    fun loadAhead(on: Boolean) { ahead.value = on }
+
+    suspend fun forget() = lock.withLock { cached = null }
+
+    suspend fun earlier(): List<String>? {
+        val texts = read(revision(state.value) ?: return null)
+        if (texts != null) ahead.value = true
+        return texts
+    }
+
+    suspend fun observe() {
+        state.map(::revision)
+            .combine(ahead) { current, ahead -> current to ahead }
+            .distinctUntilChanged()
+            .collectLatest { (current, ahead) ->
+                if (ahead && current != null) read(current)
+                else lock.withLock {
+                    if (current == null || cached?.revision != current) {
+                        cached = null
+                        show(current, emptyList())
+                    }
+                }
+            }
+    }
+
+    private fun revision(view: ConversationView) = if (view.owned) view.history?.promptRevision else null
+
+    private fun show(revision: Long?, texts: List<String>) = state.update { view ->
+        if (revision(view) == revision) view.copy(prompts = texts) else view
+    }
+
+    private suspend fun read(current: Long): List<String>? = lock.withLock {
+        val loaded = cached?.takeIf { it.fresh(current, System.nanoTime()) } ?: run {
+            if (revision(state.value) != current) return@withLock null
+            optionalRequest {
+                val texts = load()
+                CachedPrompts(current, System.nanoTime(), texts)
+            }
+        }
+        if (revision(state.value) != current) return@withLock null
+        cached = loaded
+        show(current, loaded?.texts.orEmpty())
+        loaded?.texts
+    }
 }
 
 internal val ConversationView.promptHistory: List<String>?
