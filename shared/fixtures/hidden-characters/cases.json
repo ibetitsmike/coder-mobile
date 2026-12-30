@@ -161,6 +161,58 @@
       "shared": "\u0645\u06cc\u200c\u062e\u0648\u0627\u0647\u0645"
     },
     {
+      "name": "a non joiner between Latin letters",
+      "text": "ad\u200cmin",
+      "hidden": [
+        2
+      ],
+      "shown": "ad\ufffdmin",
+      "shared": "admin"
+    },
+    {
+      "name": "a non joiner at the start and after a space",
+      "text": "\u200ca \u200cb",
+      "hidden": [
+        0,
+        3
+      ],
+      "shown": "\ufffda \ufffdb",
+      "shared": "a b"
+    },
+    {
+      "name": "two non joiners in a Persian word",
+      "text": "\u0645\u06cc\u200c\u200c\u062e",
+      "hidden": [
+        3
+      ],
+      "shown": "\u0645\u06cc\u200c\ufffd\u062e",
+      "shared": "\u0645\u06cc\u200c\u062e"
+    },
+    {
+      "name": "a Khmer word with a non joiner",
+      "text": "\u1780\u17d2\u200c\u179a",
+      "hidden": [],
+      "shown": "\u1780\u17d2\u200c\u179a",
+      "shared": "\u1780\u17d2\u200c\u179a"
+    },
+    {
+      "name": "a Myanmar word with a joiner",
+      "text": "\u1000\u1039\u200d\u1001",
+      "hidden": [],
+      "shown": "\u1000\u1039\u200d\u1001",
+      "shared": "\u1000\u1039\u200d\u1001"
+    },
+    {
+      "name": "an empty Hangul letter",
+      "text": "ad\u3164min\uffa0",
+      "hidden": [
+        2,
+        6
+      ],
+      "shown": "ad\ufffdmin\ufffd",
+      "shared": "admin"
+    },
+    {
       "name": "an Arabic letter with a joiner",
       "text": "\u0647\u200d .",
       "hidden": [],
@@ -184,6 +236,35 @@
       "shared": "\u0647\u200d"
     },
     {
+      "name": "a variation selector between Latin letters",
+      "text": "ad\ufe00min",
+      "hidden": [
+        2
+      ],
+      "shown": "ad\ufffdmin",
+      "shared": "admin"
+    },
+    {
+      "name": "a variation selector after each letter",
+      "text": "o\ufe00k\ufe01!\ufe0f",
+      "hidden": [
+        1,
+        3,
+        5
+      ],
+      "shown": "o\ufffdk\ufffd!\ufffd",
+      "shared": "ok!"
+    },
+    {
+      "name": "a keycap",
+      "text": "1\ufe0f\u20e3 #\ufe0f\u20e3 2\ufe00",
+      "hidden": [
+        9
+      ],
+      "shown": "1\ufe0f\u20e3 #\ufe0f\u20e3 2\ufffd",
+      "shared": "1\ufe0f\u20e3 #\ufe0f\u20e3 2"
+    },
+    {
       "name": "one variation selector",
       "text": "\u2764\ufe0f and 1\ufe0f\u20e3",
       "hidden": [],
@@ -201,20 +282,22 @@
       "name": "a second variation selector",
       "text": "a\ufe01\ufe02b",
       "hidden": [
+        1,
         2
       ],
-      "shown": "a\ufe01\ufffdb",
-      "shared": "a\ufe01b"
+      "shown": "a\ufffd\ufffdb",
+      "shared": "ab"
     },
     {
       "name": "variation selectors from the supplement",
       "text": "a\udb40\udd01\udb40\udd02\udb40\udd03",
       "hidden": [
+        1,
         3,
         5
       ],
-      "shown": "a\udb40\udd01\ufffd\ufffd\ufffd\ufffd",
-      "shared": "a\udb40\udd01"
+      "shown": "a\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd",
+      "shared": "a"
     },
     {
       "name": "a variation selector at the start",

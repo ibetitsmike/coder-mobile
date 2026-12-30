@@ -3045,8 +3045,6 @@ Both apps. Android leads the wording, iOS uses the same words.
   is signed in. File names (README.md, main.rs) and code (React.memo, ASP.NET)
   never ask.
 - A link whose text holds hidden characters asks too.
-- A zero width non joiner (U+200C) is ordinary text and is not hidden, but the
-  text is compared with the address without it.
 - So does one whose text has `http://` or `https://` but no address that the app
   would open, for example one with a user name.
 - In the terminal, a program can put a link on any text, and the library gives
@@ -3065,11 +3063,14 @@ Both apps. Android leads the wording, iOS uses the same words.
 
 - One rule for both apps, with the cases in `shared/fixtures/hidden-characters`.
   It is the list of the web (`invisibleUnicode.ts`) by code point, with tag
-  characters and a second variation selector in a row, and without what is
-  ordinary text: joiners inside an emoji and after letters of scripts that need
-  them, one variation selector after a character, the tags of a flag, and a byte
-  order mark at the start of a line. Project instructions keep the list of the
-  server, because it removes them there.
+  characters, variation selectors, the zero width non joiner and the empty Hangul
+  letters (U+3164, U+FFA0), and without what is ordinary text: joiners inside an
+  emoji, joiners and non joiners after letters of scripts that need them, one
+  variation selector after a character that can have one (after ASCII only the
+  digits, # and * of a keycap), the tags of a flag, and a byte order mark at the
+  start of a line of a file. This is stricter than the web, which lets the non
+  joiner pass everywhere. Personal and project instructions keep the list of the
+  server for their warning, because it removes those characters there.
 - Diffs, code blocks and inline code, files that an agent read, and paths show a
   replacement character for each UTF-16 unit, so marks and colors stay in their
   places. Ordinary prose stays as it is. The page of a file says "Contains hidden

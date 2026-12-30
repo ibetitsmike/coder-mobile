@@ -99,6 +99,8 @@ UTF-16 offsets where a hidden character starts (`hidden`), what a diff, a code
 block or a path shows (`shown`, one replacement character for each UTF-16
 unit, so all offsets stay), and what is left of a text that came from another
 app or a link (`shared`).
+A byte order mark at the start counts as the start of a file here. In the text
+of a link and in inline code it is hidden there too.
 
 ## docs/12 "First thing to do" result
 
