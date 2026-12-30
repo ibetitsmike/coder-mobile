@@ -315,6 +315,48 @@ struct AutomationEditorTests {
         #expect(only.fieldErrors == [.name: "bad name"])
     }
 
+    @Test("Old servers reject edits without dropping changes") func oldServerValidations() async throws {
+        let original = try editorAutomation(name: "Old")
+        let editFake = EditorServiceFake()
+        await editFake.setEditAnswers([.failure(editorError(
+            400, message: "Bad", validations: [
+                ValidationError(field: "enabled", detail: "Validation failed for tag required"),
+            ]
+        ))])
+        let (editor, _) = await makeEditor(editFake, editing: original)
+        editor.form.name = "New"
+        editor.save()
+        try await waitForEditorSave(editor)
+        let message = "This server can't change automations yet. You can delete this one and create it again."
+        #expect(editor.result == .notSaved(message: message, detail: nil))
+        #expect(await editFake.editBodies == [["name": .string("New")]])
+
+        let nameFake = EditorServiceFake()
+        await nameFake.setEditAnswers([.failure(editorError(
+            400, message: "Bad", validations: [
+                ValidationError(field: "name", detail: "Validation failed for tag required"),
+            ]
+        ))])
+        let (named, _) = await makeEditor(nameFake, editing: original)
+        named.form.name = "New"
+        named.save()
+        try await waitForEditorSave(named)
+        #expect(named.result == nil)
+        #expect(named.fieldErrors == [.name: "Validation failed for tag required"])
+
+        let createFake = EditorServiceFake()
+        await createFake.setCreateAnswers([.failure(editorError(
+            400, message: "Bad", validations: [
+                ValidationError(field: "enabled", detail: "Validation failed for tag required"),
+            ]
+        ))])
+        let (creating, _) = await makeEditor(createFake, creating: validEditorForm())
+        creating.save()
+        try await waitForEditorSave(creating)
+        #expect(creating.result == .notSaved(message: "Bad", detail: "Validation failed for tag required"))
+        #expect(creating.fieldErrors.isEmpty)
+    }
+
     @Test("Edit sends only the changed name and reports a pause") func editName() async throws {
         let original = try editorAutomation(name: "Old")
         let answer = try editorAutomation(name: "New", enabled: false)

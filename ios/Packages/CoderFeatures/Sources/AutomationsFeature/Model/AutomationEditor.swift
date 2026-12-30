@@ -175,6 +175,13 @@ public final class AutomationEditor: Identifiable {
             if status == 400 {
                 if case .http(_, let response?, _) = error,
                    let validations = response.validations, !validations.isEmpty {
+                    if before != nil, sent["enabled"] == nil,
+                       validations.contains(where: { $0.field == "enabled" }) {
+                        // Servers before coder/coder#33811 change only `enabled`, and ask for it.
+                        // Sent along, it would hide that they drop the rest.
+                        result = .notSaved(message: L10n.string("form.cannotEdit"), detail: nil)
+                        return
+                    }
                     validate(validations, message: error.message, before: before, snapshot: snapshot)
                     return
                 }
