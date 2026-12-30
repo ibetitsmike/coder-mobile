@@ -12,6 +12,7 @@ struct AppLockModifier: ViewModifier {
     let host: String
     let isSigningOut: Bool
     let onSignOut: () -> Void
+    let onPasscodeMissing: () -> Void
     @Binding var isLocked: Bool
     @Environment(\.scenePhase) private var scenePhase
     @State private var isEvaluating = false
@@ -33,7 +34,6 @@ struct AppLockModifier: ViewModifier {
             .onChange(of: scenePhase) { _, phase in
                 switch phase {
                 case .background:
-                    if isEnabled { isLocked = true }
                     asksWhenActive = true
                 case .active:
                     if isEnabled && isLocked && asksWhenActive { unlock() }
@@ -58,9 +58,10 @@ struct AppLockModifier: ViewModifier {
                 // sensor never locks the user out.
                 passed = try await context.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: String(localized: "Unlock Coder"))
             } catch LAError.passcodeNotSet {
-                // Without a passcode nothing can check the owner, and the
-                // lock would never open.
-                passed = true
+                // Without a passcode nothing can check the owner.
+                // The lock cannot stay on.
+                onPasscodeMissing()
+                passed = false
             } catch {
                 passed = false
             }

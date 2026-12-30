@@ -412,6 +412,7 @@ final class AppModel {
     /// Set when the refresh token was rejected (docs/03 section 2.7).
     var expiredAccount: SavedAccount?
     var revocationUnconfirmed = false
+    var lockTurnedOff = false
     private(set) var removingAccounts: Set<DeploymentID> = []
     @ObservationIgnored private var pendingNotification: (ExternalRoute, String)?
     @ObservationIgnored private var tapTask: Task<Void, Never>?
@@ -509,6 +510,11 @@ final class AppModel {
     }
 
     private var hasSignedInAccount: Bool { accounts.contains { !$0.signedOut } }
+
+    // Leaving the app locks it on every page, also on onboarding: an account that is still signed in opens from there.
+    func lockInBackground() { if requireBiometry, currentSession != nil || hasSignedInAccount { isLocked = true } }
+
+    func turnOffLockWithoutPasscode() { requireBiometry = false; isLocked = false; lockTurnedOff = true }
 
     private static func copiesFolder(_ account: SavedAccount) -> String {
         SavedCopiesLibrary.folder(deployment: account.deployment.rawValue, userID: account.userID)
@@ -896,6 +902,7 @@ final class AppModel {
             auth: auth,
             startAtURL: startAtURL,
             prefill: prefill,
+            offersLock: !requireBiometry,
             onCancel: onCancel,
             onTryDemo: tryDemo,
             onForget: { [weak self] in
@@ -916,10 +923,10 @@ final class AppModel {
         )
     }
 
-    private func finishOnboarding(_ result: OnboardingResult, requireBiometry: Bool) {
+    func finishOnboarding(_ result: OnboardingResult, requireBiometry: Bool) {
         addingDeployment = nil
-        // Signing in to one account must not unlock the others.
-        if !isLocked { self.requireBiometry = requireBiometry }
+        // Signing in to one account must neither unlock the others nor turn the lock off.
+        if requireBiometry, !isLocked { self.requireBiometry = true }
         enter(SignedInSession(
             account: result.account, client: result.client,
             sequences: workspaceSequences(for: result.account.deployment), accounts: auth.accounts,

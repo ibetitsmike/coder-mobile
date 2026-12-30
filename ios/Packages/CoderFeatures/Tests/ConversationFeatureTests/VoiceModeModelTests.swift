@@ -195,4 +195,49 @@ final class RecordingAudio {
         second.cancel()
         try await fixture.until { audio.events.last == "end" }
     }
+
+    @Test func theAppLockEndsVoiceModeAndKeepsWhatWasHeard() async throws {
+        let fixture = try ComposerFixture()
+        try await fixture.start()
+        defer { fixture.stop() }
+        fixture.composer.text = "Please"
+        fixture.composer.isVoiceModePresented = true
+        let speech = RecordingSpeech(), audio = RecordingAudio()
+        let model = voiceMode(fixture, hears: "Fix the test", speech: speech, audio: audio)
+        let run = Task { await model.run() }
+        defer { run.cancel() }
+        try await fixture.until { model.machine.transcript == "Fix the test" }
+        model.closeForLock()
+        #expect(!fixture.composer.isVoiceModePresented)
+        #expect(audio.events.contains("end"))
+        #expect(fixture.composer.text.contains("Please"))
+        #expect(fixture.composer.text.contains("Fix the test"))
+        #expect(model.machine.transcript.isEmpty)
+        try await Task.sleep(for: .milliseconds(1100))
+        #expect(fixture.server.calls.isEmpty)
+    }
+
+    @Test func theAppLockStopsTheAnswer() async throws {
+        let fixture = try ComposerFixture(chat: ["status": "running"])
+        try await fixture.start()
+        defer { fixture.stop() }
+        let speech = StuckSpeech(), audio = RecordingAudio()
+        let model = VoiceModeModel(
+            composer: fixture.composer,
+            conversation: fixture.conversation,
+            engine: ScriptedDictationEngine(scripts: PromptQueue([""]), wordInterval: .milliseconds(1)),
+            speech: speech,
+            settings: VoiceSettings(sendAfterPause: .oneSecond),
+            context: ToolPresentationContext(),
+            audio: audio.audio,
+            speechAllowance: { _ in .seconds(3600) }
+        )
+        let run = Task { await model.run() }
+        defer { run.cancel() }
+        fixture.conversation.store?.batch { $0.applyServerChatStatus(.waiting) }
+        try await fixture.until { model.machine.phase == .speaking }
+        model.closeForLock()
+        #expect(speech.stops > 0)
+        #expect(model.machine.phase != .speaking)
+    }
 }

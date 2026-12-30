@@ -45,6 +45,7 @@ import com.coder.agents.ui.DeploymentScreen
 import com.coder.agents.ui.HomeSection
 import com.coder.agents.ui.SessionEndedScreen
 import com.coder.agents.ui.SharedFile
+import com.coder.agents.ui.StartHeldScreen
 import com.coder.agents.ui.WelcomeScreen
 import com.coder.agents.ui.theme.CoderTheme
 import com.coder.agents.news.WhatsNewViewModel
@@ -97,8 +98,14 @@ class MainActivity : AppWindow() {
                 if (ended != null) SessionEndedScreen(ended, onSignIn = { model.leaveEnded(ended) }, onSwitch = {
                     switching = model.choices.others.isNotEmpty()
                     model.leaveEnded(if (switching) null else "")
-                }) else key(model.adding) {
-                    Onboarding(model, { switching = true }.takeIf { model.choices.others.isNotEmpty() })
+                }) else {
+                    val held = model.heldAccount?.takeIf { !model.adding }
+                    held?.let {
+                        StartHeldScreen(it.host, model.choices.others.isNotEmpty(), model::openHeld,
+                            { switching = true }, model::signOutHeld)
+                    } ?: key(model.adding) {
+                        Onboarding(model, { switching = true }.takeIf { model.choices.others.isNotEmpty() })
+                    }
                 }
                 if (switching) DeploymentSwitcher(model, entries::clear, { switching = false })
             }

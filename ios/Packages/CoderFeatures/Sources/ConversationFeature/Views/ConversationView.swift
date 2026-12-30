@@ -41,6 +41,11 @@ public struct ConversationUnarchive {
     }
 }
 
+extension EnvironmentValues {
+    /// The app lock covers a page without removing it, so what listens or speaks has to end.
+    @Entry public var isAppLocked = false
+}
+
 extension ShellLayout {
     /// Includes the row gutters so the header, text and composer align.
     var chatColumnWidth: CGFloat { self == .regular ? 720 + 2 * CoderMetrics.space16 : 800 }
@@ -83,6 +88,7 @@ public struct ConversationView: View {
     @Environment(\.transcriptScroll) private var transcriptScroll
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.showsDeploymentLinks) private var showsDeploymentLinks
+    @Environment(\.isAppLocked) private var isAppLocked
     @Environment(\.verticalSizeClass) private var verticalSizeClass
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
@@ -262,6 +268,7 @@ public struct ConversationView: View {
             VoiceModeView(model: voiceMode, style: .fullScreen, onClose: closeVoiceMode, onKeyboard: switchToKeyboard)
         }
         .onChange(of: composer?.isVoiceModePresented ?? false) { syncVoiceMode() }
+        .onChange(of: isAppLocked) { if isAppLocked { voiceMode?.closeForLock() } }
         .onAppear { syncVoiceMode() }
         .overlay(alignment: .top) {
             if let composer, let notice = composer.notice {
@@ -320,6 +327,12 @@ public struct ConversationView: View {
     /// mode open reopens it.
     private func syncVoiceMode() {
         guard let composer, composer.isVoiceModePresented else {
+            voiceMode = nil
+            return
+        }
+        // Presented while locked, as by a chat that was still being created.
+        if isAppLocked {
+            composer.isVoiceModePresented = false
             voiceMode = nil
             return
         }
