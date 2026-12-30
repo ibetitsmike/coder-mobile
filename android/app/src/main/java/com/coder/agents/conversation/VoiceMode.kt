@@ -125,12 +125,11 @@ internal class VoiceMode(
         val current = view.first { it.history != null }
         if (current.agentWorks || current.composer.pending != null) return
         val turn = current.history?.messages?.lastOrNull { it.startsTurn }?.id
-        val revision = current.history?.promptRevision
         waitForNestedCalls()
         val latest = view.value
         val latestTurn = latest.history?.messages?.lastOrNull { it.startsTurn }?.id
         if (latest.agentWorks || latest.composer.pending != null || latestTurn != turn ||
-            latest.history?.promptRevision != revision || state.question != null) return
+            state.question != null) return
         val asked = latest.history?.freshQuestion() ?: return
         val question = VoiceQuestion(asked)
         state = state.copy(question = question.takeUnless { it.source.secret })

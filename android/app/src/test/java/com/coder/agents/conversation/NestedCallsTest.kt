@@ -195,6 +195,10 @@ class NestedCallsTest {
         assertTrue(withTurn.hasOpenNestedReadForLastTurn())
     }
 
+    @Test fun `an open read is pending when the start of the turn is not loaded`() {
+        assertTrue(bashState("first").hasOpenNestedReadForLastTurn())
+    }
+
     @Test fun `an open read in an older turn is not pending`() {
         val state = bashState("first")
         val withTurns = state.copy(messages = listOf(ChatMessage(1, "user", MessageContent())) + state.messages +

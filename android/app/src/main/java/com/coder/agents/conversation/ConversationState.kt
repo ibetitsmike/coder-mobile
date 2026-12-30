@@ -66,8 +66,8 @@ internal data class ConversationState(
     }
 
     fun hasOpenNestedReadForLastTurn(): Boolean {
-        val lastTurn = messages.lastOrNull { it.startsTurn }?.id ?: return false
-        return nestedReads().any { it.messageId > lastTurn }
+        val lastTurn = messages.lastOrNull { it.startsTurn }?.id
+        return nestedReads().any { lastTurn == null || it.messageId > lastTurn }
     }
 
     fun withNested(read: NestedRead, calls: List<NestedCall>): ConversationState {

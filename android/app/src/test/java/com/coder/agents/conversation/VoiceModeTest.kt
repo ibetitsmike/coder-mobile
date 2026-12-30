@@ -528,6 +528,21 @@ class VoiceModeTest {
         assertEquals(1, speech.lines.count { it == "Which database?" })
     }
 
+    @Test fun `voice mode reads a question after history is replaced without a new turn`() = runTest {
+        view.update { it.copy(history = nestedTurn(ChatStatus.Waiting)) }
+        val (mode) = start()
+        pass(1000)
+        view.update { current ->
+            val history = checkNotNull(current.history)
+            val replaced = history.copy(messages = history.messages, promptRevision = history.promptRevision + 1)
+            current.copy(history = withNestedQuestion(replaced))
+        }
+        runCurrent()
+        assertNotNull(mode.state.question)
+        while (mode.state.phase == VoicePhase.Speaking) finishLine()
+        assertEquals(1, speech.lines.count { it == "Which database?" })
+    }
+
     @Test fun `a new turn drops the question`() = runTest {
         val (mode) = start()
         ask(twoFixes)
