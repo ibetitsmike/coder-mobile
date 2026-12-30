@@ -421,6 +421,19 @@ internal class SignedIn(
     }
 }
 
+internal enum class SelectionDecision { NothingToDo, Refused, Switch }
+
+internal fun selectionDecision(
+    busy: Boolean,
+    openAccount: Account?,
+    account: Account,
+    choices: Deployments,
+): SelectionDecision = when {
+    !busy && openAccount === account -> SelectionDecision.NothingToDo
+    busy || account !in choices.others -> SelectionDecision.Refused
+    else -> SelectionDecision.Switch
+}
+
 internal class SignInModel(application: Application) : AndroidViewModel(application) {
     private val store = CredentialStore(application)
     private val oauth = OAuth()
@@ -502,6 +515,11 @@ internal class SignInModel(application: Application) : AndroidViewModel(applicat
             launch {
                 snapshotFlow { busy to signedIn?.takeUnless { it.lockEnabled }?.session?.account?.windowKey }.collect { (busy, account) ->
                     if (!busy) ShareTargets(application).keepOnly(account)
+                }
+            }
+            launch {
+                snapshotFlow { deployments.accounts.map { it.windowKey }.toSet() }.collectLatest { accounts ->
+                    ShareTargets(application).enable(accounts)
                 }
             }
             snapshotFlow { signedIn?.takeUnless { busy || it.lockEnabled } }.collectLatest { active ->
@@ -607,7 +625,11 @@ internal class SignInModel(application: Application) : AndroidViewModel(applicat
     }
 
     fun select(account: Account, onFailure: () -> Unit = {}) {
-        if (busy || account !in choices.others) return onFailure()
+        when (selectionDecision(busy, session?.account, account, choices)) {
+            SelectionDecision.NothingToDo -> return
+            SelectionDecision.Refused -> return onFailure()
+            SelectionDecision.Switch -> Unit
+        }
         busy = true
         viewModelScope.launch {
             try {

@@ -180,6 +180,7 @@ final class SignedInSession: Identifiable {
                 notifier.receive($0)
                 AgentActivities.shared.receive($0, for: activityAccount, isOn: notificationSettings.settings.workingChats)
             }
+            agentsList.onActivity = { [notifier] in notifier.receiveActivity($0) }
         }
         projectsService = .live(client: client)
         projectsList = ProjectsListModel(
