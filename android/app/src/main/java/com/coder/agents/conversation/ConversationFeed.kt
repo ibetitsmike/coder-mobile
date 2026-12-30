@@ -69,11 +69,6 @@ import org.json.JSONObject
 private const val chatCopyBytes = 2 * 1024 * 1024
 private val nestedRetryDelays = listOf(2_000L, 5_000L, 15_000L)
 
-private class NestedReadAttempt {
-    var waiting: CompletableDeferred<Unit>? = null
-    var failed = false
-}
-
 internal data class DisplayPreferences(
     val thinking: String = Auto,
     val shell: String = Collapsed,
@@ -274,9 +269,9 @@ internal class ConversationFeed(
     private val catalogs = Channel<Unit>(Channel.CONFLATED)
     private val workspaceMenus = Channel<Unit>(Channel.CONFLATED)
     private val workspaceRetries = Channel<Unit>(Channel.CONFLATED)
+    private val nestedRetries = MutableStateFlow(0)
     private val skillMenus = Channel<Unit>(Channel.CONFLATED)
     @Volatile private var visitScope: CoroutineScope? = null
-    @Volatile private var nestedRetries: Channel<Unit>? = null
     // Loads the transcript asks for once. They stay here until they finish, so one that the end
     // of a visit cuts off runs again in the next.
     private val loads = MutableStateFlow(emptyList<suspend () -> Unit>())
@@ -430,10 +425,7 @@ internal class ConversationFeed(
 
     fun retryWorkspace() { workspaceRetries.trySend(Unit) }
 
-    fun retryNestedCalls() {
-        if (visitScope?.isActive != true) return
-        nestedRetries?.trySend(Unit)
-    }
+    fun retryNestedCalls() { nestedRetries.update { it + 1 } }
 
     fun reloadSkills() { skillMenus.trySend(Unit) }
 
@@ -595,80 +587,10 @@ internal class ConversationFeed(
 
     private suspend fun readNestedCalls() = coroutineScope {
         val started = mutableSetOf<NestedRead>()
-        val failed = mutableSetOf<NestedRead>()
-        val active = mutableMapOf<NestedRead, NestedReadAttempt>()
         var olderStarted = 0
         val slots = Semaphore(2)
         val reads = Job(coroutineContext[Job])
         val scope = CoroutineScope(coroutineContext + reads)
-        val retries = Channel<Unit>(Channel.CONFLATED)
-        val lock = Mutex()
-        nestedRetries = retries
-
-        fun start(read: NestedRead, lastTurn: Boolean, restart: Boolean = false) {
-            val current = active[read]
-            if (current != null && !current.failed) return
-            if (!restart && read in started) return
-            if (!lastTurn && olderStarted >= 50) return
-            started += read
-            if (!lastTurn) olderStarted++
-            failed -= read
-            val attempt = NestedReadAttempt()
-            active[read] = attempt
-            val job = scope.launch(start = CoroutineStart.LAZY) {
-                var failures = 0
-                try {
-                    while (true) {
-                        try {
-                            val calls = slots.withPermit {
-                                requests.readNestedCalls(read.messageId, session::get)
-                            }
-                            if (!reads.isActive) return@launch
-                            state.update { view ->
-                                val history = view.history ?: return@update view
-                                view.copy(history = history.withNested(read, calls))
-                            }
-                            return@launch
-                        } catch (e: Exception) {
-                            if (e is CancellationException) throw e
-                            if (e !is IOException && e !is JSONException) throw e
-                            if (e is HttpFailure && (e.status == 403 || e.status == 404)) {
-                                state.update { view ->
-                                    val history = view.history ?: return@update view
-                                    view.copy(history = history.copy(nestedUnavailable = true))
-                                }
-                                reads.cancel()
-                                return@launch
-                            }
-                            val wait = nestedRetryDelays.getOrNull(failures)
-                            if (wait == null) {
-                                lock.withLock {
-                                    attempt.failed = true
-                                    failed += read
-                                }
-                                return@launch
-                            }
-                            failures++
-                            val retry = CompletableDeferred<Unit>()
-                            lock.withLock { attempt.waiting = retry }
-                            try {
-                                withTimeoutOrNull(wait) { retry.await() }
-                            } finally {
-                                lock.withLock {
-                                    if (attempt.waiting === retry) attempt.waiting = null
-                                }
-                            }
-                        }
-                    }
-                } finally {
-                    lock.withLock {
-                        if (active[read] === attempt) active.remove(read)
-                    }
-                }
-            }
-            job.start()
-        }
-
         val collector = scope.launch {
             state.map { view -> view.history }
                 .distinctUntilChanged { a, b ->
@@ -679,32 +601,57 @@ internal class ConversationFeed(
                 }.orEmpty() }
                 .distinctUntilChanged()
                 .collect { wanted ->
-                    lock.withLock {
-                        for ((read, lastTurn) in wanted) start(read, lastTurn)
-                    }
-                }
-        }
-        scope.launch {
-            for (unit in retries) {
-                val history = state.value.history ?: continue
-                if (history.nestedUnavailable) continue
-                val wanted = history.nestedReads().filter { history.isLastTurn(it.messageId) }
-                lock.withLock {
-                    for (read in wanted) {
-                        val attempt = active[read]
-                        if (attempt != null && !attempt.failed) {
-                            attempt.waiting?.complete(Unit)
-                        } else if (read in failed) {
-                            start(read, true, restart = true)
+                    for ((read, lastTurn) in wanted) {
+                        if (read in started) continue
+                        if (!lastTurn && olderStarted >= 50) continue
+                        started += read
+                        if (!lastTurn) olderStarted++
+                        scope.launch(start = CoroutineStart.UNDISPATCHED) {
+                            var failures = 0
+                            while (true) {
+                                val retry = nestedRetries.value
+                                try {
+                                    val calls = slots.withPermit {
+                                        requests.readNestedCalls(read.messageId, session::get)
+                                    }
+                                    if (!reads.isActive) return@launch
+                                    state.update { view ->
+                                        val history = view.history ?: return@update view
+                                        view.copy(history = history.withNested(read, calls))
+                                    }
+                                    return@launch
+                                } catch (e: Exception) {
+                                    if (e is CancellationException) throw e
+                                    if (e !is IOException && e !is JSONException) throw e
+                                    if (e is HttpFailure && (e.status == 403 || e.status == 404)) {
+                                        state.update { view ->
+                                            val history = view.history ?: return@update view
+                                            view.copy(history = history.copy(nestedUnavailable = true))
+                                        }
+                                        reads.cancel()
+                                        return@launch
+                                    }
+                                    val lastTurn = state.value.history?.isLastTurn(read.messageId) == true
+                                    val wait = nestedRetryDelays.getOrNull(failures)
+                                    if (!lastTurn && wait == null) return@launch
+                                    failures++
+                                    when {
+                                        wait == null -> {
+                                            nestedRetries.first { it != retry }
+                                            failures = 0
+                                        }
+                                        lastTurn -> withTimeoutOrNull(wait) { nestedRetries.first { it != retry } }
+                                        else -> delay(wait)
+                                    }
+                                }
+                            }
                         }
                     }
                 }
-            }
         }
         try {
             collector.join()
         } finally {
-            if (nestedRetries === retries) nestedRetries = null
             reads.cancel()
             reads.join()
         }
