@@ -226,9 +226,10 @@ require the same signed-in session and a fresh check of the turn. With app lock 
 details and require opening the app to act.
 
 In Agents, use the search and filter icons at the top of the list.
-Tap **All chats** to choose a project. Tap its name and choose
-**All chats** to clear the project without clearing your filter. The app
-remembers the project for each account. The menu marks projects that need
+Tap the title **All chats** above the list to choose a project. Tap its name
+and choose **All chats** to clear the project without clearing your filter. The
+app remembers the project for each account. The rings beside your picture show
+your AI spend and workspace quota. The menu marks projects that need
 attention, are working or have unread chats, and **All projects** opens the
 full list with a search field. Scroll to
 load older pages, expand subagents and pull to refresh. The foreground
