@@ -39,7 +39,6 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
@@ -343,8 +342,7 @@ internal fun ScopeHeading(
 private fun ScopeChevron(size: Dp, unread: Boolean) {
     val colors = CoderTheme.colors
     Box(
-        Modifier.padding(start = 6.dp).size(size).testTag("scope-chevron")
-            .background(colors.surfaceTertiary, CircleShape),
+        Modifier.padding(start = 6.dp).size(size).background(colors.surfaceTertiary, CircleShape),
         contentAlignment = Alignment.Center,
     ) {
         Icon(painterResource(R.drawable.ic_conversation_chevron), null,

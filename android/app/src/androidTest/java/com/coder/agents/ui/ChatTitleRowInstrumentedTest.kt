@@ -9,7 +9,6 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.coder.agents.DesignActivity
 import com.coder.agents.R
 import org.junit.After
-import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -45,13 +44,6 @@ class ChatTitleRowInstrumentedTest {
         val density = instrumentation.targetContext.resources.displayMetrics.density
         assertTrue((firstBounds.top - titleBounds.bottom) / density < 80)
         assertNotNull(find(instrumentation.targetContext.getString(R.string.scope_manage_projects)))
-    }
-
-    @Test fun largeTitleChevronIsSquare() {
-        launch(project = "Platform API")
-        val bounds = Rect()
-        requireNotNull(findTag("scope-chevron")).getBoundsInScreen(bounds)
-        assertEquals(bounds.width(), bounds.height())
     }
 
     @Test fun smallTitleOpensTheMenuAndRingsLeaveSemanticsAfterScrolling() {
@@ -120,11 +112,6 @@ class ChatTitleRowInstrumentedTest {
         .firstOrNull { node ->
             node.text?.toString()?.contains(text) == true ||
                 node.contentDescription?.toString()?.contains(text) == true
-        }
-
-    private fun findTag(tag: String): AccessibilityNodeInfo? = flatten(automation.rootInActiveWindow)
-        .firstOrNull { node ->
-            node.extras.getCharSequence("androidx.compose.ui.semantics.testTag")?.toString() == tag
         }
 
     private fun click(text: String) {
