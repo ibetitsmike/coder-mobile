@@ -49,6 +49,7 @@ internal data class ConversationState(
     /** The last frame's messages that are new since the stream caught up. */
     val arrived: List<ChatMessage> = emptyList(),
     val nested: Map<Long, List<NestedCall>> = emptyMap(),
+    private val nestedCovered: Map<Long, Set<String>> = emptyMap(),
 ) {
     val shownLive get() = if (pending.editedId == null) live else MessageContent()
     val shownMessages get() = pending.messages(messages)
@@ -60,10 +61,27 @@ internal data class ConversationState(
 
     fun reopened() = copy(live = MessageContent(), retry = null, catchUpDone = false)
 
-    fun nestedReads(): List<Long> = nestedReadIds(messages, nested)
+    fun nestedReads(): List<NestedRead> = findNestedReads(messages) { messageId, bashId ->
+        nestedCovered[messageId]?.contains(bashId) == true
+    }
 
-    fun withNested(messageId: Long, calls: List<NestedCall>): ConversationState =
-        copy(nested = nested + (messageId to calls)).mergeNested()
+    fun withNested(read: NestedRead, calls: List<NestedCall>): ConversationState {
+        val latest = linkedMapOf<String, NestedCall>()
+        for (call in nested[read.messageId].orEmpty() + calls) {
+            val old = latest[call.id]
+            if (old == null || call.seq > old.seq) latest[call.id] = call
+        }
+        val covered = nestedCovered[read.messageId].orEmpty() + read.bashIds
+        return copy(
+            nested = nested + (read.messageId to latest.values.toList()),
+            nestedCovered = nestedCovered + (read.messageId to covered),
+        ).mergeNested()
+    }
+
+    internal fun retainNested(other: ConversationState): ConversationState = copy(
+        nested = other.nested,
+        nestedCovered = other.nestedCovered,
+    )
 
     internal fun mergeNested(): ConversationState = copy(messages = mergeNestedMessages(messages, nested))
 

@@ -583,7 +583,7 @@ internal class ConversationFeed(
             editing = composer.editing?.let { it.copy(previous = it.previous.withoutUploadedBytes()) }))
 
     private suspend fun readNestedCalls() = coroutineScope {
-        val started = mutableSetOf<Long>()
+        val started = mutableSetOf<NestedRead>()
         val slots = Semaphore(2)
         val reads = Job(coroutineContext[Job])
         val scope = CoroutineScope(coroutineContext + reads)
@@ -595,21 +595,21 @@ internal class ConversationFeed(
                 .map { history -> history?.nestedReads().orEmpty() }
                 .distinctUntilChanged()
                 .collect { wanted ->
-                    for (messageId in wanted) {
-                        if (messageId in started) continue
+                    for (read in wanted) {
+                        if (read in started) continue
                         if (started.size >= 50) return@collect
-                        started += messageId
+                        started += read
                         scope.launch(start = CoroutineStart.UNDISPATCHED) {
                             var failures = 0
                             while (true) {
                                 try {
                                     val calls = slots.withPermit {
-                                        requests.readNestedCalls(messageId, session::get)
+                                        requests.readNestedCalls(read.messageId, session::get)
                                     }
                                     if (!reads.isActive) return@launch
                                     state.update { view ->
                                         val history = view.history ?: return@update view
-                                        view.copy(history = history.withNested(messageId, calls))
+                                        view.copy(history = history.withNested(read, calls))
                                     }
                                     return@launch
                                 } catch (e: Exception) {
@@ -751,7 +751,7 @@ internal class ConversationFeed(
                     state.update { view ->
                         val current = view.history!!
                         val history = replacement.copy(promptRevision = current.promptRevision + 1,
-                            historyGeneration = current.historyGeneration + 1, nested = current.nested).mergeNested()
+                            historyGeneration = current.historyGeneration + 1).retainNested(current).mergeNested()
                         view.copy(history = history, composer = view.composer.copy(connected = false)).followQueue()
                     }
                     reloadAfterReject = true

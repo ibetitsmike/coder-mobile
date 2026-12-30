@@ -250,7 +250,8 @@ class ConversationStateTest {
 
     @Test fun `a message sent again keeps its nested question`() {
         val call = nestedCall()
-        val merged = ConversationState.seed("chat", nestedPage()).withNested(2, listOf(call))
+        val merged = ConversationState.seed("chat", nestedPage()).withNested(
+            NestedRead(call.messageId, setOf(call.bashId)), listOf(call))
         val event = JSONObject().put("type", "message").put("message", merged.messages[1].server!!.json).toString()
         val resent = merged.frame("[$event]")
         assertEquals("Which database?", resent.openQuestions()?.questions?.single()?.question)
@@ -268,14 +269,15 @@ class ConversationStateTest {
         val result = ChatMessage(3, "tool", MessageContent(results = mapOf("call-bash" to
             ToolResult(Payload("{}", false), failed = false, streaming = false, reasoning = ""))))
         val state = ConversationState("chat", listOf(assistant, result), emptyList(), false, 1)
-        val merged = state.withNested(2, listOf(nestedCall()))
+        val merged = state.withNested(NestedRead(2, setOf("call-bash")), listOf(nestedCall()))
         assertEquals(setOf(2), merged.messages[0].content.workByBlock.keys)
         assertEquals("after", (merged.messages[0].content.blocks[2] as MessageBlock.Text).value)
     }
 
     @Test fun `the saved copy contains the bash row but not its nested call`() {
         val call = nestedCall()
-        val merged = ConversationState.seed("chat", nestedPage()).withNested(2, listOf(call))
+        val merged = ConversationState.seed("chat", nestedPage()).withNested(
+            NestedRead(call.messageId, setOf(call.bashId)), listOf(call))
         val copy = merged.encodeCopy(JSONObject().put("id", "chat"), 100_000)!!
         val saved = copy.getJSONArray("messages").toString()
         assertFalse(saved.contains(call.id))

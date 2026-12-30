@@ -17,6 +17,8 @@ internal data class NestedCall(
     val rewritten: Boolean,
 )
 
+internal data class NestedRead(val messageId: Long, val bashIds: Set<String>)
+
 internal data class NestedCallPage(val calls: List<NestedCall>, val nextPage: String?)
 
 private val nestedUuid = Regex("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")
@@ -104,14 +106,14 @@ internal suspend fun ConversationState.withNestedCalls(
     val reads = nestedReads().take(3)
     if (reads.isEmpty()) return this
     var next = this
-    for (messageId in reads) {
+    for (read in reads) {
         val calls = try {
-            requests.readNestedCalls(messageId, get)
+            requests.readNestedCalls(read.messageId, get)
         } catch (e: HttpFailure) {
             if (e.status == 403 || e.status == 404) return this
             throw e
         }
-        next = next.withNested(messageId, calls)
+        next = next.withNested(read, calls)
     }
     return next
 }
@@ -154,20 +156,28 @@ private fun MessageBlock.Tool.hasNestedCommand(): Boolean {
     return "ask_user_question" in command || "propose_plan" in command
 }
 
-internal fun nestedReadIds(messages: List<ChatMessage>, nested: Map<Long, List<NestedCall>>): List<Long> {
+internal fun findNestedReads(
+    messages: List<ChatMessage>,
+    covered: (Long, String) -> Boolean,
+): List<NestedRead> {
     if (messages.isEmpty()) return emptyList()
     val calls = bashCalls(messages).groupBy { it.messageIndex }
-    val reads = mutableListOf<Long>()
+    val reads = mutableListOf<NestedRead>()
     for (index in messages.indices.reversed()) {
         val message = messages[index]
-        if (message.role != "assistant" || message.id in nested) continue
-        val wanted = calls[index].orEmpty().any { call ->
-            call.block.hasNestedCommand() && call.result?.let { !it.streaming && !it.failed } == true
+        if (message.role != "assistant") continue
+        val bashIds = calls[index].orEmpty().mapNotNullTo(linkedSetOf()) { call ->
+            if (call.block.hasNestedCommand() && call.result?.let { !it.streaming && !it.failed } == true) {
+                call.block.id
+            } else null
         }
-        if (wanted) reads += message.id
+        if (bashIds.any { !covered(message.id, it) }) reads += NestedRead(message.id, bashIds)
     }
     return reads
 }
+
+internal fun nestedReadIds(messages: List<ChatMessage>, nested: Map<Long, List<NestedCall>>): List<Long> =
+    findNestedReads(messages) { messageId, _ -> messageId in nested }.map { it.messageId }
 
 internal fun mergeNestedMessages(
     messages: List<ChatMessage>,

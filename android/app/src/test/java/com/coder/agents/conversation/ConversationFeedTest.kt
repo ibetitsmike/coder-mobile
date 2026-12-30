@@ -1485,6 +1485,21 @@ class ConversationFeedTest {
         "user_result":{"questions":[{"question":"$question","options":[{"label":"Yes"}]}]},
         "result":{"status":"completed"}}]}"""
 
+    private fun twoCallNestedHistory(secondEnded: Boolean = false): String {
+        val second = if (secondEnded) """,{"id":4,"role":"tool","content":[
+            {"type":"tool-result","tool_call_id":"call-bash-2",
+                "tool_name":"bash","result":{}}]}""" else ""
+        return """{"snapshot_version":1,"messages":[
+        {"id":1,"role":"user","content":[{"type":"text","text":"Set up"}]},
+        {"id":2,"role":"assistant","content":[
+            {"type":"tool-call","tool_call_id":"call-bash",
+                "tool_name":"bash","args":{"command":"coder tool ask_user_question"}},
+            {"type":"tool-call","tool_call_id":"call-bash-2",
+                "tool_name":"bash","args":{"command":"coder tool ask_user_question"}}]},
+        {"id":3,"role":"tool","content":[{"type":"tool-result","tool_call_id":"call-bash",
+            "tool_name":"bash","result":{}}]}$second]}"""
+    }
+
     @Test fun `a chat without a bash question sends no nested request`() = runBlocking {
         val requested = AtomicInteger()
         val feed = feed(history = { url ->
@@ -1576,6 +1591,35 @@ class ConversationFeedTest {
                 }
             }
             assertEquals("Newer question?", feed.view.value.history?.openQuestions()?.questions?.single()?.question)
+            job.cancelAndJoin()
+        }
+    }
+
+    @Test fun `a second bash result starts a new nested read`() = runBlocking {
+        val requested = AtomicInteger()
+        val secondEnded = AtomicInteger()
+        val feed = feed(history = { url ->
+            if (url.encodedPath.endsWith("/nested-calls")) {
+                if (requested.incrementAndGet() == 1) 200 to nestedJournal()
+                else 200 to nestedJournal(bashId = "call-bash-2",
+                    requestId = "00000000-0000-4000-8000-000000000002", question = "Second question?")
+            } else 200 to twoCallNestedHistory(secondEnded.get() == 1)
+        })
+        withTimeout(6000) {
+            val job = launch { feed.run() }
+            val socket = opened.receive()
+            feed.view.first { view ->
+                view.history?.openQuestions()?.questions?.any { it.question == "Nested question?" } == true
+            }
+            secondEnded.set(1)
+            socket.listener.onMessage(socket, """[
+                {"type":"message","snapshot_version":2,"message":{"id":4,"role":"tool","content":[
+                    {"type":"tool-result","tool_call_id":"call-bash-2","tool_name":"bash","result":{}}]}}
+            ]""")
+            feed.view.first { view ->
+                view.history?.openQuestions()?.questions?.any { it.question == "Second question?" } == true
+            }
+            assertEquals(2, requested.get())
             job.cancelAndJoin()
         }
     }

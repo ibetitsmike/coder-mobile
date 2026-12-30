@@ -50,10 +50,10 @@ class NestedCallsTest {
             val reads = state.nestedReads()
             val expectedReads = row.getJSONArray("reads")
             val wanted = (0 until expectedReads.length()).map { expectedReads.getLong(it) }.toSet()
-            assertEquals(name, wanted, reads.toSet())
-            for (messageId in reads) {
-                val calls = requests.readNestedCalls(messageId) { journal(row, messageId) }
-                state = state.withNested(messageId, calls)
+            assertEquals(name, wanted, nestedReadIds(state.messages, state.nested).toSet())
+            for (read in reads) {
+                val calls = requests.readNestedCalls(read.messageId) { journal(row, read.messageId) }
+                state = state.withNested(read, calls)
             }
 
             val expected = row.getJSONObject("expected")
@@ -129,6 +129,31 @@ class NestedCallsTest {
         assertEquals(valid.getJSONObject("key").getString("request_id"), page.calls.single().id)
     }
 
+    private fun bashState(vararg ended: String): ConversationState {
+        val blocks = listOf("first", "second").map { id ->
+            MessageBlock.Tool(id, "bash",
+                Payload("""{"command":"coder tool ask_user_question"}""", false), false)
+        }
+        val results = ended.associateWith { bashResult() }
+        val assistant = ChatMessage(2, "assistant", MessageContent(blocks))
+        val result = ChatMessage(3, "tool", MessageContent(results = results))
+        return ConversationState("chat", listOf(assistant, result), emptyList(), false, 1)
+    }
+
+    private fun bashResult() = ToolResult(Payload("{}", false), failed = false, streaming = false, reasoning = "")
+
+    private fun withBashResults(state: ConversationState, vararg ended: String): ConversationState {
+        val results = ended.associateWith { bashResult() }
+        return state.copy(messages = state.messages.map { message ->
+            if (message.id == 3L) message.copy(content = message.content.copy(
+                results = message.content.results + results)) else message
+        })
+    }
+
+    private fun nestedCall(id: String, bashId: String, seq: Long = 1) = NestedCall(
+        id, 2, bashId, seq, "ask_user_question", true,
+        Payload("{}", false), Payload("{}", false), false)
+
     @Test fun `call user result takes precedence over result content`() {
         val original = case("async_question").getJSONArray("nested_calls").getJSONObject(0)
         val user = JSONObject().put("questions", JSONArray().put(
@@ -139,4 +164,47 @@ class NestedCallsTest {
         assertEquals("From the call", JSONObject(result.raw).getJSONArray("questions")
             .getJSONObject(0).getString("question"))
     }
+
+    @Test fun `a second ended bash call starts a read with both ids`() {
+        var state = bashState("first")
+        val firstRead = NestedRead(2, setOf("first"))
+        assertEquals(listOf(firstRead), state.nestedReads())
+        state = state.withNested(firstRead, listOf(nestedCall("nested-1", "first")))
+        assertTrue(state.nestedReads().isEmpty())
+
+        state = withBashResults(state, "first", "second")
+        val secondRead = NestedRead(2, setOf("first", "second"))
+        assertEquals(listOf(secondRead), state.nestedReads())
+        state = state.withNested(secondRead, listOf(
+            nestedCall("nested-1", "first"), nestedCall("nested-2", "second")))
+        assertTrue(state.nestedReads().isEmpty())
+    }
+
+    @Test fun `a read does not cover a bash call that ends while it runs`() {
+        var state = bashState("first")
+        val read = state.nestedReads().single()
+        state = withBashResults(state, "first", "second")
+        state = state.withNested(read, listOf(nestedCall("nested-1", "first")))
+        assertEquals(listOf(NestedRead(2, setOf("first", "second"))), state.nestedReads())
+    }
+
+    @Test fun `overlapping reads merge calls by id and highest sequence`() {
+        val state = bashState("first", "second")
+        val firstRead = NestedRead(2, setOf("first"))
+        val secondRead = NestedRead(2, setOf("first", "second"))
+        val old = nestedCall("shared", "first", 1)
+        val new = nestedCall("shared", "first", 2)
+        val firstOnly = nestedCall("first-only", "first")
+        val secondOnly = nestedCall("second-only", "second")
+        val forward = state.withNested(firstRead, listOf(old, firstOnly))
+            .withNested(secondRead, listOf(new, secondOnly))
+        val reverse = state.withNested(secondRead, listOf(new, secondOnly))
+            .withNested(firstRead, listOf(old, firstOnly))
+        val expected = mapOf("shared" to new, "first-only" to firstOnly, "second-only" to secondOnly)
+        assertEquals(expected, forward.nested[2]!!.associateBy { it.id })
+        assertEquals(expected, reverse.nested[2]!!.associateBy { it.id })
+        assertTrue(forward.nestedReads().isEmpty())
+        assertTrue(reverse.nestedReads().isEmpty())
+    }
+
 }

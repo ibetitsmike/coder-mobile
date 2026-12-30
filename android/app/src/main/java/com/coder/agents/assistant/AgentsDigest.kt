@@ -38,8 +38,7 @@ private fun ChatSummary.recent(now: Instant) = unread || Duration.between(update
 
 internal suspend fun loadAgentsDigest(account: Account, now: Instant = Instant.now(), get: suspend (HttpUrl) -> String): AgentsDigest =
     coroutineScope {
-        val active = async { loadAttention(account.origin, account.id, get) }
-        val activeRows = active.await()
+        val activeRows = loadAttention(account.origin, account.id, get)
         val activeIds = activeRows.mapTo(mutableSetOf()) { it.id }
         val idle = decodeChatPage(get(account.origin.ownedChats(0, "status:waiting").build())).rows
             .filter { it.eligibleForAttention(account.id) && it.status == ChatStatus.Waiting && it.id !in activeIds }
