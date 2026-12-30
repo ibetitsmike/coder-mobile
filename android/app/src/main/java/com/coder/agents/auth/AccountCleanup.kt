@@ -22,16 +22,11 @@ import okhttp3.HttpUrl
 
 internal fun draftsKey(account: Account): String = "drafts:${account.preferenceKey}:${account.clientId}"
 
-// Keep the settings that a later sign-in as the same user can use. Notification
-// choices are listed explicitly so a new kind is not retained accidentally.
+// Keep the settings that a later sign-in as the same user can use.
 internal val accountSettings = setOf(
     appLockKey,
     keepChatsKey,
     configuredKey,
-    NotificationKind.NeedsYou.key,
-    NotificationKind.Failures.key,
-    NotificationKind.Working.key,
-    NotificationKind.Finishes.key,
     completionSoundKey,
     backgroundMinutesKey,
     themeKey,
@@ -41,7 +36,7 @@ internal val accountSettings = setOf(
     VoiceSettings.STEPS,
     styleKey,
     collapsedKey,
-)
+) + NotificationKind.entries.map { it.key }
 
 internal fun SharedPreferences.keepSettings() {
     edit {

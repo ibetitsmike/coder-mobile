@@ -115,6 +115,15 @@ internal object Launcher {
         }
     }
 
+    suspend fun accountEnded(context: Context) {
+        publication.withLock {
+            snapshot.value = null
+            // An empty snapshot with a nonzero revision would make the next bind skip loading.
+            revision = 0L
+        }
+        withContext(NonCancellable) { runCatching { AgentWidget().updateAll(context) } }
+    }
+
     private suspend fun publish(context: Context, signedIn: SignedIn?) {
         if (signedIn == null) publication.withLock { apply(context, null) }
         else refresh.withLock {

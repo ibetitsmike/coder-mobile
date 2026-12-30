@@ -11,6 +11,7 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
+import com.coder.agents.Launcher
 import com.coder.agents.auth.Account
 import com.coder.agents.auth.SavedSessions
 import com.coder.agents.auth.SessionExpired
@@ -234,6 +235,7 @@ class AlertWorker(context: Context, params: WorkerParameters) : CoroutineWorker(
                 }
             }
         } catch (_: SessionExpired) {
+            if (AlertReceiver.active == null) Launcher.accountEnded(applicationContext)
             // The work itself was not cancelled.
         } catch (e: CancellationException) {
             throw e

@@ -1,7 +1,6 @@
 package com.coder.agents.auth
 
 import androidx.core.content.edit
-import com.coder.agents.alerts.NotificationKind
 import com.coder.agents.news.FakeSharedPreferences
 import com.coder.agents.testAccount
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -25,10 +24,6 @@ class AccountCleanupTest {
         prefs.keepSettings()
 
         assertEquals(accountSettings, prefs.all.keys)
-    }
-
-    @Test fun `every notification kind has a retained setting`() {
-        assertTrue(accountSettings.containsAll(NotificationKind.entries.map { it.key }))
     }
 
     @Test fun `startup keeps saved and recent credential files only`() {

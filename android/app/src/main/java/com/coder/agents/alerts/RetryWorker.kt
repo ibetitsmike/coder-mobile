@@ -11,6 +11,7 @@ import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import androidx.work.await
 import androidx.work.workDataOf
+import com.coder.agents.Launcher
 import com.coder.agents.R
 import com.coder.agents.auth.SessionExpired
 import com.coder.agents.auth.preferences
@@ -127,6 +128,7 @@ class RetryWorker(context: Context, params: WorkerParameters) : CoroutineWorker(
                 }
             }
         } catch (_: SessionExpired) {
+            if (AlertReceiver.active == null) Launcher.accountEnded(applicationContext)
             ActionResult.Failed
         } catch (e: CancellationException) {
             throw e
