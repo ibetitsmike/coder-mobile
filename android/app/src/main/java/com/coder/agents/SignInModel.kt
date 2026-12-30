@@ -21,6 +21,7 @@ import com.coder.agents.auth.Account
 import com.coder.agents.auth.CredentialStore
 import com.coder.agents.auth.DeploymentDiscovery
 import com.coder.agents.auth.Deployments
+import com.coder.agents.auth.deploymentOrigin
 import com.coder.agents.auth.Endpoints
 import com.coder.agents.auth.HttpFailure
 import com.coder.agents.auth.OAuth
@@ -31,14 +32,18 @@ import com.coder.agents.auth.Session
 import com.coder.agents.auth.SessionExpired
 import com.coder.agents.auth.StartGuard
 import com.coder.agents.auth.coderHttp
+import com.coder.agents.auth.cleanupOldAccountFiles
 import com.coder.agents.auth.appLockKey
 import com.coder.agents.auth.callbackUri
+import com.coder.agents.auth.draftsKey
 import com.coder.agents.auth.deploymentUnreachable
 import com.coder.agents.auth.keepChatsKey
+import com.coder.agents.auth.registrationKey
 import com.coder.agents.auth.optionalRequest
 import com.coder.agents.auth.preferences
 import com.coder.agents.auth.send
 import com.coder.agents.auth.sessionToken
+import com.coder.agents.auth.themeKey
 import com.coder.agents.chats.ChatQuery
 import com.coder.agents.chats.decodeChatPage
 import com.coder.agents.chats.ownRootChats
@@ -165,7 +170,7 @@ internal class SignedIn(
     val savedDrafts: ChatDraftStore,
 ) {
     val writes = ProviderKeyWrites()
-    var appearance by mutableStateOf(Appearance.entries.firstOrNull { it.name == prefs.getString("theme", null) } ?: Appearance.System)
+    var appearance by mutableStateOf(Appearance.entries.firstOrNull { it.name == prefs.getString(themeKey, null) } ?: Appearance.System)
         private set
 
     var lockEnabled by mutableStateOf(prefs.getBoolean(appLockKey, false))
@@ -211,7 +216,7 @@ internal class SignedIn(
 
     fun choose(value: Appearance) {
         appearance = value
-        if (session.demo == null) prefs.edit { putString("theme", value.name) }
+        if (session.demo == null) prefs.edit { putString(themeKey, value.name) }
     }
 
     private val demoChoices = session.demo?.let { ConcurrentHashMap<String, String>() }
@@ -249,6 +254,7 @@ internal class SignedIn(
                 if (workspace.agents.size > 1) agent.name else workspace.name,
                 agent.hasFiles, files, { host -> transferBlock(session, workspace, host) }, scope, fileTransfers,
                 changes = changes,
+                origin = session.account.origin,
                 otherWorkspaceName = if (workspace.ownerId == session.account.id) null
                     else "${workspace.ownerName}/${workspace.name}")
         }
@@ -462,6 +468,10 @@ internal class SignInModel(application: Application) : AndroidViewModel(applicat
             withContext(Dispatchers.IO) { discardOldShares(application) }
             try {
                 val accounts = saved.load()
+                val recentOrigins = withContext(Dispatchers.IO) {
+                    recentStore.all.mapNotNull { (host) -> deploymentOrigin(host) }
+                }
+                cleanupOldAccountFiles(application, accounts, recentOrigins)
                 SavedCopies.cleanup(application, accounts.accounts)
                 previewProfiles.keepOnly(accounts.previewNames())
                 accounts.active?.let { account ->
@@ -528,7 +538,7 @@ internal class SignInModel(application: Application) : AndroidViewModel(applicat
     private suspend fun attach(account: Account) {
         val prefs = getApplication<Application>().preferences(account)
         val current = saved.session(account)
-        val draftKey = "drafts:${account.preferenceKey}:${account.clientId}"
+        val draftKey = draftsKey(account)
         val drafts = ChatDraftStore({ store.read(draftKey) }, { store.write(draftKey, it) })
         signedIn = SignedIn(current, prefs, viewModelScope, getApplication(), drafts)
     }
@@ -554,8 +564,14 @@ internal class SignInModel(application: Application) : AndroidViewModel(applicat
     // another deployment keeps them (DECISIONS P29).
     private fun forgetActive() {
         val account = session?.account
+        val app = getApplication<Application>()
         closeActive()
-        if (account != null) previewProfiles.clear(previewProfileName(account.origin, account.id))
+        if (account != null) {
+            previewProfiles.clear(previewProfileName(account.origin, account.id))
+            viewModelScope.launch {
+                withContext(Dispatchers.IO) { discardActiveDraftFiles(app) }
+            }
+        }
     }
 
     fun loadRecents() {
@@ -568,6 +584,18 @@ internal class SignInModel(application: Application) : AndroidViewModel(applicat
 
     fun removeRecent(host: String) {
         recentStore.remove(host)
+        val origin = deploymentOrigin(host)
+        if (origin != null && deployments.accounts.none { it.origin == origin }) {
+            viewModelScope.launch {
+                try {
+                    withContext(Dispatchers.IO) { store.write(registrationKey(origin), null) }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    // A later sign-in can register the deployment again.
+                }
+            }
+        }
         loadRecents()
     }
 
@@ -666,7 +694,7 @@ internal class SignInModel(application: Application) : AndroidViewModel(applicat
         resetSignInRecovery()
         viewModelScope.launch {
             try {
-                val key = "registration:${endpoints.origin}"
+                val key = registrationKey(endpoints.origin)
                 val saved = store.read(key)
                 val client = oauth.register(endpoints, saved)
                 if (client !== saved) store.write(key, client)
@@ -775,11 +803,7 @@ internal class SignInModel(application: Application) : AndroidViewModel(applicat
         if (busy) return
         busy = true
         signedIn?.alerts?.background?.disable()
-        val starts = signedIn?.pendingStarts
-        val templates = signedIn?.templates
         forgetActive()
-        starts?.clear()
-        templates?.forget()
         viewModelScope.launch {
             try {
                 current.signOut()
@@ -804,9 +828,6 @@ internal class SignInModel(application: Application) : AndroidViewModel(applicat
     private fun removeAccount(account: Account) {
         removing += account
         viewModelScope.launch {
-            val prefs = getApplication<Application>().preferences(account)
-            PendingStarts(account.id, { prefs.getString(it, null) }) { key, value -> prefs.edit { putString(key, value) } }.clear()
-            prefs.edit { remove(WorkspaceTemplates.createsKey) }
             try {
                 // This also ends its background checks, and its preview data goes with the saved account.
                 saved.session(account).signOut()
