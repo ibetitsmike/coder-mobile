@@ -102,18 +102,19 @@ internal fun asyncQuestionAlertDecision(
     read: Pending?,
     readFailed: Boolean,
     finishesEnabled: Boolean,
+    alertShown: Boolean = true,
 ): QuestionAlertDecision {
     val sameQuestion = read?.question?.id == question.id
+    val newPending = read?.plan == true || read?.question?.let { it.id != question.id } == true
     return when (status) {
-        ChatStatus.Running, ChatStatus.Interrupting -> if (readFailed || sameQuestion) {
+        ChatStatus.Running, ChatStatus.Interrupting -> if (alertShown && (readFailed || sameQuestion)) {
             QuestionAlertDecision(QuestionAlertAction.Keep)
         } else QuestionAlertDecision(QuestionAlertAction.Replace)
         ChatStatus.Waiting, ChatStatus.Paused -> when {
-            readFailed -> QuestionAlertDecision(QuestionAlertAction.Keep)
-            read?.plan == true || read?.question?.let { it.id != question.id } == true ->
-                QuestionAlertDecision(QuestionAlertAction.Replace, read)
+            alertShown && readFailed -> QuestionAlertDecision(QuestionAlertAction.Keep)
+            newPending -> QuestionAlertDecision(QuestionAlertAction.Replace, read)
             finishesEnabled -> QuestionAlertDecision(QuestionAlertAction.Replace)
-            sameQuestion -> QuestionAlertDecision(QuestionAlertAction.Keep)
+            alertShown && sameQuestion -> QuestionAlertDecision(QuestionAlertAction.Keep)
             else -> QuestionAlertDecision(QuestionAlertAction.Remove)
         }
         else -> QuestionAlertDecision(QuestionAlertAction.Replace)

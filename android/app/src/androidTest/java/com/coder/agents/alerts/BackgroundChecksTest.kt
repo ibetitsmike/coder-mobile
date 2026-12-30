@@ -325,6 +325,7 @@ class BackgroundChecksTest {
     @Test fun asyncQuestionAfterAutomaticMessageAlertsOnce() = runBlocking {
         if (!manager.areNotificationsEnabled()) return@runBlocking
         AlertReceiver.active = null
+        prefs.edit { putBoolean(NotificationKind.Finishes.key, true) }
         val initial = manager.activeNotifications.map { it.tag }.toSet()
         fun alerts() = manager.activeNotifications.filter { it.id == 3 && it.tag !in initial }
         val id = checks.generation!!
@@ -339,9 +340,16 @@ class BackgroundChecksTest {
             alerts().single()
         }
         assertTrue(BackgroundChecks(context, account).ledger!!.announced("chat", "q"))
+        val firstText = first.notification.extras.getString(Notification.EXTRA_TEXT)
 
+        status = "running"
         run()
-        assertEquals(listOf(first.tag), alerts().map { it.tag })
+        status = "waiting"
+        run()
+        val last = withTimeout(5_000) {
+            while (alerts().size != 1) delay(50)
+            alerts().single()
+        }
+        assertNotEquals(firstText, last.notification.extras.getString(Notification.EXTRA_TEXT))
     }
-
 }

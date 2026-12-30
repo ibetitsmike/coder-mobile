@@ -579,5 +579,4 @@ class VoiceModeTest {
         pass(1501)
         assertEquals(listOf<Submission>(Spoken("Yes")), sent.map { it.first })
     }
-
 }

@@ -103,9 +103,10 @@ internal class AlertLedger(encoded: String? = null) {
 
     fun announced(chat: String, question: String): Boolean = questionAlertKey(chat, question) in questionIds
 
-    fun announce(chat: String, question: String) {
-        questionIds.add(questionAlertKey(chat, question))
-        if (questionIds.size > 100) questionIds.remove(questionIds.first())
+    fun announce(chat: String, question: String): Boolean {
+        val added = questionIds.add(questionAlertKey(chat, question))
+        if (added && questionIds.size > 100) questionIds.remove(questionIds.first())
+        return added
     }
 
     private fun record(key: String, mark: Mark) {

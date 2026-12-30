@@ -20,7 +20,8 @@ class QuestionAlertChoiceTest {
         pendingRead: Pending? = read(),
         failed: Boolean = false,
         finishes: Boolean = false,
-    ) = asyncQuestionAlertDecision(status, question, pendingRead, failed, finishes)
+        alertShown: Boolean = true,
+    ) = asyncQuestionAlertDecision(status, question, pendingRead, failed, finishes, alertShown)
 
     @Test fun `running and interrupting keep the question until it is gone or unreadable`() {
         for (status in listOf(ChatStatus.Running, ChatStatus.Interrupting)) {
@@ -49,6 +50,33 @@ class QuestionAlertChoiceTest {
             assertEquals(QuestionAlertAction.Remove, decide(status, pendingRead = read(id = "")).action)
             assertEquals(QuestionAlertAction.Replace,
                 decide(status, pendingRead = read(id = ""), finishes = true).action)
+        }
+    }
+
+    @Test fun `a gone alert is not restored`() {
+        for (status in listOf(ChatStatus.Running, ChatStatus.Interrupting)) {
+            assertEquals(QuestionAlertAction.Replace, decide(status, alertShown = false).action)
+            assertEquals(QuestionAlertAction.Replace, decide(status, failed = true, alertShown = false).action)
+            val replaced = decide(status, pendingRead = read("new"), alertShown = false)
+            assertEquals(QuestionAlertAction.Replace, replaced.action)
+            assertNull(replaced.pending)
+        }
+        for (status in listOf(ChatStatus.Waiting, ChatStatus.Paused)) {
+            assertEquals(QuestionAlertAction.Remove, decide(status, alertShown = false).action)
+            assertEquals(QuestionAlertAction.Remove, decide(status, failed = true, alertShown = false).action)
+            assertEquals(QuestionAlertAction.Remove,
+                decide(status, pendingRead = read(id = ""), alertShown = false).action)
+
+            val newQuestion = decide(status, pendingRead = read("new"), alertShown = false)
+            assertEquals(QuestionAlertAction.Replace, newQuestion.action)
+            assertEquals("new", newQuestion.pending?.question?.id)
+
+            val plan = decide(status, pendingRead = read(id = "", plan = true), alertShown = false)
+            assertEquals(QuestionAlertAction.Replace, plan.action)
+            assertTrue(plan.pending?.plan == true)
+
+            assertEquals(QuestionAlertAction.Replace,
+                decide(status, finishes = true, alertShown = false).action)
         }
     }
 

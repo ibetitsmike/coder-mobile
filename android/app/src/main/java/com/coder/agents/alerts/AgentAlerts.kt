@@ -292,32 +292,7 @@ internal class AgentAlerts(
         resolving.remove(turn.id)?.cancel()
         // A turn that finished while the app was away is no news, and one on screen is seen.
         val chimes = event != null && turn.kind == NotificationKind.Finishes && chat.id !in visible
-        val asked = previous?.question?.takeIf { it.async }
-        if (previous != null && asked != null && turn.status in questionAlertStatuses) {
-            val current = previous
-            val question = asked
-            resolve(turn.id, load = { QuestionRead(readPending(turn) { false }) }) { read ->
-                val decision = asyncQuestionAlertDecision(turn.status, question, read?.pending, read == null,
-                    enabled(NotificationKind.Finishes) && turn.kind == NotificationKind.Finishes)
-                when (decision.action) {
-                    QuestionAlertAction.Keep -> display(current.refreshed(turn))
-                    QuestionAlertAction.Remove -> remove(current)
-                    QuestionAlertAction.Replace -> {
-                        remove(current)
-                        if (announce) {
-                            val replacement = decision.pending
-                            if (replacement != null) {
-                                tell(ChatAlert(turn, replacement.question, plan = replacement.plan), chimes)
-                            } else if (turn.kind != null) {
-                                tell(ChatAlert(turn), chimes)
-                            }
-                        }
-                    }
-                }
-                null
-            }
-            return
-        }
+        if (previous != null && observeQuestion(turn, previous, announce, chimes)) return
         if (previous != null) remove(previous)
         if (!announce) return
         val kind = turn.kind ?: return
@@ -331,6 +306,41 @@ internal class AgentAlerts(
         }
     }
 
+    private fun observeQuestion(turn: Turn, previous: ChatAlert, announce: Boolean, chimes: Boolean): Boolean {
+        val question = previous.question?.takeIf { it.async } ?: return false
+        if (turn.status !in questionAlertStatuses) return false
+        resolve(turn.id, load = { QuestionRead(readPending(turn) { false }) }) { read ->
+            val newestTurn = turns[turn.id] ?: turn
+            val current = shown[turn.id]
+            val currentChat = current as? ChatAlert
+            val decision = asyncQuestionAlertDecision(
+                newestTurn.status,
+                question,
+                read?.pending,
+                read == null,
+                enabled(NotificationKind.Finishes) && newestTurn.kind == NotificationKind.Finishes,
+                currentChat?.question?.id == question.id,
+            )
+            when (decision.action) {
+                QuestionAlertAction.Keep -> currentChat?.let { display(it.refreshed(newestTurn)) }
+                QuestionAlertAction.Remove -> current?.let(::remove)
+                QuestionAlertAction.Replace -> {
+                    current?.let(::remove)
+                    if (announce) {
+                        val replacement = decision.pending
+                        if (replacement != null) {
+                            tell(ChatAlert(newestTurn, replacement.question, plan = replacement.plan), chimes)
+                        } else if (newestTurn.kind != null) {
+                            tell(ChatAlert(newestTurn), chimes)
+                        }
+                    }
+                }
+            }
+            null
+        }
+        return true
+    }
+
     private suspend fun readPending(turn: Turn, announced: (String) -> Boolean): Pending? =
         withContext(Dispatchers.Default) {
             val requests = ConversationRequests(account.origin, turn.id)
@@ -340,14 +350,14 @@ internal class AgentAlerts(
 
     private fun questionAnnounced(chat: String, question: String): Boolean {
         val local = localLedger.announced(chat, question)
-        return background.ledger?.announced(chat, question) ?: local
+        return local || background.ledger?.announced(chat, question) == true
     }
 
     private fun announceQuestion(alert: ChatAlert) {
-        val question = alert.question ?: return
-        localLedger.announce(alert.id, question.id)
-        background.ledger?.announce(alert.id, question.id)
-        saveLedger()
+        val question = alert.question?.takeIf { it.async } ?: return
+        val local = localLedger.announce(alert.id, question.id)
+        val background = background.ledger?.announce(alert.id, question.id) == true
+        if (local || background) saveLedger()
     }
 
     fun inboxShown(on: Boolean) {
