@@ -208,7 +208,7 @@ struct HarnessRegular: View {
     // Keep the rings on every tab so the tabs beside them do not move with each switch.
     private var showsUsageRings: Bool {
         !agents.isOffline
-            && agents.isWatchConnected != false && usage?.sections.isEmpty == false
+            && usage?.sections.isEmpty == false
     }
 
     @ViewBuilder private var trailing: some View {

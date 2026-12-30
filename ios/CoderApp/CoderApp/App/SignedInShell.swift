@@ -461,7 +461,7 @@ struct SignedInShell: View {
     // Keep the rings on every tab so the tabs beside them do not move with each switch.
     private var showsUsageRings: Bool {
         !session.agentsList.isOffline
-            && session.agentsList.isWatchConnected != false && !session.usageIndicator.sections.isEmpty
+            && !session.usageIndicator.sections.isEmpty
     }
 
     @ViewBuilder

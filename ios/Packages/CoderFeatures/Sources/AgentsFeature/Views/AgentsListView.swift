@@ -159,8 +159,8 @@ public struct AgentsListView: View {
     }
 
     // Old numbers would look current, and the title takes the place of the rings.
-    static func ringLimit(showsTitle: Bool, isConnected: Bool, sharesBarRow: Bool) -> Int {
-        if showsTitle || !isConnected { return 0 }
+    static func ringLimit(showsTitle: Bool, isOffline: Bool, sharesBarRow: Bool) -> Int {
+        if showsTitle || isOffline { return 0 }
         return sharesBarRow ? 1 : 2
     }
 
@@ -218,7 +218,7 @@ public struct AgentsListView: View {
     private var listToolbar: some ToolbarContent {
         let ringLimit = Self.ringLimit(
             showsTitle: showsInlineTitle,
-            isConnected: !model.isOffline && model.isWatchConnected != false,
+            isOffline: model.isOffline,
             sharesBarRow: sharesBarRowWithStatusBar
         )
         ToolbarItem(placement: .topBarLeading) {
