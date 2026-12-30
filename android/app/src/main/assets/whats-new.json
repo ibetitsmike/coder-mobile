@@ -1,5 +1,11 @@
 [
   {
+    "number": 25,
+    "date": "2026-12-30",
+    "text": "The chat list has a large title that chooses the project. Your AI spend and workspace quota are now at the top, next to your picture.",
+    "try": "Tap \"All chats\" to choose a project, or a ring to see your usage."
+  },
+  {
     "number": 24,
     "date": "2026-12-30",
     "text": "When you sign out, the app now also deletes what it kept for that account, such as open tabs and suggested chats. Your settings stay for the next time."
