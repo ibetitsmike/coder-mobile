@@ -108,6 +108,9 @@ private func codeFence(_ line: Substring) -> (marker: Character, length: Int, in
     return (marker, length, rest.dropFirst(length).trimmingCharacters(in: .whitespaces))
 }
 
+private let maxTableCells = 5_000
+private let minTableCellsForSourceCheck = 100
+
 /// Converts the cmark tree of `source` to blocks. `source` is the text that
 /// was parsed, so source positions index it.
 struct MarkdownConverter {
@@ -141,6 +144,12 @@ struct MarkdownConverter {
         case let quote as BlockQuote:
             return .quote(blocks(quote, depth: depth + 1))
         case let table as Table:
+            let cells = table.columnAlignments.count * (table.body.childCount + 1)
+            if let sourceLines = source.lines(table.range),
+               cells > maxTableCells || (cells > minTableCellsForSourceCheck && cells > sourceLines.utf8.count) {
+                // An honest table has at least one byte per cell. Its source stays readable.
+                return .code(language: nil, text: droppingLastNewline(sourceLines))
+            }
             return .table(convertTable(table))
         case is ThematicBreak:
             return .thematicBreak
@@ -315,6 +324,13 @@ final class MarkdownSourceText {
             length += 1
         }
         return length > 0 ? number : nil
+    }
+
+    func lines(_ range: SourceRange?) -> String? {
+        guard let range, range.lowerBound.line >= 1, range.upperBound.line <= lineStarts.count else { return nil }
+        let start = lineStarts[range.lowerBound.line - 1]
+        let end = range.upperBound.line < lineStarts.count ? lineStarts[range.upperBound.line] : bytes.count
+        return String(decoding: bytes[start..<end], as: UTF8.self)
     }
 
     private func byte(at location: SourceLocation, offset: Int = 0) -> UInt8? {

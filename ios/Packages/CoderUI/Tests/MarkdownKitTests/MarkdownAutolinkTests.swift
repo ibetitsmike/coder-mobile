@@ -107,6 +107,30 @@ struct MarkdownAutolinkTests {
         #expect(ratio < 32, "\(ratio)")
     }
 
+    @Test("Rejected domain caching preserves existing links", arguments: [
+        ("www._www.a_b.c", [.text("www._www.a_b.c")]),
+        ("www.a_b.www/c.d", [.text("www.a_b.www/c.d")]),
+        ("www.a_b.www.c.d", [link("http://www.a_b.www.c.d", "www.a_b.www.c.d")]),
+        ("www._a.b.c www._x", [link("http://www._a.b.c", "www._a.b.c"), .text(" www._x")]),
+        ("www.a.b_c www.a.b", [.text("www.a.b_c "), link("http://www.a.b", "www.a.b")]),
+        ("_www.a_b_www.c.d", [.text("_"), link("http://www.a_b_www.c.d", "www.a_b_www.c.d")]),
+    ] as [(String, [MarkdownInline])])
+    func rejectedDomainCaching(source: String, expected: [MarkdownInline]) {
+        #expect(paragraph(source) == expected)
+    }
+
+    @Test("Repeated rejected www runs stay under two seconds")
+    func repeatedRejectedWwwRun() {
+        let source = String(repeating: "www._", count: 50_000) + "www._x"
+        let clock = ContinuousClock()
+        var blocks: [MarkdownBlock] = []
+        let duration = clock.measure {
+            blocks = parseMarkdown(source)
+        }
+        #expect(duration < .seconds(2))
+        #expect(blocks == [.paragraph([.text(source)])])
+    }
+
     private static func fastest(_ text: String) -> Duration {
         let clock = ContinuousClock()
         return (0..<5).map { _ in clock.measure { _ = autolinkLiterals(text) } }.min() ?? .zero

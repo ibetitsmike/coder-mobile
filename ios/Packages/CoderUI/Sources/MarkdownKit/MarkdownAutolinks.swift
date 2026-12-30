@@ -51,6 +51,7 @@ private struct AutolinkScanner {
     /// `tokenizeTrail` results by start index: 0 unknown, 1 ok, 2 nok.
     private var trailMemo: [UInt8]
     private var domainTail: DomainTail?
+    private var rejectedDomain: (start: Int, end: Int, lastSegments: Int)?
     private var wordRun = 0..<0
     private var pathRun = 0..<0
     private var localRun = 0..<0
@@ -181,7 +182,13 @@ private struct AutolinkScanner {
     /// `tokenizeDomain` (syntax.js:456): no underscore in the last two
     /// segments, and no dot needed.
     private mutating func domain(at start: Int) -> Int? {
+        if let rejected = rejectedDomain,
+           start >= rejected.start, start < rejected.end, start <= rejected.lastSegments {
+            return nil
+        }
         var index = start
+        var segmentStart = start
+        var lastSegments = start
         var underscoreInLastSegment = false
         var underscoreInLastLastSegment = false
         var seen = false
@@ -192,6 +199,8 @@ private struct AutolinkScanner {
                 if code == ascii("_") {
                     underscoreInLastSegment = true
                 } else {
+                    lastSegments = segmentStart
+                    segmentStart = index + 1
                     underscoreInLastLastSegment = underscoreInLastSegment
                     underscoreInLastSegment = false
                 }
@@ -202,7 +211,11 @@ private struct AutolinkScanner {
             }
             index += 1
         }
-        guard seen, !underscoreInLastSegment, !underscoreInLastLastSegment else { return nil }
+        guard seen else { return nil }
+        if underscoreInLastSegment || underscoreInLastLastSegment {
+            rejectedDomain = (start: start, end: index, lastSegments: lastSegments)
+            return nil
+        }
         return index
     }
 
