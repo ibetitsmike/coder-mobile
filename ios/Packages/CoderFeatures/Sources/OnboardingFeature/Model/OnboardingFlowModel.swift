@@ -46,6 +46,8 @@ public final class OnboardingFlowModel {
     public private(set) var tokenError: String?
     public private(set) var result: OnboardingResult?
     public var requireBiometry = false
+    /// False when the app lock is on: signing in cannot turn it off, Settings can.
+    public let offersLock: Bool
     /// Screen 06's "Notify me when" toggles for the account just signed in.
     /// An account that never chose starts with the design's two on; "Not
     /// Now" turns everything off.
@@ -72,6 +74,7 @@ public final class OnboardingFlowModel {
         auth: AuthService,
         startAtURL: Bool,
         prefill: String = "",
+        offersLock: Bool = true,
         onCancel: (@MainActor () -> Void)? = nil,
         onTryDemo: (@MainActor () -> Void)? = nil,
         onForget: @escaping @MainActor (SavedAccount) -> Void = { _ in },
@@ -82,6 +85,7 @@ public final class OnboardingFlowModel {
         onFinish: @escaping @MainActor (OnboardingResult, _ requireBiometry: Bool) -> Void
     ) {
         self.auth = auth
+        self.offersLock = offersLock
         self.defaults = defaults
         notifications = NotificationSettings()
         self.onForget = onForget

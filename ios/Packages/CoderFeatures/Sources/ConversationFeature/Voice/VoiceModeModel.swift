@@ -112,6 +112,15 @@ public final class VoiceModeModel {
     public func retry() { handle(.retryTapped) }
     public func chooseOption(_ index: Int) { handle(.optionTapped(index)) }
 
+    /// The app lock ends voice mode at once. What was heard and not sent becomes text in the composer.
+    public func closeForLock() {
+        let heard = machine.transcript.trimmingCharacters(in: .whitespacesAndNewlines)
+        handle(.closed)
+        end()
+        if !heard.isEmpty { composer.text = appendingDictation(heard, to: composer.text) }
+        composer.isVoiceModePresented = false
+    }
+
     /// The composer's Stop. No spoken command interrupts the agent.
     public func interrupt() async {
         await composer.interrupt()

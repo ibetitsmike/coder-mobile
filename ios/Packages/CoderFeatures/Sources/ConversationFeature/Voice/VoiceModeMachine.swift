@@ -51,6 +51,7 @@ public struct VoiceModeMachine: Hashable, Sendable {
         case speechFinished
         case stopSpeakingTapped
         case muteToggled
+        case closed
         /// The recording stopped by itself, as on a call or a route change.
         case recordingEnded
         case recordingFailed(DictationFailure)
@@ -225,6 +226,12 @@ public struct VoiceModeMachine: Hashable, Sendable {
             }
             micFailure = nil
             return [.restartListening]
+
+        case .closed:
+            isMuted = true
+            transcript = ""
+            endpointer.reset()
+            return [.stopListening]
 
         case .recordingEnded:
             // What was heard still sends after the pause.
