@@ -17,6 +17,7 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
@@ -51,6 +52,7 @@ internal data class VoiceState(
     val question: VoiceQuestion? = null,
     val caption: String? = null,
     val sendFailed: Boolean = false,
+    val stillLoading: Boolean = false,
     val micFailure: MicFailure? = null,
     val noVoice: Boolean = false,
 ) {
@@ -85,6 +87,7 @@ internal class VoiceMode(
     private lateinit var speech: Speech
     private var recording: Job? = null
     private var pause: Job? = null
+    private var checking = false
     private var reading: Job? = null
     private var lastSend: Submission? = null
     // The user left the app, so nothing reads aloud until they turn the mic on again.
@@ -158,7 +161,12 @@ internal class VoiceMode(
     fun retry() {
         val action = lastSend?.takeIf { state.phase != VoicePhase.Sending } ?: return
         stopSpeaking()
-        deliver(action)
+        lastSend = null
+        state = state.copy(sendFailed = false, stillLoading = false)
+        if (action is Spoken) {
+            state = state.copy(transcript = action.text)
+            commit()
+        } else deliver(action)
     }
 
     fun stopSpeaking() {
@@ -193,20 +201,21 @@ internal class VoiceMode(
         if (state.phase == VoicePhase.Sending) return
         stopSpeaking()
         // The tap answers in place of what was heard so far.
-        pause?.cancel()
+        cancelPause()
         state = state.copy(transcript = "")
         answer(question, label(option, index))
         if (state.phase != VoicePhase.Speaking) listen()
     }
 
     private fun mute(muted: Boolean) {
-        pause?.cancel()
+        cancelPause()
         state = state.copy(muted = muted, transcript = "", micFailure = state.micFailure.takeIf { muted })
         listen()
     }
 
     /** Starts a new recording, so the next transcript starts empty, or ends the last one. */
     private fun listen() {
+        if (checking) cancelPause()
         recording?.cancel()
         recording = null
         level = 0f
@@ -231,8 +240,15 @@ internal class VoiceMode(
         if (changed) awaitPause()
     }
 
-    private fun awaitPause() {
+    private fun cancelPause() {
         pause?.cancel()
+        pause = null
+        checking = false
+    }
+
+    private fun awaitPause() {
+        if (checking) return
+        cancelPause()
         val millis = settings.pause.millis ?: return
         if (state.transcript.isBlank()) return
         pause = scope?.launch {
@@ -242,29 +258,89 @@ internal class VoiceMode(
     }
 
     private fun commit() {
+        if (checking) return
         val words = state.transcript.trim()
-        pause?.cancel()
-        state = state.copy(transcript = "", caption = null)
+        if (words.isBlank()) {
+            cancelPause()
+            return
+        }
         val question = state.question
-        if (question == null) {
-            // A secret question cannot be answered by an ordinary spoken message.
-            val secret = view.value.history?.freshQuestion()?.secret == true
-            if (secret) speak(listOf(text.text(R.string.question_secret))) else deliver(Spoken(words))
-        } else reply(question, words)
+        cancelPause()
+        lastSend = null
+        state = state.copy(caption = null, sendFailed = false, stillLoading = false)
+        if (question == null && questionUnknown()) {
+            checkQuestion()
+            return
+        }
+        state = state.copy(transcript = "")
+        decide(words)
+    }
+
+    private fun questionUnknown(): Boolean {
+        val history = view.value.history ?: return true
+        return history.hasOpenNestedReadForLastTurn()
+    }
+
+    private fun decide(words: String) {
+        val question = state.question
+        // A secret question cannot be answered by an ordinary spoken message.
+        val secret = view.value.history?.freshQuestion()?.secret == true
+        if (secret) speak(listOf(text.text(R.string.question_secret)))
+        else if (question != null) reply(question, words)
+        else deliver(Spoken(words))
         // Reading aloud turned the recording off already.
         if (state.phase != VoicePhase.Speaking) listen()
     }
 
+    private fun checkQuestion() {
+        val currentScope = scope
+        if (currentScope == null) {
+            checking = false
+            return
+        }
+        checking = true
+        lateinit var job: Job
+        job = currentScope.launch(start = CoroutineStart.LAZY) {
+            try {
+                view.first { it.history != null }
+                waitForNestedCalls()
+                if (!isActive || !checking || pause !== job) return@launch
+                val current = view.value
+                val unknown = current.history == null || current.history.hasOpenNestedReadForLastTurn()
+                val words = state.transcript.trim()
+                if (words.isBlank()) return@launch
+                checking = false
+                pause = null
+                if (unknown) {
+                    lastSend = Spoken(words)
+                    state = state.copy(transcript = "", caption = null, sendFailed = true,
+                        stillLoading = true, phase = VoicePhase.Listening)
+                    listen()
+                } else {
+                    state = state.copy(transcript = "")
+                    decide(words)
+                }
+            } finally {
+                if (pause === job) {
+                    pause = null
+                    checking = false
+                }
+            }
+        }
+        pause = job
+        job.start()
+    }
+
     private fun deliver(action: Submission) {
         lastSend = action
-        state = state.copy(phase = VoicePhase.Sending, sendFailed = false)
+        state = state.copy(phase = VoicePhase.Sending, sendFailed = false, stillLoading = false)
         scope?.launch {
             val sent = submit(action, view.value.busy) &&
                 view.first { it.composer.pending !== action }.composer.error?.action !== action
             // A newer message replaced this one.
             if (lastSend !== action) return@launch
             if (sent) lastSend = null
-            state = state.copy(sendFailed = !sent,
+            state = state.copy(sendFailed = !sent, stillLoading = false,
                 phase = if (state.phase == VoicePhase.Sending) VoicePhase.Listening else state.phase)
             awaitPause()
         }

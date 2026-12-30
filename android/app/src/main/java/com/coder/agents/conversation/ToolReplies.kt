@@ -159,6 +159,12 @@ internal data class PendingQuestion(
         if (async) "$answerPrefix$id:\n$text" else text)
 }
 
+internal fun questionHiddenByQueue(question: PendingQuestion, submitted: Boolean, failed: Boolean,
+    queue: List<QueuedMessage>): Boolean {
+    return if (question.async) queue.any { it.answerTo == question.id }
+    else submitted && !failed && queue.isNotEmpty()
+}
+
 private data class FoundQuestion(val id: String, val questions: List<ToolQuestion>, val async: Boolean)
 
 internal fun ConversationState.openQuestions(

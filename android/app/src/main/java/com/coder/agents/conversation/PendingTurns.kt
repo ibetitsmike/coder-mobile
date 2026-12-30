@@ -49,7 +49,8 @@ internal data class PendingTurns(
         attachments: List<DraftFile> = emptyList()): PendingTurns {
         val parts = input.pendingParts(attachments)
         val (content, answerTo) = parts.pendingContent()
-        val row = QueuedMessage(nextId, if (afterTurn) "queue" else "steer", content, false, input.model)
+        val row = QueuedMessage(nextId, if (afterTurn) "queue" else "steer", content, false, input.model,
+            answerTo = answerTo)
         val rows = queue(stored).append(row)
         val batch = rows.filter { it.behavior == "steer" }.ifEmpty { rows.take(1) }
         val queued = active || entries.any { it.message != null } || row !in batch || batch.any { it.editing }

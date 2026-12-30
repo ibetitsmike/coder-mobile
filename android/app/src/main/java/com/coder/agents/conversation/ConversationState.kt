@@ -51,6 +51,7 @@ internal data class ConversationState(
     val arrived: List<ChatMessage> = emptyList(),
     val nested: Map<Long, List<NestedCall>> = emptyMap(),
     private val nestedCovered: Map<Long, Set<String>> = emptyMap(),
+    val nestedUnavailable: Boolean = false,
 ) {
     val shownLive get() = if (pending.editedId == null) live else MessageContent()
     val shownMessages get() = pending.messages(messages)
@@ -58,7 +59,7 @@ internal data class ConversationState(
 
     // The live part stays until the stream is open again and repeats it.
     fun nextVisit() = copy(status = null, error = null, subagentStatus = emptyMap(), turnCompleted = false,
-        catchUpDone = false)
+        catchUpDone = false, nestedUnavailable = false)
 
     fun reopened() = copy(live = MessageContent(), retry = null, catchUpDone = false)
 
@@ -67,6 +68,7 @@ internal data class ConversationState(
     }
 
     fun hasOpenNestedReadForLastTurn(): Boolean {
+        if (nestedUnavailable) return false
         val lastTurn = messages.lastOrNull { it.startsTurn }?.id
         return nestedReads().any { lastTurn == null || it.messageId > lastTurn }
     }
@@ -87,6 +89,7 @@ internal data class ConversationState(
     internal fun retainNested(other: ConversationState): ConversationState = copy(
         nested = other.nested,
         nestedCovered = other.nestedCovered,
+        nestedUnavailable = other.nestedUnavailable,
     )
 
     internal fun mergeNested(): ConversationState = copy(messages = mergeNestedMessages(messages, nested))

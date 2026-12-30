@@ -14,6 +14,7 @@
     <string name="voice_mode_hint_tap">Talk, then tap Send.</string>
     <string name="voice_mode_hint_question">Say a number or a name, or tap an option.</string>
     <string name="voice_mode_send_failed">Your message did not send.</string>
+    <string name="voice_mode_still_loading">The chat is still loading. Your message did not send.</string>
     <string name="voice_mode_no_speech">This device has no offline voice, so answers show only as text.</string>
     <string name="voice_mode_no_language">Speech recognition for your language is not on this device yet. Android can download it in the background.</string>
     <string name="voice_mode_app_settings">Open Settings</string>

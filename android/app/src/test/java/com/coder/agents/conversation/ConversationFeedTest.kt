@@ -1533,6 +1533,11 @@ class ConversationFeedTest {
             assertEquals(1, requested.get())
             assertNull(feed.view.value.failure)
             assertNull(feed.view.value.history?.openQuestions())
+            val history = requireNotNull(feed.view.value.history)
+            assertTrue(history.nestedUnavailable)
+            assertFalse(history.hasOpenNestedReadForLastTurn())
+            assertTrue(history.copy(nestedUnavailable = false).retainNested(history).nestedUnavailable)
+            assertFalse(history.nextVisit().nestedUnavailable)
             job.cancelAndJoin()
         }
     }

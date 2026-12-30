@@ -68,7 +68,7 @@ internal fun PinnedQuestions(view: ConversationView, submit: (ToolReply) -> Unit
     val failure = state.error?.takeIf { (it.action as? ToolReply)?.toolId == asked.id }
     val replying = (state.pending as? ToolReply)?.toolId == asked.id
     SideEffect { slot.value = draft }
-    val queued = draft.submitted && failure == null && history.shownQueue.isNotEmpty()
+    val queued = questionHiddenByQueue(asked, draft.submitted, failure != null, history.shownQueue)
     if (!view.editable || replying || queued) return
 
     val headers = asked.questions.mapIndexed { i, question -> questionHeader(question, i) }

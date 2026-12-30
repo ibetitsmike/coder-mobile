@@ -616,6 +616,10 @@ internal class ConversationFeed(
                                     if (e is CancellationException) throw e
                                     if (e !is IOException && e !is JSONException) throw e
                                     if (e is HttpFailure && (e.status == 403 || e.status == 404)) {
+                                        state.update { view ->
+                                            val history = view.history ?: return@update view
+                                            view.copy(history = history.copy(nestedUnavailable = true))
+                                        }
                                         reads.cancel()
                                         return@launch
                                     }

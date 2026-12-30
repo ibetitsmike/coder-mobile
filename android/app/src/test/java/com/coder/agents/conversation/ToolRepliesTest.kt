@@ -302,5 +302,53 @@ class ToolRepliesTest {
         val removed = answered.frame("""[{"type":"queue_update","queued_messages":[]}]""")
         assertEquals("1", removed.openQuestions()?.id)
         assertTrue(view.copy(history = removed).accepts(ToolReply("1", "Yes")))
+
+        val remaining = answered.frame("""[{"type":"queue_update","queued_messages":[
+            {"id":5,"busy_behavior":"queue","content":[{"type":"text","text":"Later"}]}]}]""")
+        assertEquals("1", remaining.openQuestions()?.id)
+        assertFalse(questionHiddenByQueue(requireNotNull(remaining.openQuestions()), true, false, remaining.shownQueue))
     }
+
+    @Test fun `queue visibility uses the async answer row and keeps failures visible`() {
+        val async = PendingQuestion("1", listOf(ToolQuestion("", "Question", emptyList())), async = true)
+        val blocking = async.copy(async = false)
+        fun row(answerTo: String?) = QueuedMessage(4, "queue", MessageContent(), false, answerTo = answerTo)
+
+        assertTrue(questionHiddenByQueue(async, submitted = false, failed = false, queue = listOf(row("1"))))
+        assertTrue(questionHiddenByQueue(async, submitted = true, failed = false, queue = listOf(row("1"))))
+        assertFalse(questionHiddenByQueue(async, submitted = true, failed = false, queue = listOf(row(null))))
+        assertFalse(questionHiddenByQueue(async, submitted = true, failed = false, queue = listOf(row("other"))))
+        assertFalse(questionHiddenByQueue(async, submitted = true, failed = true, queue = emptyList()))
+        assertFalse(questionHiddenByQueue(blocking, submitted = true, failed = true, queue = listOf(row(null))))
+        assertTrue(questionHiddenByQueue(blocking, submitted = true, failed = false, queue = listOf(row(null))))
+        assertFalse(questionHiddenByQueue(blocking, submitted = false, failed = false, queue = listOf(row(null))))
+    }
+
+    @Test fun `a pending answer row keeps its question and disappears on failure`() {
+        val state = history.copy(messages = listOf(ask(1, async = true)))
+        val asked = requireNotNull(state.openQuestions())
+        val pending = state.pending.send(
+            TurnInput("Answer to ask_user_question call 1:\nYes"), afterTurn = true, active = true, stored = emptyList())
+        val row = pending.queue(emptyList()).single()
+        assertEquals("1", row.answerTo)
+        assertTrue(questionHiddenByQueue(asked, submitted = false, failed = false, queue = pending.queue(emptyList())))
+
+        val failed = pending.failed(row.id)
+        assertTrue(failed.queue(emptyList()).isEmpty())
+        assertFalse(questionHiddenByQueue(asked, submitted = true, failed = true, queue = failed.queue(emptyList())))
+    }
+
+    @Test fun `async results in reverse order leave only the second question open`() {
+        val first = ask(1, async = true)
+        val second = ask(2, async = true)
+        val results = linkedMapOf(
+            "2" to second.content.results.getValue("2"),
+            "1" to first.content.results.getValue("1"),
+        )
+        val message = ChatMessage(3, "assistant", MessageContent(
+            blocks = first.content.blocks + second.content.blocks, results = results))
+        assertEquals(listOf("2"), QuestionHistory(listOf(message)).pending)
+        assertEquals("2", history.copy(messages = listOf(message)).openQuestions()?.id)
+    }
+
 }
