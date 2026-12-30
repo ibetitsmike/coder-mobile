@@ -109,12 +109,13 @@ private final class Harness {
     func notifier(labelWait: Duration = .zero, saveDelay: Duration = .zero, questionRetry: Duration = .milliseconds(20)) -> Notifier {
         let questions = questions
         let state = state
+        // Keep the harness alive for late question checks; it does not retain the notifier.
         return Notifier(
             userID: "me",
             scope: "coder.example.com.me",
             dependencies: .init(
-                settings: { [unowned self] in settings },
-                isOnScreen: { [unowned self] in onScreen.contains($0) },
+                settings: { [self] in settings },
+                isOnScreen: { [self] in onScreen.contains($0) },
                 pendingInput: { chat in
                     state.pendingInput.withLock { pending in
                         pending.calls += 1
@@ -124,10 +125,10 @@ private final class Harness {
                         return answer
                     }
                 },
-                post: { [unowned self] in posted.append($0) },
-                chime: { [unowned self] in chimes += 1 },
+                post: { [self] in posted.append($0) },
+                chime: { [self] in chimes += 1 },
                 isShown: { id in state.shown.withLock { $0.contains(id) } },
-                withdraw: { [unowned self] in withdrawn.append($0) }
+                withdraw: { [self] in withdrawn.append($0) }
             ),
             defaults: defaults,
             labelWait: labelWait,

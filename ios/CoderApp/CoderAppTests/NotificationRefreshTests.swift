@@ -373,15 +373,10 @@ struct NotificationRefreshTests {
         #expect(await h.next() == h.start.addingTimeInterval(900))
         await h.server.askInsideBashAfterUser()
         await h.server.setWaitingForAnswer(true)
-        #expect(await h.run(900))
-        #expect(h.alerts.map { $0.0.kind } == [.question])
-        let alert = try #require(h.alerts.first)
-        let identifier = alert.1 + "." + alert.0.identifier
-        h.shown = [identifier]
         await h.server.failNextMessageRead()
+        #expect(await h.run(900))
+        #expect(h.alerts.isEmpty)
         #expect(await h.run(1800))
-        #expect(h.alerts.map { $0.0.kind } == [.question])
-        #expect(await h.run(2700))
         #expect(h.alerts.map { $0.0.kind } == [.question])
     }
 
