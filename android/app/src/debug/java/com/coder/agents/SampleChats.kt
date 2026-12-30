@@ -62,6 +62,7 @@ internal object SampleSource : ChatSource {
     // The projects screens add the shared Docs project; the project page also
     // adds an older Platform API chat and prices its chats.
     var sharedProjects = false
+    var projectNameOverride: String? = null
     var pageSample = false
     var loaded by mutableStateOf(false)
         private set
@@ -84,7 +85,7 @@ internal object SampleSource : ChatSource {
     override suspend fun workspaceName(chat: ChatSummary) = if (chat.id == "3") "quota-api" else null
 
     override suspend fun projects() = listOf(
-        ChatProject("p", "Platform API", "org", owner = userId, description = "coderd endpoints and database.", memberCount = 3, groupCount = 1,
+        ChatProject("p", projectNameOverride?.takeIf { it.isNotBlank() } ?: "Platform API", "org", owner = userId, description = "coderd endpoints and database.", memberCount = 3, groupCount = 1,
             update = true, delete = true),
         ChatProject("d", "Dashboard", "org", owner = userId, description = "Frontend work under site/", memberCount = 3, groupCount = 1,
             update = true, delete = true),
