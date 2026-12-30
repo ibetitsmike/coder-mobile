@@ -44,6 +44,7 @@ internal data class ChatRowData(
     val costNote: String? = null,
     // The root chat has explicit ACL entries (docs/06 section 3.6).
     val shared: Boolean = false,
+    val hasOpenQuestion: Boolean = false,
 ) {
     @Composable
     fun badge(): String? = if (status == ChatStatus.RequiresAction) stringResource(R.string.widget_needs_you) else null
@@ -54,6 +55,7 @@ internal data class ChatRowData(
         return listOfNotNull(
             title,
             label,
+            if (hasOpenQuestion) stringResource(R.string.chat_row_question) else null,
             activity?.takeUnless { it == label || it == statusLabel },
             if (openPr) stringResource(R.string.pull_request_open) else null,
             time,
@@ -88,6 +90,14 @@ internal fun ChatRow(row: ChatRowData, pane: Boolean, hasDisclosure: Boolean) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(row.title, style = type.listTitle, maxLines = if (largeText) 2 else 1, overflow = TextOverflow.Ellipsis)
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                if (row.hasOpenQuestion) {
+                    Icon(
+                        painterResource(R.drawable.ic_tool_question),
+                        null,
+                        Modifier.size(14.dp),
+                        colors.contentSecondary,
+                    )
+                }
                 if (row.openPr) {
                     Icon(
                         painterResource(R.drawable.ic_pull_request),
