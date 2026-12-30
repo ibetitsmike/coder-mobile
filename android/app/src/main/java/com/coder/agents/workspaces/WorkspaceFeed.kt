@@ -3,6 +3,7 @@ package com.coder.agents.workspaces
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.coder.agents.auth.deploymentUnreachable
 import java.time.Instant
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -100,14 +101,7 @@ internal class WorkspaceFeed(
     }
 
     suspend fun run(focus: () -> String? = { null }) {
-        if (page == null) {
-            val savedPage = saved()
-            if (savedPage != null) {
-                stale = true
-                page = savedPage.page
-                confirmedAt = savedPage.confirmedAt
-            }
-        }
+        if (page == null) showSaved()
         refresh()
         while (true) {
             val interval = pollMillis
@@ -117,6 +111,14 @@ internal class WorkspaceFeed(
             request.value = null
             load(offset, focus())
         }
+    }
+
+    private suspend fun showSaved() {
+        if (page != null) return
+        val savedPage = saved() ?: return
+        stale = true
+        page = savedPage.page
+        confirmedAt = savedPage.confirmedAt
     }
 
     private fun pollOffsets(focus: String?): List<Int> {
@@ -185,6 +187,7 @@ internal class WorkspaceFeed(
             throw e
         } catch (e: Exception) {
             failure = e
+            if (page == null && e.deploymentUnreachable) showSaved()
         } finally {
             loading = false
             if (start == 0 && request.value != 0) refreshing = false
