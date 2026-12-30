@@ -55,6 +55,7 @@ class BackgroundChecksTest {
     private val resume = CompletableDeferred<Unit>()
     @Volatile private var pause = false
     @Volatile private var status = "running"
+    @Volatile private var questionPage: String? = null
     private val requests = mutableListOf<String>()
     private val api = OAuth(OkHttpClient.Builder().addInterceptor { chain ->
         val request = chain.request()
@@ -67,6 +68,7 @@ class BackgroundChecksTest {
             "/api/v2/chats" -> """[{"id":"chat","title":"Example","status":"$status","owner_id":"user",
                 "updated_at":"2026-12-10T12:00:0${requests.size}Z"}]"""
             "/api/v2/workspaces" -> """{"workspaces":[],"count":0}"""
+            "/api/v2/chats/chat/messages" -> questionPage ?: "{}"
             else -> "{}"
         }
         Response.Builder().request(request).protocol(Protocol.HTTP_1_1).code(200).message("")
@@ -99,6 +101,14 @@ class BackgroundChecksTest {
         PendingQuestion("question", listOf(ToolQuestion("Header", "Pick",
             listOf(AnswerOption("One", ""), AnswerOption("Two", ""))))),
     )
+
+    private fun automaticQuestionPage() = """{"messages":[
+        {"id":2,"role":"tool","content":[{"type":"tool-result","tool_call_id":"q","result":{
+            "questions":[{"question":"Proceed?","options":[{"label":"Yes"}]}],"async":true}}]},
+        {"id":1,"role":"assistant","content":[{"type":"tool-call","tool_name":"ask_user_question","tool_call_id":"q",
+            "args":{"questions":[{"question":"Proceed?","options":[{"label":"Yes"}]}]}}]},
+        {"id":3,"role":"user","content":[{"type":"text","text":"Automatic"}]},
+        {"id":4,"role":"assistant","content":[{"type":"text","text":"Working"}]}]}"""
 
     private fun failedBuildAlert() = BuildAlert(Workspace("workspace", "dev", account.id, "tester",
         "template", "Linux", WorkspaceBuild("build", BuildStatus.Failed, "start", "version",
@@ -311,4 +321,27 @@ class BackgroundChecksTest {
         assertEquals(listOf("/api/v2/chats"), requests)
         assertTrue(manager.activeNotifications.none { it.id == 1 && it.tag == chatAlertKey("chat") })
     }
+
+    @Test fun asyncQuestionAfterAutomaticMessageAlertsOnce() = runBlocking {
+        if (!manager.areNotificationsEnabled()) return@runBlocking
+        AlertReceiver.active = null
+        val initial = manager.activeNotifications.map { it.tag }.toSet()
+        fun alerts() = manager.activeNotifications.filter { it.id == 3 && it.tag !in initial }
+        val id = checks.generation!!
+        suspend fun run() = withContext(Dispatchers.Main) { BackgroundChecks(context, account).run(id, saved) }
+
+        run()
+        questionPage = automaticQuestionPage()
+        status = "waiting"
+        run()
+        val first = withTimeout(5_000) {
+            while (alerts().size != 1) delay(50)
+            alerts().single()
+        }
+        assertTrue(BackgroundChecks(context, account).ledger!!.announced("chat", "q"))
+
+        run()
+        assertEquals(listOf(first.tag), alerts().map { it.tag })
+    }
+
 }

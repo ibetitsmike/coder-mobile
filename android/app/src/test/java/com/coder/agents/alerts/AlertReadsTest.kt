@@ -141,9 +141,10 @@ class AlertReadsTest {
         assertTrue(pending.plan)
     }
 
-    @Test fun `waits includes an old async question but pending only announces a fresh one`() = runBlocking {
+    @Test fun `pending keeps an old async question unless it was announced`() = runBlocking {
         val (oldReads, _) = reads { asyncQuestionPage(old = true) }
-        assertNull(oldReads.pending("chat"))
+        assertEquals("q", oldReads.pending("chat")?.question?.id)
+        assertNull(oldReads.pending("chat") { it == "q" })
         assertTrue(oldReads.waits("chat"))
 
         val (freshReads, _) = reads { asyncQuestionPage() }

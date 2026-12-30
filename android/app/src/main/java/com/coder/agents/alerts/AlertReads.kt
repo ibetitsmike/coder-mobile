@@ -31,7 +31,8 @@ internal class AlertReads(private val account: Account, private val get: suspend
         return api.page(get(api.messages)).items
     }
 
-    suspend fun pending(id: String): Pending? = history(id).pending()
+    suspend fun pending(id: String, announced: (String) -> Boolean = { false }): Pending? =
+        history(id).pending(announced)
 
     /** Whether the chat waits for an answer to a question or a plan. */
     suspend fun waits(id: String): Boolean {

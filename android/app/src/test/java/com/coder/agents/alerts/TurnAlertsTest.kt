@@ -169,17 +169,51 @@ class TurnAlertsTest {
         assertNull(alert.body)
     }
 
-    @Test fun `pending uses only a question from the current turn`() {
-        val asyncPage = JSONObject(page.toString())
-        val messages = asyncPage.getJSONArray("messages")
-        val argsQuestions = messages.getJSONObject(1).getJSONArray("content").getJSONObject(0)
+    private fun asyncQuestionPage(async: Boolean = true): JSONObject {
+        val result = JSONObject(page.toString())
+        val messages = result.getJSONArray("messages")
+        val questions = messages.getJSONObject(1).getJSONArray("content").getJSONObject(0)
             .getJSONObject("args").getJSONArray("questions")
         messages.getJSONObject(0).getJSONArray("content").getJSONObject(0).getJSONObject("result")
-            .put("questions", argsQuestions).put("async", true)
-        assertEquals("q", ConversationState.seed("chat", asyncPage).pending()?.question?.id)
+            .put("questions", questions).put("async", async)
+        return result
+    }
 
-        messages.put(JSONObject("""{"id":3,"role":"user","content":[{"type":"text","text":"Later"}]}"""))
-        assertNull(ConversationState.seed("chat", asyncPage).pending())
+    private fun userMessage(id: Int, text: String) = JSONObject().put("id", id).put("role", "user")
+        .put("content", JSONArray().put(JSONObject().put("type", "text").put("text", text)))
+
+    @Test fun `pending keeps an open async question after an automatic message`() {
+        val asyncPage = asyncQuestionPage()
+        val messages = asyncPage.getJSONArray("messages")
+        messages.put(userMessage(3, "Automatic"))
+        messages.put(JSONObject("""{"id":4,"role":"assistant","content":[{"type":"text","text":"Working"}]}"""))
+        val state = ConversationState.seed("chat", asyncPage)
+        assertEquals("q", state.pending()?.question?.id)
+        assertNull(state.pending { it == "q" })
+    }
+
+    @Test fun `pending ignores answered and replaced questions`() {
+        val answeredPage = asyncQuestionPage()
+        answeredPage.getJSONArray("messages").put(
+            userMessage(3, "Answer to ask_user_question call q:\nYes"))
+        assertNull(ConversationState.seed("chat", answeredPage).pending())
+
+        val replacedPage = asyncQuestionPage()
+        val messages = replacedPage.getJSONArray("messages")
+        val questions = messages.getJSONObject(1).getJSONArray("content").getJSONObject(0)
+            .getJSONObject("args").getJSONArray("questions")
+        messages.put(JSONObject().put("id", 4).put("role", "tool")
+            .put("content", JSONArray().put(JSONObject().put("type", "tool-result")
+                .put("tool_call_id", "new").put("result", JSONObject().put("questions", questions).put("async", true)))))
+        messages.put(JSONObject().put("id", 3).put("role", "assistant")
+            .put("content", JSONArray().put(JSONObject().put("type", "tool-call")
+                .put("tool_name", "ask_user_question").put("tool_call_id", "new")
+                .put("args", JSONObject().put("questions", questions)))))
+        assertEquals("new", ConversationState.seed("chat", replacedPage).pending()?.question?.id)
+    }
+
+    @Test fun `pending ignores announced for a blocking question`() {
+        assertEquals("q", ConversationState.seed("chat", page).pending { true }?.question?.id)
     }
 
     @Test fun `failed incomplete and already answered questions have no quick actions`() {

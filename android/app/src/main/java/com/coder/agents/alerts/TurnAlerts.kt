@@ -12,7 +12,6 @@ import com.coder.agents.conversation.MessageBlock
 import com.coder.agents.conversation.PendingQuestion
 import com.coder.agents.conversation.TurnInput
 import com.coder.agents.conversation.interrupt
-import com.coder.agents.conversation.freshQuestion
 import com.coder.agents.conversation.openQuestions
 import com.coder.agents.conversation.openPlan
 import com.coder.agents.conversation.send
@@ -90,8 +89,39 @@ internal fun ConversationState.question(): PendingQuestion? =
 
 internal data class Pending(val question: PendingQuestion?, val plan: Boolean)
 
-internal fun ConversationState.pending(): Pending? {
-    val question = freshQuestion()?.takeIf { asked -> asked.questions.none { it.question.isBlank() } }
+internal enum class QuestionAlertAction { Keep, Remove, Replace }
+
+internal data class QuestionAlertDecision(
+    val action: QuestionAlertAction,
+    val pending: Pending? = null,
+)
+
+internal fun asyncQuestionAlertDecision(
+    status: ChatStatus,
+    question: PendingQuestion,
+    read: Pending?,
+    readFailed: Boolean,
+    finishesEnabled: Boolean,
+): QuestionAlertDecision {
+    val sameQuestion = read?.question?.id == question.id
+    return when (status) {
+        ChatStatus.Running, ChatStatus.Interrupting -> if (readFailed || sameQuestion) {
+            QuestionAlertDecision(QuestionAlertAction.Keep)
+        } else QuestionAlertDecision(QuestionAlertAction.Replace)
+        ChatStatus.Waiting, ChatStatus.Paused -> when {
+            readFailed -> QuestionAlertDecision(QuestionAlertAction.Keep)
+            read?.plan == true || read?.question?.let { it.id != question.id } == true ->
+                QuestionAlertDecision(QuestionAlertAction.Replace, read)
+            finishesEnabled -> QuestionAlertDecision(QuestionAlertAction.Replace)
+            sameQuestion -> QuestionAlertDecision(QuestionAlertAction.Keep)
+            else -> QuestionAlertDecision(QuestionAlertAction.Remove)
+        }
+        else -> QuestionAlertDecision(QuestionAlertAction.Replace)
+    }
+}
+
+internal fun ConversationState.pending(announced: (String) -> Boolean = { false }): Pending? {
+    val question = question()?.takeIf { asked -> !asked.async || !announced(asked.id) }
     return when {
         question != null -> Pending(question, false)
         openPlan() -> Pending(null, true)

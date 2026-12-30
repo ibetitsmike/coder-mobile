@@ -570,4 +570,14 @@ class VoiceModeTest {
         runCurrent()
         assertEquals(listOf("Running go test"), speech.lines)
     }
+
+    @Test fun `an old secret question does not refuse ordinary words`() = runTest {
+        oldAsyncQuestion("""[{"question":"Token","secret":true,"options":[{"label":"Yes"}]}]""")
+        start()
+        runCurrent()
+        mic.say("Yes")
+        pass(1501)
+        assertEquals(listOf<Submission>(Spoken("Yes")), sent.map { it.first })
+    }
+
 }

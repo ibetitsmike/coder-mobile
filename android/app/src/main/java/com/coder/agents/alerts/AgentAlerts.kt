@@ -43,6 +43,12 @@ internal fun foregroundUnread(chat: ChatSummary, event: String?, visible: List<S
         else -> markedUnread
     }
 
+private val questionAlertStatuses = setOf(
+    ChatStatus.Running, ChatStatus.Interrupting, ChatStatus.Waiting, ChatStatus.Paused,
+)
+
+private data class QuestionRead(val pending: Pending?)
+
 class AlertReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val action = intent.action ?: return
@@ -146,7 +152,7 @@ internal class AgentAlerts(
     private var saving: Job? = null
     private val turns = TurnAlerts(account.id)
     private val builds = BuildAlerts(account.id)
-    private val messageLedger = AlertLedger()
+    private val localLedger = AlertLedger()
     private val shown = linkedMapOf<String, Alert>()
     private val resolving = mutableMapOf<String, Job>()
     private val sending = mutableMapOf<String, String>()
@@ -161,7 +167,7 @@ internal class AgentAlerts(
     private val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
         if (key == backgroundMinutesKey) background.schedule()
         if (key == NotificationKind.NeedsYou.key) {
-            messageLedger.forgetMessages()
+            localLedger.forgetMessages()
             background.ledger?.forgetMessages()
             saveLedger()
         }
@@ -284,25 +290,64 @@ internal class AgentAlerts(
             return
         }
         resolving.remove(turn.id)?.cancel()
+        // A turn that finished while the app was away is no news, and one on screen is seen.
+        val chimes = event != null && turn.kind == NotificationKind.Finishes && chat.id !in visible
+        val asked = previous?.question?.takeIf { it.async }
+        if (previous != null && asked != null && turn.status in questionAlertStatuses) {
+            val current = previous
+            val question = asked
+            resolve(turn.id, load = { QuestionRead(readPending(turn) { false }) }) { read ->
+                val decision = asyncQuestionAlertDecision(turn.status, question, read?.pending, read == null,
+                    enabled(NotificationKind.Finishes) && turn.kind == NotificationKind.Finishes)
+                when (decision.action) {
+                    QuestionAlertAction.Keep -> display(current.refreshed(turn))
+                    QuestionAlertAction.Remove -> remove(current)
+                    QuestionAlertAction.Replace -> {
+                        remove(current)
+                        if (announce) {
+                            val replacement = decision.pending
+                            if (replacement != null) {
+                                tell(ChatAlert(turn, replacement.question, plan = replacement.plan), chimes)
+                            } else if (turn.kind != null) {
+                                tell(ChatAlert(turn), chimes)
+                            }
+                        }
+                    }
+                }
+                null
+            }
+            return
+        }
         if (previous != null) remove(previous)
         if (!announce) return
         val kind = turn.kind ?: return
-        // A turn that finished while the app was away is no news, and one on screen is seen.
-        val chimes = event != null && kind == NotificationKind.Finishes && chat.id !in visible
         if (kind != NotificationKind.Finishes || !enabled(NotificationKind.NeedsYou)) {
             tell(ChatAlert(turn), chimes)
             return
         }
-        resolve(turn.id, load = {
-            withContext(Dispatchers.Default) {
-                val requests = ConversationRequests(account.origin, turn.id)
-                val page = requests.page(fetch = session::get)
-                ConversationState.seed(turn.id, page).withNestedCalls(requests, session::get).pending()
-            }
-        }) { pending ->
+        resolve(turn.id, load = { readPending(turn) { question -> questionAnnounced(turn.id, question) } }) { pending ->
             turns[turn.id]?.let { tell(ChatAlert(it, pending?.question, plan = pending?.plan == true), chimes) }
             null
         }
+    }
+
+    private suspend fun readPending(turn: Turn, announced: (String) -> Boolean): Pending? =
+        withContext(Dispatchers.Default) {
+            val requests = ConversationRequests(account.origin, turn.id)
+            ConversationState.seed(turn.id, requests.page(fetch = session::get))
+                .withNestedCalls(requests, session::get).pending(announced)
+        }
+
+    private fun questionAnnounced(chat: String, question: String): Boolean {
+        val local = localLedger.announced(chat, question)
+        return background.ledger?.announced(chat, question) ?: local
+    }
+
+    private fun announceQuestion(alert: ChatAlert) {
+        val question = alert.question ?: return
+        localLedger.announce(alert.id, question.id)
+        background.ledger?.announce(alert.id, question.id)
+        saveLedger()
     }
 
     fun inboxShown(on: Boolean) {
@@ -312,7 +357,7 @@ internal class AgentAlerts(
     fun messages(items: List<InboxItem>, live: Boolean) {
         if (AlertReceiver.active !== this) return
         fun fresh(ledger: AlertLedger) = if (live) items.filter(ledger::message) else ledger.messages(items)
-        val localFresh = fresh(messageLedger)
+        val localFresh = fresh(localLedger)
         val fresh = background.ledger?.let { fresh(it) } ?: localFresh
         saveLedger()
         if (!inboxOpen) fresh.forEach { display(MessageAlert(it)) }
@@ -339,7 +384,7 @@ internal class AgentAlerts(
     private suspend fun showSteps(feed: ConversationFeed) {
         feed.view.collect { view ->
             val alert = shown[feed.id] as? ChatAlert ?: return@collect
-            if (alert.turn.status != ChatStatus.Running || locked) return@collect
+            if (alert.kind != NotificationKind.Working || alert.turn.status != ChatStatus.Running || locked) return@collect
             val step = view.workingStep()
             if (step != alert.step) {
                 display(alert.copy(step = step))
@@ -354,6 +399,7 @@ internal class AgentAlerts(
         shown[alert.id] = alert
         try {
             notifications.update(shown.values, locked, alert, watchedUntil.takeIf { watchState.stale })
+            if (alert is ChatAlert) announceQuestion(alert)
         } catch (_: SecurityException) {
             remove(alert)
         }

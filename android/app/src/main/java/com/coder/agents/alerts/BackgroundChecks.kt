@@ -150,7 +150,9 @@ internal class BackgroundChecks(private val context: Context, val account: Accou
             val failed = mutableSetOf<String>()
             for (chat in candidates.take(maxPendingReads)) {
                 if (!valid()) return
-                val result = read { PendingRead(reads.pending(chat.id)) }
+                val result = read {
+                    PendingRead(reads.pending(chat.id) { question -> preview.announced(chat.id, question) })
+                }
                 if (result == null) failed += chat.id
                 else result.pending?.let { pending[chat.id] = it }
             }
@@ -181,7 +183,8 @@ internal class BackgroundChecks(private val context: Context, val account: Accou
                 val turn = Turn(chat.id, chat.title, chat.status, chat.updatedAt, chat.lastTurn, kind,
                     if (kind == NotificationKind.Failures) chat.error else chat.lastTurn.takeIf { kind == NotificationKind.Finishes })
                 val result = pending[chat.id]
-                add(ChatAlert(turn, result?.question, plan = result?.plan == true))
+                val question = result?.question?.takeUnless { it.async && ledger.announced(chat.id, it.id) }
+                add(ChatAlert(turn, question, plan = result?.plan == true))
             }
             if (builds != null) ledger.builds(builds).forEach { add(BuildAlert(it, it.build.id in retries)) }
             if (NotificationKind.NeedsYou !in kinds) ledger.forgetMessages()
@@ -191,8 +194,13 @@ internal class BackgroundChecks(private val context: Context, val account: Accou
                 }
             }
         }
+        val posted = changes.filter { it.kind in kinds }.take(20)
+        for (alert in posted) {
+            val question = (alert as? ChatAlert)?.question?.takeIf { it.async }
+            if (question != null) ledger.announce(alert.id, question.id)
+        }
         save()
-        for (alert in changes.filter { it.kind in kinds }.take(20)) {
+        for (alert in posted) {
             routes.remember(alert, notifications::cancelBackground)
             try {
                 notifications.postBackground(alert, prefs.getBoolean(appLockKey, false))
