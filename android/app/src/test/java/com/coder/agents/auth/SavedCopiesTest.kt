@@ -14,8 +14,11 @@ import javax.crypto.spec.GCMParameterSpec
 import javax.crypto.spec.SecretKeySpec
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -49,6 +52,18 @@ class SavedCopiesTest {
 
     private fun dataFiles(folder: String = "folder") = accountDir(folder).listFiles().orEmpty()
         .filter { it.isFile && it.name != "key" && !it.name.startsWith(".") }
+
+    private suspend fun lockedKeyStore(): SavedCopies {
+        val copies = store()
+        copies.open()
+        copies.write("chat:one", "payload".toByteArray())
+        copies.close()
+        keys.keyLocked = true
+        copies.open()
+        assertNull(copies.read("chat:one"))
+        assertTrue(copies.keyLocked.value)
+        return copies
+    }
 
     @Test fun `round trip survives close and open`() = runBlocking {
         val copies = store()
@@ -721,6 +736,64 @@ class SavedCopiesTest {
         keys.keyLocked = false
         copies.open()
         assertTrue(copies.write("chat:one", "payload".toByteArray()))
+    }
+
+    @Test fun `a read retries after the phone unlocks`() = runBlocking {
+        val copies = store()
+        copies.open()
+        copies.write("chat:one", "payload".toByteArray())
+        copies.close()
+        locked = true
+        copies.open()
+        assertNull(copies.read("chat:one"))
+
+        locked = false
+
+        assertArrayEquals("payload".toByteArray(), copies.read("chat:one")!!.bytes)
+    }
+
+    @Test fun `retry waits for the phone to unlock`() = runBlocking {
+        val copies = lockedKeyStore()
+        locked = true
+        val retry = launch(Dispatchers.IO) { copies.retry() }
+        delay(300)
+        keys.keyLocked = false
+        locked = false
+        retry.join()
+
+        assertArrayEquals("payload".toByteArray(), copies.read("chat:one")!!.bytes)
+        assertFalse(copies.keyLocked.value)
+        assertEquals(1, copies.reopened.value)
+    }
+
+    @Test fun `close stops a retry waiting for the phone`() = runBlocking {
+        val copies = lockedKeyStore()
+        locked = true
+        val retry = launch(Dispatchers.IO) { copies.retry() }
+        delay(100)
+        assertTrue(retry.isActive)
+
+        copies.close()
+        keys.keyLocked = false
+        locked = false
+        retry.join()
+
+        assertNull(copies.read("chat:one"))
+        assertFalse(copies.write("chat:two", "other".toByteArray()))
+        assertEquals(0, copies.reopened.value)
+    }
+
+    @Test fun `a write proceeds while retry waits for the phone`() = runBlocking {
+        val copies = lockedKeyStore()
+        locked = true
+        val retry = launch(Dispatchers.IO) { copies.retry() }
+        delay(100)
+        assertTrue(retry.isActive)
+        val write = async(Dispatchers.IO) { copies.write("chat:two", "other".toByteArray()) }
+
+        withTimeout(2_000) { assertFalse(write.await()) }
+        copies.close()
+        retry.join()
     }
 
     @Test fun `locked key logs enter once and leave once`() = runBlocking {

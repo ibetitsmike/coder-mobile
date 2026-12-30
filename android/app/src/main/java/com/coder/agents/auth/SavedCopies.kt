@@ -39,7 +39,7 @@ internal class SavedCopies(
     private val lock = Mutex()
     private val random = SecureRandom()
     private val alias = KEY_ALIAS_PREFIX + directory.name
-    private var dataKey: ByteArray? = null
+    @Volatile private var dataKey: ByteArray? = null
     private var nameKey: ByteArray? = null
     @Volatile private var unlocked = false
     private var tried = false
@@ -104,15 +104,28 @@ internal class SavedCopies(
         } }
     }
 
-    suspend fun retry() = withContext(Dispatchers.IO) { lock.withLock {
-        if (!unlocked || dataKey != null || !keyLockFailed.value || locked()) return@withLock
-        tried = true
-        openLocked()
-    } }
+    suspend fun retry() = withContext(Dispatchers.IO) {
+        val shouldRetry = lock.withLock {
+            unlocked && dataKey == null && keyLockFailed.value
+        }
+        if (!shouldRetry) return@withContext
+        if (locked()) {
+            withTimeoutOrNull(5_000) {
+                while (locked() && unlocked && dataKey == null) delay(250)
+            }
+        }
+        if (!unlocked || dataKey != null) return@withContext
+        lock.withLock {
+            if (!unlocked || dataKey != null || !keyLockFailed.value) return@withLock
+            tried = true
+            openLocked()
+        }
+    }
 
     private fun ready(): Boolean {
         if (!unlocked) return false
         if (dataKey == null && !tried) {
+            if (locked()) return false
             tried = true
             openLocked()
         }

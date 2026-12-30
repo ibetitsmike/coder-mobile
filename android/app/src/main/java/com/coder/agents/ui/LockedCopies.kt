@@ -3,7 +3,7 @@ package com.coder.agents.ui
 import android.hardware.biometrics.BiometricManager.Authenticators.DEVICE_CREDENTIAL
 import android.hardware.biometrics.BiometricPrompt
 import android.os.CancellationSignal
-import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -14,6 +14,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.collectAsState
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -46,8 +47,8 @@ internal fun LockedCopies(account: SignedIn, modifier: Modifier = Modifier) {
             lifecycle.removeObserver(observer)
         }
     }
-    Column(modifier.fillMaxWidth()) {
-        Text(stringResource(R.string.keep_chats_locked), Modifier.fillMaxWidth(),
+    Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(stringResource(R.string.keep_chats_locked), Modifier.weight(1f),
             style = CoderTheme.type.bodySmall, color = CoderTheme.colors.contentSecondary)
         TextButton(onClick = {
             prompt?.cancel()
