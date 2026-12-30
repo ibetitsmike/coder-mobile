@@ -106,7 +106,7 @@ private final class Harness {
 
     func pendingInputCallCount() -> Int { state.pendingInput.withLock { $0.calls } }
 
-    func notifier(labelWait: Duration = .zero, saveDelay: Duration = .zero, questionRetry: Duration = .milliseconds(20)) -> Notifier {
+    func notifier(labelWait: Duration = .zero, saveDelay: Duration = .zero, questionRetry: Duration = .milliseconds(20), questionPause: Duration = .milliseconds(20)) -> Notifier {
         let questions = questions
         let state = state
         // Keep the harness alive for late question checks; it does not retain the notifier.
@@ -133,7 +133,8 @@ private final class Harness {
             defaults: defaults,
             labelWait: labelWait,
             saveDelay: saveDelay,
-            questionRetry: questionRetry
+            questionRetry: questionRetry,
+            questionPause: questionPause
         )
     }
 }
@@ -485,6 +486,46 @@ private final class CountingDefaults: UserDefaults {
         notifier.receive(event(.statusChange, try asyncChat(.running)))
         await waitForPosts(harness, 2)
         #expect(harness.posted.map(\.kind) == [.question, .question])
+        #expect(harness.posted.map(\.body) == ["First?", "Second?"])
+    }
+
+    @Test func manyEventsLeadToFewReads() async throws {
+        let harness = Harness()
+        let notifier = harness.notifier(questionPause: .milliseconds(300))
+        try await startRunningQuestion(notifier, harness, PendingAlert(body: "First?", questionID: "q1"))
+        for _ in 0..<20 {
+            notifier.receiveActivity(try asyncChat(.running))
+        }
+        #expect(harness.pendingInputCallCount() == 1)
+        try await Task.sleep(for: .milliseconds(100))
+        #expect(harness.pendingInputCallCount() == 1)
+        await waitForReads(harness, 3)
+        try await Task.sleep(for: .milliseconds(100))
+        #expect(harness.pendingInputCallCount() == 3)
+        #expect(harness.posted.count == 1)
+    }
+
+    @Test func aSecondQuestionDuringThePauseAlertsAfterIt() async throws {
+        let harness = Harness()
+        let notifier = harness.notifier(questionPause: .milliseconds(100))
+        try await startRunningQuestion(notifier, harness, PendingAlert(body: "First?", questionID: "q1"))
+        harness.setPendingInputs(["c1": [PendingAlert(body: "Second?", questionID: "q2")]])
+        notifier.receiveActivity(try asyncChat(.running))
+        await waitForPosts(harness, 2)
+        #expect(harness.posted.map(\.body) == ["First?", "Second?"])
+    }
+
+    @Test func anAnsweredQuestionEndsThePause() async throws {
+        let harness = Harness()
+        let notifier = harness.notifier(questionPause: .milliseconds(200))
+        try await startRunningQuestion(notifier, harness, PendingAlert(body: "First?", questionID: "q1"))
+        notifier.receiveActivity(try asyncChat(.running))
+        notifier.receiveActivity(try asyncChat(.running, waits: false))
+        try await Task.sleep(for: .milliseconds(300))
+        #expect(harness.pendingInputCallCount() == 1)
+        harness.setPendingInputs(["c1": [PendingAlert(body: "Second?", questionID: "q2")]])
+        notifier.receiveActivity(try asyncChat(.running))
+        await waitForPosts(harness, 2)
         #expect(harness.posted.map(\.body) == ["First?", "Second?"])
     }
 
