@@ -24,6 +24,14 @@ internal fun parseShortcutChat(id: String?): HomeChat? {
     return HomeChat(target.substring(0, separator), target.substring(separator + 1))
 }
 
+internal fun shortcutIdsToEnable(
+    pinned: List<Pair<String, Boolean>>,
+    accounts: Set<String>,
+): List<String> = pinned.filter { (id, enabled) ->
+    val target = parseShortcutChat(id)
+    !enabled && target != null && target.account in accounts
+}.map { it.first }
+
 /**
  * The chats the share sheet offers beside the apps: those the user opened last on the open
  * deployment. A shortcut is what Android calls such a suggestion.
@@ -55,10 +63,6 @@ internal class ShareTargets(private val context: Context) {
     suspend fun keepOnly(account: String?) = quietly {
         withdraw { account == null || !it.startsWith("$prefix$account:") }
         val pinned = pinned
-        if (account != null) {
-            val ids = pinned.filter { parseShortcutChat(it.id)?.account == account }.map { it.id }
-            if (ids.isNotEmpty()) manager.enableShortcuts(ids)
-        }
         val updates = pinned.mapNotNull { shortcut ->
             val target = parseShortcutChat(shortcut.id) ?: return@mapNotNull null
             if (shortcut.intent?.getStringExtra(shortcutExtra) != null) return@mapNotNull null
@@ -66,6 +70,11 @@ internal class ShareTargets(private val context: Context) {
                 .setIntent(chatIntent(shortcut.id, target.chat)).build()
         }
         if (updates.isNotEmpty()) manager.updateShortcuts(updates)
+    }
+
+    suspend fun enable(accounts: Set<String>) = quietly {
+        val ids = shortcutIdsToEnable(pinned.map { it.id to it.isEnabled }, accounts)
+        if (ids.isNotEmpty()) manager.enableShortcuts(ids)
     }
 
     suspend fun forgetAccount(windowKey: String) = quietly {

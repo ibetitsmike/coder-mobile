@@ -511,6 +511,11 @@ internal class SignInModel(application: Application) : AndroidViewModel(applicat
                     if (!busy) ShareTargets(application).keepOnly(account)
                 }
             }
+            launch {
+                snapshotFlow { deployments.accounts.map { it.windowKey }.toSet() }.collectLatest { accounts ->
+                    ShareTargets(application).enable(accounts)
+                }
+            }
             snapshotFlow { signedIn?.takeUnless { busy || it.lockEnabled } }.collectLatest { active ->
                 Launcher.sync(application, active)
             }
