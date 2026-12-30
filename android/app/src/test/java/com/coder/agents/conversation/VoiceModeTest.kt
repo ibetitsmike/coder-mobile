@@ -122,6 +122,30 @@ class VoiceModeTest {
         }
     }
 
+    private fun nestedTurn(status: ChatStatus): ConversationState {
+        val bash = MessageBlock.Tool("call-bash", "bash",
+            Payload("""{"command":"coder tool ask_user_question"}""", false), false)
+        val result = ToolResult(Payload("{}", false), failed = false, streaming = false, reasoning = "")
+        return ConversationState("c", listOf(
+            ChatMessage(1, "user", MessageContent(listOf(text("Hi")))),
+            ChatMessage(2, "assistant", MessageContent(listOf(bash))),
+            ChatMessage(3, "tool", MessageContent(results = mapOf("call-bash" to result)))),
+            emptyList(), false, 1, status = status)
+    }
+
+    private fun withNestedQuestion(state: ConversationState): ConversationState {
+        val read = state.nestedReads().single()
+        val questions = """{"questions":[{"question":"Which database?","options":[{"label":"Postgres"}]}]}"""
+        val call = NestedCall("00000000-0000-4000-8000-000000000001", 2, "call-bash", 1,
+            "ask_user_question", true, Payload(questions, false), Payload(questions, false), false)
+        return state.withNested(read, listOf(call))
+    }
+
+    private fun laterTurn(state: ConversationState) = state.copy(
+        messages = state.messages + ChatMessage(4, "user", MessageContent(listOf(text("Later")))) +
+            ChatMessage(5, "assistant", MessageContent(listOf(text("Done.")))),
+        status = ChatStatus.Waiting)
+
     private val twoFixes = """[{"header":"Fix","question":"Which fix?","options":[{"label":"Wait"},{"label":"Retry"}]}]"""
 
     @Test fun `words send after a pause and a new recording starts empty`() = runTest {
@@ -450,6 +474,58 @@ class VoiceModeTest {
         assertEquals(VoicePhase.Listening, mode.state.phase)
         assertTrue(mic.live)
         assertNull(mode.state.caption)
+    }
+
+    @Test fun `voice mode waits for a question from an inner call`() = runTest {
+        view.update { it.copy(history = nestedTurn(ChatStatus.Running)) }
+        val (mode) = start()
+        view.update { it.copy(history = nestedTurn(ChatStatus.Waiting)) }
+        runCurrent()
+        pass(501)
+        assertNull(mode.state.question)
+        pass(2000)
+        view.update { current ->
+            current.copy(history = withNestedQuestion(checkNotNull(current.history)))
+        }
+        runCurrent()
+        assertNotNull(mode.state.question)
+        while (mode.state.phase == VoicePhase.Speaking) finishLine()
+        assertEquals(1, speech.lines.count { it == "Which database?" })
+    }
+
+    @Test fun `voice mode reads the turn when an inner call read never finishes`() = runTest {
+        view.update { it.copy(history = nestedTurn(ChatStatus.Running)) }
+        start()
+        view.update { it.copy(history = nestedTurn(ChatStatus.Waiting)) }
+        runCurrent()
+        pass(501)
+        pass(5000)
+        assertEquals(listOf("Ran 1 step."), speech.lines)
+        finishLine()
+    }
+
+    @Test fun `an old inner call read does not delay the next turn`() = runTest {
+        view.update { it.copy(history = nestedTurn(ChatStatus.Running)) }
+        start()
+        view.update { current ->
+            current.copy(history = laterTurn(checkNotNull(current.history)))
+        }
+        runCurrent()
+        pass(501)
+        assertEquals(listOf("Done."), speech.lines)
+    }
+
+    @Test fun `voice mode opens while an inner call read is open`() = runTest {
+        view.update { it.copy(history = nestedTurn(ChatStatus.Waiting)) }
+        val (mode) = start()
+        pass(1000)
+        view.update { current ->
+            current.copy(history = withNestedQuestion(checkNotNull(current.history)))
+        }
+        runCurrent()
+        assertNotNull(mode.state.question)
+        while (mode.state.phase == VoicePhase.Speaking) finishLine()
+        assertEquals(1, speech.lines.count { it == "Which database?" })
     }
 
     @Test fun `a new turn drops the question`() = runTest {

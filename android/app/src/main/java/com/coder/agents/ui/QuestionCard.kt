@@ -46,6 +46,8 @@ internal class QuestionDraft(val id: String, val questions: List<ToolQuestion>, 
         previous?.answers?.getOrNull(previous.questions.indexOf(question))
             ?: QuestionAnswer(if (question.options.isEmpty()) null else 0)
     }.toMutableStateList()
+    val canGoToNextQuestion get() = index < questions.lastIndex &&
+        (questions.any { it.secret } || answers[index].valid)
 }
 
 /** The unanswered questions, held above the composer until a message answers them. */
@@ -78,6 +80,7 @@ internal fun PinnedQuestions(view: ConversationView, submit: (ToolReply) -> Unit
         submit(asked.reply(formatAnswers(headers, texts)))
     }
     val ready = state.connected && state.pending == null && (asked.async || history.live.blocks.isEmpty())
+    val actions = !asked.secret || asked.questions.size > 1
     val short = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() } < 480.dp
     var typing by remember { mutableStateOf(false) }
     BoxWithConstraints(Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, top = 8.dp).onFocusChanged { typing = it.hasFocus }) {
@@ -101,11 +104,11 @@ internal fun PinnedQuestions(view: ConversationView, submit: (ToolReply) -> Unit
                         if (failure != null) Text(failure.message ?: stringResource(R.string.question_submit_failed),
                             Modifier.padding(start = 14.dp, end = 14.dp, bottom = 8.dp), style = CoderTheme.type.bodySmall,
                             color = CoderTheme.colors.contentDestructive)
-                        if (tight) QuestionActions(draft, ready, answer)
                     }
+                    if (tight && actions) QuestionActions(draft, ready, answer)
                 }
             }
-            if (!tight && !asked.secret) {
+            if (!tight && actions) {
                 HorizontalDivider(color = CoderTheme.colors.borderDefault)
                 QuestionActions(draft, ready, answer)
             }
@@ -138,15 +141,16 @@ private fun PinnedHeader(draft: QuestionDraft, headers: List<String>) {
 @Composable
 private fun QuestionActions(draft: QuestionDraft, ready: Boolean, submit: () -> Unit) {
     val index = draft.index
+    val secret = draft.questions.any { it.secret }
     FlowRow(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp), Arrangement.spacedBy(8.dp)) {
         if (draft.questions.size > 1) OutlinedButton(onClick = { draft.index-- }, enabled = index > 0) {
             Text(stringResource(R.string.back))
         }
         if (index < draft.questions.lastIndex) {
-            OutlinedButton(onClick = { draft.index++ }, enabled = draft.answers[index].valid) {
+            OutlinedButton(onClick = { draft.index++ }, enabled = draft.canGoToNextQuestion) {
                 Text(stringResource(R.string.question_next))
             }
-        } else OutlinedButton(onClick = submit, enabled = ready && draft.answers.all { it.valid }) {
+        } else if (!secret) OutlinedButton(onClick = submit, enabled = ready && draft.answers.all { it.valid }) {
             Text(stringResource(R.string.question_submit))
         }
     }

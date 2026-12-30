@@ -5,6 +5,7 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -186,6 +187,19 @@ class NestedCallsTest {
         state = withBashResults(state, "first", "second")
         state = state.withNested(read, listOf(nestedCall("nested-1", "first")))
         assertEquals(listOf(NestedRead(2, setOf("first", "second"))), state.nestedReads())
+    }
+
+    @Test fun `an open read in the last turn is pending`() {
+        val state = bashState("first")
+        val withTurn = state.copy(messages = listOf(ChatMessage(1, "user", MessageContent())) + state.messages)
+        assertTrue(withTurn.hasOpenNestedReadForLastTurn())
+    }
+
+    @Test fun `an open read in an older turn is not pending`() {
+        val state = bashState("first")
+        val withTurns = state.copy(messages = listOf(ChatMessage(1, "user", MessageContent())) + state.messages +
+            listOf(ChatMessage(4, "user", MessageContent()), ChatMessage(5, "assistant", MessageContent())))
+        assertFalse(withTurns.hasOpenNestedReadForLastTurn())
     }
 
     @Test fun `overlapping reads merge calls by id and highest sequence`() {

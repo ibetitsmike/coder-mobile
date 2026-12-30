@@ -110,14 +110,28 @@ internal class VoiceMode(
         if (working) return speech.earcon()
         // The final message lands as the stream settles.
         delay(500)
+        waitForNestedCalls()
         readTurn()
+    }
+
+    private suspend fun waitForNestedCalls() {
+        withTimeoutOrNull(5_000) {
+            view.first { it.history?.hasOpenNestedReadForLastTurn() != true }
+        }
     }
 
     /** A question that waited before voice mode opened has no end of a turn to announce it. */
     private suspend fun readOpenQuestion() {
         val current = view.first { it.history != null }
         if (current.agentWorks || current.composer.pending != null) return
-        val asked = current.history?.freshQuestion() ?: return
+        val turn = current.history?.messages?.lastOrNull { it.startsTurn }?.id
+        val revision = current.history?.promptRevision
+        waitForNestedCalls()
+        val latest = view.value
+        val latestTurn = latest.history?.messages?.lastOrNull { it.startsTurn }?.id
+        if (latest.agentWorks || latest.composer.pending != null || latestTurn != turn ||
+            latest.history?.promptRevision != revision || state.question != null) return
+        val asked = latest.history?.freshQuestion() ?: return
         val question = VoiceQuestion(asked)
         state = state.copy(question = question.takeUnless { it.source.secret })
         if (state.transcript.isBlank()) speak(read(question))
