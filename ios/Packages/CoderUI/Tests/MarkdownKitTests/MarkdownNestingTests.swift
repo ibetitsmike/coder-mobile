@@ -3,6 +3,40 @@ import Markdown
 import Testing
 @testable import MarkdownKit
 
+private final class MarkdownParseResult: @unchecked Sendable {
+    nonisolated(unsafe) var blocks: [MarkdownBlock]?
+}
+
+private nonisolated func markupDepth(_ markup: any Markup) -> Int {
+    var best = 0
+    var stack: [(any Markup, Int)] = [(markup, 0)]
+    while let (node, depth) = stack.popLast() {
+        let level = depth + ((node is BlockQuote || node is OrderedList || node is UnorderedList
+            || node is Emphasis || node is Strong || node is Strikethrough || node is Link || node is Image) ? 1 : 0)
+        best = max(best, level)
+        for child in node.children { stack.append((child, level)) }
+    }
+    return best
+}
+
+private nonisolated func randomDepths() -> [(depth: Int, delimiters: Int, source: String)] {
+    let alphabet = [
+        ">", "*", "_", "~", "[", "]", "(", ")", "!", "-", "+", "1", ".", " ", "\t", "\r", "\n",
+        "\u{b}", "\u{c}", "x", "- ", "1. ", "> ", "](x)", "    ", "`", "\\",
+    ]
+    var results: [(depth: Int, delimiters: Int, source: String)] = []
+    for seed in 0..<20_000 {
+        var generator = SplitMix64(seed: UInt64(seed))
+        let count = Int.random(in: 1...60, using: &generator)
+        let source = (0..<count).map { _ in alphabet.randomElement(using: &generator)! }.joined()
+        let depth = autoreleasepool {
+            markupDepth(Document(parsing: source, options: .disableSmartOpts))
+        }
+        results.append((depth, MarkdownNesting.delimiters(source), source))
+    }
+    return results
+}
+
 @MainActor
 @Suite struct MarkdownNestingTests {
     private func sources(_ n: Int) -> [String] {
@@ -177,5 +211,50 @@ import Testing
             String(repeating: "  ", count: level - 1) + "- Level \(level)"
         }.joined(separator: "\n")
         #expect(text(parseMarkdown(source)).hasSuffix("Level 9 Level 10 Level 11"))
+    }
+
+    @Test func listMarkersUseCmarkWhitespaceAndEnd() {
+        #expect(MarkdownNesting.delimiters("-\r") == 1)
+        #expect(MarkdownNesting.delimiters("+\r\n") == 1)
+        #expect(MarkdownNesting.delimiters("1.\u{b}") == 1)
+        #expect(MarkdownNesting.delimiters("1)\u{c}") == 1)
+        #expect(MarkdownNesting.delimiters("-") == 1)
+        #expect(MarkdownNesting.delimiters("- -") == 2)
+    }
+
+    @Test(arguments: [
+        ("-", "\r"), ("-", "\r\n"), ("-", "\n"),
+        ("+", "\r"), ("+", "\r\n"), ("+", "\n"),
+        ("1.", "\r"), ("1.", "\r\n"), ("1.", "\n"),
+        ("1)", "\r"), ("1)", "\r\n"), ("1)", "\n"),
+    ] as [(String, String)])
+    func nestedListsParseOnASmallStack(marker: String, lineEnd: String) {
+        let width = marker.count + 1
+        let source = (0..<300).map { level in
+            String(repeating: " ", count: level * width) + marker + lineEnd
+        }.joined() + String(repeating: " ", count: 300 * width) + "x"
+        #expect(MarkdownNesting.delimiters(source) >= 300)
+        let result = MarkdownParseResult(), semaphore = DispatchSemaphore(value: 0)
+        let thread = Thread {
+            result.blocks = parseMarkdown(source)
+            semaphore.signal()
+        }
+        thread.stackSize = 1 << 20
+        thread.start()
+        semaphore.wait()
+        #expect(text(result.blocks ?? []).contains("x"))
+    }
+
+    @Test func quoteRunsAreBounded() {
+        let excessive = String(repeating: ">", count: 1_001) + "x"
+        #expect(parseMarkdown(excessive) == [.paragraph([.text(excessive)])])
+        let quoted = String(repeating: ">", count: 1_000) + "x"
+        #expect(blockDepth(parseMarkdown(quoted)) == 8)
+    }
+
+    @Test func randomMarkdownDepthIsBoundedByDelimiters() {
+        let results = MarkdownNesting.onDeepStack { randomDepths() }
+        let failures = results.filter { $0.depth > $0.delimiters }
+        #expect(failures.isEmpty, "\(failures.first?.source.debugDescription ?? "")")
     }
 }

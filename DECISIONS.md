@@ -2834,8 +2834,8 @@ itself always stays readable.
 - A table with more than 5,000 cells shows as its source in a code block. So does
   one with more than 100 cells whose source has fewer characters than cells,
   because the missing cells of a short row are filled up.
-- A text with more than 50,000 characters that can start a level shows as plain
-  text.
+- A text with more than 50,000 characters that can start a level, or with more
+  than 1,000 quote marks in a row, shows as plain text.
 
 ### P120 The iPhone app sends the session token only to the API (2026-12-29)
 
