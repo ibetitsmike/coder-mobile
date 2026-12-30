@@ -29,6 +29,46 @@ struct ChatWatchHandlingTests {
         return event
     }
 
+    func forkEvent(_ chatID: String, waitsForAnswer: Bool) throws -> ChatWatchEvent {
+        var event = try Fixture.watchEvent("status_change")
+        event.kind = .forkChange
+        event.forkChange = ChatWatchEvent.ForkChange(activity: [
+            ChatWatchEvent.ForkChange.Update(
+                chatID: chatID,
+                activity: Chat.ForkChatActivity(waitsForAnswer: waitsForAnswer)
+            )
+        ])
+        return event
+    }
+
+    @Test("Fork activity updates cached roots, children and entities")
+    func forkActivity() throws {
+        var root = try Fixture.chat()
+        var child = try Fixture.chat()
+        root.id = "root"
+        child.id = "child"
+        root.children = [child]
+        let cache = seededCache([root])
+        cache.setData(.chatEntity(chatID: root.id), as: Chat.self) { _ in root }
+
+        cache.applyChatWatchEvent(try forkEvent(root.id, waitsForAnswer: true), activeChatID: nil, hasPRStatusFilter: false)
+        #expect(try #require(cache.findChatInListCaches(root.id)).forkActivity?.waitsForAnswer == true)
+        #expect(try #require(cache.data(.chatEntity(chatID: root.id), as: Chat.self)).forkActivity?.waitsForAnswer == true)
+
+        cache.applyChatWatchEvent(try forkEvent(child.id, waitsForAnswer: true), activeChatID: nil, hasPRStatusFilter: false)
+        #expect(try #require(cache.findChatInListCaches(root.id)).children.first?.forkActivity?.waitsForAnswer == true)
+        #expect(cache.data(.chatEntity(chatID: child.id), as: Chat.self) == nil)
+
+        let beforeUnknown = try firstPage(cache, listKey)
+        cache.applyChatWatchEvent(try forkEvent("unknown", waitsForAnswer: true), activeChatID: nil, hasPRStatusFilter: false)
+        #expect(try firstPage(cache, listKey) == beforeUnknown)
+        #expect(cache.data(.chatEntity(chatID: "unknown"), as: Chat.self) == nil)
+
+        cache.applyChatWatchEvent(try forkEvent(root.id, waitsForAnswer: false), activeChatID: nil, hasPRStatusFilter: false)
+        #expect(try #require(cache.findChatInListCaches(root.id)).forkActivity?.waitsForAnswer == false)
+        #expect(try #require(cache.data(.chatEntity(chatID: root.id), as: Chat.self)).forkActivity?.waitsForAnswer == false)
+    }
+
     @Test("The captured created event prepends a new root chat once")
     func createdPrepends() throws {
         let chats = try Fixture.chats()

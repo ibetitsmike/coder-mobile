@@ -10,6 +10,10 @@ extension QueryCache {
     /// before the write, which the completion chime compares against.
     @discardableResult
     public func applyChatWatchEvent(_ event: ChatWatchEvent, activeChatID: String?, hasPRStatusFilter: Bool) -> ChatStatus? {
+        if event.kind == .forkChange {
+            mergeForkActivity(event.forkChange?.activity ?? [])
+            return nil
+        }
         let chat = event.chat
         let previousStatus = findChatInListCaches(chat.id)?.status
 

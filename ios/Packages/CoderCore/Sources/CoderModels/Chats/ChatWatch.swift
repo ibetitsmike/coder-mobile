@@ -12,6 +12,7 @@ public enum ChatWatchEventKind: WireEnum {
     case created
     case deleted
     case diffStatusChange
+    case forkChange
     case projectChange
     case statusChange
     case summaryChange
@@ -20,7 +21,7 @@ public enum ChatWatchEventKind: WireEnum {
 
     public static let knownCases: [ChatWatchEventKind] = [
         .actionRequired, .chatSummaryChange, .contextDirty, .created, .deleted,
-        .diffStatusChange, .projectChange, .statusChange, .summaryChange, .titleChange,
+        .diffStatusChange, .forkChange, .projectChange, .statusChange, .summaryChange, .titleChange,
     ]
 
     public var rawValue: String {
@@ -31,6 +32,7 @@ public enum ChatWatchEventKind: WireEnum {
         case .created: "created"
         case .deleted: "deleted"
         case .diffStatusChange: "diff_status_change"
+        case .forkChange: "fork_change"
         case .projectChange: "project_change"
         case .statusChange: "status_change"
         case .summaryChange: "summary_change"
@@ -46,11 +48,24 @@ public struct ChatWatchEvent: Codable, Hashable, Sendable {
     public var chat: Chat
     public var toolCalls: [ChatStreamToolCall]?
     public var changedDiffStatus: ChangedDiffStatus?
+    public var forkChange: ForkChange?
 
     enum CodingKeys: String, CodingKey {
         case kind, chat
         case toolCalls = "tool_calls"
         case changedDiffStatus = "changed_diff_status"
+        case forkChange = "fork_change"
+    }
+
+    /// The new activity of some chats. Such an event has no chat. Not in coder/coder.
+    public struct ForkChange: Codable, Hashable, Sendable {
+        public var activity: [Update]?
+
+        public struct Update: Codable, Hashable, Sendable {
+            public var chatID: String
+            public var activity: Chat.ForkChatActivity
+            enum CodingKeys: String, CodingKey { case chatID = "chat_id", activity }
+        }
     }
 }
 

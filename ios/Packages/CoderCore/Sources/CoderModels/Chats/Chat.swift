@@ -46,7 +46,7 @@ public struct Chat: Codable, Hashable, Sendable, Identifiable {
     public var warnings: [String]?
     public var clientType: ChatClientType
     public var inlineMCPServers: [InlineMCPServer]?
-    public var children: [Chat]
+    @NullAsEmpty public var children: [Chat]
 
     public struct ForkChatActivity: Codable, Hashable, Sendable {
         public var waitsForAnswer: Bool?
