@@ -115,6 +115,23 @@ class BareLinksTest {
         assertTrue(misleadingLabel("ad\u200dmin", destination))
     }
 
+    @Test fun `a non joiner is ignored only when checking for addresses`() {
+        val destination = "https://example.org/x".toHttpUrl()
+        val cases = listOf(
+            "\u0645\u06cc\u200c\u062e\u0648\u0627\u0647\u0645" to false,
+            "ad\u200cmin" to false,
+            "git\u200chub.com" to true,
+            "github\u200c.com" to true,
+            "github.com\u200c" to true,
+            "https://git\u200chub.com" to true,
+            "exam\u200cple.org" to false,
+        )
+        assertEquals(
+            cases,
+            cases.map { (label, _) -> label to misleadingLabel(label, destination) },
+        )
+    }
+
     @Test fun `labels that only name files code or the destination stay ordinary`() {
         val destination = "https://example.org/x".toHttpUrl()
         val labels = listOf(
