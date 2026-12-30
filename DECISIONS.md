@@ -2316,8 +2316,8 @@ Both apps follow #244. Android leads. The shared cases are in
   Offline the app says that earlier steps are not saved. If the newest message
   alone does not fit, there is no copy. The chats opened longest ago go first.
 - 30 days since the server last confirmed the copy, checked at app start and at
-  every read, also offline (see "How age counts"). This is the only protection when access ends while the phone is
-  offline.
+  every read, also offline (see "How age counts"). This is the only protection
+  when access ends while the phone is offline.
 
 **Offline**
 
