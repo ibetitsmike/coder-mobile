@@ -1841,7 +1841,8 @@ This follows P61 for iOS, with these differences:
   open, the app switches first, as for an alert, and the app lock comes before the
   chat. When the account ends, Android shows the shortcut as disabled with "This
   chat belongs to a deployment you are not signed in to.", and signing in again
-  enables it. A shortcut that the app does not know opens nothing.
+  enables it, also with the app lock on. A shortcut that the app does not know
+  opens nothing.
 - An ID in a share counts only if the app offered that chat itself.
 - There is no list of all chats in the share sheet, as PR #198 adds on iOS.
 
