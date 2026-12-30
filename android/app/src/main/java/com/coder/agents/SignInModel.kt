@@ -283,6 +283,7 @@ internal class SignedIn(
     private val shares = ShareTargets(application)
     val chats = DeploymentChats(session, { chat, kind -> alerts?.observe(chat, kind) },
         onWatch = { alerts?.watch(it) },
+        waiting = { flags, live -> alerts?.waiting(flags, live) },
         savedChats = savedChats,
         onArchived = { shares.forget(session.account.windowKey, it) })
     val automationForms: AutomationForms? = automations?.let { feed ->

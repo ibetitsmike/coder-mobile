@@ -47,6 +47,7 @@ internal class DeploymentChats(
     private val sockets: WebSocket.Factory = coderHttp,
     private val savedChats: SavedChats? = null,
     private val onWatch: (Boolean) -> Unit = {},
+    private val waiting: (Map<String, Boolean>, Boolean) -> Unit = { _, _ -> },
     private val onArchived: suspend (String) -> Unit = {},
 ) : ChatSource {
     override val origin = session.account.origin
@@ -87,7 +88,10 @@ internal class DeploymentChats(
         val page = withContext(Dispatchers.Default) {
             decodeChatPage(body, search = query.search.isNotBlank(), archived = query.filters.archived)
         }
-        if (query.search.isBlank()) page.rows.forEach { observe(it, null) }
+        if (query.search.isBlank()) {
+            page.rows.forEach { observe(it, null) }
+            waiting(page.rows.associate { it.id to it.waitsForAnswer }, false)
+        }
         return page
     }
 
@@ -196,12 +200,16 @@ internal class DeploymentChats(
             }) { text ->
                 val event = withContext(Dispatchers.Default) { decodeWatch(text) } ?: return@watch
                 if (event.kind == "fork_change") {
-                    if (event.activity != null) attentionChanges.trySend(Unit)
+                    if (event.activity != null) {
+                        attentionChanges.trySend(Unit)
+                        waiting(event.activity, true)
+                    }
                 } else {
                     if (event.parentId == null) when (event.kind) {
                         "created", "deleted", "status_change", "title_change", "action_required" -> attentionChanges.trySend(Unit)
                     }
                     observe(event.chat, event.kind)
+                    event.waitsForAnswer?.let { waiting(mapOf(event.chat.id to it), true) }
                 }
                 onUpdate(event)
                 // Archiving on another device sends this too.

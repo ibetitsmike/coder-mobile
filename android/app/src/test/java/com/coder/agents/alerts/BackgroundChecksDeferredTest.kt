@@ -14,4 +14,27 @@ class BackgroundChecksDeferredTest {
         assertEquals(setOf("chat2", "chat4", "chat5"), deferredChatIds(chats, setOf("chat2")))
         assertEquals(setOf("chat4", "chat5"), deferredChatIds(chats, emptySet()))
     }
+
+    private fun chat(id: String, status: ChatStatus = ChatStatus.Running, waits: Boolean = false) =
+        ChatSummary(id, "Build", status, Instant.EPOCH, ownerId = "me", waitsForAnswer = waits)
+
+    @Test fun `finished reads come first and share the pending read limit`() {
+        val finished = listOf(chat("finished1", ChatStatus.Waiting), chat("finished2", ChatStatus.Paused))
+        val rows = (1..5).map { chat("running$it", waits = true) } + finished
+        assertEquals(listOf("finished1", "finished2", "running1"),
+            pendingReadChats(rows, finished, emptySet(), firstCheck = false).map { it.id })
+    }
+
+    @Test fun `running reads require a flag and no turn mark`() {
+        val rows = listOf(chat("plain"), chat("waiting", waits = true), chat("marked", waits = true),
+            chat("interrupting", ChatStatus.Interrupting, waits = true))
+        assertEquals(listOf("waiting", "interrupting"),
+            pendingReadChats(rows, emptyList(), setOf("marked"), firstCheck = false).map { it.id })
+    }
+
+    @Test fun `the first check does not read running chats`() {
+        val rows = listOf(chat("running", waits = true), chat("finished", ChatStatus.Waiting))
+        assertEquals(listOf("finished"),
+            pendingReadChats(rows, listOf(rows[1]), emptySet(), firstCheck = true).map { it.id })
+    }
 }

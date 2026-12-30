@@ -43,9 +43,7 @@ internal fun foregroundUnread(chat: ChatSummary, event: String?, visible: List<S
         else -> markedUnread
     }
 
-private val questionAlertStatuses = setOf(
-    ChatStatus.Running, ChatStatus.Interrupting, ChatStatus.Waiting, ChatStatus.Paused,
-)
+private val questionAlertStatuses = runningStatuses + setOf(ChatStatus.Waiting, ChatStatus.Paused)
 
 private data class QuestionRead(val pending: Pending?)
 
@@ -151,6 +149,7 @@ internal class AgentAlerts(
     val background = BackgroundChecks(context, account)
     private var saving: Job? = null
     private val turns = TurnAlerts(account.id)
+    private val waitingFlags = WaitingFlags()
     private val builds = BuildAlerts(account.id)
     private val localLedger = AlertLedger()
     private val shown = linkedMapOf<String, Alert>()
@@ -274,17 +273,58 @@ internal class AgentAlerts(
         }
     }
 
+    fun waiting(flags: Map<String, Boolean>, live: Boolean) {
+        if (AlertReceiver.active !== this) return
+        val changed = waitingFlags.update(flags) { turns[it] != null }
+        for ((chat, waiting) in changed) {
+            val turn = turns[chat] ?: continue
+            if (waiting) {
+                if (turn.status !in runningStatuses || !enabled(NotificationKind.NeedsYou)) continue
+                resolving.remove(chat)?.cancel()
+                resolve(chat, load = {
+                    waitingQuestion({ questionAnnounced(chat, it) }) {
+                        readPending(turn) { false }
+                    }
+                }) { question ->
+                    if (question == null) return@resolve null
+                    val newest = turns[chat] ?: return@resolve null
+                    if (newest.status !in runningStatuses || !enabled(NotificationKind.NeedsYou) ||
+                        questionAnnounced(chat, question.id)) return@resolve null
+                    shown[chat]?.let(::remove)
+                    tell(ChatAlert(newest, question), chimes = live && chat !in visible)
+                    null
+                }
+            } else if (live && turn.status in runningStatuses) {
+                val current = shown[chat] as? ChatAlert ?: continue
+                if (current.question?.async != true) continue
+                resolving.remove(chat)?.cancel()
+                remove(current)
+                display(ChatAlert(turn))
+            }
+        }
+    }
+
     fun observe(chat: ChatSummary, event: String?) {
         if (event == "fork_change" || AlertReceiver.active !== this) return
+        val previous = shown[chat.id] as? ChatAlert
         val ledger = background.ledger
+        val hadMark = localLedger.hasRunningQuestion(chat.id) || ledger?.hasRunningQuestion(chat.id) == true
+        val marked = previous?.question?.takeIf { it.async }?.let { question ->
+            questionAnnouncedWhileRunning(chat.id, question.id)
+        } == true
         if (event == null && ledger?.refresh(chat) == true) saveLedger()
         val last = turns[chat.id]
         val turn = turns.update(chat, event) ?: return
+        val ended = event == "deleted" || chat.archived || turn.status !in runningStatuses &&
+            ((last != null && last.status in runningStatuses) || hadMark)
+        if (ended) {
+            localLedger.endTurn(chat.id)
+            ledger?.endTurn(chat.id)
+        }
         val unread = foregroundUnread(chat, event, visible, ledger?.isUnread(chat.id) == true)
         val announce = ledger?.foreground(chat, unread) != false
         // A chat page arrives as one synchronous burst. Persist once per burst.
         if (ledger != null) saveLedger()
-        val previous = shown[turn.id] as? ChatAlert
         if (last?.status == turn.status && turn.kind != null) {
             if (previous != null) display(previous.refreshed(turn))
             return
@@ -292,7 +332,7 @@ internal class AgentAlerts(
         resolving.remove(turn.id)?.cancel()
         // A turn that finished while the app was away is no news, and one on screen is seen.
         val chimes = event != null && turn.kind == NotificationKind.Finishes && chat.id !in visible
-        if (previous != null && observeQuestion(turn, previous, announce, chimes)) return
+        if (previous != null && observeQuestion(turn, previous, announce, chimes, marked && ended)) return
         if (previous != null) remove(previous)
         if (!announce) return
         val kind = turn.kind ?: return
@@ -306,7 +346,13 @@ internal class AgentAlerts(
         }
     }
 
-    private fun observeQuestion(turn: Turn, previous: ChatAlert, announce: Boolean, chimes: Boolean): Boolean {
+    private fun observeQuestion(
+        turn: Turn,
+        previous: ChatAlert,
+        announce: Boolean,
+        chimes: Boolean,
+        announcedDuringTurn: Boolean,
+    ): Boolean {
         val question = previous.question?.takeIf { it.async } ?: return false
         if (turn.status !in questionAlertStatuses) return false
         resolve(turn.id, load = { QuestionRead(readPending(turn) { false }) }) { read ->
@@ -319,7 +365,8 @@ internal class AgentAlerts(
                 read?.pending,
                 read == null,
                 enabled(NotificationKind.Finishes) && newestTurn.kind == NotificationKind.Finishes,
-                currentChat?.question?.id == question.id,
+                currentChat?.question?.id == question.id && notifications.active(currentChat.tag) != null,
+                announcedDuringTurn,
             )
             when (decision.action) {
                 QuestionAlertAction.Keep -> currentChat?.let { display(it.refreshed(newestTurn)) }
@@ -353,11 +400,20 @@ internal class AgentAlerts(
         return local || background.ledger?.announced(chat, question) == true
     }
 
+    private fun questionAnnouncedWhileRunning(chat: String, question: String): Boolean {
+        val local = localLedger.announcedWhileRunning(chat, question)
+        return local || background.ledger?.announcedWhileRunning(chat, question) == true
+    }
+
     private fun announceQuestion(alert: ChatAlert) {
         val question = alert.question?.takeIf { it.async } ?: return
         val local = localLedger.announce(alert.id, question.id)
-        val background = background.ledger?.announce(alert.id, question.id) == true
-        if (local || background) saveLedger()
+        val backgroundAnnounced = background.ledger?.announce(alert.id, question.id) == true
+        if (alert.turn.status in runningStatuses && local) {
+            localLedger.announceWhileRunning(alert.id, question.id)
+            background.ledger?.announceWhileRunning(alert.id, question.id)
+        }
+        if (local || backgroundAnnounced) saveLedger()
     }
 
     fun inboxShown(on: Boolean) {

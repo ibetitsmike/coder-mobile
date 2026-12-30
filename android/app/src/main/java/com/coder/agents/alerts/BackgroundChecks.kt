@@ -17,6 +17,7 @@ import com.coder.agents.auth.SessionExpired
 import com.coder.agents.auth.appLockKey
 import com.coder.agents.auth.configuredKey
 import com.coder.agents.auth.preferences
+import com.coder.agents.chats.ChatStatus
 import com.coder.agents.chats.ChatSummary
 import com.coder.agents.workspaces.Workspace
 import com.coder.agents.workspaces.WorkspaceAccess
@@ -45,6 +46,18 @@ private data class PendingRead(val pending: Pending?)
 internal fun deferredChatIds(candidates: List<ChatSummary>, failed: Set<String>): Set<String> =
     candidates.filterIndexed { index, chat -> index >= maxPendingReads || chat.id in failed }
         .mapTo(mutableSetOf()) { it.id }
+
+internal fun pendingReadChats(
+    rows: List<ChatSummary>,
+    finished: List<ChatSummary>,
+    marked: Set<String>,
+    firstCheck: Boolean,
+): List<ChatSummary> {
+    val running = if (firstCheck) emptyList() else rows.filter {
+        it.status in runningStatuses && it.waitsForAnswer && it.id !in marked
+    }
+    return (finished + running).take(maxPendingReads)
+}
 
 internal suspend fun retryableBuildIds(
     rows: List<Workspace>,
@@ -143,20 +156,29 @@ internal class BackgroundChecks(private val context: Context, val account: Accou
         // Resolve pending questions and plans before publishing. Foreground events can arrive during these reads,
         // so apply the snapshot to the current ledger again only after the last suspension.
         val preview = AlertLedger(current().ledger?.encode() ?: return)
+        val firstCheck = !preview.chatsInitialized
         val pending = mutableMapOf<String, Pending>()
         var deferred = emptySet<String>()
         if (chats != null && NotificationKind.NeedsYou in kinds) {
-            val candidates = preview.chats(chats).filter { it.second == NotificationKind.Finishes }.map { it.first }
+            val marked = chats.filter { preview.hasRunningQuestion(it.id) }.mapTo(mutableSetOf()) { it.id }
+            val finished = preview.chats(chats).filter { it.second == NotificationKind.Finishes }.map { it.first }
+            val candidates = pendingReadChats(chats, finished, marked, firstCheck)
             val failed = mutableSetOf<String>()
-            for (chat in candidates.take(maxPendingReads)) {
+            for (chat in candidates) {
                 if (!valid()) return
+                val markedFinished = chat.status !in runningStatuses && chat.id in marked
+                val markedQuestion = markedFinished &&
+                    (chat.status == ChatStatus.Waiting || chat.status == ChatStatus.Paused) &&
+                    current().activeChatAlert(chat.id)
                 val result = read {
-                    PendingRead(reads.pending(chat.id) { question -> preview.announced(chat.id, question) })
+                    PendingRead(reads.pending(chat.id) { question ->
+                        if (markedQuestion) false else preview.announced(chat.id, question)
+                    })
                 }
                 if (result == null) failed += chat.id
                 else result.pending?.let { pending[chat.id] = it }
             }
-            deferred = deferredChatIds(candidates, failed)
+            deferred = deferredChatIds(finished, failed)
         }
         val api = WorkspaceBuilds(account.origin, send = session::request)
         val retries = retryableBuildIds(builds?.let(preview::builds).orEmpty(), valid = ::valid, access = api::access)
@@ -166,6 +188,8 @@ internal class BackgroundChecks(private val context: Context, val account: Accou
     }
 
     private fun current() = AlertReceiver.active?.background?.takeIf { it.account === account } ?: this
+
+    private fun activeChatAlert(chat: String): Boolean = routes.token(chat)?.let(notifications::active) != null
 
     private fun publish(
         chats: List<ChatSummary>?,
@@ -178,13 +202,33 @@ internal class BackgroundChecks(private val context: Context, val account: Accou
     ) {
         if (AlertReceiver.active == null && chats != null) notifications.clearFinishedWorking(chats)
         val ledger = ledger ?: return
+        val markedFinished = chats.orEmpty().filter {
+            it.id !in deferred && it.status !in runningStatuses && ledger.hasRunningQuestion(it.id)
+        }
+        val keep = markedFinished.filter { chat ->
+            (chat.status == ChatStatus.Waiting || chat.status == ChatStatus.Paused) &&
+                pending[chat.id]?.question?.let {
+                    it.async && ledger.announcedWhileRunning(chat.id, it.id)
+                } == true && activeChatAlert(chat.id)
+        }.mapTo(mutableSetOf()) { it.id }
+        val chatChanges = if (chats != null) ledger.chats(chats, deferred) else emptyList()
+        for (chat in markedFinished) ledger.endTurn(chat.id)
         val changes = buildList<Alert> {
-            if (chats != null) for ((chat, kind) in ledger.chats(chats, deferred)) {
+            for ((chat, kind) in chatChanges) {
+                if (chat.id in keep) continue
                 val turn = Turn(chat.id, chat.title, chat.status, chat.updatedAt, chat.lastTurn, kind,
                     if (kind == NotificationKind.Failures) chat.error else chat.lastTurn.takeIf { kind == NotificationKind.Finishes })
                 val result = pending[chat.id]
                 val question = result?.question?.takeUnless { it.async && ledger.announced(chat.id, it.id) }
                 add(ChatAlert(turn, question, plan = result?.plan == true))
+            }
+            if (chats != null && NotificationKind.NeedsYou in kinds) for (chat in chats) {
+                if (chat.status !in runningStatuses || chat.id in keep) continue
+                val result = pending[chat.id] ?: continue
+                val question = result.question?.takeIf { it.async && !ledger.announced(chat.id, it.id) } ?: continue
+                val turn = Turn(chat.id, chat.title, chat.status, chat.updatedAt, chat.lastTurn,
+                    NotificationKind.Working)
+                add(ChatAlert(turn, question))
             }
             if (builds != null) ledger.builds(builds).forEach { add(BuildAlert(it, it.build.id in retries)) }
             if (NotificationKind.NeedsYou !in kinds) ledger.forgetMessages()
@@ -196,8 +240,12 @@ internal class BackgroundChecks(private val context: Context, val account: Accou
         }
         val posted = changes.filter { it.kind in kinds }.take(20)
         for (alert in posted) {
-            val question = (alert as? ChatAlert)?.question?.takeIf { it.async }
-            if (question != null) ledger.announce(alert.id, question.id)
+            val chatAlert = alert as? ChatAlert
+            val question = chatAlert?.question?.takeIf { it.async }
+            if (chatAlert != null && question != null) {
+                ledger.announce(chatAlert.id, question.id)
+                if (chatAlert.turn.status in runningStatuses) ledger.announceWhileRunning(chatAlert.id, question.id)
+            }
         }
         save()
         for (alert in posted) {
