@@ -421,6 +421,13 @@ internal class SignedIn(
     }
 }
 
+internal fun selectionRejected(
+    busy: Boolean,
+    openAccount: Account?,
+    account: Account,
+    choices: Deployments,
+): Boolean = busy || (openAccount !== account && account !in choices.others)
+
 internal class SignInModel(application: Application) : AndroidViewModel(application) {
     private val store = CredentialStore(application)
     private val oauth = OAuth()
@@ -607,7 +614,7 @@ internal class SignInModel(application: Application) : AndroidViewModel(applicat
     }
 
     fun select(account: Account, onFailure: () -> Unit = {}) {
-        if (busy || account !in choices.others) return onFailure()
+        if (selectionRejected(busy, session?.account, account, choices)) return onFailure()
         busy = true
         viewModelScope.launch {
             try {

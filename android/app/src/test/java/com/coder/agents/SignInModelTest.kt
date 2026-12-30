@@ -1,14 +1,40 @@
 package com.coder.agents
 
 import com.coder.agents.automations.AutomationFeed
+import com.coder.agents.auth.Deployments
 import com.coder.agents.auth.Session
 import com.coder.agents.conversation.assertBody
 import kotlinx.coroutines.runBlocking
 import okhttp3.Request
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.junit.Assert.*
 import org.junit.Test
 
 class SignInModelTest {
+    @Test fun `selecting the open account does not fail`() {
+        val open = testAccount()
+        val other = testAccount(origin = "https://other.example.com/".toHttpUrl())
+        val choices = Deployments(open, listOf(other))
+
+        assertFalse(selectionRejected(false, open, open, choices))
+    }
+
+    @Test fun `selecting an unknown account fails`() {
+        val open = testAccount()
+        val other = testAccount(origin = "https://other.example.com/".toHttpUrl())
+        val unknown = testAccount(origin = "https://unknown.example.com/".toHttpUrl())
+        val choices = Deployments(open, listOf(other))
+
+        assertTrue(selectionRejected(false, open, unknown, choices))
+    }
+
+    @Test fun `selecting while busy still fails`() {
+        val open = testAccount()
+        val choices = Deployments(open)
+
+        assertTrue(selectionRejected(true, open, open, choices))
+    }
+
     private fun emptyFeed(session: Session) = AutomationFeed(
         session.account.origin,
         send = { error("Unexpected feed request") },
