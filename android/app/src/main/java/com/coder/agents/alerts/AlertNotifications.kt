@@ -220,7 +220,7 @@ internal class AlertNotifications(
         .setGroupAlertBehavior(NotificationCompat.GROUP_ALERT_CHILDREN)
 
     fun activeChatAlert(chat: String): StatusBarNotification? = manager.activeNotifications.firstOrNull {
-        it.id == 1 && it.notification.channelId == NotificationKind.NeedsYou.key &&
+        (it.id == 1 || it.id == 3) && it.notification.channelId == NotificationKind.NeedsYou.key &&
             it.notification.extras.getString(alertChatKeyExtra) == chatAlertKey(chat)
     }
 
