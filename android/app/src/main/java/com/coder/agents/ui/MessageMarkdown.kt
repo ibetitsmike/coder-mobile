@@ -19,6 +19,7 @@ import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
@@ -42,6 +43,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import com.coder.agents.R
+import com.coder.agents.auth.Account
 import com.coder.agents.conversation.PortForwardHost
 import com.coder.agents.ui.theme.CoderTheme
 import kotlinx.coroutines.Dispatchers
@@ -50,6 +52,14 @@ import okhttp3.HttpUrl
 
 internal val LocalPortForwardHost = compositionLocalOf<PortForwardHost?> { null }
 internal val LocalKnownDeploymentHosts = compositionLocalOf<Set<String>> { emptySet() }
+
+@Composable
+internal fun KnownDeployments(accounts: List<Account>, content: @Composable () -> Unit) {
+    val known = remember(accounts) {
+        accounts.mapTo(mutableSetOf()) { it.origin.host }
+    }
+    CompositionLocalProvider(LocalKnownDeploymentHosts provides known, content = content)
+}
 
 // Longer messages parse in the background.
 private const val immediateLimit = 16 * 1024
