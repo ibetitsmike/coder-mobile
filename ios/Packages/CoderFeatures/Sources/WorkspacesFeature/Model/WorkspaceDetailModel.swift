@@ -275,7 +275,11 @@ public final class WorkspaceDetailModel {
         // The dormant notice needs `advanced_template_scheduling`.
         queries.observe(QueryDefinition(key: .entitlements) { try await service.ports.entitlements() })
         tasks.append(Task { [proxies = actions.proxies] in await proxies.load() })
-        tasks.append(Task { [weak self] in await self?.watch(workspace.id) })
+        // The loops hold the model only while they handle something, so one
+        // that goes away without `stop` still ends them.
+        tasks.append(Task { [weak self] in
+            for await event in service.watchWorkspace(workspace.id) { self?.handle(event) }
+        })
         tasks.append(Task { [weak self] in
             await waitUntil { [weak self] in self.map { $0.permissions != nil } ?? true }
             guard let self, !Task.isCancelled else { return }
@@ -318,25 +322,23 @@ public final class WorkspaceDetailModel {
 
     // MARK: Watch (docs/08 section 4.2)
 
-    private func watch(_ workspaceID: String) async {
-        for await event in service.watchWorkspace(workspaceID) {
-            switch event {
-            case .open:
-                // Covers events missed while disconnected.
-                Task { await self.refresh() }
-            case .frame(let frame):
-                do {
-                    if let next = try WireJSON.decoder.decode(ServerSentEvent<Workspace>.self, from: frame.data).data { apply(next) }
-                } catch {
-                    actions.show(
-                        .error,
-                        L10n.format("watch.parseError", workspaceName),
-                        description: L10n.string("watch.parseError.detail")
-                    )
-                }
-            case .disconnected, .unauthorized, .closed:
-                break
+    private func handle(_ event: RealtimeEvent) {
+        switch event {
+        case .open:
+            // Covers events missed while disconnected.
+            Task { await self.refresh() }
+        case .frame(let frame):
+            do {
+                if let next = try WireJSON.decoder.decode(ServerSentEvent<Workspace>.self, from: frame.data).data { apply(next) }
+            } catch {
+                actions.show(
+                    .error,
+                    L10n.format("watch.parseError", workspaceName),
+                    description: L10n.string("watch.parseError.detail")
+                )
             }
+        case .disconnected, .unauthorized, .closed:
+            break
         }
     }
 
@@ -447,27 +449,26 @@ public final class WorkspaceDetailModel {
             ports[id] = nil
         }
         for agent in agents where connected.contains(agent.id) && agentTasks[agent.id] == nil {
-            agentTasks[agent.id] = [
-                Task { [weak self] in await self?.watchMetadata(agent.id) },
-                Task { [weak self] in await self?.pollPorts(agent.id) },
-            ]
+            agentTasks[agent.id] = [watchMetadata(agent.id), pollPorts(agent.id)]
         }
     }
 
-    private func watchMetadata(_ agentID: String) async {
-        for await event in service.watchAgentMetadata(agentID) {
-            guard case .frame(let frame) = event,
-                  let items = try? WireJSON.decoder.decode(ServerSentEvent<[WorkspaceAgentMetadata]>.self, from: frame.data).data else { continue }
-            metadata[agentID] = items.map(AgentMetadataItem.init)
-        }
-    }
-
-    private func pollPorts(_ agentID: String) async {
-        while !Task.isCancelled {
-            if let response = try? await service.listeningPorts(agentID) {
-                ports[agentID] = response.ports
+    private func watchMetadata(_ agentID: String) -> Task<Void, Never> {
+        Task { [weak self, service] in
+            for await event in service.watchAgentMetadata(agentID) {
+                guard case .frame(let frame) = event,
+                      let items = try? WireJSON.decoder.decode(ServerSentEvent<[WorkspaceAgentMetadata]>.self, from: frame.data).data else { continue }
+                self?.metadata[agentID] = items.map(AgentMetadataItem.init)
             }
-            do { try await sleep(.seconds(5)) } catch { return }
+        }
+    }
+
+    private func pollPorts(_ agentID: String) -> Task<Void, Never> {
+        Task { [weak self, service, sleep] in
+            while !Task.isCancelled {
+                if let response = try? await service.listeningPorts(agentID) { self?.ports[agentID] = response.ports }
+                do { try await sleep(.seconds(5)) } catch { return }
+            }
         }
     }
 

@@ -95,7 +95,13 @@ public final class PortsModel: Identifiable {
             try await service.permissions(workspace)
         })
         queries.observe(QueryDefinition(key: .entitlements) { try await service.entitlements() })
-        pollTask = Task { [weak self] in await self?.pollListeningPorts() }
+        // Holds the sheet's model only while an answer lands.
+        pollTask = Task { [weak self, sleep, agentID = agent.id] in
+            while !Task.isCancelled {
+                if let response = try? await service.listeningPorts(agentID) { self?.show(response) }
+                do { try await sleep(.seconds(5)) } catch { return }
+            }
+        }
     }
 
     public func stop() {
@@ -104,15 +110,9 @@ public final class PortsModel: Identifiable {
         queries.releaseAll()
     }
 
-    private func pollListeningPorts() async {
-        let agentID = agent.id
-        while !Task.isCancelled {
-            if let response = try? await service.listeningPorts(agentID) {
-                listeningPorts = response.ports
-                hasLoadedListeningPorts = true
-            }
-            do { try await sleep(.seconds(5)) } catch { return }
-        }
+    private func show(_ response: WorkspaceAgentListeningPortsResponse) {
+        listeningPorts = response.ports
+        hasLoadedListeningPorts = true
     }
 
     public func retryShares() async {

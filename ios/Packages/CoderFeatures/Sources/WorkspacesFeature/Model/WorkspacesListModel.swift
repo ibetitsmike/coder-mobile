@@ -332,11 +332,11 @@ public final class WorkspacesListModel {
 
     private func startPolling() {
         pollTask?.cancel()
-        pollTask = Task { [weak self] in
+        pollTask = Task { [weak self, sleep] in
             while !Task.isCancelled {
-                guard let self, let interval = self.pollInterval else { return }
-                do { try await self.sleep(interval) } catch { return }
-                if Task.isCancelled { return }
+                guard let interval = self?.pollInterval else { return }
+                do { try await sleep(interval) } catch { return }
+                guard !Task.isCancelled, let self else { return }
                 await self.cache.refetch(self.listKey)
             }
         }
