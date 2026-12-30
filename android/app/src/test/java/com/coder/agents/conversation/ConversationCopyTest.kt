@@ -884,6 +884,7 @@ class ConversationCopyTest {
     }
 
     @Test fun `a waiting chat that loses the connection writes its copy while open`() = runBlocking {
+        confirmedAt = Instant.now().toEpochMilli()
         val feed = feed(loadRecord = { 200 to titled("Current", "waiting") }) { 200 to copyPage().toString() }
         withTimeout(10000) {
             val job = launch { feed.run() }
