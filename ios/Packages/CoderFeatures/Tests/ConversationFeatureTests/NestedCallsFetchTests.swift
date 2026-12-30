@@ -613,4 +613,37 @@ struct NestedCallsFetchTests {
         #expect(recorder.ids == [4])
     }
 
+    @Test func aNewCallInterruptsTheBackoffAfterThreeFailures() async throws {
+        let calls = LockedValue<[(id: Int64, at: Date)]>([])
+        let model = try nestedFetchConversation(messages: nestedFetchMessages(), fetch: { id in
+            calls.withLock { $0.append((id, Date())) }
+            if id == 2 { throw APIError.http(status: 500, response: nil, body: nil) }
+            return .init(calls: [])
+        })
+        let run = Task { await model.run() }
+        defer { run.cancel() }
+        for _ in 0..<1200 where calls.value.filter({ $0.id == 2 }).count < 3 {
+            try await Task.sleep(for: .milliseconds(5))
+        }
+        let failures = calls.value.filter { $0.id == 2 }
+        #expect(failures.count == 3)
+        guard failures.count == 3 else { return }
+        #expect(failures[1].at.timeIntervalSince(failures[0].at) >= 0.5)
+        #expect(failures[2].at.timeIntervalSince(failures[1].at) >= 1.5)
+        let store = try #require(model.store)
+        store.batch {
+            $0.upsertDurableMessages([
+                nestedFetchBash(4, callID: "call-bash-4"),
+                nestedFetchResult(5, callID: "call-bash-4"),
+            ])
+        }
+        for _ in 0..<1200 where !calls.value.contains(where: { $0.id == 4 }) {
+            try await Task.sleep(for: .milliseconds(5))
+        }
+        guard let newCall = calls.value.first(where: { $0.id == 4 }) else {
+            Issue.record("The new call was not read")
+            return
+        }
+        #expect(newCall.at.timeIntervalSince(failures[2].at) < 2)
+    }
 }

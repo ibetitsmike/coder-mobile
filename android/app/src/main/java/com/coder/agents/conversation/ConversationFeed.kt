@@ -269,6 +269,7 @@ internal class ConversationFeed(
     private val catalogs = Channel<Unit>(Channel.CONFLATED)
     private val workspaceMenus = Channel<Unit>(Channel.CONFLATED)
     private val workspaceRetries = Channel<Unit>(Channel.CONFLATED)
+    private val nestedRetries = MutableStateFlow(0)
     private val skillMenus = Channel<Unit>(Channel.CONFLATED)
     @Volatile private var visitScope: CoroutineScope? = null
     // Loads the transcript asks for once. They stay here until they finish, so one that the end
@@ -423,6 +424,8 @@ internal class ConversationFeed(
     fun reloadWorkspaces() { workspaceMenus.trySend(Unit) }
 
     fun retryWorkspace() { workspaceRetries.trySend(Unit) }
+
+    fun retryNestedCalls() { nestedRetries.update { it + 1 } }
 
     fun reloadSkills() { skillMenus.trySend(Unit) }
 
@@ -606,6 +609,7 @@ internal class ConversationFeed(
                         scope.launch(start = CoroutineStart.UNDISPATCHED) {
                             var failures = 0
                             while (true) {
+                                val retry = nestedRetries.value
                                 try {
                                     val calls = slots.withPermit {
                                         requests.readNestedCalls(read.messageId, session::get)
@@ -627,9 +631,18 @@ internal class ConversationFeed(
                                         reads.cancel()
                                         return@launch
                                     }
-                                    val wait = nestedRetryDelays.getOrNull(failures) ?: return@launch
+                                    val lastTurn = state.value.history?.isLastTurn(read.messageId) == true
+                                    val wait = nestedRetryDelays.getOrNull(failures)
+                                    if (!lastTurn && wait == null) return@launch
                                     failures++
-                                    delay(wait)
+                                    when {
+                                        wait == null -> {
+                                            nestedRetries.first { it != retry }
+                                            failures = 0
+                                        }
+                                        lastTurn -> withTimeoutOrNull(wait) { nestedRetries.first { it != retry } }
+                                        else -> delay(wait)
+                                    }
                                 }
                             }
                         }

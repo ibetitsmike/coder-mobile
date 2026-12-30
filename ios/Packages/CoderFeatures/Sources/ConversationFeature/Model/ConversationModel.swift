@@ -294,11 +294,16 @@ public final class ConversationModel {
     @ObservationIgnored private var olderFetch: Task<Void, Never>?
     @ObservationIgnored private var controller: ChatStreamController?
     @ObservationIgnored private var holdsStore = false
+    /// The shown messages are the newest: a page was just loaded, or the open connection has sent all that was missed. Its first status comes after that.
+    private(set) var hasCaughtUp = false
     /// The server has confirmed the shown messages during this visit. Before that
     /// a write would only make an old copy look new.
     @ObservationIgnored private var isConfirmed = false
     @ObservationIgnored private var isConnected = false {
-        didSet { if oldValue && !isConnected { confirmedAt = leftFrontAt ?? clock() } }
+        didSet {
+            if oldValue && !isConnected { confirmedAt = leftFrontAt ?? clock() }
+            if !isConnected { hasCaughtUp = false }
+        }
     }
     private var confirmedAt: Date?
     /// When the app left the front, until the server is heard after the return. A connection that is lost while the app sleeps is noticed only later.
@@ -482,6 +487,7 @@ public final class ConversationModel {
     /// Whether the last turn can still turn out to ask for a secret.
     var isReadingLastTurn: Bool {
         guard let transcript else { return true }
+        guard hasCaughtUp else { return true }
         guard service.fetchNestedCalls != nil, hasNestedCalls else { return false }
         let lastUserID = transcript.parsedMessages.last(where: { $0.message.role == .user })?.message.id ?? 0
         return transcript.nestedInputCalls.contains {
@@ -644,8 +650,9 @@ public final class ConversationModel {
                     readNestedInputCalls.formUnion(asked)
                     delay = 1
                 } catch {
-                    try? await Task.sleep(for: .seconds(delay))
-                    delay = min(delay * 2, 30)
+                    // The read of a new call does not wait.
+                    for _ in 0..<Int(delay) where nextNestedMessageID == messageID { try? await Task.sleep(for: .seconds(1)) }
+                    delay = nextNestedMessageID == messageID ? min(delay * 2, 30) : 1
                 }
             } else {
                 await waitUntil { self.nextNestedMessageID != nil }
@@ -678,6 +685,7 @@ public final class ConversationModel {
     /// Runs the page for as long as the calling task lives: the chat record
     /// query and its poll, the newest page, then the stream.
     public func run() async {
+        hasCaughtUp = false
         registry.started(self)
         let getChat = service.getChat
         cache.observe(QueryDefinition(key: chatKey) { [weak self] in
@@ -792,6 +800,7 @@ public final class ConversationModel {
             let next = ChatStore(chatID: chatID)
             next.batch { $0.seed(page) }
             isConfirmed = true
+            hasCaughtUp = true
             heardServer()
             confirmedAt = clock()
             registry.insert(next)
@@ -921,6 +930,7 @@ public final class ConversationModel {
                         if Task.isCancelled { break }
                         store.batch { $0.replaceHistory(with: page) }
                         isConfirmed = true
+                        hasCaughtUp = true
                         heardServer()
                         confirmedAt = clock()
                         store.isFromAnotherBuild = false
@@ -1107,6 +1117,7 @@ extension ConversationModel: ChatStreamEffects {
         let wasActive = isActiveChatStatus(lastStatus)
         lastStatus = status
         isConfirmed = true
+        if chatID == self.chatID { hasCaughtUp = true }
         if !hasSaved || (wasActive && !isActiveChatStatus(status)) { saveCopy() }
         cache.updateInfiniteChatsCache { chats in
             chats.map { chat in

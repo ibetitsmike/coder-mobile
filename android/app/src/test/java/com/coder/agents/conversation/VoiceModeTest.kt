@@ -85,8 +85,11 @@ class VoiceModeTest {
     private fun answer(vararg blocks: MessageBlock, status: ChatStatus = ChatStatus.Waiting, results: Map<String, ToolResult> = emptyMap()) =
         view.update { it.copy(history = history(status, *blocks, results = results)) }
 
-    private fun TestScope.start(settings: VoiceSettings = VoiceSettings()): Pair<VoiceMode, Job> {
-        val mode = VoiceMode(view, ::submit, mic, VoiceStrings, settings)
+    private fun TestScope.start(
+        settings: VoiceSettings = VoiceSettings(),
+        retryNestedCalls: () -> Unit = {},
+    ): Pair<VoiceMode, Job> {
+        val mode = VoiceMode(view, ::submit, mic, VoiceStrings, settings, retryNestedCalls)
         val job = backgroundScope.launch { mode.run(speech) }
         runCurrent()
         return mode to job
@@ -638,6 +641,30 @@ class VoiceModeTest {
         assertEquals(listOf<Submission>(Spoken("Hello world")), sent.map { it.first })
         pass(5000)
         assertEquals(1, sent.size)
+    }
+
+    @Test fun `words and retry request a nested read restart`() = runTest {
+        var retries = 0
+        view.update { it.copy(history = nestedTurn(ChatStatus.Waiting)) }
+        val (mode) = start(retryNestedCalls = { retries++ })
+        mic.say("Hello")
+        pass(1501)
+        pass(5000)
+        assertEquals(1, retries)
+        assertTrue(mode.state.stillLoading)
+        mode.retry()
+        runCurrent()
+        assertEquals(2, retries)
+    }
+
+    @Test fun `known history does not request a nested read restart`() = runTest {
+        var retries = 0
+        view.update { it.copy(history = finishNested(nestedTurn(ChatStatus.Waiting))) }
+        start(retryNestedCalls = { retries++ })
+        mic.say("Hello")
+        pass(1501)
+        assertEquals(0, retries)
+        assertEquals(listOf<Submission>(Spoken("Hello")), sent.map { it.first })
     }
 
     @Test fun `an unfinished inner read keeps words for retry`() = runTest {

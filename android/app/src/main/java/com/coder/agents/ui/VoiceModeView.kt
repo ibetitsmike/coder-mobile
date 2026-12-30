@@ -60,7 +60,7 @@ internal fun rememberVoiceHost(feed: ConversationFeed): VoiceHost {
     val permission = rememberLauncherForActivityResult(RequestPermission()) {
         val app = context.applicationContext
         slot.value = VoiceMode(feed.view, feed::trySubmit, DeviceHearing(app), ResourceText(app.resources),
-            VoiceSettings.load(app.voicePreferences()))
+            VoiceSettings.load(app.voicePreferences()), feed::retryNestedCalls)
     }
     val offered = remember(context) { context.offersVoice() }
     val mode = slot.value

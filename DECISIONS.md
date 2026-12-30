@@ -2338,7 +2338,9 @@ are in `shared/files/README.md`, the shared cases in
 - "Files" on the workspace's page starts in the agent's folder. Up to 5,000
   entries are listed, and the page says when there are more. Search looks for a
   name in the open folder and below it, without crossing into another file
-  system. It can be canceled.
+  system. It can be canceled. It does not start while typing, because each search
+  walks the folders. On Android a Search button in the field starts it, as the
+  keyboard's key does (2026-12-30).
 - A file's name is bytes. The apps keep the bytes that came and send those back.
   Text is only for the screen, because two names can look the same as text.
 - Links are marked. Opening a link to a folder goes to the real folder. Pipes,
@@ -2389,6 +2391,9 @@ are in `shared/files/README.md`, the shared cases in
 
 - The file goes into a hidden one that only its owner can read, and gets its
   name at the end. A taken name asks: replace, or keep both under a new name.
+- Android asks before the upload when the open folder's list already shows the
+  name, so nobody waits for a large file first (2026-12-30). The list can be old,
+  so the check at the end stays.
 - Replacing keeps the old file's permissions, but not setuid, setgid, its owner
   or other hard links. A link is not replaced, and the app says that it is one.
 - A file that ends before the size its provider gave is not uploaded.

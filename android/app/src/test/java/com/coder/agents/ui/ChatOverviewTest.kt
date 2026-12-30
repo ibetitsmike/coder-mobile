@@ -136,7 +136,7 @@ class ChatOverviewTest {
     }
 
     private fun automation(id: String, kind: AutomationKind = AutomationKind.Schedule, enabled: Boolean = true) =
-        Automation(id, "org", "owner", null, null, id, "", kind, enabled)
+        Automation(id, "org", "owner", null, null, null, id, "", kind, enabled)
 
     @Test fun `linked automation rows describe their kind, creator and paused state`() {
         val creatorChat = chat.copy(automationId = "creator")

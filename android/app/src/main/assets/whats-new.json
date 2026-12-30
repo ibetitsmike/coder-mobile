@@ -1,5 +1,11 @@
 [
   {
+    "number": 22,
+    "date": "2026-12-30",
+    "text": "The Files page now has a Search button, and it asks about a taken name before the upload. Automations also work with older servers.",
+    "try": "Open Files in a workspace, type a name and tap Search."
+  },
+  {
     "number": 21,
     "date": "2026-12-30",
     "text": "Saved chats now open after you unlock the phone with the app open. If they stay locked, the app says so and opens them with your PIN, pattern or password.",
