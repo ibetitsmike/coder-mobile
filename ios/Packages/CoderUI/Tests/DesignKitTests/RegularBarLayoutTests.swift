@@ -44,11 +44,12 @@ struct RegularBarPlacementTests {
     let agentsLeading = RegularBarLayout.Leading.fixed(182)
     let searchLeading = RegularBarLayout.Leading(ideal: 456, minimum: 150)
     let tabs: [CGFloat] = [378, 158, 58]
-    let buttons: CGFloat = 128
 
-    func place(window: CGFloat, leading: RegularBarLayout.Leading, statusBarInset: CGFloat) -> RegularBarLayout.Placement {
+    func place(
+        window: CGFloat, leading: RegularBarLayout.Leading, statusBarInset: CGFloat, trailing: CGFloat = 128
+    ) -> RegularBarLayout.Placement {
         let placement = RegularBarLayout.placement(
-            width: window - 32, leading: leading, centerForms: tabs, trailing: buttons + statusBarInset, spacing: 12
+            width: window - 32, leading: leading, centerForms: tabs, trailing: trailing + statusBarInset, spacing: 12
         )
         #expect(placement.leadingWidth >= leading.minimum)
         #expect(placement.leadingWidth + 12 <= placement.centerX)
@@ -68,6 +69,22 @@ struct RegularBarPlacementTests {
         let placement = place(window: 951, leading: agentsLeading, statusBarInset: 144)
         #expect(placement.centerWidth == 378)
         #expect(placement.leadingWidth == 182)
+    }
+
+    @Test("The narrowest regular window fits both usage rings")
+    func usageRingsNarrowest() {
+        _ = place(
+            window: ShellLayout.minimumRegularWidth, leading: .fixed(44), statusBarInset: 0,
+            trailing: 44 * 5 + 12 * 4
+        )
+    }
+
+    @Test("The opened Duo fits both usage rings beside the status bar")
+    func usageRingsOpenedDuo() {
+        _ = place(
+            window: 951, leading: .fixed(44), statusBarInset: 144,
+            trailing: 44 * 5 + 12 * 4
+        )
     }
 
     @Test("A Live Activity in a wide window still leaves room for the titles")

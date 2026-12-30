@@ -367,7 +367,7 @@ struct UsageIndicatorModelTests {
         defer { run.cancel() }
         try await until { cache.state(.meAISpend).error != nil }
         #expect(model.sections.isEmpty)
-        #expect(model.triggerLabel == "Usage")
+        #expect(model.sections.ringsLabel == "Usage")
     }
 
     @Test("A refresh that fails keeps the last spend and says it couldn't refresh")
@@ -393,7 +393,7 @@ struct UsageIndicatorModelTests {
         #expect(deployment.requestedSleeps.contains(.seconds(60)))
         deployment.releasePoll()
         try await until { deployment.spendFetches == 2 }
-        #expect(model.triggerLabel == "AI spend")
+        #expect(model.sections.ringsLabel == "AI spend")
     }
     @Test("Without a default organization the quota is never requested")
     func quotaWithoutDefaultOrganization() async throws {
@@ -414,7 +414,7 @@ struct UsageIndicatorModelTests {
         #expect(deployment.quotaFetches == ["coder/jordan"])
         #expect(deployment.countFetches == ["owner:me organization:coder"])
         #expect(deployment.spendFetches == 0)
-        #expect(model.triggerLabel == "Workspace quota")
+        #expect(model.sections.ringsLabel == "Workspace quota")
         deployment.releasePoll()
         try await until { deployment.quotaFetches.count == 2 }
     }
@@ -469,7 +469,7 @@ struct UsageIndicatorModelTests {
         defer { second.cancel() }
         try await until { other.sections.count == 2 }
         #expect(other.sections.map(\.id) == ["ai-spend", "workspace-quota"])
-        #expect(other.triggerLabel == "Usage")
+        #expect(other.sections.ringsLabel == "Usage")
     }
 
     @Test("With several organizations the ring follows the picked one")
