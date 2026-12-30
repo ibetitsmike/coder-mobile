@@ -158,3 +158,49 @@ import Testing
         .paragraph([.text("below")]),
     ])
 }
+
+@Test func tableWithTooManyCellsStaysReadableAsCode() {
+    let source = makeTable(columns: 1_000, rows: Array(repeating: "|x|", count: 500))
+    #expect(parseMarkdown(source) == [.code(language: nil, text: source)])
+}
+
+@Test func tableWithTooManyCellsBeforeParagraphDropsLineEnd() {
+    let table = makeTable(columns: 1_000, rows: Array(repeating: "|x|", count: 500))
+    #expect(parseMarkdown(table + "\n\nbelow") == [
+        .code(language: nil, text: table),
+        .paragraph([.text("below")]),
+    ])
+}
+
+@Test func tableWithEnoughSourceBytesStaysTable() {
+    let source = makeTable(columns: 6, rows: Array(repeating: fullTableRow(6), count: 100))
+    guard case .table(let table)? = parseMarkdown(source).first else {
+        Issue.record("expected a table")
+        return
+    }
+    #expect(table.rows.count == 100)
+}
+
+@Test func tableWithMissingCellsStaysTable() {
+    let source = makeTable(columns: 3, rows: Array(repeating: "|x|", count: 100))
+    guard case .table(let table)? = parseMarkdown(source).first else {
+        Issue.record("expected a table")
+        return
+    }
+    #expect(table.rows.count == 100)
+}
+
+@Test func tableWithSixThousandTenCellsStaysReadableAsCode() {
+    let source = makeTable(columns: 10, rows: Array(repeating: fullTableRow(10), count: 600))
+    #expect(parseMarkdown(source) == [.code(language: nil, text: source)])
+}
+
+private func makeTable(columns: Int, rows: [String]) -> String {
+    let header = Array(repeating: "x", count: columns).joined(separator: " | ")
+    let delimiter = Array(repeating: "-", count: columns).joined(separator: " | ")
+    return (["| \(header) |", "| \(delimiter) |"] + rows).joined(separator: "\n")
+}
+
+private func fullTableRow(_ columns: Int) -> String {
+    "| \(Array(repeating: "x", count: columns).joined(separator: " | ")) |"
+}
