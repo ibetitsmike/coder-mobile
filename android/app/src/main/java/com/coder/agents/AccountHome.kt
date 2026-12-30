@@ -12,6 +12,7 @@ import com.coder.agents.ui.AttachmentDownloads
 import com.coder.agents.ui.ChatSelection
 import com.coder.agents.ui.DeploymentPicker
 import com.coder.agents.ui.HomeSection
+import com.coder.agents.ui.LinkQuestions
 import com.coder.agents.ui.WhatsNewSheet
 
 /** An account's screens in one window. [entry] covers them while it opens what another app asked for. */
@@ -21,10 +22,12 @@ internal fun AccountHome(model: SignInModel, signedIn: SignedIn, home: Home, sel
     feedbackAddress: String = BuildConfig.FEEDBACK_ADDRESS) {
     val session = signedIn.session
     if (session.demo != null) return AttachmentDownloads(session) {
-        AgentsHome(signedIn, home, 0, selection, onSwitch = { selection.section = HomeSection.Settings }, onSignOut = {
-            model.exitDemo()
-            onLeave()
-        }, feedbackAddress = feedbackAddress)
+        LinkQuestions {
+            AgentsHome(signedIn, home, 0, selection, onSwitch = { selection.section = HomeSection.Settings }, onSignOut = {
+                model.exitDemo()
+                onLeave()
+            }, feedbackAddress = feedbackAddress)
+        }
     }
     var switching by remember(signedIn) { mutableStateOf(false) }
     fun signOut() {
@@ -37,15 +40,17 @@ internal fun AccountHome(model: SignInModel, signedIn: SignedIn, home: Home, sel
     }
     AttachmentDownloads(session) {
         AccountGate(signedIn, onBack = ::signOut) {
-            if (entry != null) entry()
-            else AgentsHome(signedIn, home, model.choices.accounts.size, selection,
-                onSwitch = { switching = true }, onSignOut = ::signOut, feedbackAddress = feedbackAddress)
-            if (switching) DeploymentSwitcher(model, onLeave, { switching = false })
-            news?.takeIf { entry == null && !switching && it.unseen.isNotEmpty() }?.let {
-                WhatsNewSheet(it, feedbackAddress, onFeedback = {
-                    selection.feedback = true
-                    selection.section = HomeSection.Settings
-                })
+            LinkQuestions {
+                if (entry != null) entry()
+                else AgentsHome(signedIn, home, model.choices.accounts.size, selection,
+                    onSwitch = { switching = true }, onSignOut = ::signOut, feedbackAddress = feedbackAddress)
+                if (switching) DeploymentSwitcher(model, onLeave, { switching = false })
+                news?.takeIf { entry == null && !switching && it.unseen.isNotEmpty() }?.let {
+                    WhatsNewSheet(it, feedbackAddress, onFeedback = {
+                        selection.feedback = true
+                        selection.section = HomeSection.Settings
+                    })
+                }
             }
         }
     }

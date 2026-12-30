@@ -3033,12 +3033,16 @@ Both apps. Android leads the wording, iOS uses the same words.
   is signed in. File names (README.md, main.rs) and code (React.memo, ASP.NET)
   never ask.
 - A link whose text holds hidden characters asks too.
+- So does one whose text has `http://` or `https://` but no address that the app
+  would open, for example one with a user name.
 - In the terminal, a program can put a link on any text, and the library gives
   the app only the address. Such a link always asks. An address that stands on
   the screen itself opens at once. An address with a user name or a password
   does not open.
 - The question is "Open This Link?" with the whole address below it, the host in
   its ASCII form, and "Open" and "Cancel".
+- The question belongs to the unlocked content of the account. The app lock and
+  the end of the session take it away.
 - The SSH command and `coder rm --orphan` are offered only when every name in
   them follows the rules of coderd (`codersdk/name.go`, `provisioner/regexes.go`,
   and older agent names with underscores). The workspace stays in every list.

@@ -120,6 +120,7 @@ class BareLinksTest {
         val labels = listOf(
             "README.md", "main.rs", "setup.py", "install.sh", "Node.js", "ASP.NET", "v1.2.3", "1.2.3.4",
             "React.memo", "asyncio.gather", "Object.is", "docs/index.html", "config.in", "the docs", "",
+            "README.md.", "(main.rs)", "https://example.org.",
         )
         for (label in labels) assertFalse(label, misleadingLabel(label, destination))
         for (label in listOf("https://example.org", "www.example.org", "example.org/other")) {
@@ -133,7 +134,8 @@ class BareLinksTest {
         val destination = "https://example.org/x".toHttpUrl()
         val labels = listOf(
             "https://github.com/a", "github.com", "github.com/a/b", "GitHub.com", "see https://github.com now",
-            "www.github.com", "docs.example.org",
+            "www.github.com", "docs.example.org", "github.com.", "(github.com)", "github.com,", "“github.com”",
+            "https://name@github.com", "https://name@example.org", "https://", "HTTP://name@example.org",
         )
         for (label in labels) assertTrue(label, misleadingLabel(label, destination))
         assertTrue(misleadingLabel("the \u202Edocs", destination))

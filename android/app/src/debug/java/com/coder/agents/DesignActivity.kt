@@ -46,6 +46,7 @@ import com.coder.agents.ui.DeploymentScreen
 import com.coder.agents.ui.EmojiPickerSheet
 import com.coder.agents.ui.HomeSection
 import com.coder.agents.ui.LocalAttachmentDownload
+import com.coder.agents.ui.LinkQuestions
 import com.coder.agents.ui.ModelOverridesScreen
 import com.coder.agents.ui.NotificationSettings
 import com.coder.agents.ui.NotificationsScreen
@@ -91,7 +92,7 @@ class DesignActivity : ComponentActivity() {
             }
             CoderTheme {
                 Surface {
-                    when (screen) {
+                    LinkQuestions { when (screen) {
                         "02-deployment-url" -> DeploymentScreen(
                             onBack = ::finish,
                             initialAddress = "coder.example.com",
@@ -371,7 +372,7 @@ class DesignActivity : ComponentActivity() {
                             }
                         }
                         else -> WelcomeScreen(onConnect = { screen = "02-deployment-url" }, onDocs = ::finish)
-                    }
+                    } }
                 }
             }
         }

@@ -7,11 +7,13 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -31,7 +33,8 @@ internal class LinkQuestion {
     }
 }
 
-internal val LocalLinkQuestion = staticCompositionLocalOf { LinkQuestion() }
+// A screen outside LinkQuestions opens no such link.
+internal val LocalLinkQuestion = staticCompositionLocalOf<LinkQuestion?> { null }
 
 @Composable
 internal fun LinkQuestionDialog(question: LinkQuestion) {
@@ -53,4 +56,13 @@ internal fun LinkQuestionDialog(question: LinkQuestion) {
             TextButton(onClick = { question.url = null }) { Text(stringResource(android.R.string.cancel)) }
         },
     )
+}
+
+@Composable
+internal fun LinkQuestions(content: @Composable () -> Unit) {
+    val question = rememberSaveable(saver = LinkQuestion.saver) { LinkQuestion() }
+    CompositionLocalProvider(LocalLinkQuestion provides question) {
+        content()
+        LinkQuestionDialog(question)
+    }
 }

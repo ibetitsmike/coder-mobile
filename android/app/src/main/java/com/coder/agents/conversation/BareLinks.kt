@@ -41,6 +41,9 @@ private val usualTopLevelDomains = setOf(
     "it", "se", "dk", "fi", "cz", "pt", "jp", "cn", "kr", "au", "nz", "br", "ru", "ie", "ly", "fm", "gg",
 )
 
+private val labelEdgePunctuation = ".,;:!?()[]{}<>\"'‘’“”"
+private val webAddress = Regex("https?://", RegexOption.IGNORE_CASE)
+
 private fun sameHost(left: String, right: String): Boolean {
     fun withoutWww(value: String) = if (value.startsWith("www.", ignoreCase = true)) value.substring(4) else value
     return withoutWww(left).equals(withoutWww(right), ignoreCase = true)
@@ -63,8 +66,10 @@ private fun bareDomainUrl(label: String, known: Set<String>): HttpUrl? {
 
 internal fun misleadingLabel(label: String, destination: HttpUrl, known: Set<String> = emptySet()): Boolean {
     if (countInvisibleCharacters(label) > 0) return true
-    if (bareLinks(label).any { !sameHost(it.url.host, destination.host) }) return true
-    val bare = bareDomainUrl(label.trim(), known) ?: return false
+    val links = bareLinks(label)
+    if (links.any { !sameHost(it.url.host, destination.host) }) return true
+    if (links.isEmpty() && webAddress.containsMatchIn(label)) return true
+    val bare = bareDomainUrl(label.trim { it.isWhitespace() || it in labelEdgePunctuation }, known) ?: return false
     return !sameHost(bare.host, destination.host)
 }
 
