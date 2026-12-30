@@ -210,7 +210,8 @@ struct DemoModeTests {
         await session.refreshNotifications()
         let refresh = NotificationRefresh(
             defaults: defaults, authorized: { true },
-            post: { _, _ in Issue.record("The demo was considered for refresh and posted an alert") }
+            post: { _, _ in Issue.record("The demo was considered for refresh and posted an alert") },
+            isShown: { _, _ in false }, withdraw: { _, _ in }
         )
         #expect(await refresh.next(in: app) == nil)
         #expect(await refresh.run(in: app))

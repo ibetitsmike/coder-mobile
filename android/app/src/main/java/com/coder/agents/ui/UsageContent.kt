@@ -1,5 +1,9 @@
 package com.coder.agents.ui
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -120,31 +124,45 @@ internal fun refreshError(feed: UsageFeed): String? = feed.spendError?.let {
     stringResource(R.string.usage_ai_spend_refresh_failed, it.message ?: stringResource(R.string.usage_unknown_error))
 }
 
-// Above the account button in the rail, so only on wide layouts (DECISIONS P1).
+// Usage rings sit in the rail or beside the compact account button.
 @Composable
-internal fun UsageRings(feed: UsageFeed) {
-    ObserveUsage(feed)
+internal fun UsageRings(feed: UsageFeed, sideBySide: Boolean = false, observe: Boolean = true) {
+    if (observe) ObserveUsage(feed)
     val sections = listOfNotNull(spendSection(feed), quotaSection(feed))
-    if (sections.isEmpty()) return
     var expanded by remember { mutableStateOf(false) }
-    val title = sections.singleOrNull()?.title ?: stringResource(R.string.usage_title)
-    val description = sections.joinToString(", ") { section ->
-        section.percent?.let { "${section.title} ${it.roundToInt()}%" } ?: section.title
-    }
-    Box {
-        Column(Modifier.clip(RoundedCornerShape(8.dp)).clickable(role = Role.Button, onClickLabel = title) { expanded = true }
-            .semantics { contentDescription = description }.sizeIn(minWidth = 48.dp, minHeight = 48.dp).padding(8.dp),
-            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically)) {
-            for (section in sections) UsageRing(section)
+    LaunchedEffect(sections.isEmpty()) { if (sections.isEmpty()) expanded = false }
+    AnimatedVisibility(
+        visible = sections.isNotEmpty(),
+        enter = fadeIn(animationSpec = tween<Float>(150)),
+        exit = fadeOut(animationSpec = tween<Float>(150)),
+    ) {
+        val title = sections.singleOrNull()?.title ?: stringResource(R.string.usage_title)
+        val description = sections.joinToString(", ") { section ->
+            section.percent?.let { "${section.title} ${it.roundToInt()}%" } ?: section.title
         }
-        AgentMenu(expanded, { expanded = false }, Modifier.width(280.dp)) {
-            feed.menuSpend?.organizationSelection?.let { selection ->
-                OrganizationPicker(selection) { feed.selectedOrganizationId = it }
-                HorizontalDivider(color = CoderTheme.colors.borderDefault)
+        val button = Modifier.clip(RoundedCornerShape(8.dp)).clickable(role = Role.Button, onClickLabel = title) { expanded = true }
+            .semantics { contentDescription = description }.sizeIn(minWidth = 48.dp, minHeight = 48.dp).padding(8.dp)
+        Box {
+            if (sideBySide) {
+                Row(button, horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    for (section in sections) UsageRing(section)
+                }
+            } else {
+                Column(button, horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically)) {
+                    for (section in sections) UsageRing(section)
+                }
             }
-            sections.forEachIndexed { index, section ->
-                if (index > 0) HorizontalDivider(color = CoderTheme.colors.borderDefault)
-                MenuSection(section)
+            AgentMenu(expanded, { expanded = false }, Modifier.width(280.dp)) {
+                feed.menuSpend?.organizationSelection?.let { selection ->
+                    OrganizationPicker(selection) { feed.selectedOrganizationId = it }
+                    HorizontalDivider(color = CoderTheme.colors.borderDefault)
+                }
+                sections.forEachIndexed { index, section ->
+                    if (index > 0) HorizontalDivider(color = CoderTheme.colors.borderDefault)
+                    MenuSection(section)
+                }
             }
         }
     }

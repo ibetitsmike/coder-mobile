@@ -324,6 +324,36 @@ struct AgentsListModelTests {
         #expect(model.chats?.first?.status == .running)
     }
 
+    @Test("Fork activity frames notify cached list chats only")
+    func forkActivityFrameCallsOnActivity() async throws {
+        let updatedAt = "2026-06-15T12:00:00Z"
+        let chat = makeChat(id: "c1", status: "running", updatedAt: updatedAt)
+        let (stream, continuation) = AsyncStream<RealtimeEvent>.makeStream()
+        let model = makeListModel(chats: [chat], watch: { stream })
+        var activities: [Chat] = []
+        var watchEvents: [ChatWatchEvent] = []
+        model.onActivity = { activities.append($0) }
+        model.onWatchEvent = { watchEvents.append($0) }
+        model.start()
+        for _ in 0..<100 where model.chats == nil { try await Task.sleep(for: .milliseconds(10)) }
+        continuation.yield(.open)
+        let event: [String: Any] = [
+            "kind": "fork_change",
+            "chat": chatObject(id: "c1", status: "running", updatedAt: updatedAt),
+            "fork_change": ["activity": [
+                ["chat_id": "c1", "activity": ["waits_for_answer": true]],
+                ["chat_id": "unknown", "activity": ["waits_for_answer": true]],
+            ]],
+        ]
+        let frame = String(decoding: try JSONSerialization.data(withJSONObject: event), as: UTF8.self)
+        continuation.yield(.frame(.text(frame)))
+        for _ in 0..<100 where activities.isEmpty { try await Task.sleep(for: .milliseconds(10)) }
+        #expect(activities.count == 1)
+        #expect(activities.first?.id == "c1")
+        #expect(activities.first?.forkActivity?.waitsForAnswer == true)
+        #expect(watchEvents.isEmpty)
+    }
+
     @Test("A watch that opens again reports it, the first opening does not")
     @MainActor
     func watchReconnect() async throws {

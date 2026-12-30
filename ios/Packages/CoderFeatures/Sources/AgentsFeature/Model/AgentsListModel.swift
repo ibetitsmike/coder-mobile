@@ -66,6 +66,7 @@ public final class AgentsListModel {
 
     /// Every decoded watch event, after the cache applied it.
     @ObservationIgnored public var onWatchEvent: (@MainActor (ChatWatchEvent) -> Void)?
+    @ObservationIgnored public var onActivity: (@MainActor (Chat) -> Void)?
     /// The watch opened again. Events it missed are not sent again.
     @ObservationIgnored public var onWatchReconnect: (@MainActor () -> Void)?
     @ObservationIgnored private var watchTask: Task<Void, Never>?
@@ -690,7 +691,12 @@ public final class AgentsListModel {
                     #if DEBUG
                     StreamPerfSpans.end("watch.apply", span)
                     #endif
-                    if watchEvent.kind == .forkChange { continue }
+                    if watchEvent.kind == .forkChange {
+                        for update in watchEvent.forkChange?.activity ?? [] {
+                            if let chat = cache.findChatInListCaches(update.chatID) { onActivity?(chat) }
+                        }
+                        continue
+                    }
                     if Self.changesProjectSummaries(watchEvent) { invalidateProjectSummariesSoon() }
                     onWatchEvent?(watchEvent)
                 case .disconnected(let schedule):

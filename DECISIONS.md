@@ -300,20 +300,23 @@ The account and deployment switcher is now on the root of every tab,
 Agents, Workspaces and Settings, on every layout, and opens the shell's one
 switcher sheet. It is one DesignKit view, `AccountButton`, which reads who
 is signed in and how to open the sheet from the environment the shell sets.
-It shows the avatar, the account's badge ("Demo") and, where the bar has
-room and there is no badge, the deployment's host. Pushed screens keep their
+It shows the avatar, the account's badge ("Demo") and, on Settings and where the
+points below say so, the deployment's host. Pushed screens keep their
 back buttons.
 
 - Compact (iPhone, Duo closed, narrow iPad windows): the leading toolbar
-  item, in the system's glass. Agents shows the host while the list's title
-  row is in view, Workspaces shows the avatar and badge before the query,
-  Settings shows the host. Where the status bar shares the bar row (Duo
-  closed) the avatar shows alone, so Search and Filter stay out of the
-  overflow menu; the badge is still read by VoiceOver.
+  item, in the system's glass. On the chat list it is the avatar alone, with
+  the account's badge (product owner, 2026-12-30). The deployment's host is gone
+  from there, also with several deployments: it took the room and said little.
+  A tap still opens the switcher, and screen readers still say the host. The
+  usage rings stand beside it (P1). Workspaces shows the avatar and badge before
+  the query, Settings shows the host, both as before. On the closed Duo, where
+  the status bar shares the bar's row, Search and Filter stay out of the
+  overflow menu.
 - Regular (Duo opened, iPad): the top bar's leading corner on every tab,
   with the list shown or hidden. With the Agents list hidden the unread
-  count sits beside it. The usage rings stay as P1 has them: regular only,
-  beside the account button while the Agents list shows.
+  count sits beside it. The usage rings stand beside the account button while
+  the Agents list shows (P1).
 
 Every control in a top bar is `CoderMetrics.topBarControl` (44 pt) tall, and
 44 pt across when round: the sidebar toggle, the account button, each usage
@@ -514,19 +517,33 @@ rule 1 of `handoff/docs/01`. Browser sign-in stays the first choice.
 Calls made to match the web where the product owner may want something
 else. They stand until the product owner changes them.
 
-### P1 The usage ring shows on the regular layout only; Settings has Usage everywhere (2026-11-21, built 2026-12-09)
+### P1 The usage rings show on the chat list on every layout; Settings has Usage everywhere (2026-11-21, compact 2026-12-30)
 
-The web shows the usage ring (`UsageIndicator.tsx`: AI spend and workspace
-quota) only in the sidebar footer, which is hidden below the `sm`
-breakpoint (`UserSidebarFooter.tsx` `hidden sm:block`), so the app shows it
-beside the account button in the regular top bar and hides it on iPhone and
-in compact iPad windows. So iPhone users still see these figures, Settings >
-Account has a read-only Usage row on every layout. It shows only while there
-is AI spend or a workspace quota to show, with the AI amount ("$12 / $50"),
-"Limit exceeded", or without an AI limit the quota as its trailing value
-(O4). It opens Usage: the AI spend as the web user menu shows it
-(`UserDropdownAISpend.tsx`, with its organization picker as a select) and the
-workspace quota as the ring's menu shows it.
+The web shows the usage rings (`UsageIndicator.tsx`: AI spend and workspace
+quota) only in the sidebar footer, which is hidden below the `sm` breakpoint
+(`UserSidebarFooter.tsx` `hidden sm:block`). The apps showed them only on wide
+layouts at first. The product owner wants them on the phone too (2026-12-30), in
+place of the deployment's host.
+
+- They are the same rings with the same numbers and the same menu on every
+  layout. Each shows only when it has something to show, so without a limit and
+  a quota the avatar stands alone.
+- On compact layouts they are in the bar while the list's title row is in view.
+  When the title moves into the bar, they give way to it.
+- When the bar has no room, as on the closed Duo or at a large text size, the
+  rings give way before Search and Filter: on iOS first the quota, then the
+  spend, on Android both together, because they are one button there.
+- The demo has no rings in the compact bar.
+- The bar does not jump when the numbers arrive. Nothing is read while the list
+  is not visible, and without a connection there are no rings, because old
+  numbers would look current.
+- Settings > Account has the read-only Usage row on every layout, as before.
+
+The Settings row shows only while there is AI spend or a workspace quota to show,
+with the AI amount ("$12 / $50"), "Limit exceeded", or without an AI limit the
+quota as its trailing value (O4). It opens Usage: the AI spend as the web user
+menu shows it (`UserDropdownAISpend.tsx`, with its organization picker as a
+select) and the workspace quota as the ring's menu shows it.
 
 ### P2 The model pill stops growing at 220 pt (2026-11-21)
 
@@ -1837,6 +1854,12 @@ This follows P61 for iOS, with these differences:
 - A chat the user dragged to the Home Screen stays there, because an app cannot
   remove it. It shows "Coder Agents" instead of its title when its deployment is not
   open or the app has a lock, until the chat is opened again without one.
+- Such a chat always opens on its own deployment (2026-12-30). If another one is
+  open, the app switches first, as for an alert, and the app lock comes before the
+  chat. When the account ends, Android shows the shortcut as disabled with "This
+  chat belongs to a deployment you are not signed in to.", and signing in again
+  enables it, also with the app lock on. A shortcut that the app does not know
+  opens nothing.
 - An ID in a share counts only if the app offered that chat itself.
 - There is no list of all chats in the share sheet, as PR #198 adds on iOS.
 
@@ -1870,6 +1893,19 @@ the last chosen projects and the remembered scope. The differences:
   search scopes.
 - The full list has a search field but no organization groups.
 - Another window has its own project and does not keep it.
+- **The compact list has O8's title row** (product owner, 2026-12-30). Beside the
+  avatar nobody saw that "All chats" chooses which chats show. The large title
+  with its round button is now the first row of the list, with the project's gear
+  and description, and the top bar keeps the avatar, the usage rings (P1), Search,
+  Filter and the bell. When the title row has scrolled away, the small title takes
+  the place of the rings, and its menu has "Project settings". The bar never holds
+  both.
+- The quick filters stay under the bar while the list scrolls. On iOS they scroll
+  away with the title.
+- In a window lower than 480 dp the small title is in the bar from the start,
+  without title row and rings. If the bar is too narrow for the rings, they are
+  not there. The demo and an offline list have no rings. Wide layouts keep the
+  title above the list and the rings in the rail.
 
 ### P70 The time of each finished turn (2026-12-26)
 
@@ -2247,6 +2283,21 @@ Both apps follow #244. Android leads. The shared cases are in
 - A copy is bound to its account and ID (GCM additional data), so files cannot
   be swapped.
 
+**How age counts** (2026-12-30)
+
+- A copy lives for 30 days after the server confirmed it. The app keeps the
+  latest time that it has seen, in a small file beside the copies, and counts
+  from the later of that time and the clock. It checks this at the start and at
+  every read.
+- While the clock is more than 24 hours behind that time, the copies are hidden
+  and nothing is deleted. When the date is right again, they are back with their
+  true age.
+- Only data that the server has just confirmed sets the time back. Copies that
+  were confirmed more than 24 hours after the clock's time go at that moment.
+  This repairs a phone whose date was in the future for a while.
+- A missing or broken file means that no time is known yet. It goes with the
+  account and with the switch "Keep chats on this phone".
+
 **Who may read them**
 
 - Only the unlocked app. Widgets, shortcuts, sharing, assistants and
@@ -2295,9 +2346,9 @@ Both apps follow #244. Android leads. The shared cases are in
   ID of its prompt, so the app loads the missing part when it is online.
   Offline the app says that earlier steps are not saved. If the newest message
   alone does not fit, there is no copy. The chats opened longest ago go first.
-- 30 days since the server last confirmed the copy, checked at app start, also
-  offline. This is the only protection when access ends while the phone is
-  offline.
+- 30 days since the server last confirmed the copy, checked at app start and at
+  every read, also offline (see "How age counts"). This is the only protection
+  when access ends while the phone is offline.
 
 **Offline**
 
