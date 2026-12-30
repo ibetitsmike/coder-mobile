@@ -46,6 +46,16 @@ class ChatTitleRowInstrumentedTest {
         assertNotNull(find(instrumentation.targetContext.getString(R.string.scope_manage_projects)))
     }
 
+    @Test fun largeTitleIsClearlyTallerThanSmallTitle() {
+        launch(project = "Platform API")
+        val largeBounds = Rect()
+        requireNotNull(find("Platform API")).getBoundsInScreen(largeBounds)
+        scrollForward()
+        val smallBounds = Rect()
+        requireNotNull(find("Platform API")).getBoundsInScreen(smallBounds)
+        assertTrue(largeBounds.height() >= smallBounds.height() * 1.5f)
+    }
+
     @Test fun smallTitleOpensTheMenuAndRingsLeaveSemanticsAfterScrolling() {
         launch(project = "Platform API", rings = 2)
         scrollForward()

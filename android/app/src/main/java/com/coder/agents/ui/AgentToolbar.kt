@@ -292,9 +292,9 @@ internal fun ScopeHeading(
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Layout(
                         content = {
-                            Text(title, style = type.title, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                            Text(title, style = type.display, maxLines = 2, overflow = TextOverflow.Ellipsis,
                                 modifier = titleSemantics)
-                            if (hasMenu) ScopeChevron(26.dp, scope.unreadElsewhere)
+                            if (hasMenu) ScopeChevron(32.dp, scope.unreadElsewhere, spacing = 10.dp, iconSize = 16.dp)
                         },
                         modifier = Modifier.weight(1f).heightIn(min = 48.dp).then(clickable),
                     ) { measurables, constraints ->
@@ -327,7 +327,7 @@ internal fun ScopeHeading(
         Box(modifier) {
             Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).then(clickable),
                 verticalAlignment = Alignment.CenterVertically) {
-                Text(title, style = if (narrow) type.barTitle else type.heading,
+                Text(title, style = if (compact || narrow) type.barTitle else type.heading,
                     maxLines = if (narrow) 2 else 1, overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f, fill = false).then(titleSemantics))
                 if (hasMenu) ScopeChevron(20.dp, scope.unreadElsewhere)
@@ -339,14 +339,14 @@ internal fun ScopeHeading(
 }
 
 @Composable
-private fun ScopeChevron(size: Dp, unread: Boolean) {
+private fun ScopeChevron(size: Dp, unread: Boolean, spacing: Dp = 6.dp, iconSize: Dp = 12.dp) {
     val colors = CoderTheme.colors
     Box(
-        Modifier.padding(start = 6.dp).size(size).background(colors.surfaceTertiary, CircleShape),
+        Modifier.padding(start = spacing).size(size).background(colors.surfaceTertiary, CircleShape),
         contentAlignment = Alignment.Center,
     ) {
         Icon(painterResource(R.drawable.ic_conversation_chevron), null,
-            Modifier.size(12.dp).disclosure(expanded = true), tint = colors.contentPrimary)
+            Modifier.size(iconSize).disclosure(expanded = true), tint = colors.contentPrimary)
         if (unread) UnreadDot(Modifier.align(Alignment.TopEnd).offset(x = 2.dp, y = (-2).dp))
     }
 }
