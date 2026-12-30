@@ -1,6 +1,5 @@
 package com.coder.agents.workspaces
 
-import java.util.regex.PatternSyntaxException
 import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
@@ -39,7 +38,6 @@ internal data class FormParameter(
     val order: Long = 0,
     val min: Int? = null,
     val max: Int? = null,
-    val regex: String? = null,
     val diagnostics: List<ParameterDiagnostic> = emptyList(),
 ) {
     val editable get() = mutable && !disabled
@@ -64,17 +62,12 @@ internal data class FormParameter(
     }
 
     // useValidationSchemaForDynamicParameters (DynamicParameter.tsx:735-864).
-    // It only holds the submit back: the evaluation reports the same failure as
-    // a diagnostic. Like JavaScript's Number, blank is 0 and other text passes.
+    // The server checks a string's pattern with each evaluation and reports it
+    // as a diagnostic. Like JavaScript's Number, blank is 0 and other text passes.
     fun passes(value: String): Boolean = when (type) {
         "number" -> {
             val number = if (value.isBlank()) 0.0 else value.trim().toDoubleOrNull() ?: Double.NaN
             !(min != null && number < min) && !(max != null && number > max)
-        }
-        "string" -> regex == null || value.isEmpty() || try {
-            Regex(regex).containsMatchIn(value)
-        } catch (_: PatternSyntaxException) {
-            true
         }
         else -> true
     }
@@ -127,7 +120,6 @@ private fun decodeParameter(row: JSONObject): FormParameter {
         order = row.optLong("order"),
         min = validations.firstNotNullOfOrNull { (it.opt("validation_min") as? Number)?.toInt() },
         max = validations.firstNotNullOfOrNull { (it.opt("validation_max") as? Number)?.toInt() },
-        regex = validations.firstNotNullOfOrNull { it.string("validation_regex") },
         diagnostics = row.optJSONArray("diagnostics").rows(::decodeDiagnostic),
     )
 }

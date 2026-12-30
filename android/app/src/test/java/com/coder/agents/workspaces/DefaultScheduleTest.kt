@@ -47,6 +47,7 @@ class DefaultScheduleTest {
     private var putStatus = 200
     private var owned = listOf<String>()
     private val gets = mutableListOf<String>()
+    private val workspaceReads = mutableListOf<Int>()
     private val puts = mutableListOf<String>()
     private val announced = mutableListOf<Int>()
 
@@ -63,6 +64,7 @@ class DefaultScheduleTest {
             request.url.encodedPath == "/api/v2/workspaces" -> {
                 assertEquals("owner:me", request.url.queryParameter("q"))
                 val offset = request.url.queryParameter("offset")!!.toInt()
+                workspaceReads += offset
                 val rows = owned.drop(offset).take(25).map { """{"id":"$it","name":"$it","owner_id":"u","owner_name":"user","template_id":"t",
                     "template_name":"Linux","latest_build":{"id":"b","workspace_id":"$it","status":"running","transition":"start","template_version_id":"v","job":{"status":"succeeded"}}}""" }
                 answer(request, 200, """{"count":${owned.size},"workspaces":[${rows.joinToString()}]}""")
@@ -124,6 +126,14 @@ class DefaultScheduleTest {
             val expected = case.optJSONObject("request")
             assertEquals(name, listOfNotNull(expected?.values()), puts.map { JSONObject(it).values() })
         }
+    }
+
+    @Test fun `workspace loading stops after forty pages`() = runTest {
+        owned = List(2_000) { "w$it" }
+        val model = model()
+        model.loadWorkspaces()
+        assertEquals(List(40) { it * 25 }, workspaceReads)
+        assertEquals(1_000, model.workspaces!!.size)
     }
 
     @Test fun `the days and hours follow the contract`() {

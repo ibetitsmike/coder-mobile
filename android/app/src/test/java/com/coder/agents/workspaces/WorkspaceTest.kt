@@ -145,6 +145,21 @@ class WorkspaceTest {
         assertFalse(decodeWorkspace(JSONObject(sample)).favorite)
     }
 
+    @Test fun `times outside the JavaScript date range are absent`() {
+        for (stamp in listOf("+900000000-01-01T00:00:00Z", "-900000000-01-01T00:00:00Z")) {
+            val row = JSONObject(sample).put("last_used_at", stamp).put("dormant_at", stamp)
+            val latest = row.getJSONObject("latest_build")
+            latest.put("deadline", stamp).put("max_deadline", stamp).put("updated_at", stamp)
+            val workspace = decodeWorkspace(row)
+            assertNull(workspace.build.deadline)
+            assertNull(workspace.build.maxDeadline)
+            assertNull(workspace.build.updated)
+            assertNull(workspace.lastUsed)
+            assertNull(workspace.dormantAt)
+        }
+        assertNull(decodeWorkspace(JSONObject(sample).put("last_used_at", " ")).lastUsed)
+    }
+
     @Test fun `invalid identities or a build for another workspace cannot enter the action list`() {
         for (id in listOf("..", "one,two", "a/b", "", JSONObject.NULL, 123)) {
             assertThrows(JSONException::class.java) { decodeWorkspace(JSONObject(sample).put("owner_id", id)) }

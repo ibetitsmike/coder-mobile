@@ -29,6 +29,10 @@ internal data class FileHost(val home: ByteString, val folder: ByteString, val b
 
 internal class FilesUnavailable(val tool: String?) : IOException()
 
+private const val maxFileLineBytes = 4L * 1024 * 1024
+private const val maxFileAnswerCharacters = 8L * 1024 * 1024
+private const val maxFileAnswerKeys = 100
+
 internal fun fileCommand(nonce: String, length: Int): String =
     "exec /bin/sh -c 'stty raw -echo && printf \"%s load\\n\" \"\$1\" && eval \"\$(head -c \"\$2\")\"' coder-mobile-files $nonce $length"
 
@@ -90,6 +94,7 @@ internal class FileSession(
         val data: ByteString?,
     ) {
         val values = mutableMapOf<String, String>()
+        var answerCharacters = 0L
         val answer = CompletableDeferred<FileAnswer>()
         var dataSent = false
     }
@@ -227,10 +232,12 @@ internal class FileSession(
 
     private fun connectionFailed(error: IOException) {
         if (closed) return
+        val current = socket
         socket = null
         if (!startup.isCompleted) startup.completeExceptionally(error)
         active?.answer?.completeExceptionally(error)
         close()
+        current?.cancel()
     }
 
     private fun consume(value: ByteString) {
@@ -239,6 +246,9 @@ internal class FileSession(
         while (!closed) {
             val line = lines.next() ?: break
             handleLine(line)
+        }
+        if (lines.waiting > maxFileLineBytes) {
+            connectionFailed(IOException("File session line is too long"))
         }
     }
 
@@ -284,7 +294,16 @@ internal class FileSession(
                 active = null
                 pending.answer.complete(answer)
             }
-            else -> pending.values[key] = value
+            else -> {
+                val previous = pending.values.put(key, value)
+                if (previous == null) pending.answerCharacters += key.length
+                pending.answerCharacters += value.length - (previous?.length ?: 0)
+                if (pending.values.size > maxFileAnswerKeys ||
+                    pending.answerCharacters > maxFileAnswerCharacters
+                ) {
+                    connectionFailed(IOException("File session answer is too large"))
+                }
+            }
         }
     }
 
@@ -326,6 +345,8 @@ private class LineBuffer {
     private val buffer = Buffer()
     private var searched = 0L
 
+    val waiting: Long get() = buffer.size
+
     fun add(value: ByteString) {
         buffer.write(value)
     }
@@ -336,6 +357,7 @@ private class LineBuffer {
             searched = buffer.size
             return null
         }
+        if (newline > maxFileLineBytes) return null
         val line = buffer.readByteString(newline)
         buffer.readByteString(1)
         searched = 0
