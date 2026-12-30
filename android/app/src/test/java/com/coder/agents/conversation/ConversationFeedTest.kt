@@ -13,6 +13,7 @@ import com.coder.agents.git.GitPanel
 import com.coder.agents.workspaces.BuildStatus
 import java.io.IOException
 import java.time.Instant
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Semaphore
 import java.util.concurrent.TimeUnit
@@ -38,6 +39,7 @@ import okhttp3.WebSocket
 import okhttp3.WebSocketListener
 import okio.ByteString
 import okio.Buffer
+import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertEquals
@@ -1500,6 +1502,33 @@ class ConversationFeedTest {
             "tool_name":"bash","result":{}}]}$second]}"""
     }
 
+    private fun manyOlderNestedHistory(): String {
+        val messages = JSONArray()
+        repeat(51) { index ->
+            val userId = index * 3L + 1
+            val assistantId = userId + 1
+            val resultId = userId + 2
+            val bashId = "call-$assistantId"
+            messages.put(JSONObject()
+                .put("id", userId).put("role", "user")
+                .put("content", JSONArray().put(JSONObject()
+                    .put("type", "text").put("text", "Older"))))
+            messages.put(JSONObject()
+                .put("id", assistantId).put("role", "assistant")
+                .put("content", JSONArray().put(JSONObject()
+                    .put("type", "tool-call").put("tool_call_id", bashId)
+                    .put("tool_name", "bash")
+                    .put("args", JSONObject().put("command", "coder tool ask_user_question")))))
+            messages.put(JSONObject()
+                .put("id", resultId).put("role", "tool")
+                .put("content", JSONArray().put(JSONObject()
+                    .put("type", "tool-result").put("tool_call_id", bashId)
+                    .put("tool_name", "bash").put("result", JSONObject()))))
+        }
+        messages.put(JSONObject().put("id", 154).put("role", "user"))
+        return JSONObject().put("snapshot_version", 1).put("messages", messages).toString()
+    }
+
     @Test fun `a chat without a bash question sends no nested request`() = runBlocking {
         val requested = AtomicInteger()
         val feed = feed(history = { url ->
@@ -1596,6 +1625,43 @@ class ConversationFeedTest {
                 }
             }
             assertEquals("Newer question?", feed.view.value.history?.openQuestions()?.questions?.single()?.question)
+            job.cancelAndJoin()
+        }
+    }
+
+    @Test fun `an older read limit does not hold back a new turn`() = runBlocking {
+        val requested = ConcurrentHashMap.newKeySet<Long>()
+        val feed = feed(history = { url ->
+            if (url.encodedPath.endsWith("/nested-calls")) {
+                val messageId = requireNotNull(url.queryParameter("min_message_id")).toLong()
+                requested.add(messageId)
+                if (messageId == 156L) 200 to nestedJournal(156, "call-new",
+                    "00000000-0000-4000-8000-000000000003", "New question?")
+                else 200 to """{"calls":[]}"""
+            } else 200 to manyOlderNestedHistory()
+        })
+        withTimeout(15000) {
+            val job = launch { feed.run() }
+            val socket = opened.receive()
+            feed.view.first { it.history?.nested?.size == 50 }
+            assertEquals(50, requested.size)
+            assertFalse(requested.contains(2L))
+            assertTrue(requested.contains(5L))
+            socket.listener.onMessage(socket, """[
+                {"type":"message","snapshot_version":2,"message":{"id":155,"role":"user",
+                    "content":[{"type":"text","text":"Next"}]}},
+                {"type":"message","snapshot_version":2,"message":{"id":156,"role":"assistant","content":[
+                    {"type":"tool-call","tool_call_id":"call-new","tool_name":"bash",
+                        "args":{"command":"coder tool ask_user_question"}}]}},
+                {"type":"message","snapshot_version":2,"message":{"id":157,"role":"tool","content":[
+                    {"type":"tool-result","tool_call_id":"call-new","tool_name":"bash","result":{}}]}}
+            ]""")
+            feed.view.first { view ->
+                view.history?.openQuestions()?.questions?.singleOrNull()?.question == "New question?"
+            }
+            assertTrue(requested.contains(156L))
+            assertEquals(51, requested.size)
+            assertFalse(requested.contains(2L))
             job.cancelAndJoin()
         }
     }

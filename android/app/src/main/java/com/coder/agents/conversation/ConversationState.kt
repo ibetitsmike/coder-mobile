@@ -67,10 +67,14 @@ internal data class ConversationState(
         nestedCovered[messageId]?.contains(bashId) == true
     }
 
+    fun isLastTurn(messageId: Long): Boolean {
+        val lastTurn = messages.lastOrNull { it.startsTurn }?.id ?: return true
+        return messageId > lastTurn
+    }
+
     fun hasOpenNestedReadForLastTurn(): Boolean {
         if (nestedUnavailable) return false
-        val lastTurn = messages.lastOrNull { it.startsTurn }?.id
-        return nestedReads().any { lastTurn == null || it.messageId > lastTurn }
+        return nestedReads().any { isLastTurn(it.messageId) }
     }
 
     fun withNested(read: NestedRead, calls: List<NestedCall>): ConversationState {

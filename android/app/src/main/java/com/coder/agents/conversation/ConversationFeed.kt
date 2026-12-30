@@ -584,6 +584,7 @@ internal class ConversationFeed(
 
     private suspend fun readNestedCalls() = coroutineScope {
         val started = mutableSetOf<NestedRead>()
+        var olderStarted = 0
         val slots = Semaphore(2)
         val reads = Job(coroutineContext[Job])
         val scope = CoroutineScope(coroutineContext + reads)
@@ -592,13 +593,16 @@ internal class ConversationFeed(
                 .distinctUntilChanged { a, b ->
                     a?.messages === b?.messages && a?.nested === b?.nested
                 }
-                .map { history -> history?.nestedReads().orEmpty() }
+                .map { history -> history?.let { current ->
+                    current.nestedReads().map { read -> read to current.isLastTurn(read.messageId) }
+                }.orEmpty() }
                 .distinctUntilChanged()
                 .collect { wanted ->
-                    for (read in wanted) {
+                    for ((read, lastTurn) in wanted) {
                         if (read in started) continue
-                        if (started.size >= 50) return@collect
+                        if (!lastTurn && olderStarted >= 50) continue
                         started += read
+                        if (!lastTurn) olderStarted++
                         scope.launch(start = CoroutineStart.UNDISPATCHED) {
                             var failures = 0
                             while (true) {
