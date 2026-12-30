@@ -18,6 +18,7 @@ import com.coder.agents.conversation.misleadingLabel
 import com.coder.agents.conversation.parseChatMarkdown
 import com.coder.agents.conversation.takeTaskMarker
 import com.coder.agents.conversation.writtenNumbers
+import com.coder.agents.wire.shownText
 import com.coder.agents.wire.webLink
 import okhttp3.HttpUrl
 import org.commonmark.ext.footnotes.FootnoteDefinition
@@ -181,17 +182,17 @@ internal class MarkdownFormatter(private val source: String, private val code: S
     }
 
     /** Images record their span, or are null inside alt text, where nested images are plain text. */
-    private fun AnnotatedString.Builder.write(node: Node, depth: Int, autoLink: Boolean, images: MutableList<ImageSpan>?) {
+    private fun AnnotatedString.Builder.write(node: Node, depth: Int, autoLink: Boolean, images: MutableList<ImageSpan>?, replaceHidden: Boolean = true) {
         fun children(nested: MutableList<ImageSpan>? = images) {
             if (depth < maxDepth) node.children().forEach {
-                write(it, depth + 1, autoLink && node !is Link && node !is Image, nested)
+                write(it, depth + 1, autoLink && node !is Link && node !is Image, nested, replaceHidden)
             }
         }
         when (node) {
             is Text -> if (autoLink) proseLinks(node.literal) else append(node.literal)
             is SoftLineBreak -> append(if (preserveBreaks) '\n' else ' ')
             is HardLineBreak -> append('\n')
-            is Code -> withStyle(code) { append(node.literal) }
+            is Code -> withStyle(code) { append(if (replaceHidden) shownText(node.literal) else node.literal) }
             // A table row is one source line, so a tag is the only way to break a line in a cell.
             is HtmlInline -> append(if (lineBreakTag.matches(node.literal) && node.inTable()) "\n" else node.literal)
             is FootnoteReference -> append("[^${node.label}]")
@@ -207,7 +208,7 @@ internal class MarkdownFormatter(private val source: String, private val code: S
             is Link -> {
                 val labelBuilder = AnnotatedString.Builder()
                 if (depth < maxDepth) node.children().forEach {
-                    labelBuilder.write(it, depth + 1, false, null)
+                    labelBuilder.write(it, depth + 1, false, null, replaceHidden = false)
                 }
                 val label = labelBuilder.toAnnotatedString().text
                 web(node.destination.webLink(), label) { children() }

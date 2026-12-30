@@ -238,6 +238,50 @@ class MessageMarkdownTest {
         assertTrue(ordinary.getLinkAnnotations(0, ordinary.length).single().item is LinkAnnotation.Url)
     }
 
+    @Test fun `inline code shows hidden characters without changing prose`() {
+        val code = SpanStyle(fontFamily = FontFamily.Monospace)
+        for ((source, shown) in listOf("ad\u200bmin" to "ad\ufffdmin", "a\u202eb" to "a\ufffdb")) {
+            val text = sections("`$source`", code).single().text
+            assertEquals(shown, text.text)
+            assertEquals(source.length, text.length)
+            val style = text.spanStyles.single()
+            assertEquals(code, style.item)
+            assertEquals(0, style.start)
+            assertEquals(text.length, style.end)
+        }
+
+        val text = prose("before `ad\u200bmin` after a\u202eb", code)
+        assertEquals("before ad\ufffdmin after a\u202eb", text.text)
+        val style = text.spanStyles.single()
+        assertEquals(code, style.item)
+        assertEquals("ad\ufffdmin", text.text.substring(style.start, style.end))
+    }
+
+    @Test fun `inline code keeps permitted Persian and emoji separators`() {
+        val code = SpanStyle(fontFamily = FontFamily.Monospace)
+        for (source in listOf("\u0645\u06cc\u200c\u062e\u0648\u0627\u0647\u0645",
+            "\ud83d\udc68\u200d\ud83d\udc69\u200d\ud83d\udc67")) {
+            assertEquals(source, sections("`$source`", code).single().text.text)
+        }
+    }
+
+    @Test fun `link safety uses the raw label while inline code shows marks`() {
+        val asked = mutableListOf<HttpUrl>()
+        val text = sections("[`ad\u200bmin`](https://example.org/x)", ask = asked::add).single().text
+        assertEquals("ad\ufffdmin", text.text)
+        val link = text.getLinkAnnotations(0, text.length).single().item
+        assertTrue(link is LinkAnnotation.Clickable)
+        val clickable = link as LinkAnnotation.Clickable
+        assertEquals("ad\u200bmin", clickable.tag)
+        clickable.linkInteractionListener!!.onClick(clickable)
+        assertEquals(listOf("https://example.org/x".toHttpUrl()), asked)
+
+        val ordinary = sections("[`docs`](https://example.org/x)", ask = asked::add).single().text
+        assertEquals("docs", ordinary.text)
+        assertTrue(ordinary.getLinkAnnotations(0, ordinary.length).single().item is LinkAnnotation.Url)
+        assertEquals(1, asked.size)
+    }
+
     @Test fun `misleading labels ask in tables lists and forwarded links`() {
         val asked = mutableListOf<HttpUrl>()
         fun click(source: String, host: PortForwardHost? = null) {
