@@ -13,10 +13,19 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.junit.Assert.*
 import org.junit.Test
 
 class IncomingShareTest {
+    @Test fun `share folder names are stable and deployment specific`() {
+        val first = "https://first.invalid/".toHttpUrl()
+        val second = "https://second.invalid/".toHttpUrl()
+        assertEquals(shareDirectoryName(first), shareDirectoryName(first))
+        assertNotEquals(shareDirectoryName(first), shareDirectoryName(second))
+        assertEquals("none", shareDirectoryName(null))
+    }
+
     @Test fun `a page keeps its title above the link`() {
         assertEquals("Coder\nhttps://coder.com/docs", sharedText(" https://coder.com/docs ", " Coder "))
         assertEquals("https://coder.com", sharedText("https://coder.com", null))
