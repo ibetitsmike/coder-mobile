@@ -21,6 +21,11 @@ internal class AlertDestinations(private val prefs: SharedPreferences) {
         Destination(it.getString("id"), it.optString("build").ifEmpty { null })
     }
 
+    fun token(chat: String): String? {
+        val entries = entries()
+        return entries.keys().asSequence().firstOrNull { entries.getJSONObject(it).getString("id") == chat }
+    }
+
     fun remember(alert: Alert, cancel: (String) -> Unit) {
         val entries = entries()
         val destination = JSONObject().put("id", alert.id)

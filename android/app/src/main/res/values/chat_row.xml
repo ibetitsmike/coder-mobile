@@ -4,6 +4,7 @@
     <string name="chat_row_unread">Unread</string>
     <string name="chat_row_shared">Shared chat</string>
     <string name="chat_row_requires_action">Requires action</string>
+    <string name="chat_row_question">has a question for you</string>
     <plurals name="chat_unread_count">
         <item quantity="one">%1$d unread chat</item>
         <item quantity="other">%1$d unread chats</item>

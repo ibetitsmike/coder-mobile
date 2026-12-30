@@ -18,6 +18,7 @@ import com.coder.agents.conversation.send
 import com.coder.agents.conversation.withNestedCalls
 import java.time.Instant
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.HttpUrl
 import okhttp3.Request
@@ -89,7 +90,36 @@ internal fun ConversationState.question(): PendingQuestion? =
 
 internal data class Pending(val question: PendingQuestion?, val plan: Boolean)
 
+internal val runningStatuses = setOf(ChatStatus.Running, ChatStatus.Interrupting)
+
 internal enum class QuestionAlertAction { Keep, Remove, Replace }
+
+internal suspend fun waitingQuestion(
+    announced: (String) -> Boolean,
+    read: suspend () -> Pending?,
+): PendingQuestion? {
+    var alreadyAnnounced = false
+    suspend fun readOnce(): PendingQuestion? {
+        val pending = try {
+            read()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            return null
+        }
+        val question = pending?.question ?: return null
+        if (pending.plan || !question.async) return null
+        if (announced(question.id)) {
+            alreadyAnnounced = true
+            return null
+        }
+        return question
+    }
+    val first = readOnce()
+    if (first != null || alreadyAnnounced) return first
+    delay(5_000)
+    return readOnce()
+}
 
 internal data class QuestionAlertDecision(
     val action: QuestionAlertAction,
@@ -103,6 +133,7 @@ internal fun asyncQuestionAlertDecision(
     readFailed: Boolean,
     finishesEnabled: Boolean,
     alertShown: Boolean = true,
+    announcedDuringTurn: Boolean = false,
 ): QuestionAlertDecision {
     val sameQuestion = read?.question?.id == question.id
     val newPending = read?.plan == true || read?.question?.let { it.id != question.id } == true
@@ -113,6 +144,7 @@ internal fun asyncQuestionAlertDecision(
         ChatStatus.Waiting, ChatStatus.Paused -> when {
             alertShown && readFailed -> QuestionAlertDecision(QuestionAlertAction.Keep)
             newPending -> QuestionAlertDecision(QuestionAlertAction.Replace, read)
+            alertShown && announcedDuringTurn && sameQuestion -> QuestionAlertDecision(QuestionAlertAction.Keep)
             finishesEnabled -> QuestionAlertDecision(QuestionAlertAction.Replace)
             alertShown && sameQuestion -> QuestionAlertDecision(QuestionAlertAction.Keep)
             else -> QuestionAlertDecision(QuestionAlertAction.Remove)

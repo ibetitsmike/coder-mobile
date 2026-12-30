@@ -110,7 +110,7 @@ internal fun decodeWatch(text: String): ChatWatch? = try {
             kind, chat.toChatSummary(), change.takeUnless { tombstone },
             if (tombstone) diff.getJSONObject("ref").toRef() else null, chat.optional("last_model_config_id"),
             chat.optional("build_id"), chat.optional("agent_id"),
-            waitsForAnswer = if (forkActivity == null) null else forkActivity.opt("waits_for_answer") == true,
+            waitsForAnswer = forkActivity?.opt("waits_for_answer") as? Boolean,
         )
     }
 } catch (_: org.json.JSONException) {
@@ -126,7 +126,8 @@ private fun decodeForkActivity(rows: JSONArray): Map<String, Boolean> {
         val id = entry.opt("chat_id") as? String ?: continue
         if (id.isBlank()) continue
         val activity = entry.optJSONObject("activity") ?: continue
-        result[id] = activity.opt("waits_for_answer") == true
+        val waits = activity.opt("waits_for_answer") as? Boolean ?: continue
+        result[id] = waits
     }
     return result
 }

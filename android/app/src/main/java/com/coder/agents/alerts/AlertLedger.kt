@@ -19,9 +19,12 @@ internal class AlertLedger(encoded: String? = null) {
     private val seen = linkedMapOf<String, Mark>()
     private val messageIds = linkedSetOf<String>()
     private val questionIds = linkedSetOf<String>()
+    private val turnQuestions = linkedMapOf<String, String>()
     private var messagesSince: Instant? = null
     private var chatsReady = false
     private var buildsReady = false
+
+    val chatsInitialized get() = chatsReady
 
     init {
         if (encoded != null) runCatching {
@@ -46,10 +49,16 @@ internal class AlertLedger(encoded: String? = null) {
             val questions = state.optJSONArray("questions")
             require(questions == null || questions.length() <= 100)
             if (questions != null) for (index in 0 until questions.length()) questionIds.add(questions.getString(index))
+            val turnQuestions = state.optJSONArray("turn_questions")
+            require(turnQuestions == null || turnQuestions.length() <= 100)
+            if (turnQuestions != null) for (index in 0 until turnQuestions.length()) {
+                val row = turnQuestions.getJSONArray(index)
+                this.turnQuestions[row.getString(0)] = row.getString(1)
+            }
         }.onFailure {
             seen.clear(); chatsReady = false; buildsReady = false
             messageIds.clear(); messagesSince = null
-            questionIds.clear()
+            questionIds.clear(); this.turnQuestions.clear()
         }
     }
 
@@ -62,8 +71,10 @@ internal class AlertLedger(encoded: String? = null) {
         val messages = JSONObject().put("since", messagesSince?.toString() ?: JSONObject.NULL).put("ids", ids)
         val questions = JSONArray()
         questionIds.forEach(questions::put)
+        val turnQuestions = JSONArray()
+        for ((chat, question) in this.turnQuestions) turnQuestions.put(JSONArray().put(chat).put(question))
         return JSONObject().put("chats", chatsReady).put("builds", buildsReady).put("rows", rows)
-            .put("messages", messages).put("questions", questions).toString()
+            .put("messages", messages).put("questions", questions).put("turn_questions", turnQuestions).toString()
     }
 
     private fun rememberMessage(id: String): Boolean {
@@ -108,6 +119,23 @@ internal class AlertLedger(encoded: String? = null) {
         if (added && questionIds.size > 100) questionIds.remove(questionIds.first())
         return added
     }
+
+    fun announcedWhileRunning(chat: String, question: String): Boolean =
+        turnQuestions[chatAlertKey(chat)] == questionAlertKey(chat, question)
+
+    fun hasRunningQuestion(chat: String): Boolean = chatAlertKey(chat) in turnQuestions
+
+    fun announceWhileRunning(chat: String, question: String): Boolean {
+        val key = chatAlertKey(chat)
+        val questionKey = questionAlertKey(chat, question)
+        if (turnQuestions[key] == questionKey) return false
+        turnQuestions.remove(key)
+        turnQuestions[key] = questionKey
+        if (turnQuestions.size > 100) turnQuestions.remove(turnQuestions.keys.first())
+        return true
+    }
+
+    fun endTurn(chat: String): Boolean = turnQuestions.remove(chatAlertKey(chat)) != null
 
     private fun record(key: String, mark: Mark) {
         seen.remove(key)
