@@ -164,6 +164,7 @@ class WorkspaceUploadTest {
         var opens = 0
         val transfer = startUpload(transfers, server, entries = listOf(entry("file.txt"))) { opens++ }
         awaitAsking(transfer, FileEnd.Exists)
+        assertTrue((transfer.state as FileTransfer.State.Asking).canReplace)
         assertEquals(0, opens)
         assertTrue(server.sockets.isEmpty())
         transfers.replace()
@@ -172,6 +173,54 @@ class WorkspaceUploadTest {
         assertEquals(1, opens)
         assertEquals(1, saves(server).size)
         assertEquals("replace", fields(saves(server).single())[4])
+    }
+
+    @Test fun `listed folder asks before upload and keeps both`() = runBlocking {
+        val server = uploadServer(this)
+        val transfers = FileTransfers(this)
+        var opens = 0
+        val transfer = startUpload(transfers, server, entries = listOf(
+            entry("file.txt", kind = FileKind.Folder), entry("file (1).txt"),
+        )) { opens++ }
+        awaitAsking(transfer, FileEnd.Exists)
+        val asking = transfer.state as FileTransfer.State.Asking
+        assertFalse(asking.canReplace)
+        assertEquals(0, opens)
+        assertTrue(server.sockets.isEmpty())
+        transfers.replace()
+        delay(50)
+        assertSame(asking, transfer.state)
+        assertEquals(0, opens)
+        transfers.keepBoth()
+        awaitFinished(transfer)
+        assertEquals(FileTransfer.State.Finished, transfer.state)
+        assertEquals("file (2).txt", transfer.name)
+        assertEquals("new", fields(saves(server).single())[4])
+    }
+
+    @Test fun `replace that finds another existing name only keeps both`() = runBlocking {
+        val server = uploadServer(this, saveEnds = mutableListOf(FileEnd.Exists, FileEnd.Exists, FileEnd.Ok))
+        val transfers = FileTransfers(this)
+        val transfer = startUpload(transfers, server)
+        awaitAsking(transfer, FileEnd.Exists)
+        val first = transfer.state as FileTransfer.State.Asking
+        assertTrue(first.canReplace)
+        transfers.replace()
+        withTimeout(5_000) {
+            while (transfer.state !is FileTransfer.State.Asking || transfer.state === first) delay(10)
+        }
+        val second = transfer.state as FileTransfer.State.Asking
+        assertFalse(second.canReplace)
+        assertEquals(2, saves(server).size)
+        transfers.replace()
+        delay(50)
+        assertSame(second, transfer.state)
+        assertEquals(2, saves(server).size)
+        transfers.keepBoth()
+        awaitFinished(transfer)
+        assertEquals(FileTransfer.State.Finished, transfer.state)
+        assertEquals("file (1).txt", transfer.name)
+        assertEquals(listOf("new", "replace", "new"), saves(server).map { fields(it)[4] })
     }
 
     @Test fun `listed keep both starts after the taken numbered names`() = runBlocking {

@@ -66,6 +66,7 @@
     <string name="files_uploaded">%1$s was uploaded.</string>
     <string name="files_upload_exists_title">%1$s exists already</string>
     <string name="files_upload_exists_text">Replace it, or keep both?</string>
+    <string name="files_upload_folder_text">This name belongs to a folder. The upload can get another name.</string>
     <string name="files_upload_link_title">%1$s is a link</string>
     <string name="files_upload_link_text">A link is not replaced.</string>
     <string name="files_replace">Replace</string>

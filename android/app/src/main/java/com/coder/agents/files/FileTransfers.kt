@@ -42,7 +42,10 @@ internal class FileTransfer(
 ) : RunningUpload {
     sealed interface State {
         data object Running : State
-        data class Asking(val reason: FileEnd) : State {
+        data class Asking(
+            val reason: FileEnd,
+            val canReplace: Boolean = reason == FileEnd.Exists,
+        ) : State {
             val answer = CompletableDeferred<UploadAnswer>()
         }
         data object Finished : State
@@ -78,8 +81,8 @@ internal class FileTransfer(
         this.name = name.utf8()
     }
 
-    internal fun ask(reason: FileEnd): State.Asking {
-        val asking = State.Asking(reason)
+    internal fun ask(reason: FileEnd, canReplace: Boolean = reason == FileEnd.Exists): State.Asking {
+        val asking = State.Asking(reason, canReplace)
         state = asking
         return asking
     }
@@ -194,7 +197,10 @@ internal class FileTransfers(internal val scope: CoroutineScope) {
                 val existing = entries.firstOrNull { it.name == name }
                 if (existing != null) {
                     val reason = if (existing.link) FileEnd.Link else FileEnd.Exists
-                    when (waitForAnswer(transfer, null, reason)) {
+                    when (waitForAnswer(
+                        transfer, null, reason,
+                        canReplace = reason == FileEnd.Exists && existing.kind == FileKind.File,
+                    )) {
                         UploadAnswer.Replace -> replace = true
                         UploadAnswer.KeepBoth -> number = firstFreeNumber(name, entries)
                     }
@@ -219,8 +225,9 @@ internal class FileTransfers(internal val scope: CoroutineScope) {
                             continue
                         }
                         if (e.end != FileEnd.Exists && e.end != FileEnd.Link) throw e
+                        val canReplace = e.end == FileEnd.Exists && !replace
                         replace = (number == 0 || e.end == FileEnd.Link) &&
-                            waitForAnswer(transfer, upload, e.end) == UploadAnswer.Replace
+                            waitForAnswer(transfer, upload, e.end, canReplace) == UploadAnswer.Replace
                         if (!replace && ++number > 99) throw e
                     }
                 }
@@ -251,7 +258,9 @@ internal class FileTransfers(internal val scope: CoroutineScope) {
     fun replace() {
         val transfer = current ?: return
         val asking = transfer.state as? FileTransfer.State.Asking ?: return
-        if (asking.reason == FileEnd.Exists) asking.answer.complete(UploadAnswer.Replace)
+        if (asking.reason == FileEnd.Exists && asking.canReplace) {
+            asking.answer.complete(UploadAnswer.Replace)
+        }
     }
 
     fun keepBoth() {
@@ -286,8 +295,9 @@ internal class FileTransfers(internal val scope: CoroutineScope) {
         transfer: FileTransfer,
         pending: FileChanges.PendingUpload?,
         reason: FileEnd,
+        canReplace: Boolean = reason == FileEnd.Exists,
     ): UploadAnswer {
-        val asking = transfer.ask(reason)
+        val asking = transfer.ask(reason, canReplace)
         val answer = if (pending == null) {
             asking.answer.await()
         } else {

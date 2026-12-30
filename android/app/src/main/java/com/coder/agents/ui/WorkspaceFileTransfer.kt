@@ -385,11 +385,21 @@ internal fun WorkspaceUploadQuestion(host: FilesHost) {
             onDismissRequest = transfers::cancel,
             properties = DialogProperties(dismissOnClickOutside = false),
             title = { Text(stringResource(R.string.files_upload_exists_title, name), style = CoderTheme.type.heading) },
-            text = { Text(stringResource(R.string.files_upload_exists_text), style = CoderTheme.type.body) },
+            text = {
+                Text(
+                    stringResource(
+                        if (asking.canReplace) R.string.files_upload_exists_text
+                        else R.string.files_upload_folder_text
+                    ),
+                    style = CoderTheme.type.body,
+                )
+            },
             confirmButton = {
-                TextButton(onClick = transfers::replace,
-                    colors = ButtonDefaults.textButtonColors(contentColor = CoderTheme.colors.contentDestructive)) {
-                    Text(stringResource(R.string.files_replace))
+                if (asking.canReplace) {
+                    TextButton(onClick = transfers::replace,
+                        colors = ButtonDefaults.textButtonColors(contentColor = CoderTheme.colors.contentDestructive)) {
+                        Text(stringResource(R.string.files_replace))
+                    }
                 }
             },
             dismissButton = {
