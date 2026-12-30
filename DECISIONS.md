@@ -1837,6 +1837,11 @@ This follows P61 for iOS, with these differences:
 - A chat the user dragged to the Home Screen stays there, because an app cannot
   remove it. It shows "Coder Agents" instead of its title when its deployment is not
   open or the app has a lock, until the chat is opened again without one.
+- Such a chat always opens on its own deployment (2026-12-30). If another one is
+  open, the app switches first, as for an alert, and the app lock comes before the
+  chat. When the account ends, Android shows the shortcut as disabled with "This
+  chat belongs to a deployment you are not signed in to.", and signing in again
+  enables it. A shortcut that the app does not know opens nothing.
 - An ID in a share counts only if the app offered that chat itself.
 - There is no list of all chats in the share sheet, as PR #198 adds on iOS.
 
@@ -2246,6 +2251,21 @@ Both apps follow #244. Android leads. The shared cases are in
   folder. Nothing about copies is logged.
 - A copy is bound to its account and ID (GCM additional data), so files cannot
   be swapped.
+
+**How age counts** (2026-12-30)
+
+- A copy lives for 30 days after the server confirmed it. The app keeps the
+  latest time that it has seen, in a small file beside the copies, and counts
+  from the later of that time and the clock. It checks this at the start and at
+  every read.
+- While the clock is more than 24 hours behind that time, the copies are hidden
+  and nothing is deleted. When the date is right again, they are back with their
+  true age.
+- Only data that the server has just confirmed sets the time back. Copies that
+  were confirmed more than 24 hours after the clock's time go at that moment.
+  This repairs a phone whose date was in the future for a while.
+- A missing or broken file means that no time is known yet. It goes with the
+  account and with the switch "Keep chats on this phone".
 
 **Who may read them**
 
