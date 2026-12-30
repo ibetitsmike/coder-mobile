@@ -81,6 +81,8 @@ struct AlertMemory: Codable, Hashable {
     var waitingChats: Set<String>?
     /// The question that alerted in the turn that still runs, for each chat.
     var turnQuestions: [String: String]?
+    /// Chats whose last alert is a question that a cleared flag takes away.
+    var shownQuestions: Set<String>?
     /// The newest `updated_at` of the last list snapshot, in server time.
     var since: Timestamp?
     var inboxBaselines: [String: Timestamp]?
@@ -247,15 +249,15 @@ public final class Notifier {
     public func receiveActivity(_ chat: Chat) {
         guard !stopped, ChatAlertRules.counts(chat, userID: userID),
               let waitsForAnswer = chat.forkActivity?.waitsForAnswer else { return }
+        revision += 1
         if !waitsForAnswer {
             let waitingChanged = memory.waitingChats?.remove(chat.id) != nil
             questionChecks[chat.id]?.cancel()
             questionChecks.removeValue(forKey: chat.id)
-            let turnQuestionChanged = memory.turnQuestions?[chat.id] != nil
-            if memory.turnQuestions?.removeValue(forKey: chat.id) != nil {
-                dependencies.withdraw(Self.identifier(chat))
-            }
-            if waitingChanged || turnQuestionChanged { scheduleSave() }
+            let turnQuestionChanged = memory.turnQuestions?.removeValue(forKey: chat.id) != nil
+            let shownQuestionChanged = memory.shownQuestions?.remove(chat.id) != nil
+            if shownQuestionChanged { dependencies.withdraw(Self.identifier(chat)) }
+            if waitingChanged || turnQuestionChanged || shownQuestionChanged { scheduleSave() }
             return
         }
         guard Self.runs(chat.status) else { return }
@@ -279,7 +281,7 @@ public final class Notifier {
             guard !Task.isCancelled, !stopped else { return }
             let question = await dependencies.pendingInput(chat)
             guard !Task.isCancelled, !stopped else { return }
-            if let question, question.questionID != nil {
+            if let question, let questionID = question.questionID, questionID != memory.announcedQuestions?[chat.id] {
                 alertWhileWorking(chat, question)
                 break
             }
@@ -292,6 +294,7 @@ public final class Notifier {
         guard let questionID = question.questionID, dependencies.settings().questions, !dependencies.isOnScreen(chat.id),
               questionID != memory.announcedQuestions?[chat.id] else { return }
         dependencies.post(questionAlert(chat, question))
+        memory.shownQuestions = (memory.shownQuestions ?? []).union([chat.id])
         memory.announcedQuestions = memory.announcedQuestions ?? [:]
         memory.announcedQuestions?[chat.id] = questionID
         memory.turnQuestions = memory.turnQuestions ?? [:]
@@ -367,6 +370,7 @@ public final class Notifier {
             memory.chats = memory.chats.filter { kept.contains($0.key) }
             memory.announcedQuestions = memory.announcedQuestions?.filter { kept.contains($0.key) }
             memory.waitingChats = memory.waitingChats?.filter { kept.contains($0) }
+            memory.shownQuestions = memory.shownQuestions?.filter { kept.contains($0) }
             memory.turnQuestions = memory.turnQuestions?.filter { kept.contains($0.key) }
         }
         save()
@@ -552,9 +556,12 @@ public final class Notifier {
             alert.playsSound = settings.completionSound
             dependencies.post(alert)
             if alert.kind == .question, let questionID = question?.questionID {
+                memory.shownQuestions = (memory.shownQuestions ?? []).union([chat.id])
                 var announcedQuestions = memory.announcedQuestions ?? [:]
                 announcedQuestions[chat.id] = questionID
                 memory.announcedQuestions = announcedQuestions
+                save()
+            } else if memory.shownQuestions?.remove(chat.id) != nil {
                 save()
             }
         } else if live, outcome == .finished, settings.completionSound {

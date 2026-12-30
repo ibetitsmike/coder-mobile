@@ -413,6 +413,41 @@ private final class CountingDefaults: UserDefaults {
         #expect(errorHarness.posted.map(\.kind) == [.question, .failedTurn])
     }
 
+    @Test func aKeptQuestionAlertGoesWhenItIsAnsweredAfterTheTurn() async throws {
+        func run(restart: Bool) async throws {
+            let harness = Harness()
+            var notifier = harness.notifier()
+            let question = PendingAlert(body: "Continue?", questionID: "q1")
+            try await startRunningQuestion(notifier, harness, question)
+            harness.shown = ["chat.c1"]
+            notifier.receive(event(.statusChange, try asyncChat(.waiting)))
+            await notifier.settle()
+            #expect(harness.posted.map(\.kind) == [.question])
+            #expect(harness.withdrawn.isEmpty)
+            if restart {
+                notifier.flush()
+                notifier = harness.notifier()
+            }
+            notifier.receiveActivity(try asyncChat(.waiting, waits: false))
+            #expect(harness.withdrawn == ["chat.c1"])
+            notifier.receiveActivity(try asyncChat(.waiting, waits: false))
+            #expect(harness.withdrawn == ["chat.c1"])
+        }
+        try await run(restart: false)
+        try await run(restart: true)
+    }
+
+    @Test func aFinishedAlertIsNotTakenAway() async throws {
+        let harness = Harness()
+        let notifier = harness.notifier()
+        try await startRunningQuestion(notifier, harness, PendingAlert(body: "Continue?", questionID: "q1"))
+        notifier.receive(event(.statusChange, try asyncChat(.waiting)))
+        await notifier.settle()
+        #expect(harness.posted.map(\.kind) == [.question, .finishedTurn])
+        notifier.receiveActivity(try asyncChat(.waiting, waits: false))
+        #expect(harness.withdrawn.isEmpty)
+    }
+
     @Test func clearingTheFlagWithdrawsOnlyAnAnnouncedTurnQuestion() async throws {
         let harness = Harness()
         let notifier = harness.notifier()
@@ -432,6 +467,33 @@ private final class CountingDefaults: UserDefaults {
         notifier.receive(event(.statusChange, try asyncChat(.running)))
         await waitForPosts(harness, 2)
         #expect(harness.posted.map(\.body) == ["First?", "Second?"])
+    }
+
+    @Test func aSecondQuestionFoundOnTheRetryAlerts() async throws {
+        let harness = Harness()
+        let notifier = harness.notifier()
+        let first = PendingAlert(body: "First?", questionID: "q1")
+        let second = PendingAlert(body: "Second?", questionID: "q2")
+        try await startRunningQuestion(notifier, harness, first)
+        harness.setPendingInputs(["c1": [first, second]])
+        notifier.receive(event(.statusChange, try asyncChat(.running)))
+        await waitForPosts(harness, 2)
+        #expect(harness.posted.map(\.kind) == [.question, .question])
+        #expect(harness.posted.map(\.body) == ["First?", "Second?"])
+    }
+
+    @Test func aLiveActivityChangeRaisesTheRevision() async throws {
+        let harness = Harness()
+        let notifier = harness.notifier()
+        let initial = notifier.revision
+        notifier.receiveActivity(try asyncChat(.running))
+        #expect(notifier.revision != initial)
+        let answered = notifier.revision
+        notifier.receiveActivity(try asyncChat(.running, waits: false))
+        #expect(notifier.revision != answered)
+        let cleared = notifier.revision
+        notifier.receiveActivity(try asyncChat(.running, waits: nil))
+        #expect(notifier.revision == cleared)
     }
 
     @Test func disabledHiddenSubagentAndOtherOwnerChatsDoNotAsk() async throws {
@@ -467,7 +529,7 @@ private final class CountingDefaults: UserDefaults {
         let resumed = harness.notifier()
         resumed.receive(event(.statusChange, try asyncChat(.running)))
         try await Task.sleep(for: .milliseconds(80))
-        #expect(harness.pendingInputCallCount() == 1)
+        #expect(harness.pendingInputCallCount() == 2)
         #expect(harness.posted.map(\.kind) == [.question])
     }
 
