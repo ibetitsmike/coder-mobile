@@ -52,7 +52,9 @@ internal class QuestionDraft(val id: String, val questions: List<ToolQuestion>, 
 @Composable
 internal fun PinnedQuestions(view: ConversationView, submit: (ToolReply) -> Unit, slot: MutableState<QuestionDraft?>) {
     val history = view.history ?: return
-    val open = remember(history.messages, history.pending) { QuestionHistory(history.shownMessages).pending }
+    val open = remember(history.messages, history.pending, history.live.results) {
+        QuestionHistory(history.shownMessages, history.live.results).pending
+    }
     val asked = remember(open, history.messages, history.live.results) { history.openQuestions(open) } ?: return
     val state = view.composer
     val draft = remember(asked) {
@@ -73,7 +75,7 @@ internal fun PinnedQuestions(view: ConversationView, submit: (ToolReply) -> Unit
     }
     val answer = {
         draft.submitted = true
-        submit(ToolReply(asked.id, formatAnswers(headers, texts)))
+        submit(asked.reply(formatAnswers(headers, texts)))
     }
     val ready = state.connected && state.pending == null && history.live.blocks.isEmpty()
     val short = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() } < 480.dp

@@ -11,7 +11,7 @@ import org.json.JSONObject
 internal data class ChatMessage(val id: Long, val role: String, val content: MessageContent, val queuedId: Long? = null,
     val usage: TokenUsage? = null, val model: String? = null, val draft: ComposerDraft? = null,
     val fileIds: List<String> = emptyList(), private val hiddenPrompt: Boolean = false,
-    val createdAt: Instant? = null, val server: ServerRow? = null) {
+    val createdAt: Instant? = null, val server: ServerRow? = null, val answerTo: String? = null) {
     // Empty prompts separate turns, but hidden metadata can also decode to zero blocks.
     val startsTurn get() = role == "user" && !hiddenPrompt
     val createdBy get() = server?.json?.optional("created_by")
@@ -145,10 +145,12 @@ private fun JSONObject.message(): ChatMessage {
     val id = getLong("id")
     val role = getString("role")
     val parts = optJSONArray("content")
+    val answer = if (role == "user") parts?.let(::answerParts) else null
+    val shownParts = answer?.second ?: parts
     val draft = if (role == "user" && id > 0 && !id.isPendingId()) parts?.editableDraft(history = true) else null
-    return ChatMessage(id, role, parts.content(), if (isNull("queued_message_id")) null else getLong("queued_message_id"),
+    return ChatMessage(id, role, shownParts.content(), if (isNull("queued_message_id")) null else getLong("queued_message_id"),
         contextUsage(), optional("model_config_id"), draft, parts.referencedChatFiles(),
-        role == "user" && parts.hidesTurn(), partTime("created_at"), ServerRow(this))
+        role == "user" && parts.hidesTurn(), partTime("created_at"), ServerRow(this), answer?.first)
 }
 
 private fun JSONArray?.hidesTurn(): Boolean {
@@ -179,7 +181,8 @@ private fun JSONObject.queue(): List<QueuedMessage> {
     return List(rows.length()) { index ->
         val row = rows.getJSONObject(index)
         val parts = row.optJSONArray("content")
-        QueuedMessage(row.getLong("id"), row.getString("busy_behavior"), parts.content(),
+        val answer = parts?.let(::answerParts)
+        QueuedMessage(row.getLong("id"), row.getString("busy_behavior"), (answer?.second ?: parts).content(),
             !row.isNull("editing_since"), row.optional("model_config_id"),
             parts?.editableDraft(), ServerRow(row))
     }

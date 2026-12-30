@@ -298,7 +298,7 @@ internal class VoiceMode(
         }
         state = state.copy(question = null)
         val headers = questions.mapIndexed { i, asked -> asked.header.ifEmpty { text.text(R.string.question_number, i + 1) } }
-        deliver(ToolReply(next.source.id, formatAnswers(headers, next.answers)))
+        deliver(next.source.reply(formatAnswers(headers, next.answers)))
     }
 
     private fun label(option: AnswerOption, index: Int) = option.label.ifEmpty { text.text(R.string.question_option, index + 1) }

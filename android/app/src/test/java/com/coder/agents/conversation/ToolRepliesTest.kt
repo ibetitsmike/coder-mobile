@@ -4,6 +4,7 @@ import com.coder.agents.auth.HttpFailure
 import com.coder.agents.chats.ChatStatus
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okio.Buffer
+import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -20,6 +21,34 @@ class ToolRepliesTest {
     private val editor = Composer(ComposerDraft("existing"), ModelCatalog(listOf(model), null, false), connected = true)
     private fun call(id: String, name: String = "ask_user_question") = ChatMessage(id.toLong(), "assistant",
         MessageContent(listOf(MessageBlock.Tool(id, name, null, false)), mapOf(id to ToolResult(null, false, false, ""))))
+    private fun questionArray(vararg questions: JSONObject): JSONArray {
+        val array = JSONArray()
+        questions.forEach { array.put(it) }
+        return array
+    }
+
+    private fun ask(
+        id: Long,
+        async: Boolean = false,
+        argsQuestions: JSONArray? = null,
+        resultQuestions: JSONArray? = null,
+    ): ChatMessage {
+        val fallback = questionArray(JSONObject().put("question", "Question $id")
+            .put("options", questionArray(JSONObject().put("label", "Yes"))))
+        val args = JSONObject().put("questions", argsQuestions ?: fallback)
+        val result = JSONObject().put("questions", resultQuestions ?: fallback).put("async", async)
+        return ChatMessage(id, "assistant", MessageContent(
+            listOf(MessageBlock.Tool(id.toString(), "ask_user_question", Payload(args.toString(), false), false)),
+            mapOf(id.toString() to ToolResult(Payload(result.toString(), false), false, false, ""))))
+    }
+
+    private fun boundary(id: Long, name: String): ChatMessage {
+        val toolId = id.toString()
+        return ChatMessage(id, "assistant", MessageContent(
+            listOf(MessageBlock.Tool(toolId, name, null, false)),
+            mapOf(toolId to ToolResult(Payload("{}", false), false, false, ""))))
+    }
+
     private val user = ChatMessage(3, "user", TurnInput("custom").content().content())
     private val messages = listOf(call("1"), call("2"), user, call("4"), call("5", "propose_plan"))
     private val history = ConversationState("c", messages, emptyList(), false, 8)
@@ -101,5 +130,107 @@ class ToolRepliesTest {
         }
         assertEquals("/api/v2/chats/files/f", requests.file("f").encodedPath)
         assertThrows(IllegalArgumentException::class.java) { requests.file("../f") }
+    }
+
+    @Test fun `answer lines are removed from a copied user part only`() {
+        val original = JSONArray()
+            .put(JSONObject().put("type", "text").put("text", "Answer to ask_user_question call q-1:\nYes"))
+            .put(JSONObject().put("type", "text").put("text", "tail").put("origin", "user"))
+        val answer = answerParts(original)!!
+        assertEquals("q-1", answer.first)
+        assertEquals("Yes", answer.second.getJSONObject(0).getString("text"))
+        assertEquals("tail", answer.second.getJSONObject(1).getString("text"))
+        assertEquals("Answer to ask_user_question call q-1:\nYes",
+            original.getJSONObject(0).getString("text"))
+
+        val empty = answerParts(JSONArray().put(JSONObject().put("type", "text")
+            .put("text", "Answer to ask_user_question call q-1:")))!!
+        assertEquals("", empty.second.getJSONObject(0).getString("text"))
+        assertNull(answerParts(JSONArray().put(JSONObject().put("type", "text")
+            .put("text", "Answer to ask_user_question call q-1:\nYes").put("origin", "agent"))))
+        assertNull(answerParts(JSONArray()
+            .put(JSONObject().put("type", "text").put("text", "Answer to ask_user_question call q-1:\nYes"))
+            .put(JSONObject().put("type", "text").put("origin", "agent"))))
+        assertNull(answerParts(JSONArray().put(JSONObject().put("type", "reasoning")
+            .put("text", "Answer to ask_user_question call q-1:\nYes"))))
+    }
+
+    @Test fun `plain messages answer blocking questions but leave async questions open`() {
+        val async = ask(1, async = true)
+        val blocking = ask(2)
+        assertEquals(listOf("1"), QuestionHistory(listOf(async, user.copy(id = 3))).pending)
+        assertEquals(emptyList<String>(), QuestionHistory(listOf(blocking, user.copy(id = 3))).pending)
+        assertTrue(QuestionHistory(listOf(blocking, user.copy(id = 3))).answered("2"))
+
+        val answered = QuestionHistory(listOf(async, user.copy(id = 3, answerTo = "1")))
+        assertTrue(answered.pending.isEmpty())
+        assertTrue(answered.answered("1"))
+        val other = QuestionHistory(listOf(async, user.copy(id = 3, answerTo = "other")))
+        assertEquals(listOf("1"), other.pending)
+    }
+
+    @Test fun `new questions replace old open questions and context tools close them`() {
+        val first = ask(1, async = true)
+        val newer = ask(2, async = true)
+        assertEquals(listOf("2"), QuestionHistory(listOf(first, newer)).pending)
+        val blocking = ask(3)
+        assertEquals(listOf("3"), QuestionHistory(listOf(first, blocking)).pending)
+
+        val summarized = QuestionHistory(listOf(blocking, boundary(4, "chat_summarized")))
+        assertTrue(summarized.pending.isEmpty())
+        assertTrue(summarized.answered("3"))
+        val async = ask(5, async = true)
+        val afterSummary = QuestionHistory(listOf(async, boundary(6, "chat_summarized")))
+        assertEquals(listOf("5"), afterSummary.pending)
+        val cleared = QuestionHistory(listOf(async, boundary(6, "chat_summarized"), boundary(7, "chat_cleared")))
+        assertTrue(cleared.pending.isEmpty())
+        assertTrue(cleared.answered("5"))
+    }
+
+    @Test fun `secret flags apply to all questions and only async replies get answer lines`() {
+        val args = questionArray(JSONObject().put("question", "Argument"))
+        val result = questionArray(JSONObject().put("question", "Result").put("secret", true))
+        val questions = toolQuestions(JSONObject().put("questions", args), JSONObject().put("questions", result))
+        assertEquals(listOf("Argument"), questions.map { it.question })
+        assertTrue(questions.all { it.secret })
+        val pending = PendingQuestion("q", questions)
+        assertTrue(pending.secret)
+        assertTrue(pending.choices.isEmpty())
+
+        val redacted = toolQuestions(null, JSONObject().put("questions",
+            questionArray(JSONObject().put("question", "Token").put("secret", "[REDACTED]"))))
+        assertTrue(redacted.single().secret)
+        val fromArgs = toolQuestions(JSONObject().put("questions",
+            questionArray(JSONObject().put("question", "Token").put("secret", true))),
+            JSONObject().put("questions", questionArray(JSONObject().put("question", "Other"))))
+        assertTrue(fromArgs.all { it.secret })
+
+        val ordinary = PendingQuestion("b", listOf(ToolQuestion("", "Continue?", emptyList())))
+        assertEquals(ToolReply("b", "Yes"), ordinary.reply("Yes"))
+        assertEquals("Answer to ask_user_question call a:\nYes", ordinary.copy(id = "a", async = true).reply("Yes").text)
+    }
+
+    @Test fun `secret questions cannot be accepted and async questions allow live blocks`() {
+        val live = MessageContent(listOf(MessageBlock.Text("Working", false, false)))
+        val secret = ask(1, argsQuestions = questionArray(JSONObject().put("question", "Token").put("secret", true)))
+        assertFalse(view.copy(history = history.copy(messages = listOf(secret))).accepts(ToolReply("1", "reply")))
+        val async = ask(2, async = true)
+        assertTrue(view.copy(history = history.copy(messages = listOf(async), live = live))
+            .accepts(ToolReply("2", "reply")))
+        val blocking = ask(3)
+        assertFalse(view.copy(history = history.copy(messages = listOf(blocking), live = live))
+            .accepts(ToolReply("3", "reply")))
+    }
+
+    @Test fun `fresh questions omit an async question from an earlier turn`() {
+        val start = ChatMessage(1, "user", TurnInput("Start").content().content())
+        val async = ask(2, async = true)
+        val current = history.copy(messages = listOf(start, async))
+        assertEquals("2", current.freshQuestion()?.id)
+        val later = history.copy(messages = listOf(start, async,
+            ChatMessage(3, "user", TurnInput("Later").content().content())))
+        assertNull(later.freshQuestion())
+        val blocking = ask(4)
+        assertEquals("4", history.copy(messages = listOf(start, async, blocking)).freshQuestion()?.id)
     }
 }

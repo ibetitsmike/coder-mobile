@@ -1,6 +1,7 @@
 package com.coder.agents.conversation
 
 import com.coder.agents.chats.ChatStatus
+import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
@@ -195,5 +196,38 @@ class ConversationStateTest {
         assertTrue(body.results.isEmpty())
         add(""""type":"tool-result","result":[true,2],"is_error":true""")
         assertEquals(ToolResult(Payload("[true,2]", false), true, false, "", name = "future"), body.results.getValue("call"))
+    }
+
+    @Test fun `answer lines stay out of shown content but remain in drafts and server rows`() {
+        val answer = "Answer to ask_user_question call q:\nYes"
+        fun part() = JSONObject().put("type", "text").put("text", answer)
+        val page = JSONObject()
+            .put("messages", JSONArray().put(JSONObject().put("id", 4).put("role", "user")
+                .put("content", JSONArray().put(part()))))
+            .put("queued_messages", JSONArray().put(JSONObject().put("id", 8).put("busy_behavior", "queue")
+                .put("content", JSONArray().put(part()))))
+        val state = ConversationState.seed("chat", page)
+        val message = state.messages.single()
+        assertEquals("q", message.answerTo)
+        assertEquals("Yes", (message.content.blocks.single() as MessageBlock.Text).value)
+        assertEquals(answer, message.draft?.text)
+        assertEquals(answer, message.server?.json?.getJSONArray("content")?.getJSONObject(0)?.getString("text"))
+        val queued = state.queue.single()
+        assertEquals("Yes", (queued.content.blocks.single() as MessageBlock.Text).value)
+        assertEquals(answer, queued.draft?.text)
+        assertEquals(answer, queued.server?.json?.getJSONArray("content")?.getJSONObject(0)?.getString("text"))
+    }
+
+    @Test fun `optimistic answers and prompt history omit the protocol line`() {
+        val answer = "Answer to ask_user_question call q:\nYes"
+        val pending = PendingTurns.seed(emptyList(), emptyList())
+            .send(TurnInput(answer), false, false, emptyList())
+        val message = pending.messages(emptyList()).single()
+        assertEquals("q", message.answerTo)
+        assertEquals("Yes", (message.content.blocks.single() as MessageBlock.Text).value)
+        val prompts = JSONObject().put("prompts", JSONArray()
+            .put(JSONObject().put("text", "plain"))
+            .put(JSONObject().put("text", answer))).toString()
+        assertEquals(listOf("plain"), parsePrompts(prompts))
     }
 }

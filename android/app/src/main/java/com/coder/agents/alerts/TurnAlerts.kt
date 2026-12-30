@@ -129,15 +129,16 @@ internal suspend fun perform(
             }
             is ChatAction.Answer -> {
                 if (action.text.isBlank()) return@withTimeoutOrNull ActionResult.Failed
-                if (chat.status == ChatStatus.Running || chat.status == ChatStatus.Interrupting ||
-                    chat.status == ChatStatus.RequiresAction
-                ) return@withTimeoutOrNull ActionResult.Outdated
                 val question = ConversationState.seed(action.chat, requests.page(fetch = get)).question()
-                if (question == null || question.id != action.question || question.questions.size != 1) {
+                if (question == null || question.id != action.question || question.questions.size != 1 || question.secret) {
                     return@withTimeoutOrNull ActionResult.Outdated
                 }
+                if (chat.status == ChatStatus.RequiresAction ||
+                    (chat.status == ChatStatus.Running || chat.status == ChatStatus.Interrupting) && !question.async
+                ) return@withTimeoutOrNull ActionResult.Outdated
                 val settings = ChatSettings.decode(raw)
-                send(requests.send(TurnInput(action.text, settings.model, settings.effort), settings.mcp.orEmpty()))
+                send(requests.send(TurnInput(question.reply(action.text).text, settings.model, settings.effort),
+                    settings.mcp.orEmpty()))
                 ActionResult.Sent
             }
         }

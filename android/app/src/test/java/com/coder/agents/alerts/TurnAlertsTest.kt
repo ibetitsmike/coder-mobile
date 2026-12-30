@@ -11,6 +11,7 @@ import kotlinx.coroutines.runBlocking
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.Request
 import okio.Buffer
+import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
@@ -297,5 +298,36 @@ class TurnAlertsTest {
             assertTrue(!body.has("busy_behavior"))
         }
         assertEquals(2, sent.size)
+    }
+
+    @Test fun `answers use async protocol and reject secret or blocking work`() = runBlocking {
+        val sent = mutableListOf<Request>()
+        val asyncPage = JSONObject(page.toString())
+        val asyncMessages = asyncPage.getJSONArray("messages")
+        val argsQuestions = asyncMessages.getJSONObject(1).getJSONArray("content").getJSONObject(0)
+            .getJSONObject("args").getJSONArray("questions")
+        val asyncResult = asyncMessages.getJSONObject(0).getJSONArray("content").getJSONObject(0)
+            .getJSONObject("result")
+        asyncResult.put("questions", argsQuestions).put("async", true)
+        raw.put("status", "running")
+        suspend fun answer(current: JSONObject) = perform(ChatAction.Answer("chat", "q", "Yes"), "me", origin, {
+            if (it.encodedPath.endsWith("messages")) current.toString() else raw.toString()
+        }) { sent += it }
+
+        assertEquals(ActionResult.Sent, answer(asyncPage))
+        assertEquals(1, sent.size)
+        val body = JSONObject(Buffer().also { sent.single().body!!.writeTo(it) }.readUtf8())
+        assertEquals("Answer to ask_user_question call q:\nYes",
+            body.getJSONArray("content").getJSONObject(0).getString("text"))
+        assertEquals(ActionResult.Outdated, answer(page))
+        assertEquals(1, sent.size)
+
+        val secretPage = JSONObject(page.toString())
+        val secretResult = secretPage.getJSONArray("messages").getJSONObject(0).getJSONArray("content")
+            .getJSONObject(0).getJSONObject("result")
+        secretResult.put("questions", JSONArray().put(JSONObject().put("question", "Token").put("secret", true)))
+        raw.put("status", "waiting")
+        assertEquals(ActionResult.Outdated, answer(secretPage))
+        assertEquals(1, sent.size)
     }
 }
