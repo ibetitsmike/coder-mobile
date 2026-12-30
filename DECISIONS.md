@@ -2894,15 +2894,17 @@ All four now delete the same things of that account on the phone:
 
 - offline copies, drafts and background checks with their notifications, as before
 - the state that the app keeps for the account: selected project, organization,
-  workspace and tools, tabs and terminals of the panel, pending starts
-- the chats that the share sheet and the app's menu on the Home Screen offer
+  workspace and tools, tabs and terminals of the panel, which parts of a chat's
+  overview are folded, pending starts
+- the chats that the share sheet, the app's menu and its widget on the Home Screen
+  show
 - the log or workspace file that was shared last to another app
 
 **What stays**
 
 - The account's settings, for a later sign-in as the same user: app lock, offline
   copies, notifications and background checks (P93), completion sound, appearance,
-  voice, and how diffs and the chat's overview look.
+  voice, and how diffs look.
 - The app's own registration at the deployment. It gives no access to the account,
   and a new sign-in uses it again. Otherwise each sign-in would add another app to
   the deployment's list. It goes when the user removes the deployment from the
