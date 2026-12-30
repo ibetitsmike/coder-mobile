@@ -77,6 +77,10 @@ struct AlertMemory: Codable, Hashable {
     var chats: [String: SeenChat] = [:]
     /// The question last announced for each chat. An async question stays open over later turns.
     var announcedQuestions: [String: String]?
+    /// Running chats whose question or request is known to be open.
+    var waitingChats: Set<String>?
+    /// The question that alerted in the turn that still runs, for each chat.
+    var turnQuestions: [String: String]?
     /// The newest `updated_at` of the last list snapshot, in server time.
     var since: Timestamp?
     var inboxBaselines: [String: Timestamp]?
@@ -98,19 +102,27 @@ public final class Notifier {
         public var post: @MainActor (LocalAlert) -> Void
         /// Plays the completion sound in the app.
         public var chime: @MainActor () -> Void
+        /// Whether the alert with this identifier is still in Notification Center.
+        public var isShown: @Sendable (String) async -> Bool
+        /// Takes the alert with this identifier away.
+        public var withdraw: @MainActor (String) -> Void
 
         public init(
             settings: @escaping @MainActor () -> NotificationSettings,
             isOnScreen: @escaping @MainActor (String) -> Bool,
             pendingInput: @escaping @Sendable (Chat) async -> PendingAlert?,
             post: @escaping @MainActor (LocalAlert) -> Void,
-            chime: @escaping @MainActor () -> Void = {}
+            chime: @escaping @MainActor () -> Void = {},
+            isShown: @escaping @Sendable (String) async -> Bool = { _ in false },
+            withdraw: @escaping @MainActor (String) -> Void = { _ in }
         ) {
             self.settings = settings
             self.isOnScreen = isOnScreen
             self.pendingInput = pendingInput
             self.post = post
             self.chime = chime
+            self.isShown = isShown
+            self.withdraw = withdraw
         }
     }
 
@@ -139,12 +151,14 @@ public final class Notifier {
     /// Watch events come in bursts, so their memory writes wait this long
     /// and go out as one.
     private let saveDelay: Duration
+    private let questionRetry: Duration
     private var memory: AlertMemory
     public private(set) var revision = 0
     private var stopped = false
     private var pendingSave: Task<Void, Never>?
     private var labelWaits: [String: LabelWait] = [:]
     private var deliveries: [UUID: Task<Void, Never>] = [:]
+    private var questionChecks: [String: Task<Void, Never>] = [:]
 
     /// `scope` is `NotificationSettings.scope` of the account.
     public init(
@@ -153,13 +167,15 @@ public final class Notifier {
         dependencies: Dependencies,
         defaults: UserDefaults = .standard,
         labelWait: Duration = .seconds(8),
-        saveDelay: Duration = .seconds(1.5)
+        saveDelay: Duration = .seconds(1.5),
+        questionRetry: Duration = .seconds(5)
     ) {
         self.userID = userID
         self.dependencies = dependencies
         self.defaults = defaults
         self.labelWait = labelWait
         self.saveDelay = saveDelay
+        self.questionRetry = questionRetry
         memoryKey = "notifications.\(scope).memory"
         memory = defaults.data(forKey: memoryKey).flatMap { try? JSONDecoder().decode(AlertMemory.self, from: $0) } ?? AlertMemory()
     }
@@ -180,6 +196,7 @@ public final class Notifier {
         }
         memory.chats[chat.id] = seen
         scheduleSave()
+        receiveActivity(chat)
 
         if var wait = labelWaits[chat.id] {
             // Events can carry an older title than one already seen.
@@ -226,6 +243,67 @@ public final class Notifier {
         }
     }
 
+    /// A chat whose `fork_activity` changed or was just read. The server leaves it out of the other watch events.
+    public func receiveActivity(_ chat: Chat) {
+        guard !stopped, ChatAlertRules.counts(chat, userID: userID),
+              let waitsForAnswer = chat.forkActivity?.waitsForAnswer else { return }
+        if !waitsForAnswer {
+            let waitingChanged = memory.waitingChats?.remove(chat.id) != nil
+            questionChecks[chat.id]?.cancel()
+            questionChecks.removeValue(forKey: chat.id)
+            let turnQuestionChanged = memory.turnQuestions?[chat.id] != nil
+            if memory.turnQuestions?.removeValue(forKey: chat.id) != nil {
+                dependencies.withdraw(Self.identifier(chat))
+            }
+            if waitingChanged || turnQuestionChanged { scheduleSave() }
+            return
+        }
+        guard Self.runs(chat.status) else { return }
+        let wasWaiting = memory.waitingChats?.contains(chat.id) == true
+        memory.waitingChats = (memory.waitingChats ?? []).union([chat.id])
+        if !wasWaiting { scheduleSave() }
+        if (!wasWaiting || memory.announcedQuestions?[chat.id] != nil) && dependencies.settings().questions && !dependencies.isOnScreen(chat.id) {
+            questionChecks[chat.id]?.cancel()
+            questionChecks[chat.id] = Task { [weak self] in await self?.checkQuestion(chat) }
+        }
+    }
+
+    private static func runs(_ status: ChatStatus) -> Bool { status == .running || status == .interrupting }
+
+    private func checkQuestion(_ chat: Chat) async {
+        for attempt in 0..<2 {
+            if attempt > 0 {
+                // The flag can come before the journal.
+                try? await Task.sleep(for: questionRetry)
+            }
+            guard !Task.isCancelled, !stopped else { return }
+            let question = await dependencies.pendingInput(chat)
+            guard !Task.isCancelled, !stopped else { return }
+            if let question, question.questionID != nil {
+                alertWhileWorking(chat, question)
+                break
+            }
+        }
+        questionChecks[chat.id] = nil
+    }
+
+    private func alertWhileWorking(_ chat: Chat, _ question: PendingAlert) {
+        if let status = memory.chats[chat.id]?.status, !Self.runs(status) { return }
+        guard let questionID = question.questionID, dependencies.settings().questions, !dependencies.isOnScreen(chat.id),
+              questionID != memory.announcedQuestions?[chat.id] else { return }
+        dependencies.post(questionAlert(chat, question))
+        memory.announcedQuestions = memory.announcedQuestions ?? [:]
+        memory.announcedQuestions?[chat.id] = questionID
+        memory.turnQuestions = memory.turnQuestions ?? [:]
+        memory.turnQuestions?[chat.id] = questionID
+        save()
+    }
+
+    private func questionAlert(_ chat: Chat, _ question: PendingAlert) -> LocalAlert {
+        LocalAlert(identifier: Self.identifier(chat), kind: .question, title: chat.title, body: question.body,
+                   link: AlertLink.chat(chat.id), playsSound: dependencies.settings().completionSound, action: question.action)
+    }
+
     private func candidate(_ chat: Chat) -> TurnOutcome? {
         guard let since = memory.since,
               let outcome = ChatAlertRules.snapshotOutcome(previous: memory.chats[chat.id], chat: chat, userID: userID, since: since),
@@ -240,18 +318,29 @@ public final class Notifier {
         return chats.filter { candidate($0) == .finished }
     }
 
+    public func runningQuestionCandidates(in chats: [Chat]) -> [Chat] {
+        guard dependencies.settings().questions else { return [] }
+        let candidates = chats.filter {
+            ChatAlertRules.counts($0, userID: userID) && Self.runs($0.status) && $0.forkActivity?.waitsForAnswer == true
+                && !dependencies.isOnScreen($0.id)
+        }
+        return candidates.filter { memory.turnQuestions?[$0.id] == nil } + candidates.filter { memory.turnQuestions?[$0.id] != nil }
+    }
+
     public func receiveSnapshot(
         _ chats: [Chat], announce: Bool, readAt: Timestamp = Timestamp(date: Date()),
-        questions: [String: PendingAlert]? = nil, deferred: Set<String> = []
+        questions: [String: PendingAlert]? = nil, deferred: Set<String> = [], shown: Set<String> = []
     ) {
         guard !stopped else { return }
         revision += 1
         let since = memory.since
         for chat in chats where !deferred.contains(chat.id) {
             let previous = memory.chats[chat.id]
+            if announce, chat.forkActivity?.waitsForAnswer == false { receiveActivity(chat) }
             if announce, let outcome = candidate(chat) {
                 if let questions {
-                    present(chat, outcome, previousSummary: previous?.lastTurnSummary, live: false, question: questions[chat.id])
+                    present(chat, outcome, previousSummary: previous?.lastTurnSummary, live: false, question: questions[chat.id],
+                            isShown: shown.contains(chat.id))
                 } else {
                     deliver(chat, outcome, previousSummary: previous?.lastTurnSummary, live: false)
                 }
@@ -264,7 +353,12 @@ public final class Notifier {
                 seen.lastTurnSummary = previous.lastTurnSummary
             }
             memory.chats[chat.id] = seen
+            if announce, Self.runs(chat.status), chat.forkActivity?.waitsForAnswer == true,
+               let question = questions?[chat.id], question.questionID != nil {
+                alertWhileWorking(chat, question)
+            }
         }
+        for chat in chats where !announce && !deferred.contains(chat.id) { receiveActivity(chat) }
         if deferred.isEmpty, let newest = chats.map(\.updatedAt).max() ?? (since == nil ? readAt : nil) {
             memory.since = max(newest, since ?? newest)
         }
@@ -272,6 +366,8 @@ public final class Notifier {
             let kept = Set(chats.map(\.id))
             memory.chats = memory.chats.filter { kept.contains($0.key) }
             memory.announcedQuestions = memory.announcedQuestions?.filter { kept.contains($0.key) }
+            memory.waitingChats = memory.waitingChats?.filter { kept.contains($0) }
+            memory.turnQuestions = memory.turnQuestions?.filter { kept.contains($0.key) }
         }
         save()
     }
@@ -350,6 +446,7 @@ public final class Notifier {
         for wait in labelWaits.values { wait.timer.cancel() }
         labelWaits.removeAll()
         for task in deliveries.values { task.cancel() }
+        for task in questionChecks.values { task.cancel() }
         flush()
     }
 
@@ -416,22 +513,31 @@ public final class Notifier {
         let settings = dependencies.settings()
         let question = outcome == .finished && settings.questions ? await dependencies.pendingInput(chat) : nil
         guard !Task.isCancelled else { return }
-        present(chat, outcome, previousSummary: previousSummary, live: live, question: question)
+        var isShown = false
+        if memory.turnQuestions?[chat.id] != nil { isShown = await dependencies.isShown(Self.identifier(chat)) }
+        guard !Task.isCancelled else { return }
+        present(chat, outcome, previousSummary: previousSummary, live: live, question: question, isShown: isShown)
     }
 
-    private func present(_ chat: Chat, _ outcome: TurnOutcome, previousSummary: String?, live: Bool, question: PendingAlert?) {
+    private func present(_ chat: Chat, _ outcome: TurnOutcome, previousSummary: String?, live: Bool, question: PendingAlert?, isShown: Bool) {
         guard !stopped else { return }
+        let turnQuestion = memory.turnQuestions?[chat.id]
+        memory.turnQuestions?.removeValue(forKey: chat.id)
+        questionChecks[chat.id]?.cancel()
+        questionChecks.removeValue(forKey: chat.id)
         let settings = dependencies.settings()
+        if outcome == .finished, settings.questions, let turnQuestion, question?.questionID == turnQuestion, isShown {
+            save()
+            // The question is still there to answer, and its alert says so.
+            return
+        }
         var question = question
         if let questionID = question?.questionID, questionID == memory.announcedQuestions?[chat.id] {
             question = nil
         }
         var alert: LocalAlert?
         if settings.questions, let question {
-            alert = LocalAlert(
-                identifier: Self.identifier(chat), kind: .question, title: chat.title, body: question.body,
-                link: AlertLink.chat(chat.id), action: question.action
-            )
+            alert = questionAlert(chat, question)
         } else if outcome == .failed ? settings.agentErrors : settings.finishedTurns {
             alert = LocalAlert(
                 identifier: Self.identifier(chat),
