@@ -172,6 +172,8 @@ internal fun ConversationState.openQuestions(
         if (questions.isEmpty()) null else FoundQuestion(id, questions, toolQuestionAsync(fields))
     }
     val newest = found.lastOrNull() ?: return null
+    // Only confirmed server rows count; an optimistic answer can still fail.
+    if (newest.async && queue.any { it.answerTo == newest.id }) return null
     val selected = if (newest.async) listOf(newest) else found
     return PendingQuestion(newest.id, selected.flatMap { it.questions }.distinct(), newest.async)
 }

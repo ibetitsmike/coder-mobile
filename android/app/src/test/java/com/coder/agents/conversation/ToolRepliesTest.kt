@@ -277,4 +277,30 @@ class ToolRepliesTest {
         val blocking = ask(4)
         assertEquals("4", history.copy(messages = listOf(start, async, blocking)).freshQuestion()?.id)
     }
+
+    @Test fun `a queued answer hides only its async question until the queue drops it`() {
+        fun queued(message: ChatMessage, answerTo: String): ConversationState {
+            val content = JSONArray().put(JSONObject().put("type", "text")
+                .put("text", "Answer to ask_user_question call $answerTo:\nYes"))
+            val row = JSONObject().put("id", 4).put("busy_behavior", "queue").put("content", content)
+            val event = JSONObject().put("type", "queue_update").put("queued_messages", JSONArray().put(row))
+            return history.copy(messages = listOf(message)).frame("[$event]")
+        }
+
+        val answered = queued(ask(1, async = true), "1")
+        assertEquals("1", answered.queue.single().answerTo)
+        assertNull(answered.openQuestions())
+        assertFalse(view.copy(history = answered).accepts(ToolReply("1", "Yes")))
+
+        val other = queued(ask(1, async = true), "other")
+        assertEquals("1", other.openQuestions()?.id)
+        assertTrue(view.copy(history = other).accepts(ToolReply("1", "Yes")))
+
+        val blocking = queued(ask(2), "2")
+        assertEquals("2", blocking.openQuestions()?.id)
+
+        val removed = answered.frame("""[{"type":"queue_update","queued_messages":[]}]""")
+        assertEquals("1", removed.openQuestions()?.id)
+        assertTrue(view.copy(history = removed).accepts(ToolReply("1", "Yes")))
+    }
 }

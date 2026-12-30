@@ -216,6 +216,15 @@ class TurnAlertsTest {
         assertEquals("q", ConversationState.seed("chat", page).pending { true }?.question?.id)
     }
 
+    @Test fun `pending has no question when its answer is queued`() {
+        val queuedPage = asyncQuestionPage()
+        val content = JSONArray().put(JSONObject().put("type", "text")
+            .put("text", "Answer to ask_user_question call q:\nYes"))
+        val row = JSONObject().put("id", 3).put("busy_behavior", "queue").put("content", content)
+        queuedPage.put("queued_messages", JSONArray().put(row))
+        assertNull(ConversationState.seed("chat", queuedPage).pending())
+    }
+
     @Test fun `failed incomplete and already answered questions have no quick actions`() {
         fun question() = ConversationState.seed("chat", page).question()
         assertEquals(listOf("Yes", "No"), question()?.choices)

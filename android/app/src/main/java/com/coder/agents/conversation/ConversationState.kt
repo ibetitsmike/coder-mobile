@@ -17,7 +17,8 @@ internal data class ChatMessage(val id: Long, val role: String, val content: Mes
     val createdBy get() = server?.json?.optional("created_by")
 }
 internal data class QueuedMessage(val id: Long, val behavior: String, val content: MessageContent, val editing: Boolean,
-    val model: String? = null, val draft: ComposerDraft? = null, val server: ServerRow? = null)
+    val model: String? = null, val draft: ComposerDraft? = null, val server: ServerRow? = null,
+    val answerTo: String? = null)
 internal data class TurnError(val message: String?)
 internal data class TurnRetry(val attempt: Int, val error: String, val retryingAt: String?)
 
@@ -215,7 +216,7 @@ private fun JSONObject.queue(): List<QueuedMessage> {
         val answer = parts?.let(::answerParts)
         QueuedMessage(row.getLong("id"), row.getString("busy_behavior"), (answer?.second ?: parts).content(),
             !row.isNull("editing_since"), row.optional("model_config_id"),
-            parts?.editableDraft(), ServerRow(row))
+            parts?.editableDraft(), ServerRow(row), answer?.first)
     }
 }
 

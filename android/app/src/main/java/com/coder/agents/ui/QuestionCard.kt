@@ -57,7 +57,9 @@ internal fun PinnedQuestions(view: ConversationView, submit: (ToolReply) -> Unit
     val open = remember(history.messages, history.pending) {
         QuestionHistory(history.shownMessages).pending
     }
-    val asked = remember(open, history.messages, history.live.results) { history.openQuestions(open) } ?: return
+    val asked = remember(open, history.messages, history.live.results, history.queue) {
+        history.openQuestions(open)
+    } ?: return
     val state = view.composer
     val draft = remember(asked) {
         slot.value?.takeIf { it.id == asked.id && it.questions == asked.questions }
