@@ -2811,8 +2811,8 @@ An agent's text can hold Markdown that no person writes and that costs far more
 to show than its length suggests. The iPhone app limits three things. The text
 itself always stays readable.
 
-- Quotes and lists show 16 levels, and bold, italics and links 32. What is deeper
-  shows as plain text at the last level.
+- Quotes and lists show 8 levels, as each one takes width from the text. Bold,
+  italics and links show 32. What is deeper shows as plain text at the last level.
 - A table with more than 5,000 cells shows as its source in a code block. So does
   one with more than 100 cells whose source has fewer characters than cells,
   because the missing cells of a short row are filled up.
