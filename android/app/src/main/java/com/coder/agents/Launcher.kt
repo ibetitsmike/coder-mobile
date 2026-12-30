@@ -116,13 +116,16 @@ internal object Launcher {
     }
 
     suspend fun accountEnded(context: Context) {
-        // Disabling checks cancels the worker running this cleanup, so it must ignore cancellation.
+        // Account cleanup can cancel the worker that called this, so finish the UI cleanup regardless.
         withContext(NonCancellable) {
-            if (SavedSessions.get(context).load().active != null) return@withContext
-            publication.withLock {
-                apply(context, null)
-                // An empty snapshot with a nonzero revision would make the next bind skip loading.
-                revision = 0L
+            runCatching {
+                if (SavedSessions.get(context).load().active == null) {
+                    publication.withLock {
+                        apply(context, null)
+                        // An empty snapshot with a nonzero revision would make the next bind skip loading.
+                        revision = 0L
+                    }
+                }
             }
             runCatching { AgentWidget().updateAll(context) }
         }
