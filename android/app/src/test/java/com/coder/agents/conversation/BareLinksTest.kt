@@ -1,8 +1,10 @@
 package com.coder.agents.conversation
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import okhttp3.HttpUrl.Companion.toHttpUrl
 
 class BareLinksTest {
     private fun urls(text: String) = bareLinks(text).map { it.url.toString() }
@@ -105,5 +107,11 @@ class BareLinksTest {
     @Test fun `plain text without a scheme or www is empty`() {
         assertTrue(bareLinks("nothing linkable here").isEmpty())
         assertTrue(bareLinks("").isEmpty())
+    }
+
+    @Test fun `an emoji joiner in a label does not ask`() {
+        val destination = "https://example.org/x".toHttpUrl()
+        assertFalse(misleadingLabel("\ud83d\udc68\u200d\ud83d\udc69", destination))
+        assertTrue(misleadingLabel("ad\u200dmin", destination))
     }
 }

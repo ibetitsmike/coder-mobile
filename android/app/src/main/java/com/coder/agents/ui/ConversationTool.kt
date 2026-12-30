@@ -126,9 +126,10 @@ private fun ConversationTool(tool: MessageBlock.Tool, result: ToolResult?, runni
                 (prefs.diff == DisplayPreferences.Auto && name == "edit_files")
             files.forEachIndexed { index, file ->
                 key(index, file.path, prefs.diff, file.large) {
+                    val path = fileNameText(file.path)
                     val label = if (LocalInsideReceipt.current) {
-                        receiptFileLabel(name, file.path.substringAfterLast('/'), running, failed)
-                    } else file.path
+                        receiptFileLabel(name, path.substringAfterLast('/'), running, failed)
+                    } else path
                     ToolCard(label, error.takeIf { failed }, running, failed, file = file,
                         initiallyExpanded = show && !file.large,
                         open = if (feed == null || running || failed) null else ({ feed.git.panel.value = GitPanel(target = file.path) }))

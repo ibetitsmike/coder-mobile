@@ -15,6 +15,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.coder.agents.ui.theme.CoderDarkPalette
 import com.coder.agents.ui.theme.CoderTheme
+import com.coder.agents.wire.shownText
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -27,19 +28,23 @@ internal fun CodeViewport(
     path: String? = null,
     incomplete: Boolean = false,
 ) {
+    val displayedSource = remember(source) {
+        val text = shownText(source.text)
+        if (text === source.text) source else AnnotatedString(text, source.spanStyles, source.paragraphStyles)
+    }
     val colors = CoderTheme.colors
     val dark = colors == CoderDarkPalette
     val engine = LocalMarkdownEngine.current
     val cache = LocalRenderCache.current?.code
-    val styled = key(source, language, path, dark, engine, incomplete) {
-        val cacheKey = remember { CodeKey(source.text, language, path, dark) }
+    val styled = key(displayedSource, language, path, dark, engine, incomplete) {
+        val cacheKey = remember { CodeKey(displayedSource.text, language, path, dark) }
         val cached = remember { cache?.get(cacheKey) }
-        val content by produceState(cached ?: source) {
+        val content by produceState(cached ?: displayedSource) {
             if (cached != null || engine == null || language == "text" || language == "mermaid") return@produceState
             // Keep the new code visible immediately, but wait for a pause before highlighting an open fence.
             if (incomplete) delay(150)
-            val tokens = engine.tokens(source.text, language, dark, path) ?: return@produceState
-            val highlighted = withContext(Dispatchers.Default) { shikiTokens(source.text, tokens, colors) } ?: return@produceState
+            val tokens = engine.tokens(displayedSource.text, language, dark, path) ?: return@produceState
+            val highlighted = withContext(Dispatchers.Default) { shikiTokens(displayedSource.text, tokens, colors) } ?: return@produceState
             if (!incomplete) cache?.put(cacheKey, highlighted)
             value = highlighted
         }

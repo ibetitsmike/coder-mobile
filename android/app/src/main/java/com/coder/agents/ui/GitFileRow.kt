@@ -35,7 +35,8 @@ internal fun GitFileRow(
     modifier: Modifier = Modifier,
 ) {
     val largeText = LocalDensity.current.fontScale > largeTextScale
-    val directory = path.substringBeforeLast('/', "").takeIf { it.isNotEmpty() }
+    val shownPath = fileNameText(path)
+    val directory = shownPath.substringBeforeLast('/', "").takeIf { it.isNotEmpty() }
     Row(
         modifier.fillMaxWidth().heightIn(min = 64.dp).clickable(role = Role.Button, onClick = onOpen)
             .padding(horizontal = 16.dp, vertical = 10.dp),
@@ -46,7 +47,7 @@ internal fun GitFileRow(
         GitMetadataRow(Modifier.weight(1f)) {
             Column(Modifier.padding(end = 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
-                    path.substringAfterLast('/'),
+                    shownPath.substringAfterLast('/'),
                     style = CoderTheme.type.code,
                     maxLines = if (largeText) 2 else 1,
                     overflow = TextOverflow.Ellipsis,

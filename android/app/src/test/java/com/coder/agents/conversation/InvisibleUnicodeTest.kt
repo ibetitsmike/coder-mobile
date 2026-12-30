@@ -1,18 +1,47 @@
 package com.coder.agents.conversation
 
+import com.coder.agents.chats.sanitizePrompt
+import com.coder.agents.wire.hiddenCharacterOffsets
 import com.coder.agents.wire.countInvisibleCharacters
+import com.coder.agents.wire.shownText
+import com.coder.agents.wire.withoutHidden
+import org.json.JSONArray
+import org.json.JSONObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertSame
 import org.junit.Test
 
 class InvisibleUnicodeTest {
-    @Test fun `counts every listed invisible group exactly`() {
-        assertEquals(5, countInvisibleCharacters("\u00ad\u034f\u061c\u180e\ufeff"))
-        assertEquals(4, countInvisibleCharacters("\u200b\u200d\u200e\u200f"))
-        assertEquals(5, countInvisibleCharacters("\u202a\u202b\u202c\u202d\u202e"))
-        assertEquals(5, countInvisibleCharacters("\u2060\u2061\u2062\u2063\u2064"))
-        assertEquals(4, countInvisibleCharacters("\u2066\u2067\u2068\u2069"))
-        assertEquals(6, countInvisibleCharacters("\u206a\u206b\u206c\u206d\u206e\u206f"))
-        assertEquals(3, countInvisibleCharacters("\ufff9\ufffa\ufffb"))
+    private data class Case(
+        val name: String,
+        val text: String,
+        val hidden: List<Int>,
+        val shown: String,
+        val shared: String,
+    )
+
+    private val cases: List<Case> by lazy {
+        val stream = requireNotNull(javaClass.getResourceAsStream("/hidden-characters/cases.json"))
+        val root = JSONObject(stream.bufferedReader().use { it.readText() })
+        root.getJSONArray("cases").toList().map { value ->
+            val case = value as JSONObject
+            Case(
+                case.getString("name"), case.getString("text"),
+                case.getJSONArray("hidden").toList().map { (it as Number).toInt() },
+                case.getString("shown"), case.getString("shared"),
+            )
+        }
+    }
+
+    private fun JSONArray.toList(): List<Any?> = List(length()) { get(it) }
+
+    @Test fun `shared cases agree on offsets count shown text and removal`() {
+        for (case in cases) {
+            assertEquals(case.name, case.hidden, hiddenCharacterOffsets(case.text).toList())
+            assertEquals(case.name, case.hidden.size, countInvisibleCharacters(case.text))
+            assertEquals(case.name, case.shown, shownText(case.text))
+            assertEquals(case.name, case.shared, withoutHidden(case.text))
+        }
     }
 
     @Test fun `permitted separators neighbors tabs emoji and astral text stay uncounted`() {
@@ -24,8 +53,14 @@ class InvisibleUnicodeTest {
         assertEquals(0, countInvisibleCharacters("plain English text"))
     }
 
-    @Test fun `mixed scripts with permitted ZWNJ count only the hidden characters`() {
-        assertEquals(1, countInvisibleCharacters("سلام\u200cجهان\u200bworld\tok"))
-        assertEquals(3, countInvisibleCharacters("a\u202eb\u2066c\ufeff"))
+    @Test fun `server sanitizer keeps its original invisible character list`() {
+        val text = "\ufeffa\n\ufeffb\ud83d\udc68\u200d\ud83d\udc69"
+        assertEquals("a\nb\ud83d\udc68\ud83d\udc69", sanitizePrompt(text))
+    }
+
+    @Test fun `long ASCII text keeps the same instance`() {
+        val text = "plain ASCII text\n".repeat(1000)
+        assertSame(text, shownText(text))
+        assertSame(text, withoutHidden(text))
     }
 }

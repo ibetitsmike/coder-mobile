@@ -63,6 +63,7 @@ import com.coder.agents.files.Transfers
 import com.coder.agents.files.child
 import com.coder.agents.files.parent
 import com.coder.agents.ui.theme.CoderTheme
+import com.coder.agents.wire.shownText
 import java.io.IOException
 import java.time.Instant
 import java.time.ZoneId
@@ -137,9 +138,12 @@ internal fun fileDeleteContentMessage(question: DeleteQuestion, name: String): F
     }
 }
 
-internal fun fileNameText(text: String): String = buildString(text.length) {
-    for (char in text) append(if (char.isISOControl() || char == '\u2028' || char == '\u2029' ||
-        char in '\u202a'..'\u202e' || char in '\u2066'..'\u2069') '�' else char)
+internal fun fileNameText(text: String): String {
+    val shown = shownText(text)
+    return buildString(shown.length) {
+        for ((index, char) in shown.withIndex()) append(if (char.isISOControl() || char == '\u2028' || char == '\u2029' ||
+            char in '\u202a'..'\u202e' || char in '\u2066'..'\u2069' || index == 0 && char == '\uFEFF') '\uFFFD' else char)
+    }
 }
 
 internal fun filesEntryClickable(entry: FileEntry): Boolean = entry.kind != FileKind.Other
