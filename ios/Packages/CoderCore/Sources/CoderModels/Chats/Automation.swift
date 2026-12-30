@@ -66,6 +66,7 @@ public struct Automation: Decodable, Hashable, Sendable, Identifiable {
     public let organizationID: String
     public let ownerID: String
     public let ownerName: String?
+    public let ownerUsername: String?
     public let name: String
     public let prompt: String
     public let kind: AutomationKind
@@ -114,6 +115,7 @@ public struct Automation: Decodable, Hashable, Sendable, Identifiable {
         let organizationID = try requiredID(.organizationID)
         let ownerID = try requiredID(.ownerID)
         let owner = tolerantDecode(AutomationOwner.self, forKey: .owner, from: c)
+        let ownerUsername = owner?.username
         let ownerName: String?
         if let name = owner?.name, !name.isEmpty {
             ownerName = name
@@ -149,6 +151,7 @@ public struct Automation: Decodable, Hashable, Sendable, Identifiable {
         self.organizationID = organizationID
         self.ownerID = ownerID
         self.ownerName = ownerName
+        self.ownerUsername = ownerUsername?.isEmpty == false ? ownerUsername : nil
         name = tolerantDecode(String.self, forKey: .name, from: c) ?? ""
         prompt = tolerantDecode(String.self, forKey: .prompt, from: c) ?? ""
         kind = tolerantDecode(AutomationKind.self, forKey: .kind, from: c) ?? .unknown("")

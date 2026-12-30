@@ -11,6 +11,24 @@ public struct AutomationFilter: Hashable, Sendable {
         self.isEnabled = isEnabled
         self.isMine = isMine
     }
+
+    /// What the server filters by, `matchesChatAutomation` in coder/coder#33810. Servers before it return the whole list. A field that the answer lacks never hides a row:
+    public func matches(_ automation: Automation) -> Bool {
+        if let isEnabled, isEnabled != automation.isEnabled { return false }
+        let query = search.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        if query.isEmpty { return true }
+        var fields: [String?] = [
+            automation.name, automation.prompt, automation.ownerName, automation.ownerUsername,
+        ]
+        if automation.kind == .event {
+            fields.append("mcp event")
+            fields.append(automation.eventName)
+        }
+        if fields.compactMap({ $0 }).contains(where: { $0.lowercased().contains(query) }) {
+            return true
+        }
+        return automation.ownerUsername == nil || (automation.kind == .event && automation.eventName == nil)
+    }
 }
 
 extension API {
