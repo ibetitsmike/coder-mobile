@@ -2190,39 +2190,6 @@
         }
       }
     },
-    "share.group.everyone": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "All users"
-          }
-        }
-      }
-    },
-    "share.group.members": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%d members"
-          }
-        }
-      }
-    },
-    "share.group.oneMember": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "1 member"
-          }
-        }
-      }
-    },
     "share.loading": {
       "extractionState": "manual",
       "localizations": {
@@ -2234,17 +2201,6 @@
         }
       }
     },
-    "share.noResults": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "No users or groups found"
-          }
-        }
-      }
-    },
     "share.openMenu": {
       "extractionState": "manual",
       "localizations": {
@@ -2252,17 +2208,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Open menu"
-          }
-        }
-      }
-    },
-    "share.placeholder": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Search for user or group"
           }
         }
       }
