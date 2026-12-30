@@ -169,6 +169,19 @@ class TurnAlertsTest {
         assertNull(alert.body)
     }
 
+    @Test fun `pending uses only a question from the current turn`() {
+        val asyncPage = JSONObject(page.toString())
+        val messages = asyncPage.getJSONArray("messages")
+        val argsQuestions = messages.getJSONObject(1).getJSONArray("content").getJSONObject(0)
+            .getJSONObject("args").getJSONArray("questions")
+        messages.getJSONObject(0).getJSONArray("content").getJSONObject(0).getJSONObject("result")
+            .put("questions", argsQuestions).put("async", true)
+        assertEquals("q", ConversationState.seed("chat", asyncPage).pending()?.question?.id)
+
+        messages.put(JSONObject("""{"id":3,"role":"user","content":[{"type":"text","text":"Later"}]}"""))
+        assertNull(ConversationState.seed("chat", asyncPage).pending())
+    }
+
     @Test fun `failed incomplete and already answered questions have no quick actions`() {
         fun question() = ConversationState.seed("chat", page).question()
         assertEquals(listOf("Yes", "No"), question()?.choices)

@@ -117,8 +117,9 @@ internal class VoiceMode(
     private suspend fun readOpenQuestion() {
         val current = view.first { it.history != null }
         if (current.agentWorks || current.composer.pending != null) return
-        val question = current.history?.openQuestions()?.let(::VoiceQuestion) ?: return
-        state = state.copy(question = question)
+        val asked = current.history?.freshQuestion() ?: return
+        val question = VoiceQuestion(asked)
+        state = state.copy(question = question.takeUnless { it.source.secret })
         if (state.transcript.isBlank()) speak(read(question))
     }
 
@@ -126,7 +127,7 @@ internal class VoiceMode(
         val current = view.value
         val turn = current.history?.voiceTurn(text) ?: return
         val question = turn.question?.let(::VoiceQuestion)
-        state = state.copy(question = question)
+        state = state.copy(question = question?.takeUnless { it.source.secret })
         // The user already says something else.
         if (state.transcript.isNotBlank()) return
         speak(turn.lines + listOfNotNull(text.text(R.string.voice_turn_failed).takeIf { current.status == ChatStatus.Error }) +
@@ -232,7 +233,10 @@ internal class VoiceMode(
         pause?.cancel()
         state = state.copy(transcript = "", caption = null)
         val question = state.question
-        if (question == null) deliver(Spoken(words)) else reply(question, words)
+        if (question == null) {
+            // A secret question cannot be answered by an ordinary spoken message.
+            if (view.value.history?.openQuestions()?.secret != true) deliver(Spoken(words))
+        } else reply(question, words)
         // Reading aloud turned the recording off already.
         if (state.phase != VoicePhase.Speaking) listen()
     }
@@ -306,6 +310,7 @@ internal class VoiceMode(
     private fun read(question: VoiceQuestion): List<String> {
         val current = question.current
         val asked = current.question.ifEmpty { text.text(R.string.question_missing) }
+        if (question.source.secret) return listOf(asked, text.text(R.string.question_secret))
         if (current.options.isEmpty()) return listOf(asked, text.text(R.string.voice_question_open))
         return listOf(asked) + current.options.mapIndexed { i, option ->
             text.text(R.string.voice_question_option, i + 1, label(option, i))

@@ -236,6 +236,23 @@ class BackgroundChecksTest {
         }
     }
 
+    @Test fun backgroundSecretQuestionHasNoteAndNoActions() = runBlocking {
+        if (!manager.areNotificationsEnabled()) return@runBlocking
+        val notifications = AlertNotifications(context, account.host, account)
+        val original = questionAlert()
+        val alert = original.copy(question = original.question!!.copy(
+            questions = listOf(ToolQuestion("Header", "Pick", listOf(AnswerOption("One", "")), secret = true))))
+        try {
+            notifications.postBackground(alert, locked = false)
+            val posted = awaitCheckAlert(alert.key)!!
+            assertTrue(posted.actions.orEmpty().isEmpty())
+            assertEquals("Pick\n${context.getString(R.string.question_secret)}",
+                posted.extras.getString(Notification.EXTRA_TEXT))
+        } finally {
+            manager.cancel(alert.key, 3)
+        }
+    }
+
     @Test fun backgroundFailedBuildHasOnlyRetry() = runBlocking {
         if (!manager.areNotificationsEnabled()) return@runBlocking
         val notifications = AlertNotifications(context, account.host, account)

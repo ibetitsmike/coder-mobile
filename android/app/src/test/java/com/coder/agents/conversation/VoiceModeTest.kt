@@ -102,16 +102,25 @@ class VoiceModeTest {
         runCurrent()
     }
 
-    private fun TestScope.ask(questions: String) {
+    private fun TestScope.ask(questions: String, result: String = "{}") {
         work()
         runCurrent()
-        question(questions)
+        question(questions, result)
         pass(501)
     }
 
-    private fun question(questions: String) =
+    private fun question(questions: String, result: String = "{}") =
         answer(MessageBlock.Tool("q", "ask_user_question", Payload("""{"questions":$questions}""", false), false),
-            results = mapOf("q" to ToolResult(Payload("{}", false), failed = false, streaming = false, reasoning = "")))
+            results = mapOf("q" to ToolResult(Payload(result, false), failed = false, streaming = false, reasoning = "")))
+
+    private fun oldAsyncQuestion(questions: String) {
+        question(questions, """{"questions":$questions,"async":true}""")
+        view.update { current ->
+            val state = checkNotNull(current.history)
+            val later = ChatMessage(3, "user", MessageContent(listOf(text("Later"))))
+            current.copy(history = state.copy(messages = state.messages + later))
+        }
+    }
 
     private val twoFixes = """[{"header":"Fix","question":"Which fix?","options":[{"label":"Wait"},{"label":"Retry"}]}]"""
 
@@ -333,6 +342,39 @@ class VoiceModeTest {
         pass(1501)
         assertEquals(listOf<Submission>(ToolReply("q", "Retry")), sent.map { it.first })
         assertNull(mode.state.question)
+    }
+
+    @Test fun `an async question is read and its answer starts with the call line`() = runTest {
+        val (mode) = start()
+        ask(twoFixes, """{"questions":$twoFixes,"async":true}""")
+        assertEquals("Which fix?", speech.lines.first())
+        mode.choose(0)
+        runCurrent()
+        assertEquals(listOf<Submission>(ToolReply("q", "Answer to ask_user_question call q:\nWait")),
+            sent.map { it.first })
+    }
+
+    @Test fun `a secret question is read with its note and takes no answer`() = runTest {
+        question("""[{"question":"Token","secret":true,"options":[{"label":"Yes"}]}]""")
+        val (mode) = start()
+        assertNull(mode.state.question)
+        assertEquals("Token", speech.lines.single())
+        finishLine()
+        assertEquals(listOf("Token", "This asks for a secret. Answer it in Coder on the web."), speech.lines)
+        mode.stopSpeaking()
+        runCurrent()
+        mic.say("Yes")
+        pass(1501)
+        assertTrue(sent.isEmpty())
+        assertNull(mode.state.question)
+    }
+
+    @Test fun `an old async question is not read again`() = runTest {
+        oldAsyncQuestion(twoFixes)
+        val (mode) = start()
+        runCurrent()
+        assertNull(mode.state.question)
+        assertTrue(speech.lines.isEmpty())
     }
 
     @Test fun `a question that already waits is read and answered`() = runTest {

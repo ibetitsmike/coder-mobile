@@ -15,7 +15,7 @@ internal fun parsePrompts(body: String): List<String> {
     val rows = JSONObject(body).getJSONArray("prompts")
     return List(rows.length()) { index ->
         rows.getJSONObject(index).opt("text") as? String ?: throw JSONException("Invalid prompt text")
-    }.filterNot(::isQuestionAnswer)
+    }.filterNot { parseAnswerLine(it) != null }
 }
 
 internal data class CachedPrompts(val revision: Long, val fetched: Long, val texts: List<String>) {

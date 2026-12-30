@@ -19,8 +19,12 @@ class ToolRepliesTest {
     private val model = ChatModel("m", "model", "p", "provider", emptyList(), null)
     private val record = ChatRecord("title", ChatStatus.Waiting, false, null, null, settings, owned = true)
     private val editor = Composer(ComposerDraft("existing"), ModelCatalog(listOf(model), null, false), connected = true)
-    private fun call(id: String, name: String = "ask_user_question") = ChatMessage(id.toLong(), "assistant",
-        MessageContent(listOf(MessageBlock.Tool(id, name, null, false)), mapOf(id to ToolResult(null, false, false, ""))))
+    private fun call(id: String, name: String = "ask_user_question"): ChatMessage {
+        val payload = if (name == "ask_user_question")
+            Payload("""{"questions":[{"question":"Question $id","options":[{"label":"Yes"}]}]}""", false) else null
+        return ChatMessage(id.toLong(), "assistant", MessageContent(
+            listOf(MessageBlock.Tool(id, name, payload, false)), mapOf(id to ToolResult(payload, false, false, ""))))
+    }
     private fun questionArray(vararg questions: JSONObject): JSONArray {
         val array = JSONArray()
         questions.forEach { array.put(it) }
@@ -66,6 +70,23 @@ class ToolRepliesTest {
         assertTrue(toolQuestions(null, JSONObject().put("output", "not JSON")).isEmpty())
     }
 
+    @Test fun `async comes only from the result object containing questions`() {
+        val questions = questionArray(JSONObject().put("question", "Question"))
+        assertFalse(toolQuestionAsync(JSONObject().put("questions", questions)))
+        assertFalse(toolQuestionAsync(JSONObject().put("async", true)))
+        assertFalse(toolQuestionAsync(JSONObject().put("questions", questions).put("async", "true")))
+        assertTrue(toolQuestionAsync(JSONObject().put("questions", questions).put("async", true)))
+        assertTrue(toolQuestionAsync(JSONObject().put("output",
+            JSONObject().put("questions", questions).put("async", true))))
+
+        val args = JSONObject().put("questions", questions).put("async", true)
+        val result = JSONObject().put("questions", questions)
+        val message = ChatMessage(4, "assistant", MessageContent(
+            listOf(MessageBlock.Tool("4", "ask_user_question", Payload(args.toString(), false), false)),
+            mapOf("4" to ToolResult(Payload(result.toString(), false), false, false, ""))))
+        assertFalse(history.copy(messages = listOf(message)).openQuestions()!!.async)
+    }
+
     @Test fun `single and multiple answer formats match the ordinary user text sent by the web`() {
         assertEquals("Other: sample", formatAnswers(listOf("Q"), listOf("Other: sample")))
         assertEquals("1. Topic: First\n2. Question 2: Other: typed", formatAnswers(listOf("Topic", "Question 2"),
@@ -102,6 +123,15 @@ class ToolRepliesTest {
         assertEquals(listOf("A", "B", "C"), asked.questions.map { it.question })
         assertNull(open(ask(1, "Old"), user))
         assertNull(open(ask(4)))
+    }
+
+    @Test fun `unfinished questions stay pending without replacing finished questions`() {
+        val finished = ask(1)
+        val unfinishedCall = call("2")
+        val unfinished = unfinishedCall.copy(content = unfinishedCall.content.copy(results = emptyMap()))
+        val timeline = QuestionHistory(listOf(finished, unfinished))
+        assertEquals(listOf("1", "2"), timeline.pending)
+        assertEquals("1", history.copy(messages = listOf(finished, unfinished)).openQuestions()?.id)
     }
 
     @Test fun `implement clears planning on success only and neither tool consumes the draft`() {
@@ -153,6 +183,20 @@ class ToolRepliesTest {
             .put(JSONObject().put("type", "text").put("origin", "agent"))))
         assertNull(answerParts(JSONArray().put(JSONObject().put("type", "reasoning")
             .put("text", "Answer to ask_user_question call q-1:\nYes"))))
+    }
+
+    @Test fun `answer lines keep a colon in the call id when sent and read`() {
+        val id = "functions.ask_user_question:0"
+        val reply = PendingQuestion(id, listOf(ToolQuestion("", "Question", emptyList())), async = true).reply("Yes")
+        assertEquals("Answer to ask_user_question call $id:\nYes", reply.text)
+        assertEquals(id, parseAnswerLine(reply.text)?.id)
+
+        val parts = JSONArray().put(JSONObject().put("type", "text").put("text", reply.text))
+        val answer = answerParts(parts)!!
+        assertEquals(id, answer.first)
+        assertEquals("Yes", answer.second.getJSONObject(0).getString("text"))
+        val prompts = JSONObject().put("prompts", JSONArray().put(JSONObject().put("text", reply.text))).toString()
+        assertTrue(parsePrompts(prompts).isEmpty())
     }
 
     @Test fun `plain messages answer blocking questions but leave async questions open`() {

@@ -7,7 +7,9 @@ import java.io.IOException
 import kotlinx.coroutines.runBlocking
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
+import org.json.JSONArray
 import org.json.JSONException
+import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -98,6 +100,21 @@ class AlertReadsTest {
         {"id":3,"role":"assistant","content":[{"type":"tool-call","tool_name":"ask_user_question","tool_call_id":"q",
         "args":{"questions":[{"question":"Proceed?","options":[{"label":"Yes"},{"label":"No"},{"label":"Other"}]}]}}]}]}"""
 
+    private fun asyncQuestionPage(old: Boolean = false): String {
+        val questions = JSONArray().put(JSONObject().put("question", "Proceed?")
+            .put("options", JSONArray().put(JSONObject().put("label", "Yes"))))
+        val result = JSONObject().put("questions", questions).put("async", true)
+        val messages = JSONArray()
+            .put(JSONObject().put("id", 2).put("role", "tool").put("content", JSONArray().put(
+                JSONObject().put("type", "tool-result").put("tool_call_id", "q").put("result", result))))
+            .put(JSONObject().put("id", 1).put("role", "assistant").put("content", JSONArray().put(
+                JSONObject().put("type", "tool-call").put("tool_name", "ask_user_question")
+                    .put("tool_call_id", "q").put("args", JSONObject().put("questions", questions)))))
+        if (old) messages.put(JSONObject().put("id", 3).put("role", "user")
+            .put("content", JSONArray().put(JSONObject().put("type", "text").put("text", "Later"))))
+        return JSONObject().put("messages", messages).toString()
+    }
+
     private val planPage = """{"messages":[
         {"id":4,"role":"tool","content":[{"type":"tool-result","tool_call_id":"p","result":{}}]},
         {"id":3,"role":"assistant","content":[{"type":"tool-call","tool_name":"propose_plan","tool_call_id":"p","args":{}}]}]}"""
@@ -122,6 +139,16 @@ class AlertReadsTest {
         val pending = reads.pending("chat")!!
         assertNull(pending.question)
         assertTrue(pending.plan)
+    }
+
+    @Test fun `waits includes an old async question but pending only announces a fresh one`() = runBlocking {
+        val (oldReads, _) = reads { asyncQuestionPage(old = true) }
+        assertNull(oldReads.pending("chat"))
+        assertTrue(oldReads.waits("chat"))
+
+        val (freshReads, _) = reads { asyncQuestionPage() }
+        assertEquals("q", freshReads.pending("chat")?.question?.id)
+        assertTrue(freshReads.waits("chat"))
     }
 
     @Test fun `pending returns null without a pending tool and propagates failures`() {

@@ -49,7 +49,7 @@ internal fun ConversationState.voiceTurn(text: VoiceText): VoiceTurn {
         lines += if (files == 0) "$ran." else "$ran, ${text.count(R.plurals.voice_summary_files, files)}."
     }
     if (tools.any { it.name == "propose_plan" && !failed(it) }) lines += text.text(R.string.voice_plan_ready)
-    return VoiceTurn(lines, openQuestions())
+    return VoiceTurn(lines, freshQuestion())
 }
 
 internal fun MessageBlock.Tool.changedPaths(): List<String> = when (name) {

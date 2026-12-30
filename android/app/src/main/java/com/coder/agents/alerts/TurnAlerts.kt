@@ -12,6 +12,7 @@ import com.coder.agents.conversation.MessageBlock
 import com.coder.agents.conversation.PendingQuestion
 import com.coder.agents.conversation.TurnInput
 import com.coder.agents.conversation.interrupt
+import com.coder.agents.conversation.freshQuestion
 import com.coder.agents.conversation.openQuestions
 import com.coder.agents.conversation.openPlan
 import com.coder.agents.conversation.send
@@ -89,7 +90,7 @@ internal fun ConversationState.question(): PendingQuestion? =
 internal data class Pending(val question: PendingQuestion?, val plan: Boolean)
 
 internal fun ConversationState.pending(): Pending? {
-    val question = question()
+    val question = freshQuestion()?.takeIf { asked -> asked.questions.none { it.question.isBlank() } }
     return when {
         question != null -> Pending(question, false)
         openPlan() -> Pending(null, true)
