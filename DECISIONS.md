@@ -313,10 +313,12 @@ back buttons.
   the query, Settings shows the host, both as before. On the closed Duo, where
   the status bar shares the bar's row, Search and Filter stay out of the
   overflow menu.
-- Regular (Duo opened, iPad): the top bar's leading corner on every tab,
-  with the list shown or hidden. With the Agents list hidden the unread
-  count sits beside it. The usage rings stand beside the account button while
-  the Agents list shows (P1).
+- Regular (Duo opened, iPad): the top bar's trailing corner on every tab, after
+  search and the bell, with the list shown or hidden. The usage rings stand
+  before it on every tab (P1), and with the list hidden the unread count is on the
+  sidebar button. A tap opens the switcher at once. Only while there is usage to
+  show and no rings, as offline, it opens a menu with "Switch account" and the
+  usage.
 
 Every control in a top bar is `CoderMetrics.topBarControl` (44 pt) tall, and
 44 pt across when round: the sidebar toggle, the account button, each usage
@@ -524,22 +526,28 @@ else. They stand until the product owner changes them.
 
 The web shows the usage rings (`UsageIndicator.tsx`: AI spend and workspace
 quota) only in the sidebar footer, which is hidden below the `sm` breakpoint
-(`UserSidebarFooter.tsx` `hidden sm:block`). The apps showed them only on wide
-layouts at first. The product owner wants them on the phone too (2026-12-30), in
-place of the deployment's host.
+(`UserSidebarFooter.tsx` `hidden sm:block`). At first Android showed them
+only on wide layouts, and iOS had the usage there in the account button's menu.
+The product owner wants them on the phone too (2026-12-30), in place of the
+deployment's host, and on iOS also in the wide bar.
 
 - They are the same rings with the same numbers and the same menu on every
   layout. Each shows only when it has something to show, so without a limit and
   a quota the avatar stands alone.
 - On compact layouts they are in the bar while the list's title row is in view.
   When the title moves into the bar, they give way to it.
-- When the bar has no room, as on the closed Duo or at a large text size, the
-  rings give way before Search and Filter: on iOS first the quota, then the
-  spend, on Android both together, because they are one button there.
+- On wide layouts they stay on every tab, with the list shown or hidden, or the
+  iOS tabs beside them would move with each switch.
+- When the bar has no room, as on the closed Duo or on Android at a large text
+  size, the rings give way before Search and Filter: on iOS first the quota, then
+  the spend, on Android both together, because they are one button there. The
+  closed Duo has room for one; its menu still has both numbers. In the wide iOS
+  bar the titles of the tabs give way first, and then both rings fit.
 - The demo has no rings in the compact bar.
-- The bar does not jump when the numbers arrive. Nothing is read while the list
-  is not visible, and without a connection there are no rings, because old
-  numbers would look current.
+- The compact bar does not jump when the numbers arrive. The wide iOS bar makes
+  room for them once. Nothing is read while the bar with the rings is not visible.
+- Offline there are no rings, because old numbers would look current. A short drop
+  of the connection changes nothing (P82).
 - Settings > Account has the read-only Usage row on every layout, as before.
 
 The Settings row shows only while there is AI spend or a workspace quota to show,

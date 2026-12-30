@@ -446,6 +446,8 @@ struct JumpButton: View {
 
 struct AccountMenu: View {
     let usage: UsageIndicatorModel?
+    let showsRings: Bool
+    private var opensMenu: Bool { !showsRings && usage?.sections.isEmpty == false }
     @State private var presented = false
     @Environment(\.accountButton) private var account
 
@@ -453,8 +455,9 @@ struct AccountMenu: View {
         if let account {
             AccountButton(drawsGlass: true)
                 .environment(\.accountButton, AccountButtonContext(name: account.name, host: account.host, picture: account.picture) {
-                    presented = true
+                    opensMenu ? presented = true : account.open()
                 })
+                .accessibilityHint(Text(opensMenu ? "Account and usage" : "Switch account"))
                 .popover(isPresented: $presented) {
                     VStack(alignment: .leading, spacing: 12) {
                         Button {
