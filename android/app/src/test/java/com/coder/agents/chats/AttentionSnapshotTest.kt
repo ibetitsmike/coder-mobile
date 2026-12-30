@@ -40,6 +40,18 @@ class AttentionSnapshotTest {
         assertEquals(2, calls)
     }
 
+    @Test fun `attention loading stops after twenty full pages`() = runBlocking {
+        var calls = 0
+        val rows = loadAttention(origin, "me") {
+            calls++
+            page((calls - 1) * 50 + 1..calls * 50)
+        }
+        assertEquals(20, calls)
+        assertEquals(1_000, rows.size)
+        assertEquals("chat-1", rows.first().id)
+        assertEquals("chat-1000", rows.last().id)
+    }
+
     @Test fun `a snapshot is fresh from its update moment until exactly thirty minutes pass`() {
         val snapshot = AttentionSnapshot("scope", "host", 1_000_000L, 0, emptyList())
         assertTrue(snapshot.isFresh(snapshot.updated))
