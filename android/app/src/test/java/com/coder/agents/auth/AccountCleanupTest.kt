@@ -3,6 +3,8 @@ package com.coder.agents.auth
 import androidx.core.content.edit
 import com.coder.agents.alerts.NotificationKind
 import com.coder.agents.news.FakeSharedPreferences
+import com.coder.agents.testAccount
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -27,5 +29,36 @@ class AccountCleanupTest {
 
     @Test fun `every notification kind has a retained setting`() {
         assertTrue(accountSettings.containsAll(NotificationKind.entries.map { it.key }))
+    }
+
+    @Test fun `startup keeps saved and recent credential files only`() {
+        val saved = testAccount(origin = "https://saved.example.com/".toHttpUrl())
+        val removed = testAccount(origin = "https://removed.example.com/".toHttpUrl())
+        val recent = testAccount(origin = "https://recent.example.com/".toHttpUrl())
+        val unknown = testAccount(origin = "https://unknown.example.com/".toHttpUrl())
+        val kept = listOf(
+            credentialFileName(sessionKey),
+            credentialFileName(draftsKey(saved)),
+            credentialFileName(registrationKey(saved.origin)),
+            credentialFileName(registrationKey(recent.origin)),
+        )
+        val removedDraft = credentialFileName(draftsKey(removed))
+        val unknownRegistration = credentialFileName(registrationKey(unknown.origin))
+        val session = credentialFileName(sessionKey)
+        val names = kept + listOf(
+            removedDraft,
+            "$removedDraft.new",
+            "$removedDraft.bak",
+            unknownRegistration,
+            "notes",
+            "copies",
+            "$session.tmp",
+            "$session.new",
+        )
+
+        val deleted = credentialFilesToDelete(names, listOf(saved), listOf(recent.origin))
+
+        assertEquals(setOf(removedDraft, "$removedDraft.new", "$removedDraft.bak", unknownRegistration), deleted)
+        assertTrue(kept.all { it !in deleted })
     }
 }

@@ -14,9 +14,11 @@ import com.coder.agents.git.styleKey
 import com.coder.agents.logShareDirectory
 import com.coder.agents.windowKey
 import com.coder.agents.workspaceShareDirectory
+import java.io.File
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import okhttp3.HttpUrl
 
 internal fun draftsKey(account: Account): String = "drafts:${account.preferenceKey}:${account.clientId}"
 
@@ -65,5 +67,51 @@ private suspend fun cleanupStep(step: suspend () -> Unit) {
         throw e
     } catch (_: Exception) {
         // The account is ending even when one piece of local state cannot be removed.
+    }
+}
+
+private val accountFileName = Regex("""[0-9a-f]{64}""")
+private val credentialFileNamePattern = Regex("""^([0-9a-f]{64})(?:\.(?:new|bak))?$""")
+
+/** The hashed credential files that no saved or recent account needs. */
+internal fun credentialFilesToDelete(
+    fileNames: Collection<String>,
+    accounts: List<Account>,
+    recentOrigins: List<HttpUrl>,
+): Set<String> {
+    val kept = mutableSetOf(credentialFileName(sessionKey))
+    accounts.forEach { account ->
+        kept += credentialFileName(draftsKey(account))
+        kept += credentialFileName(registrationKey(account.origin))
+    }
+    recentOrigins.forEach { origin -> kept += credentialFileName(registrationKey(origin)) }
+    return fileNames.filterTo(mutableSetOf()) { name ->
+        val match = credentialFileNamePattern.matchEntire(name) ?: return@filterTo false
+        match.groupValues[1] !in kept
+    }
+}
+
+internal suspend fun cleanupOldAccountFiles(
+    context: Context,
+    accounts: Deployments?,
+    recentOrigins: List<HttpUrl>,
+) {
+    if (accounts == null) return
+    withContext(Dispatchers.IO) {
+        val saved = accounts.accounts
+        val savedPreferences = saved.mapTo(mutableSetOf(), ::preferenceFileName)
+        File(context.applicationInfo.dataDir, "shared_prefs").listFiles().orEmpty().forEach { file ->
+            if (!file.isFile) return@forEach
+            // SharedPreferences stores its logical name with an .xml suffix.
+            val name = file.name.removeSuffix(".xml")
+            if (accountFileName.matches(name) && name !in savedPreferences) {
+                runCatching { context.getSharedPreferences(name, Context.MODE_PRIVATE).keepSettings() }
+            }
+        }
+
+        val directory = context.noBackupFilesDir
+        val files = directory.listFiles().orEmpty()
+        val remove = credentialFilesToDelete(files.map { it.name }, saved, recentOrigins)
+        files.filter { it.isFile && it.name in remove }.forEach { runCatching { it.delete() } }
     }
 }

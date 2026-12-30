@@ -32,6 +32,7 @@ import com.coder.agents.auth.Session
 import com.coder.agents.auth.SessionExpired
 import com.coder.agents.auth.StartGuard
 import com.coder.agents.auth.coderHttp
+import com.coder.agents.auth.cleanupOldAccountFiles
 import com.coder.agents.auth.appLockKey
 import com.coder.agents.auth.callbackUri
 import com.coder.agents.auth.draftsKey
@@ -465,6 +466,10 @@ internal class SignInModel(application: Application) : AndroidViewModel(applicat
             withContext(Dispatchers.IO) { discardOldShares(application) }
             try {
                 val accounts = saved.load()
+                val recentOrigins = withContext(Dispatchers.IO) {
+                    recentStore.all.mapNotNull { (host) -> deploymentOrigin(host) }
+                }
+                cleanupOldAccountFiles(application, accounts, recentOrigins)
                 SavedCopies.cleanup(application, accounts.accounts)
                 previewProfiles.keepOnly(accounts.previewNames())
                 accounts.active?.let { account ->
