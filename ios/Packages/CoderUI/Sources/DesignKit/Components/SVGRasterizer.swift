@@ -91,50 +91,14 @@ public final class SVGRasterizer: NSObject, IconRasterizing {
     private func renderNow(source: String, filter: String) async -> IconRaster {
         idleTimer?.cancel()
         defer { scheduleIdleRelease() }
-        guard case .finished = await withTimeout(warmUpTimeout, { _ = try await self.loadedWebView() }),
-              case .finished(let image) = await withTimeout(timeout, { try await self.attempt(source: source, filter: filter) })
+        guard case .finished = await raceWebRender(warmUpTimeout, { _ = try await self.loadedWebView() }),
+              case .finished(let image) = await raceWebRender(timeout, { try await self.attempt(source: source, filter: filter) })
         else {
             // A hung or dead page cannot be trusted with the next icon.
             dropWebView()
             return .retry
         }
         return image.map(IconRaster.image) ?? .invalid
-    }
-
-    private enum AttemptResult<Value: Sendable> {
-        case finished(Value)
-        case failed
-    }
-
-    /// Races `work` against `timeout` without waiting for the loser: a
-    /// hung page may never answer.
-    private func withTimeout<Value: Sendable>(
-        _ timeout: Duration,
-        _ work: @escaping @MainActor () async throws -> Value
-    ) async -> AttemptResult<Value> {
-        let once = ResumeOnce<Value>()
-        return await withCheckedContinuation { (continuation: CheckedContinuation<AttemptResult<Value>, Never>) in
-            once.continuation = continuation
-            let worker = Task { @MainActor in
-                let result: AttemptResult<Value>
-                do { result = .finished(try await work()) } catch { result = .failed }
-                once.resume(result)
-            }
-            Task { @MainActor in
-                try? await Task.sleep(for: timeout)
-                worker.cancel()
-                once.resume(.failed)
-            }
-        }
-    }
-
-    @MainActor
-    private final class ResumeOnce<Value: Sendable> {
-        var continuation: CheckedContinuation<AttemptResult<Value>, Never>?
-        func resume(_ result: AttemptResult<Value>) {
-            continuation?.resume(returning: result)
-            continuation = nil
-        }
     }
 
     private struct WebViewLost: Error {}
