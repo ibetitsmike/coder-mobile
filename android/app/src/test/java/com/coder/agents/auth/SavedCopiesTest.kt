@@ -565,6 +565,85 @@ class SavedCopiesTest {
         assertEquals(1, copies.reopened.value)
     }
 
+    @Test fun `an open key reads and writes while the phone is locked`() = runBlocking {
+        val copies = store()
+        copies.open()
+        val original = "payload".toByteArray()
+        assertTrue(copies.write("chat:one", original))
+        locked = true
+
+        assertArrayEquals(original, copies.read("chat:one")!!.bytes)
+        val replacement = "replacement".toByteArray()
+        assertTrue(copies.write("chat:two", replacement))
+        assertArrayEquals(replacement, copies.read("chat:two")!!.bytes)
+
+        copies.close()
+        assertNull(copies.read("chat:one"))
+        assertFalse(copies.write("chat:three", original))
+    }
+
+    @Test fun `open while the phone is locked keeps an open key`() = runBlocking {
+        val copies = store()
+        copies.open()
+        val bytes = "payload".toByteArray()
+        assertTrue(copies.write("chat:one", bytes))
+        locked = true
+
+        copies.open()
+
+        assertArrayEquals(bytes, copies.read("chat:one")!!.bytes)
+        assertTrue(copies.write("chat:two", "other".toByteArray()))
+    }
+
+    @Test fun `prune removes expired files while the key is locked`() = runBlocking {
+        val base = 1_000_000L
+        now = base
+        val copies = store()
+        copies.open()
+        copies.write("chat:old", "old".toByteArray(), confirmedAt = base)
+        val oldFile = dataFiles().single()
+        now = base + 100
+        copies.write("chat:new", "new".toByteArray(), confirmedAt = now)
+        val newFile = dataFiles().single { it != oldFile }
+        copies.close()
+        keys.keyLocked = true
+        copies.open()
+        assertNull(copies.read("chat:any"))
+        assertTrue(copies.keyLocked.value)
+
+        now = base + SavedCopies.MAX_AGE_MILLIS + 50
+        copies.prune()
+
+        assertFalse(oldFile.exists())
+        assertTrue(newFile.exists())
+        assertTrue(copies.keyLocked.value)
+    }
+
+    @Test fun `a lost key replaces copies after a locked key`() = runBlocking {
+        val copies = store()
+        copies.open()
+        copies.write("chat:old", "old".toByteArray())
+        val oldFiles = dataFiles()
+        copies.close()
+        keys.keyLocked = true
+        copies.open()
+        assertNull(copies.read("chat:any"))
+        assertTrue(copies.keyLocked.value)
+
+        keys.keyLocked = false
+        keys.lost = true
+        copies.retry()
+
+        assertFalse(copies.keyLocked.value)
+        assertTrue(keys.deleted.isNotEmpty())
+        assertTrue(oldFiles.all { !it.exists() })
+        assertTrue(File(accountDir(), "key").isFile)
+        val replacement = "new payload".toByteArray()
+        assertTrue(copies.write("chat:new", replacement))
+        assertArrayEquals(replacement, copies.read("chat:new")!!.bytes)
+        assertNull(copies.read("chat:old"))
+    }
+
     @Test fun `open and failed retries keep the locked state until a key opens`() = runBlocking {
         val copies = store()
         copies.open()
