@@ -8,6 +8,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
@@ -21,6 +22,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
@@ -158,7 +161,7 @@ internal fun AgentsHome(signedIn: SignedIn, home: Home, savedCount: Int, selecti
                 if (session.demo != null) DemoAccountButton(host, session.demo.displayName, onSwitch)
                 else AccountButton(host, account.username.take(2).uppercase(), account.avatar?.url?.toString(), onSwitch)
             },
-            usage = { UsageRings(signedIn.usage) },
+            usage = { sideBySide, observe -> UsageRings(signedIn.usage, sideBySide, observe) },
             inbox = rememberInboxButton(session, selection, signedIn.alerts),
             conversation = conversation, newChat = home.newChat, creator = home.chatWorkspace,
             onChat = ::open, onCreate = create, onSearch = ::search,
@@ -351,7 +354,7 @@ internal fun AgentsScreen(
     // Invalidates the shared skill directory after a project skills change.
     onSkillsChanged: suspend () -> Unit = {},
     account: @Composable () -> Unit,
-    usage: @Composable () -> Unit = {},
+    usage: @Composable (Boolean, Boolean) -> Unit = { _, _ -> },
     onChat: (String) -> Unit,
     onCreate: () -> Unit,
     onSearch: (() -> Unit)? = null,
@@ -368,6 +371,7 @@ internal fun AgentsScreen(
     signedIn: SignedIn? = null,
 ) {
     var input by retain(source) { mutableStateOf("") }
+    var searching by retain(source) { mutableStateOf(input.isNotEmpty()) }
     var search by retain(source) { mutableStateOf(input) }
     LaunchedEffect(input) {
         if (input.isNotBlank()) delay(500)
@@ -513,6 +517,8 @@ internal fun AgentsScreen(
             }
         })
     val listState = key(query) { rememberLazyListState() }
+    val compactList = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() < railThreshold }
+    val windowHeight = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() }
     val workspaceList = rememberLazyListState()
     val settingsScroll = rememberScrollState()
     val form = newChat?.takeIf { selection.creating }
@@ -544,7 +550,16 @@ internal fun AgentsScreen(
                     selection.manageProjects()
                 }
             },
-            canCreateProject, { if (!preview) projectForm = FORM_CREATE }, signedIn = signedIn)
+            canCreateProject, { if (!preview) projectForm = FORM_CREATE }, signedIn = signedIn,
+            searching = searching, onSearching = { searching = it }, usage = usage,
+            onProjectSettings = { projectId ->
+                if (!preview) {
+                    conversation?.endVisit()
+                    selection.close()
+                    selection.managingProjects = false
+                    selection.projectPage = projectId
+                }
+            })
     }
     @Composable
     fun emptySelection(width: Dp, preview: Boolean) {
@@ -569,8 +584,9 @@ internal fun AgentsScreen(
             .neighbor(current, next)
         if (chat != null) {
             val item = roots.first { row -> row.id == chat || row.children.any { child -> child.id == chat } }.id
-            // Each section starts with its heading.
-            val index = groups.values.flatMap { rows -> listOf(null) + rows.map { row -> row.id } }.indexOf(item)
+            // Each section starts with its heading; compact lists also have their sticky header and maybe a title.
+            val titleRow = compactList && hasChatTitleRow(windowHeight, searching, pane = false)
+            val index = chatListItemIndex(groups.values.toList(), item, compactList, titleRow)
             if (listState.layoutInfo.visibleItemsInfo.none { row -> row.key == item }) listState.requestScrollToItem(index)
             onChat(chat)
         }
@@ -581,7 +597,7 @@ internal fun AgentsScreen(
         onDetailBack = if (form != null || conversation != null || selection.projectPage != null || selection.managingProjects) ::back else null,
         hidesTabs = workspacesHideTabs,
         previewChats = { emptySelection(it, preview = true) },
-        account = account, usage = usage) { width ->
+        account = account, usage = { usage(false, true) }) { width ->
         val list: @Composable (Boolean) -> Unit = { pane -> chats(pane, preview = false) }
         Box(Modifier.fillMaxSize()) {
             when {
@@ -667,7 +683,26 @@ internal fun AgentsScreen(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+internal fun hasChatTitleRow(height: Dp, searching: Boolean, pane: Boolean): Boolean =
+    !pane && height >= 480.dp && !searching
+
+internal fun chatListItemIndex(
+    sections: List<List<ChatSummary>>,
+    item: String,
+    compact: Boolean,
+    titleRow: Boolean,
+): Int {
+    val index = sections.flatMap { rows -> listOf<String?>(null) + rows.map { it.id } }.indexOf(item)
+    if (index < 0) return -1
+    val leading = when {
+        !compact -> 0
+        titleRow -> 2
+        else -> 1
+    }
+    return index + leading
+}
+
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 private fun ChatList(
     host: String,
@@ -696,6 +731,10 @@ private fun ChatList(
     canCreateProject: Boolean,
     onNewProject: () -> Unit,
     signedIn: SignedIn? = null,
+    searching: Boolean = false,
+    onSearching: (Boolean) -> Unit = {},
+    usage: @Composable (Boolean, Boolean) -> Unit = { _, _ -> },
+    onProjectSettings: (String) -> Unit = {},
 ) {
     val scroll = if (preview) listState.previewCopy() else listState
     LaunchedEffect(scroll.isScrollInProgress) { if (scroll.isScrollInProgress) actions.swiped = null }
@@ -711,15 +750,24 @@ private fun ChatList(
     }
     val colors = CoderTheme.colors
     val type = CoderTheme.type
-    Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.union(WindowInsets(top = 44.dp)))) {
-        AgentToolbar(account, inbox, input, onInput, selection.filters, { selection.filters = it },
-            scope, counts, { selection.projectId = it }, everywhere, onEverywhere,
-            onManageProjects, canCreateProject, onNewProject, preview, pane)
+    val windowHeight = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() }
+    val titleRow = hasChatTitleRow(windowHeight, searching, pane)
+    val titleGone by remember(scroll, titleRow) {
+        derivedStateOf {
+            if (!titleRow) true
+            else if (scroll.firstVisibleItemIndex == 0 && scroll.firstVisibleItemScrollOffset == 0) false
+            else scroll.layoutInfo.visibleItemsInfo.none { it.index == 0 }
+        }
+    }
+    val inlineTitle = !pane && !searching && (!titleRow || titleGone)
+    val demo = signedIn?.session?.demo != null
+    val usageVisible = !pane && !searching && !inlineTitle && !demo && online
+    val offline = !online
+    fun missing(row: ChatSummary) = offline && feed.kept?.let { row.id !in it } == true
+    val filtersAndStatus: @Composable () -> Unit = {
         QuickFilters(ChatFilter.presetOf(selection.filters), feed.rows.orEmpty().any { it.unread }) {
             selection.filters = it.apply(selection.filters)
         }
-        val offline = !online
-        fun missing(row: ChatSummary) = offline && feed.kept?.let { row.id !in it } == true
         if (feed.failed || projectError || offline) {
             Row(Modifier.padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (offline && feed.rows != null) OfflineLine(feed.confirmedAt, Modifier.weight(1f))
@@ -739,27 +787,50 @@ private fun ChatList(
             }
         }
         if (offline) signedIn?.let { LockedCopies(it, Modifier.padding(horizontal = 20.dp)) }
+    }
+    Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.union(WindowInsets(top = 44.dp)))) {
+        AgentToolbar(account, inbox, input, onInput, selection.filters, { selection.filters = it },
+            scope, counts, { selection.projectId = it }, everywhere, onEverywhere,
+            onManageProjects, canCreateProject, onNewProject, preview, pane,
+            searching, onSearching, inlineTitle, usageVisible, usage)
+        if (pane) filtersAndStatus()
         PullToRefreshBox(isRefreshing = feed.refreshing, onRefresh = {
             feed.refresh()
             refreshProjects()
         }, modifier = Modifier.fillMaxSize()) {
             val margin = if (pane) 8.dp else 16.dp
+            val itemMargin = if (pane) 0.dp else margin
             LazyColumn(Modifier.fillMaxSize(), state = scroll,
-                contentPadding = PaddingValues(start = margin, end = margin, bottom = if (pane) 12.dp else 84.dp)) {
+                contentPadding = PaddingValues(start = if (pane) margin else 0.dp,
+                    end = if (pane) margin else 0.dp, bottom = if (pane) 12.dp else 84.dp)) {
+                if (!pane && titleRow) {
+                    item(key = "scope-title") {
+                        ScopeHeading(scope, counts, { selection.projectId = it }, onManageProjects,
+                            canCreateProject, onNewProject, loadIcons = !preview, large = true,
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 4.dp, bottom = 4.dp),
+                            onProjectSettings = { scope.id?.let { id -> onProjectSettings(id) } })
+                    }
+                }
+                if (!pane) {
+                    stickyHeader(key = "chat-filters") {
+                        Column(Modifier.fillMaxWidth().background(colors.surfacePrimary)) { filtersAndStatus() }
+                    }
+                }
                 if (chats == null && !feed.failed) {
                     items(6) {
-                        Box(Modifier.padding(vertical = 4.dp).fillMaxWidth().height(56.dp)
+                        Box(Modifier.padding(horizontal = itemMargin, vertical = 4.dp).fillMaxWidth().height(56.dp)
                             .background(colors.surfaceSecondary, RoundedCornerShape(8.dp)))
                     }
                 }
                 fun section(heading: Int, rows: List<ChatSummary>) {
                     item(key = heading) {
                         Text(stringResource(heading).uppercase(), style = type.mono, color = colors.contentSecondary,
-                            modifier = Modifier.padding(start = 12.dp, top = 18.dp, bottom = 8.dp).semantics { heading() })
+                            modifier = Modifier.padding(horizontal = itemMargin).padding(start = 12.dp, top = 18.dp, bottom = 8.dp)
+                                .semantics { heading() })
                     }
                     itemsIndexed(rows, key = { _, row -> row.id }) { index, row ->
                         ChatCardRow(index, rows.size, pane,
-                            modifier = Modifier.alpha(if (missing(row)) 0.6f else 1f)) {
+                            modifier = Modifier.padding(horizontal = itemMargin).alpha(if (missing(row)) 0.6f else 1f)) {
                             val moves = if (heading == R.string.chat_pinned) {
                                 actions.pinMoves(rows, row.id, query)
                             } else {
@@ -774,7 +845,7 @@ private fun ChatList(
                 groups[R.string.chat_pinned]?.let { section(R.string.chat_pinned, it) }
                 if (chats != null && groups.isEmpty() && !feed.failed) {
                     item {
-                        Column(Modifier.fillParentMaxWidth().padding(vertical = 48.dp),
+                        Column(Modifier.fillParentMaxWidth().padding(horizontal = itemMargin).padding(vertical = 48.dp),
                             horizontalAlignment = Alignment.CenterHorizontally) {
                             val filtered = query != ChatQuery()
                             Text(stringResource(if (filtered) R.string.chat_no_matches else R.string.chat_none), style = type.body)
@@ -793,7 +864,8 @@ private fun ChatList(
                 if (!preview && feed.nextOffset != null && !feed.failed && !feed.refreshing) {
                     item(key = "more") {
                         LaunchedEffect(feed, feed.nextOffset) { feed.more() }
-                        Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) { CoderSpinner() }
+                        Box(Modifier.fillMaxWidth().padding(horizontal = itemMargin).padding(16.dp),
+                            contentAlignment = Alignment.Center) { CoderSpinner() }
                     }
                 }
             }
