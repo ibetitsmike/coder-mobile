@@ -22,6 +22,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.coder.agents.R
+import com.coder.agents.files.fileNameText
 import com.coder.agents.ui.theme.CoderTheme
 import com.coder.agents.ui.theme.largeTextScale
 

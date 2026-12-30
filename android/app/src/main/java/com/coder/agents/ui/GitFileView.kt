@@ -50,6 +50,7 @@ import androidx.compose.ui.window.DialogWindowProvider
 import com.coder.agents.R
 import com.coder.agents.conversation.LineComment
 import com.coder.agents.git.*
+import com.coder.agents.files.fileNameText
 import com.coder.agents.ui.theme.CoderTheme
 import com.coder.agents.wire.countInvisibleCharacters
 import com.coder.agents.wire.shownText

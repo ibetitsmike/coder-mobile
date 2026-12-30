@@ -45,6 +45,7 @@ import com.coder.agents.files.FileTransfer
 import com.coder.agents.files.FileTransfers
 import com.coder.agents.files.FilesHost
 import com.coder.agents.files.fileName
+import com.coder.agents.files.fileNameText
 import com.coder.agents.files.ShareTarget
 import com.coder.agents.files.TransferBlock
 import com.coder.agents.files.Transfers

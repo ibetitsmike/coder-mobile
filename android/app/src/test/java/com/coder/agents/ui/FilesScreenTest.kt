@@ -10,12 +10,14 @@ import com.coder.agents.files.FileEntry
 import com.coder.agents.files.FileFailure
 import com.coder.agents.files.FileKind
 import com.coder.agents.files.FilesUnavailable
+import com.coder.agents.files.fileNameText
 import com.coder.agents.workspaces.WorkspaceAgent
 import java.io.IOException
 import okio.ByteString.Companion.encodeUtf8
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -106,7 +108,8 @@ class FilesScreenTest {
         assertEquals("one�two�three�four�five�six�seven�eight",
             fileNameText("one\ntwo\rthree\tfour\u0001five\u007fsix\u2028seven\u2029eight"))
         assertEquals("\uFFFD".repeat(9), fileNameText("\u202a\u202b\u202c\u202d\u202e\u2066\u2067\u2068\u2069"))
-        assertEquals("snowman ☃", fileNameText("snowman ☃"))
+        val snowman = "snowman ☃"
+        assertSame(snowman, fileNameText(snowman))
     }
 
     @Test fun `search result paths include the folder and relative name`() {

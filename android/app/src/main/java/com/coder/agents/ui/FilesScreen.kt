@@ -61,6 +61,7 @@ import com.coder.agents.files.Listing
 import com.coder.agents.files.NewFolder
 import com.coder.agents.files.Transfers
 import com.coder.agents.files.child
+import com.coder.agents.files.fileNameText
 import com.coder.agents.files.parent
 import com.coder.agents.ui.theme.CoderTheme
 import java.io.IOException
@@ -135,10 +136,6 @@ internal fun fileDeleteContentMessage(question: DeleteQuestion, name: String): F
         is Content.Failed -> fileChangeMessage(content.error, name)
         Content.None -> FilesMessage(R.string.files_delete_irreversible)
     }
-}
-
-internal fun fileNameText(text: String): String {
-    return com.coder.agents.files.fileNameText(text)
 }
 
 internal fun filesEntryClickable(entry: FileEntry): Boolean = entry.kind != FileKind.Other
