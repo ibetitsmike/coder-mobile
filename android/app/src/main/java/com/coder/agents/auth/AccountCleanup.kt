@@ -9,7 +9,6 @@ import com.coder.agents.alerts.NotificationKind
 import com.coder.agents.alerts.backgroundMinutesKey
 import com.coder.agents.alerts.completionSoundKey
 import com.coder.agents.conversation.VoiceSettings
-import com.coder.agents.conversation.collapsedKey
 import com.coder.agents.git.styleKey
 import com.coder.agents.logShareDirectory
 import com.coder.agents.windowKey
@@ -35,7 +34,6 @@ internal val accountSettings = setOf(
     VoiceSettings.SPEED,
     VoiceSettings.STEPS,
     styleKey,
-    collapsedKey,
 ) + NotificationKind.entries.map { it.key }
 
 internal fun SharedPreferences.keepSettings() {

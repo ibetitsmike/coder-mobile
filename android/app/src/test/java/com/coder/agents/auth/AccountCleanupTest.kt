@@ -13,6 +13,7 @@ class AccountCleanupTest {
         val prefs = FakeSharedPreferences()
         accountSettings.forEach { key -> prefs.edit { putString(key, "kept") } }
         val transient = setOf(
+            "agents.overview-card-collapsed-sections",
             "agents.right-panel-tabs.chat",
             "agents.default-terminal-reconnection-token.chat",
             "project-scope.name",
