@@ -12,8 +12,13 @@ import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import okhttp3.HttpUrl
 import okio.ByteString.Companion.encodeUtf8
 import org.json.JSONObject
+
+internal fun credentialFileName(name: String): String = name.encodeUtf8().sha256().hex()
+
+internal fun registrationKey(origin: HttpUrl): String = "registration:$origin"
 
 internal class CredentialStore(context: Context) {
     private val directory = context.noBackupFilesDir
@@ -29,7 +34,7 @@ internal class CredentialStore(context: Context) {
         }
     }
 
-    private fun file(name: String) = AtomicFile(File(directory, name.encodeUtf8().sha256().hex()))
+    private fun file(name: String) = AtomicFile(File(directory, credentialFileName(name)))
 
     suspend fun read(name: String): JSONObject? = withContext(Dispatchers.IO) {
         val file = file(name)

@@ -1837,6 +1837,12 @@ This follows P61 for iOS, with these differences:
 - A chat the user dragged to the Home Screen stays there, because an app cannot
   remove it. It shows "Coder Agents" instead of its title when its deployment is not
   open or the app has a lock, until the chat is opened again without one.
+- Such a chat always opens on its own deployment (2026-12-30). If another one is
+  open, the app switches first, as for an alert, and the app lock comes before the
+  chat. When the account ends, Android shows the shortcut as disabled with "This
+  chat belongs to a deployment you are not signed in to.", and signing in again
+  enables it, also with the app lock on. A shortcut that the app does not know
+  opens nothing.
 - An ID in a share counts only if the app offered that chat itself.
 - There is no list of all chats in the share sheet, as PR #198 adds on iOS.
 
@@ -2247,6 +2253,21 @@ Both apps follow #244. Android leads. The shared cases are in
 - A copy is bound to its account and ID (GCM additional data), so files cannot
   be swapped.
 
+**How age counts** (2026-12-30)
+
+- A copy lives for 30 days after the server confirmed it. The app keeps the
+  latest time that it has seen, in a small file beside the copies, and counts
+  from the later of that time and the clock. It checks this at the start and at
+  every read.
+- While the clock is more than 24 hours behind that time, the copies are hidden
+  and nothing is deleted. When the date is right again, they are back with their
+  true age.
+- Only data that the server has just confirmed sets the time back. Copies that
+  were confirmed more than 24 hours after the clock's time go at that moment.
+  This repairs a phone whose date was in the future for a while.
+- A missing or broken file means that no time is known yet. It goes with the
+  account and with the switch "Keep chats on this phone".
+
 **Who may read them**
 
 - Only the unlocked app. Widgets, shortcuts, sharing, assistants and
@@ -2295,9 +2316,9 @@ Both apps follow #244. Android leads. The shared cases are in
   ID of its prompt, so the app loads the missing part when it is online.
   Offline the app says that earlier steps are not saved. If the newest message
   alone does not fit, there is no copy. The chats opened longest ago go first.
-- 30 days since the server last confirmed the copy, checked at app start, also
-  offline. This is the only protection when access ends while the phone is
-  offline.
+- 30 days since the server last confirmed the copy, checked at app start and at
+  every read, also offline (see "How age counts"). This is the only protection
+  when access ends while the phone is offline.
 
 **Offline**
 
@@ -2907,6 +2928,36 @@ Each limit is far above what a real deployment or workspace needs.
   counts as no time, as in log lines already. A chat without a valid time of its
   last change sorts as the oldest.
 - **Skills:** front matter may have 32 levels and 64 KiB, the size limit of a skill.
+
+### P98 Android: one cleanup for every end of a session (2026-12-29)
+
+A session ends by Sign Out, by removing a deployment, because the server refuses
+the session while the app is open, or because a background check finds that out.
+All four now delete the same things of that account on the phone:
+
+- offline copies, drafts and background checks with their notifications, as before
+- the state that the app keeps for the account: selected project, organization,
+  workspace and tools, tabs and terminals of the panel, which parts of a chat's
+  overview are folded, pending starts
+- the chats that the share sheet, the app's menu and its widget on the Home Screen
+  show
+- the log or workspace file that was shared last to another app
+
+**What stays**
+
+- The account's settings, for a later sign-in as the same user: app lock, offline
+  copies, notifications and background checks (P93), completion sound, appearance,
+  voice, and how diffs look.
+- The app's own registration at the deployment. It gives no access to the account,
+  and a new sign-in uses it again. Otherwise each sign-in would add another app to
+  the deployment's list. It goes when the user removes the deployment from the
+  recent ones.
+
+Files that the user attached to a draft go when the open account ends, and at each
+start as before. At a start the app also deletes what older versions left behind for
+accounts that are gone. Files whose account it cannot tell go after a week, so a
+sign-in that was broken off keeps its registration for the next try. A shared log or file has a new address each time, so an app
+that got an earlier one cannot open the next.
 
 ### P99 Android: saved chats whose key is locked (2026-12-30)
 

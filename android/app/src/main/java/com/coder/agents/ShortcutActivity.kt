@@ -8,8 +8,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
 import com.coder.agents.ui.ChatSelection
 import com.coder.agents.ui.HomeSection
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
 
 internal sealed interface AppEntry
 
@@ -38,6 +43,15 @@ internal class NamedChat(val name: String) : AppEntry {
     }
 }
 
+internal class HomeChat(
+    val account: String,
+    val chat: String,
+) : AppEntry {
+    companion object {
+        fun from(shortcut: String?): HomeChat? = parseShortcutChat(shortcut)
+    }
+}
+
 internal enum class Shortcut(val action: String) : AppEntry {
     NewChat("com.coder.agents.NEW_CHAT"),
     Voice("com.coder.agents.VOICE"),
@@ -59,7 +73,11 @@ class ShortcutActivity : Activity() {
     }
 }
 
-internal class AppEntries : ViewModel() {
+internal class AppEntries(
+    private val scope: CoroutineScope? = null,
+) : ViewModel() {
+    private var lookup: Job? = null
+
     var pending by mutableStateOf<AppEntry?>(null)
         private set
     var normalStart by mutableStateOf(true)
@@ -76,12 +94,39 @@ internal class AppEntries : ViewModel() {
         }
     }
 
-    fun dispatch(intent: Intent) {
+    fun dispatch(intent: Intent, find: suspend (String?) -> HomeChat?) {
         if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
-        receive(intent.action)
-        receive(intent.sharedContent())
-        if (intent.action == Intent.ACTION_VIEW) receive(AppLink.from(intent.dataString))
-        receive(NamedChat.from(intent.action, intent.getStringExtra(Intent.EXTRA_TEXT)))
+        cancelLookup()
+        if (intent.hasExtra(shortcutExtra)) {
+            dispatch(intent.getStringExtra(shortcutExtra), find)
+            return
+        }
+        dispatchWithoutShortcut(intent)
+    }
+
+    internal fun dispatch(shortcut: String?, find: suspend (String?) -> HomeChat?) {
+        clear()
+        lookup = (scope ?: viewModelScope).launch {
+            val entry = find(shortcut)
+            if (isActive) receive(entry)
+        }
+    }
+
+    internal fun dispatch(entry: AppEntry?) {
+        cancelLookup()
+        receive(entry)
+    }
+
+    private fun cancelLookup() {
+        lookup?.cancel()
+        lookup = null
+    }
+
+    private fun dispatchWithoutShortcut(intent: Intent) {
+        dispatch(Shortcut.from(intent.action) ?: ChatRoute.from(intent.action) ?: AlertRoute.from(intent.action))
+        dispatch(intent.sharedContent())
+        if (intent.action == Intent.ACTION_VIEW) dispatch(AppLink.from(intent.dataString))
+        dispatch(NamedChat.from(intent.action, intent.getStringExtra(Intent.EXTRA_TEXT)))
     }
 
     fun open(selection: ChatSelection, resolved: String? = null) {
@@ -91,6 +136,7 @@ internal class AppEntries : ViewModel() {
                 selection.creating = true
             }
             is AlertRoute, is ChatRoute -> resolved?.let(selection::open)
+            is HomeChat -> selection.open(target.chat)
             is AppLink.Chat -> selection.open(target.id)
             is AppLink.Workspace -> {
                 selection.workspaceId = target.id
@@ -104,5 +150,8 @@ internal class AppEntries : ViewModel() {
         clear()
     }
 
-    fun clear() { pending = null }
+    fun clear() {
+        cancelLookup()
+        pending = null
+    }
 }
