@@ -13,6 +13,8 @@ class ChatAttachmentTest {
         return requireNotNull(block.attachment)
     }
 
+    private fun parts(text: String, limit: Int = 4096) = textRanges(text, limit).map(text::substring)
+
     @Test fun `empty parts disappear and remote IDs win over inline data`() = runBlocking {
         val empty = JSONObject().put("type", "file").put("file_id", "").put("data", "")
         assertTrue(MessageContent().append(empty, false).blocks.isEmpty())
@@ -61,12 +63,12 @@ class ChatAttachmentTest {
     }
 
     @Test fun `long text splits after lines and keeps every character`() {
-        assertEquals(listOf("one", "two"), textParts("one\ntwo", limit = 5))
-        assertEquals(listOf("one\ntwo"), textParts("one\ntwo", limit = 7))
-        assertEquals(listOf("abc", "\uD83D\uDE00d"), textParts("abc\uD83D\uDE00d", limit = 4))
-        assertTrue(textParts("").isEmpty())
+        assertEquals(listOf("one", "two"), parts("one\ntwo", limit = 5))
+        assertEquals(listOf("one\ntwo"), parts("one\ntwo", limit = 7))
+        assertEquals(listOf("abc", "\uD83D\uDE00d"), parts("abc\uD83D\uDE00d", limit = 4))
+        assertTrue(parts("").isEmpty())
         val log = List(500) { "line $it" }.joinToString("\n")
-        assertEquals(log, textParts(log, limit = 100).joinToString("\n"))
+        assertEquals(log, parts(log, limit = 100).joinToString("\n"))
     }
 
     @Test fun `images text PDFs and videos open in the app and other files download`() {
