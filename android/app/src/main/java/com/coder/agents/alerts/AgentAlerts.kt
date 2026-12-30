@@ -4,6 +4,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
+import android.os.SystemClock
 import androidx.compose.runtime.snapshotFlow
 import androidx.core.app.RemoteInput
 import com.coder.agents.R
@@ -24,14 +25,12 @@ import com.coder.agents.workspaces.WorkspaceController
 import com.coder.agents.workspaces.actions
 import java.time.Instant
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -157,7 +156,6 @@ internal class AgentAlerts(
     private val localLedger = AlertLedger()
     private val shown = linkedMapOf<String, Alert>()
     private val resolving = mutableMapOf<String, Job>()
-    private val resolveGenerations = mutableMapOf<String, Any>()
     private val plannedReads = mutableMapOf<String, Job>()
     private val sending = mutableMapOf<String, String>()
     private val watchState = ChatWatchState()
@@ -259,15 +257,7 @@ internal class AgentAlerts(
         }
     }
 
-    private fun <T> resolve(
-        id: String,
-        load: suspend () -> T,
-        cancelExisting: Boolean = true,
-        alert: (T?) -> Alert?,
-    ) {
-        if (cancelExisting) resolving.remove(id)?.cancel()
-        val generation = Any()
-        resolveGenerations[id] = generation
+    private fun <T> resolve(id: String, load: suspend () -> T, alert: (T?) -> Alert?) {
         resolving[id] = scope.launch {
             val result = try {
                 load()
@@ -276,10 +266,7 @@ internal class AgentAlerts(
             } catch (_: Exception) {
                 null
             }
-            // An overlapping repeated read must not let an older result replace a newer alert.
-            if (resolveGenerations[id] !== generation) return@launch
             resolving.remove(id)
-            resolveGenerations.remove(id)
             alert(result)?.let(::display)
         }
     }
@@ -312,7 +299,7 @@ internal class AgentAlerts(
                 WaitingReadAction.Later -> scheduleWaitingRead(chat, requireNotNull(decision.at), live)
                 WaitingReadAction.Nothing -> if (!waiting || !running) cancelPlannedRead(chat)
             }
-            if (!waiting && live && turn.status in runningStatuses) {
+            if (chat in changed && !waiting && live && turn.status in runningStatuses) {
                 resolving.remove(chat)?.cancel()
                 val current = shown[chat] as? ChatAlert ?: continue
                 if (current.question?.async != true) continue
@@ -323,7 +310,8 @@ internal class AgentAlerts(
     }
 
     private fun readWaitingQuestion(chat: String, turn: Turn, live: Boolean, repeated: Boolean) {
-        if (!waitingReadTiming.readStarted(chat)) return
+        waitingReadTiming.readStarted(chat)
+        resolving.remove(chat)?.cancel()
         resolve(
             chat,
             load = {
@@ -331,7 +319,6 @@ internal class AgentAlerts(
                     readPending(turn) { false }
                 }
             },
-            cancelExisting = !repeated,
         ) { question ->
             if (question == null) return@resolve null
             val newest = turns[chat] ?: return@resolve null
@@ -343,11 +330,10 @@ internal class AgentAlerts(
         }
     }
 
-    private fun scheduleWaitingRead(chat: String, at: Instant, live: Boolean) {
-        plannedReads.remove(chat)?.cancel()
-        val job = scope.launch(start = CoroutineStart.LAZY) {
-            delay((at.toEpochMilli() - System.currentTimeMillis()).coerceAtLeast(0L))
-            if (plannedReads[chat] !== currentCoroutineContext()[Job]) return@launch
+    private fun scheduleWaitingRead(chat: String, at: Long, live: Boolean) {
+        if (plannedReads[chat] != null) return
+        plannedReads[chat] = scope.launch {
+            delay((at - SystemClock.elapsedRealtime()).coerceAtLeast(0L))
             plannedReads.remove(chat)
             if (!waitingReadTiming.isPlanned(chat, at)) return@launch
             val turn = turns[chat]
@@ -357,8 +343,6 @@ internal class AgentAlerts(
             }
             readWaitingQuestion(chat, turn, live, repeated = true)
         }
-        plannedReads[chat] = job
-        job.start()
     }
 
     private fun cancelPlannedRead(chat: String) {
