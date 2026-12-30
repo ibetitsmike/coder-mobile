@@ -218,7 +218,8 @@ internal class NewChat(
             val selected = loaded.model?.id
             val stored = selected?.let { preference("agents.reasoning-effort.$it") }
             val draft = if (loaded.organization == state.organization) loaded.draft else ComposerDraft(
-                text = loaded.draft.text, files = loaded.draft.files.filter { it.unplaced })
+                text = loaded.draft.text, files = loaded.draft.files.filter { it.unplaced },
+                sharedTextRemoved = loaded.draft.sharedTextRemoved)
             state = loaded.copy(draft = draft.copy(effort = draft.effort ?: stored),
                 pickedMcp = loaded.pickedMcp.takeIf { loaded.organization == state.organization })
             entry?.takeIf { !entryApplied && it.organization == state.organization }?.let {

@@ -577,6 +577,19 @@ class NewChatTest {
         assertFalse(form.state.draft.sharedTextRemoved)
     }
 
+    @Test fun `shared hidden characters keep the removal note when the form loads`() = runBlocking {
+        val form = form()
+        form.share("\uDB40\uDC78shared\u202E", emptyList())
+        assertEquals("shared", form.state.draft.text)
+        assertTrue(form.state.draft.sharedTextRemoved)
+        form.load()
+        assertEquals("shared", form.state.draft.text)
+        assertTrue(form.state.draft.sharedTextRemoved)
+        form.edit { it.changed(it.text + "!") }
+        assertEquals("shared!", form.state.draft.text)
+        assertFalse(form.state.draft.sharedTextRemoved)
+    }
+
     @Test fun `shared hidden characters join a filled draft and clearing drops the note`() = runBlocking {
         val form = form()
         form.load()
