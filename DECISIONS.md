@@ -449,12 +449,24 @@ follow `forkNestedTools.ts` and `askUserQuestionState.ts` in ibetitsmike/coder
   call, and the chat does not show that line. Another message leaves the question
   open; a newer question or clearing the context closes it, a compaction does
   not. This also applies to questions that did not come through `bash`.
+- **An alert for an async question** comes once, at the end of the first turn in
+  which it is open and was not announced yet. The server also starts turns by
+  itself, so that is not always the turn that asked. In the running app the alert
+  stays through later turns while its question is open, unless a finished alert
+  takes its place.
 - **Secret questions:** with `secret` set, or with `[REDACTED]` in its place, the
   apps show the question and say to answer it on the web. They send no answer
   from the card, an alert or voice mode, because it would be a chat message.
+  Voice mode refuses spoken words only in the turn that asked. An async one can
+  stay open for long, and the user must be able to go on.
 - **`fork_activity.waits_for_answer`** on an idle chat means "Needs you" in the
-  list, the widget and the launcher, without reading its messages. An alert still
-  comes when the turn ends, because it shows the question.
+  list, the widget and the launcher, without reading its messages. Widget and
+  launcher look only at the newest idle chats, 50 on Android and 12 on the
+  iPhone, as they did before. An alert still comes when the turn ends, because it
+  shows the question.
+- **A saved copy** of a chat has the `bash` calls but not the journal, so offline
+  the question or plan shows as the command that sent it. It cannot be answered
+  offline anyway, and the card is back with the connection.
 
 ### O18 A pasted session token is the backup sign-in (2026-12-29)
 
