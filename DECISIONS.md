@@ -3033,6 +3033,8 @@ Both apps. Android leads the wording, iOS uses the same words.
   is signed in. File names (README.md, main.rs) and code (React.memo, ASP.NET)
   never ask.
 - A link whose text holds hidden characters asks too.
+- A zero width non joiner (U+200C) is ordinary text and is not hidden, but the
+  text is compared with the address without it.
 - So does one whose text has `http://` or `https://` but no address that the app
   would open, for example one with a user name.
 - In the terminal, a program can put a link on any text, and the library gives
