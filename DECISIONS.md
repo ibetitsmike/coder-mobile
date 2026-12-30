@@ -2805,6 +2805,20 @@ product owner chose the rule for Siri and Shortcuts (2026-12-29), as on Android
 - On a device without a passcode nothing can check the owner. The app then opens,
   turns the lock off and says so.
 
+### P106 Limits for Markdown in the iPhone app (2026-12-30)
+
+An agent's text can hold Markdown that no person writes and that costs far more
+to show than its length suggests. The iPhone app limits three things. The text
+itself always stays readable.
+
+- Quotes and lists show 16 levels, and bold, italics and links 32. What is deeper
+  shows as plain text at the last level.
+- A table with more than 5,000 cells shows as its source in a code block. So does
+  one with more than 100 cells whose source has fewer characters than cells,
+  because the missing cells of a short row are filled up.
+- A text with more than 50,000 characters that can start a level shows as plain
+  text.
+
 ### P120 The iPhone app sends the session token only to the API (2026-12-29)
 
 A deployment serves workspace apps on its own origin and passes the
