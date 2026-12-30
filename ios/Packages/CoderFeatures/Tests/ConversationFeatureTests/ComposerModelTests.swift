@@ -1,4 +1,5 @@
 import CoderAPI
+import CoderAuth
 import CoderModels
 import CoderRealtime
 import CoderTestSupport
@@ -95,7 +96,12 @@ final class ComposerFixture {
         modelOverrides: @escaping @Sendable (String) async throws -> ChatModelOverridesResponse = { _ in throw CancellationError() },
         prompts: @escaping @Sendable () async throws -> ChatPromptsResponse = { throw CancellationError() },
         canUpdateChat: @escaping @Sendable (AuthorizationRequest) async throws -> Bool = { _ in true },
-        fetchNestedCalls: ChatNestedCallsFetch? = nil
+        fetchNestedCalls: ChatNestedCallsFetch? = nil,
+        copies: SavedCopies? = nil,
+        streamEvents: (@Sendable (
+            _ snapshotVersion: @escaping @Sendable () async -> Int64,
+            _ trigger: ReconnectTrigger
+        ) -> AsyncStream<RealtimeEvent>)? = nil
     ) throws {
         self.drafts = drafts
         var chatJSON = try JSONSerialization.jsonObject(with: Fixture.data("chat", "no-children")) as! [String: Any]
@@ -123,11 +129,12 @@ final class ComposerFixture {
             service: ConversationService(
                 getChat: { server.chat },
                 fetchMessages: { _, _, _ in page },
-                streamEvents: { _, _ in AsyncStream { _ in } },
+                streamEvents: streamEvents ?? { _, _ in AsyncStream { _ in } },
                 fetchNestedCalls: fetchNestedCalls
             ),
             cache: cache,
-            registry: ChatStoreRegistry()
+            registry: ChatStoreRegistry(),
+            copies: { copies }
         )
         composer = ComposerModel(
             conversation: conversation,
