@@ -46,14 +46,20 @@ internal class QuestionDraft(val id: String, val questions: List<ToolQuestion>, 
         previous?.answers?.getOrNull(previous.questions.indexOf(question))
             ?: QuestionAnswer(if (question.options.isEmpty()) null else 0)
     }.toMutableStateList()
+    val canGoToNextQuestion get() = index < questions.lastIndex &&
+        (questions.any { it.secret } || answers[index].valid)
 }
 
 /** The unanswered questions, held above the composer until a message answers them. */
 @Composable
 internal fun PinnedQuestions(view: ConversationView, submit: (ToolReply) -> Unit, slot: MutableState<QuestionDraft?>) {
     val history = view.history ?: return
-    val open = remember(history.messages, history.pending) { QuestionHistory(history.shownMessages).pending }
-    val asked = remember(open, history.messages, history.live.results) { history.openQuestions(open) } ?: return
+    val open = remember(history.messages, history.pending) {
+        QuestionHistory(history.shownMessages).pending
+    }
+    val asked = remember(open, history.messages, history.live.results, history.queue) {
+        history.openQuestions(open)
+    } ?: return
     val state = view.composer
     val draft = remember(asked) {
         slot.value?.takeIf { it.id == asked.id && it.questions == asked.questions }
@@ -62,7 +68,7 @@ internal fun PinnedQuestions(view: ConversationView, submit: (ToolReply) -> Unit
     val failure = state.error?.takeIf { (it.action as? ToolReply)?.toolId == asked.id }
     val replying = (state.pending as? ToolReply)?.toolId == asked.id
     SideEffect { slot.value = draft }
-    val queued = draft.submitted && failure == null && history.shownQueue.isNotEmpty()
+    val queued = questionHiddenByQueue(asked, draft.submitted, failure != null, history.shownQueue)
     if (!view.editable || replying || queued) return
 
     val headers = asked.questions.mapIndexed { i, question -> questionHeader(question, i) }
@@ -73,9 +79,10 @@ internal fun PinnedQuestions(view: ConversationView, submit: (ToolReply) -> Unit
     }
     val answer = {
         draft.submitted = true
-        submit(ToolReply(asked.id, formatAnswers(headers, texts)))
+        submit(asked.reply(formatAnswers(headers, texts)))
     }
-    val ready = state.connected && state.pending == null && history.live.blocks.isEmpty()
+    val ready = state.connected && state.pending == null && (asked.async || history.live.blocks.isEmpty())
+    val actions = !asked.secret || asked.questions.size > 1
     val short = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() } < 480.dp
     var typing by remember { mutableStateOf(false) }
     BoxWithConstraints(Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, top = 8.dp).onFocusChanged { typing = it.hasFocus }) {
@@ -95,13 +102,15 @@ internal fun PinnedQuestions(view: ConversationView, submit: (ToolReply) -> Unit
                     QuestionStep(draft.questions[draft.index], headers[draft.index], draft.answers[draft.index], enabled = true) {
                         draft.answers[draft.index] = it
                     }
-                    if (failure != null) Text(failure.message ?: stringResource(R.string.question_submit_failed),
-                        Modifier.padding(start = 14.dp, end = 14.dp, bottom = 8.dp), style = CoderTheme.type.bodySmall,
-                        color = CoderTheme.colors.contentDestructive)
-                    if (tight) QuestionActions(draft, ready, answer)
+                    if (!asked.secret) {
+                        if (failure != null) Text(failure.message ?: stringResource(R.string.question_submit_failed),
+                            Modifier.padding(start = 14.dp, end = 14.dp, bottom = 8.dp), style = CoderTheme.type.bodySmall,
+                            color = CoderTheme.colors.contentDestructive)
+                    }
+                    if (tight && actions) QuestionActions(draft, ready, answer)
                 }
             }
-            if (!tight) {
+            if (!tight && actions) {
                 HorizontalDivider(color = CoderTheme.colors.borderDefault)
                 QuestionActions(draft, ready, answer)
             }
@@ -134,15 +143,16 @@ private fun PinnedHeader(draft: QuestionDraft, headers: List<String>) {
 @Composable
 private fun QuestionActions(draft: QuestionDraft, ready: Boolean, submit: () -> Unit) {
     val index = draft.index
+    val secret = draft.questions.any { it.secret }
     FlowRow(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp), Arrangement.spacedBy(8.dp)) {
         if (draft.questions.size > 1) OutlinedButton(onClick = { draft.index-- }, enabled = index > 0) {
             Text(stringResource(R.string.back))
         }
         if (index < draft.questions.lastIndex) {
-            OutlinedButton(onClick = { draft.index++ }, enabled = draft.answers[index].valid) {
+            OutlinedButton(onClick = { draft.index++ }, enabled = draft.canGoToNextQuestion) {
                 Text(stringResource(R.string.question_next))
             }
-        } else OutlinedButton(onClick = submit, enabled = ready && draft.answers.all { it.valid }) {
+        } else if (!secret) OutlinedButton(onClick = submit, enabled = ready && draft.answers.all { it.valid }) {
             Text(stringResource(R.string.question_submit))
         }
     }
@@ -178,12 +188,32 @@ internal fun QuestionRecord(id: String, questions: List<ToolQuestion>, timeline:
 private fun QuestionStep(question: ToolQuestion, header: String, answer: QuestionAnswer, enabled: Boolean, choose: (QuestionAnswer) -> Unit) {
     val colors = CoderTheme.colors
     val type = CoderTheme.type
+    QuestionPrompt(question)
+    if (question.secret) {
+        Text(stringResource(R.string.question_secret), Modifier.padding(start = 14.dp, end = 14.dp, bottom = 12.dp),
+            style = type.bodySmall, color = colors.contentSecondary)
+        return
+    }
+    QuestionChoices(question, header, answer, enabled, choose)
+}
+
+@Composable
+private fun QuestionPrompt(question: ToolQuestion) {
+    val colors = CoderTheme.colors
+    val type = CoderTheme.type
     val prompt = questionText(question)
     val detail = prompt.substringAfter('\n', "").trim()
     Column(Modifier.padding(start = 14.dp, end = 14.dp, top = 2.dp, bottom = 10.dp), Arrangement.spacedBy(6.dp)) {
         Text(prompt.substringBefore('\n'), Modifier.semantics { heading() }, style = type.listTitle)
         if (detail.isNotEmpty()) Text(detail, style = type.bodySmall, color = colors.contentSecondary)
     }
+}
+
+@Composable
+private fun QuestionChoices(question: ToolQuestion, header: String, answer: QuestionAnswer, enabled: Boolean,
+    choose: (QuestionAnswer) -> Unit) {
+    val colors = CoderTheme.colors
+    val type = CoderTheme.type
     Column(Modifier.fillMaxWidth().selectableGroup()) {
         var focusOther by remember { mutableStateOf(false) }
         question.options.forEachIndexed { n, option ->

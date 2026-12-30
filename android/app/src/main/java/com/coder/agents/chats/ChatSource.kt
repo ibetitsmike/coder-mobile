@@ -195,10 +195,14 @@ internal class DeploymentChats(
                 }
             }) { text ->
                 val event = withContext(Dispatchers.Default) { decodeWatch(text) } ?: return@watch
-                if (event.parentId == null) when (event.kind) {
-                    "created", "deleted", "status_change", "title_change", "action_required" -> attentionChanges.trySend(Unit)
+                if (event.kind == "fork_change") {
+                    if (event.activity != null) attentionChanges.trySend(Unit)
+                } else {
+                    if (event.parentId == null) when (event.kind) {
+                        "created", "deleted", "status_change", "title_change", "action_required" -> attentionChanges.trySend(Unit)
+                    }
+                    observe(event.chat, event.kind)
                 }
-                observe(event.chat, event.kind)
                 onUpdate(event)
                 // Archiving on another device sends this too.
                 if (event.kind == "deleted") onArchived(event.chat.id)

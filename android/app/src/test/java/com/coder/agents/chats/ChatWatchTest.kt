@@ -12,6 +12,7 @@ import kotlinx.coroutines.withTimeout
 import okhttp3.Request
 import okhttp3.WebSocket
 import okhttp3.WebSocketListener
+import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -25,6 +26,13 @@ class ChatWatchTest {
             .bufferedReader().use { JSONObject(it.readText()) }
         edit(data)
         return requireNotNull(decodeWatch(data.toString()))
+    }
+
+    private fun forkChange(activity: JSONArray? = null): ChatWatch {
+        val change = JSONObject().put("chat_id", "root").put("root_chat_id", "root")
+        if (activity != null) change.put("activity", activity)
+        return requireNotNull(decodeWatch(JSONObject()
+            .put("kind", "fork_change").put("chat", JSONObject()).put("fork_change", change).toString()))
     }
 
     @Test fun `watch reports its lifetime when cancelled`() = runBlocking {
@@ -148,6 +156,54 @@ class ChatWatchTest {
         val removed = diff(JSONObject()).applyTo(updated).single()
         assertTrue(removed.diffs.isEmpty())
         assertNull(removed.primary)
+    }
+
+    @Test fun `watch merges answer state only when fork activity is present`() {
+        val old = frame("created").chat.copy(status = ChatStatus.Waiting, waitsForAnswer = false)
+        val withAnswer = frame("status_change") {
+            it.getJSONObject("chat").put("fork_activity", JSONObject().put("waits_for_answer", true))
+        }
+        assertTrue(withAnswer.merge(old, null).waitsForAnswer)
+        assertTrue(frame("status_change").merge(old.copy(waitsForAnswer = true), null).waitsForAnswer)
+        val cleared = frame("status_change") {
+            it.getJSONObject("chat").put("fork_activity", JSONObject().put("waits_for_answer", false))
+        }
+        assertFalse(cleared.merge(old.copy(waitsForAnswer = true), null).waitsForAnswer)
+    }
+
+    @Test fun `fork change updates a row and its child without changing other fields`() {
+        val child = frame("created").chat.copy(id = "child", parentId = "root", waitsForAnswer = false)
+        val root = frame("created").chat.copy(id = "root", waitsForAnswer = false, children = listOf(child))
+        val activity = JSONArray()
+            .put(JSONObject().put("chat_id", "root").put("activity", JSONObject().put("waits_for_answer", true)))
+            .put(JSONObject().put("chat_id", "child").put("activity", JSONObject().put("waits_for_answer", true)))
+        val updated = forkChange(activity).applyTo(listOf(root)).single()
+        assertTrue(updated.waitsForAnswer)
+        assertTrue(updated.children.single().waitsForAnswer)
+        assertEquals(root.status, updated.status)
+        assertEquals(root.updatedAt, updated.updatedAt)
+        assertEquals(root.unread, updated.unread)
+        assertEquals(root.title, updated.title)
+    }
+
+    @Test fun `fork change ignores unknown and broken entries and missing activity`() {
+        val root = frame("created").chat.copy(id = "root", waitsForAnswer = false)
+        val activity = JSONArray()
+            .put(JSONObject().put("chat_id", "unknown").put("activity", JSONObject().put("waits_for_answer", true)))
+            .put(JSONObject().put("chat_id", "root"))
+            .put(JSONObject().put("activity", JSONObject().put("waits_for_answer", true)))
+            .put("broken")
+        assertEquals(listOf(root), forkChange(activity).applyTo(listOf(root)))
+        assertEquals(listOf(root), forkChange().applyTo(listOf(root)))
+    }
+
+    @Test fun `fork activity decoding is capped at one thousand entries`() {
+        val activity = JSONArray()
+        repeat(1_001) { index ->
+            activity.put(JSONObject().put("chat_id", "c$index")
+                .put("activity", JSONObject().put("waits_for_answer", true)))
+        }
+        assertEquals(1_000, forkChange(activity).activity?.size)
     }
 
     @Test fun `malformed frames are ignored and unknown kinds preserve the row`() {

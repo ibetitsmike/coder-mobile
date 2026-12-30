@@ -5,6 +5,7 @@ import com.coder.agents.conversation.QuestionAnswer
 import com.coder.agents.conversation.ToolQuestion
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class QuestionDraftTest {
@@ -22,6 +23,22 @@ class QuestionDraftTest {
         assertEquals(listOf(QuestionAnswer(1), QuestionAnswer(null, "typed"), QuestionAnswer(0)), next.answers.toList())
         assertEquals(1, next.index)
         assertFalse(next.collapsed)
+    }
+
+    @Test fun `a secret set can page without an answer`() {
+        val draft = QuestionDraft("1", listOf(ask("a").copy(secret = true), ask("b")))
+        draft.answers[0] = QuestionAnswer(null)
+        assertTrue(draft.canGoToNextQuestion)
+        draft.index = 1
+        assertFalse(draft.canGoToNextQuestion)
+    }
+
+    @Test fun `an ordinary set needs an answer before paging`() {
+        val draft = QuestionDraft("1", listOf(ask("a"), ask("b")))
+        draft.answers[0] = QuestionAnswer(null)
+        assertFalse(draft.canGoToNextQuestion)
+        draft.answers[0] = QuestionAnswer(0)
+        assertTrue(draft.canGoToNextQuestion)
     }
 
     @Test fun `a page that moved starts again at the first question`() {

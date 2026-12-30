@@ -105,7 +105,7 @@ private fun JumpRow(result: JumpResult, selected: Boolean, onOpen: () -> Unit) {
     val (icon, name, detail) = when (result) {
         JumpResult.NewChat -> Triple(R.drawable.ic_queue_edit, stringResource(R.string.new_chat), null)
         is JumpResult.Chat -> Triple(R.drawable.ic_agents_tab, result.row.title,
-            result.row.summary?.ifBlank { null } ?: chatStatus(result.row.status) ?: result.row.status.wire)
+            result.row.summary?.ifBlank { null } ?: chatStatus(result.row.shownStatus) ?: result.row.shownStatus.wire)
         is JumpResult.Space -> with(result.row) {
             Triple(R.drawable.ic_workspaces, name, stringResource(R.string.jump_workspace, ownerName, template,
                 build.status.label?.let { stringResource(it) } ?: build.status.wire))

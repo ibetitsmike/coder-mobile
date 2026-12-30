@@ -1,6 +1,7 @@
 package com.coder.agents.conversation
 
 import com.coder.agents.chats.ChatStatus
+import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
@@ -195,5 +196,91 @@ class ConversationStateTest {
         assertTrue(body.results.isEmpty())
         add(""""type":"tool-result","result":[true,2],"is_error":true""")
         assertEquals(ToolResult(Payload("[true,2]", false), true, false, "", name = "future"), body.results.getValue("call"))
+    }
+
+    @Test fun `answer lines stay out of shown content but remain in drafts and server rows`() {
+        val answer = "Answer to ask_user_question call q:\nYes"
+        fun part() = JSONObject().put("type", "text").put("text", answer)
+        val page = JSONObject()
+            .put("messages", JSONArray().put(JSONObject().put("id", 4).put("role", "user")
+                .put("content", JSONArray().put(part()))))
+            .put("queued_messages", JSONArray().put(JSONObject().put("id", 8).put("busy_behavior", "queue")
+                .put("content", JSONArray().put(part()))))
+        val state = ConversationState.seed("chat", page)
+        val message = state.messages.single()
+        assertEquals("q", message.answerTo)
+        assertEquals("Yes", (message.content.blocks.single() as MessageBlock.Text).value)
+        assertEquals(answer, message.draft?.text)
+        assertEquals(answer, message.server?.json?.getJSONArray("content")?.getJSONObject(0)?.getString("text"))
+        val queued = state.queue.single()
+        assertEquals("Yes", (queued.content.blocks.single() as MessageBlock.Text).value)
+        assertEquals(answer, queued.draft?.text)
+        assertEquals(answer, queued.server?.json?.getJSONArray("content")?.getJSONObject(0)?.getString("text"))
+    }
+
+    @Test fun `optimistic answers and prompt history omit the protocol line`() {
+        val answer = "Answer to ask_user_question call q:\nYes"
+        val pending = PendingTurns.seed(emptyList(), emptyList())
+            .send(TurnInput(answer), false, false, emptyList())
+        val message = pending.messages(emptyList()).single()
+        assertEquals("q", message.answerTo)
+        assertEquals("Yes", (message.content.blocks.single() as MessageBlock.Text).value)
+        val prompts = JSONObject().put("prompts", JSONArray()
+            .put(JSONObject().put("text", "plain"))
+            .put(JSONObject().put("text", answer))).toString()
+        assertEquals(listOf("plain"), parsePrompts(prompts))
+    }
+
+    private val nestedId = "00000000-0000-4000-8000-000000000001"
+
+    private fun nestedCall() = NestedCall(nestedId, 2, "call-bash", 1, "ask_user_question", true,
+        Payload("""{"questions":[{"question":"Which database?","options":[{"label":"Postgres"}]}]}""", false),
+        Payload("""{"questions":[{"question":"Which database?","options":[{"label":"Postgres"}]}],"async":true}""", false),
+        false)
+
+    private fun nestedPage() = JSONObject("""{"messages":[
+        {"id":1,"role":"user","content":[{"type":"text","text":"Set up"}]},
+        {"id":2,"role":"assistant","content":[{"type":"tool-call","tool_call_id":"call-bash",
+            "tool_name":"bash","args":{"command":"coder tool ask_user_question"},
+            "created_at":"2026-03-09T12:00:20Z"}]},
+        {"id":3,"role":"tool","content":[{"type":"tool-result","tool_call_id":"call-bash",
+            "tool_name":"bash","result":{"questions":[{"question":"Which database?",
+            "options":[{"label":"Postgres"}]}],"async":true},
+            "created_at":"2026-03-09T12:00:30Z"}]}]}""")
+
+    @Test fun `a message sent again keeps its nested question`() {
+        val call = nestedCall()
+        val merged = ConversationState.seed("chat", nestedPage()).withNested(
+            NestedRead(call.messageId, setOf(call.bashId)), listOf(call))
+        val event = JSONObject().put("type", "message").put("message", merged.messages[1].server!!.json).toString()
+        val resent = merged.frame("[$event]")
+        assertEquals("Which database?", resent.openQuestions()?.questions?.single()?.question)
+        assertEquals(1, resent.messages[1].content.blocks.count {
+            it is MessageBlock.Tool && it.id == call.id
+        })
+    }
+
+    @Test fun `a nested block moves later work summary keys`() {
+        val bash = MessageBlock.Tool("call-bash", "bash",
+            Payload("""{"command":"coder tool ask_user_question"}""", false), false)
+        val assistant = ChatMessage(2, "assistant", MessageContent(
+            listOf(bash, MessageBlock.Text("after", false, false)),
+            workByBlock = mapOf(1 to WorkSummary(start = 1))))
+        val result = ChatMessage(3, "tool", MessageContent(results = mapOf("call-bash" to
+            ToolResult(Payload("{}", false), failed = false, streaming = false, reasoning = ""))))
+        val state = ConversationState("chat", listOf(assistant, result), emptyList(), false, 1)
+        val merged = state.withNested(NestedRead(2, setOf("call-bash")), listOf(nestedCall()))
+        assertEquals(setOf(2), merged.messages[0].content.workByBlock.keys)
+        assertEquals("after", (merged.messages[0].content.blocks[2] as MessageBlock.Text).value)
+    }
+
+    @Test fun `the saved copy contains the bash row but not its nested call`() {
+        val call = nestedCall()
+        val merged = ConversationState.seed("chat", nestedPage()).withNested(
+            NestedRead(call.messageId, setOf(call.bashId)), listOf(call))
+        val copy = merged.encodeCopy(JSONObject().put("id", "chat"), 100_000)!!
+        val saved = copy.getJSONArray("messages").toString()
+        assertFalse(saved.contains(call.id))
+        assertTrue(saved.contains("call-bash"))
     }
 }

@@ -210,4 +210,22 @@ class AlertReceiverTest {
             manager.cancel(alert.key, 3)
         }
     }
+
+    @Test fun secretQuestionUsesBodyNoteAndHasNoReplyActions() = runBlocking {
+        if (!manager.areNotificationsEnabled()) return@runBlocking
+        val notifications = AlertNotifications(context, account.host, account)
+        val question = PendingQuestion("secret", listOf(
+            ToolQuestion("Header", "Token", emptyList(), secret = true)))
+        val alert = ChatAlert(
+            Turn("chat", "Example", ChatStatus.RequiresAction, Instant.EPOCH, null, NotificationKind.NeedsYou),
+            question)
+        try {
+            withContext(Dispatchers.Main) { notifications.postBackground(alert, locked = false) }
+            val posted = awaitAlert(3, alert.key)
+            assertEquals("Token\n${context.getString(R.string.question_secret)}", text(posted.notification))
+            assertEquals(0, posted.notification.actions.orEmpty().size)
+        } finally {
+            manager.cancel(alert.key, 3)
+        }
+    }
 }

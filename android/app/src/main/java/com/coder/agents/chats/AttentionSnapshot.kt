@@ -22,6 +22,11 @@ internal suspend fun loadAttention(origin: HttpUrl, userId: String, get: suspend
         if (rows.size == previous) throw IOException()
         offset += page.rawCount
     }
+    try {
+        val page = decodeChatPage(get(origin.ownedChats(0, "status:waiting").build()))
+        for (row in page.rows) if (row.waitsForAnswer) rows.putIfAbsent(row.id, row)
+    } catch (_: IOException) {
+    }
     return attentionRows(rows.values.toList(), userId)
 }
 
@@ -43,9 +48,9 @@ internal data class AttentionSnapshot(
         fun create(scope: String, host: String, rows: List<ChatSummary>): AttentionSnapshot {
             val items = rows.take(3).map { row ->
                 val route = "$scope\u0000${row.id}".encodeUtf8().sha256().hex()
-                AttentionItem(row.id, row.title, row.status, row.updatedAt.toEpochMilli(), route)
+                AttentionItem(row.id, row.title, row.shownStatus, row.updatedAt.toEpochMilli(), route)
             }
-            return AttentionSnapshot(scope, host, System.currentTimeMillis(), rows.count { it.status == ChatStatus.RequiresAction }, items)
+            return AttentionSnapshot(scope, host, System.currentTimeMillis(), rows.count { it.shownStatus == ChatStatus.RequiresAction }, items)
         }
     }
 }

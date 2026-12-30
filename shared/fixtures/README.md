@@ -77,6 +77,20 @@ not redacted. Only emails and token-shaped strings would be scrubbed (none found
 Not captured: a turn with an `error` or `retry` event; write those from
 `reference/types`.
 
+## Calls inside a `bash` call
+
+`chat-nested-calls/` is written by hand, not captured. The shapes follow
+`site/src/testHelpers/forkNestedCalls.ts` and `codersdk/fork_chat_nested_calls.go`
+in ibetitsmike/coder (`4c3dc3a5c3`), and the rules are in `DECISIONS.md` O17.
+
+- `cases.json`: one short chat for each rule. `messages` is the history, oldest
+  first, and `nested_calls` is what the journal has for it. `reads` lists the
+  assistant messages whose calls the app asks for. `expected` has the open
+  question or plan and the IDs that are answered or closed. `reply` is the text
+  to send when the user picks the top level `answer`, or null when the app must
+  not send one.
+- `page-1.json` and `page-2.json`: two pages of one snapshot.
+
 ## docs/12 "First thing to do" result
 
 | Check | Result |

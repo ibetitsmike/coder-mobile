@@ -2,6 +2,7 @@ package com.coder.agents.conversation
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class VoiceTurnTest {
@@ -38,6 +39,22 @@ class VoiceTurnTest {
             .voiceTurn(VoiceStrings)
         assertEquals("q", turn.question?.id)
         assertEquals(emptyList<String>(), turn.lines)
+    }
+
+    @Test fun `only a fresh async question is read and secret questions remain identifiable`() {
+        val questions = """[{"question":"Proceed?","options":[{"label":"Yes"}]}]"""
+        val args = """{"questions":$questions}"""
+        val result = ToolResult(Payload("""{"questions":$questions,"async":true}""", false), false, false, "")
+        val asked = agent(2, tool("q", "ask_user_question", args))
+        val answered = results(3, "q" to result)
+        val current = history(user(1), asked, answered)
+        assertEquals("q", current.voiceTurn(VoiceStrings).question?.id)
+        assertNull(history(user(1), asked, answered, user(4)).voiceTurn(VoiceStrings).question)
+
+        val secretArgs = """{"questions":[{"question":"Token","secret":true}]}"""
+        val secret = history(user(1), agent(2, tool("s", "ask_user_question", secretArgs)), results(3, "s" to done()))
+            .voiceTurn(VoiceStrings)
+        assertTrue(secret.question?.secret == true)
     }
 
     @Test fun `markdown reads as plain lines with placeholders`() {

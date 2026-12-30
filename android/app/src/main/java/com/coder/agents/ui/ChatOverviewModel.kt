@@ -106,8 +106,8 @@ internal class ChatOverview(chat: ChatSummary, working: WorkingTree, liveStatus:
     // Children come newest first, so old errors go with the idle ones.
     val subagents = children.sortedBy {
         when {
-            it.status == ChatStatus.RequiresAction -> 0
-            it.status.ongoing -> 1
+            it.shownStatus == ChatStatus.RequiresAction -> 0
+            it.shownStatus.ongoing -> 1
             else -> 2
         }
     }.take(5)

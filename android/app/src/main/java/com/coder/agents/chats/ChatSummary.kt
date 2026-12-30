@@ -31,7 +31,10 @@ internal data class ChatSummary(
     val createdAt: Instant? = null,
     val rootChatId: String? = null,
     val automationId: String? = null,
+    val waitsForAnswer: Boolean = false,
 ) {
+    val shownStatus: ChatStatus get() =
+        if (waitsForAnswer && status == ChatStatus.Waiting && !archived) ChatStatus.RequiresAction else status
     val headBranch get() = primary?.headBranch
     val summary = when (status) {
         ChatStatus.Error -> error ?: lastTurn
@@ -106,6 +109,7 @@ internal fun JSONObject.toChatSummary(includeChildren: Boolean = true): ChatSumm
         primary = optJSONObject("diff_status")?.toDiff(),
         title = getString("title"),
         status = ChatStatus.of(getString("status")),
+        waitsForAnswer = optJSONObject("fork_activity")?.opt("waits_for_answer") == true,
         updatedAt = chatTime(getString("updated_at")) ?: Instant.EPOCH,
         unread = optBoolean("has_unread"),
         pinOrder = if (isNull("pin_order")) null else optInt("pin_order"),
