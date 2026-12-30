@@ -116,6 +116,7 @@ struct AskUserQuestionCard: View {
             }
             Text(L10n.string("tool.askUserQuestion.secret"))
                 .coderTextStyle(.caption)
+                .fixedSize(horizontal: false, vertical: true)
                 .foregroundStyle(CoderColor.contentSecondary)
                 .padding(EdgeInsets(top: 4, leading: 14, bottom: 14, trailing: 14))
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -253,10 +254,12 @@ struct AskUserQuestionCard: View {
             }
             Text(verbatim: String(lines.first ?? ""))
                 .coderTextStyle(.rowTitle)
+                .fixedSize(horizontal: false, vertical: true)
                 .foregroundStyle(CoderColor.contentPrimary)
             if !detail.isEmpty {
                 Text(verbatim: detail)
                     .coderTextStyle(.caption)
+                    .fixedSize(horizontal: false, vertical: true)
                     .foregroundStyle(CoderColor.contentSecondary)
             }
         }
