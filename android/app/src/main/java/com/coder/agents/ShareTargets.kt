@@ -16,14 +16,12 @@ private const val keptTargets = 4
 private const val otherShortcuts = 3
 internal const val shortcutExtra = "com.coder.agents.SHORTCUT_ID"
 
-internal data class ShortcutChat(val account: String, val chat: String)
-
-internal fun parseShortcutChat(id: String?): ShortcutChat? {
+internal fun parseShortcutChat(id: String?): HomeChat? {
     if (id == null || !id.startsWith(prefix)) return null
     val target = id.removePrefix(prefix)
     val separator = target.indexOf(':')
     if (separator <= 0 || separator == target.lastIndex) return null
-    return ShortcutChat(target.substring(0, separator), target.substring(separator + 1))
+    return HomeChat(target.substring(0, separator), target.substring(separator + 1))
 }
 
 /**
@@ -87,11 +85,11 @@ internal class ShareTargets(private val context: Context) {
     /** A home-screen shortcut is valid only while this app still knows its ID. */
     suspend fun destination(shortcut: String?): HomeChat? {
         val id = shortcut ?: return null
-        parseShortcutChat(id) ?: return null
+        val target = parseShortcutChat(id) ?: return null
         val known = withContext(Dispatchers.IO) {
             runCatching { (all + pinned).any { it.id == id } }.getOrDefault(false)
         }
-        return if (known) HomeChat.from(id) else null
+        return if (known) target else null
     }
 
     private fun id(account: String, chat: String) = "$prefix$account:$chat"

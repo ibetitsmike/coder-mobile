@@ -58,12 +58,12 @@ class MainActivity : AppWindow() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        entries.dispatch(intent, this)
+        entries.dispatch(intent, ShareTargets(applicationContext)::destination)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        if (savedInstanceState == null) entries.dispatch(intent, this)
+        if (savedInstanceState == null) entries.dispatch(intent, ShareTargets(applicationContext)::destination)
     }
 
     @Composable
@@ -79,7 +79,6 @@ class MainActivity : AppWindow() {
             return AccountHome(model, demo, demo.home, selection, onLeave = {})
         }
         val route = entries.pending
-        val unlocked = signedIn?.let { !it.lockEnabled || it.unlockedWindows > 0 } ?: true
         val owner = remember(route, model.deployments) {
             when (route) {
                 is AlertRoute -> model.deployments.alertOwner(this, route.key)
@@ -87,15 +86,14 @@ class MainActivity : AppWindow() {
                 else -> null
             }
         }
-        LaunchedEffect(route, owner, model.loading, unlocked) {
-            if (route !is HomeChat || owner != null || model.loading || !unlocked) return@LaunchedEffect
+        LaunchedEffect(route, owner, model.loading) {
+            if (route !is HomeChat || owner != null || model.loading) return@LaunchedEffect
             entries.clear()
             model.error = R.string.chat_deployment_not_signed_in
         }
         when {
             model.loading -> Box(contentAlignment = Alignment.Center) { CoderSpinner() }
-            owner != null && signedIn?.session?.account !== owner &&
-                (signedIn != null || owner in model.choices.others) && unlocked -> {
+            owner != null && signedIn?.session?.account !== owner -> {
                 Box(contentAlignment = Alignment.Center) { CoderSpinner() }
                 LaunchedEffect(route, model.busy) {
                     if (!model.busy) model.select(owner) {
@@ -126,8 +124,7 @@ class MainActivity : AppWindow() {
                 }
                 AccountHome(model, signedIn, signedIn.home, selection, onLeave = entries::clear,
                     entry = entries.pending?.let { pending ->
-                        if (pending is HomeChat && (owner == null ||
-                            pending.forAccount(signedIn.session.account.windowKey) == null)) null
+                        if (pending is HomeChat && pending.account != signedIn.session.account.windowKey) null
                         else { { OpenEntry(pending, entries, signedIn, selection) } }
                     },
                     news = news.news?.takeIf { entries.normalStart })
@@ -168,10 +165,6 @@ private fun OpenEntry(target: AppEntry, entries: AppEntries, signedIn: SignedIn,
     }
     LaunchedEffect(target, waiting) {
         if (waiting || entries.pending !== target) return@LaunchedEffect
-        if (target is HomeChat && target.forAccount(signedIn.session.account.windowKey) == null) {
-            entries.clear()
-            return@LaunchedEffect
-        }
         if (target is ChatRoute || target is AlertRoute || target is NamedChat) {
             val id = try {
                 if (target is ChatRoute) Launcher.resolve(signedIn, target.key)
@@ -225,11 +218,7 @@ private fun OpenEntry(target: AppEntry, entries: AppEntries, signedIn: SignedIn,
             entries.open(selection, id)
             return@LaunchedEffect
         }
-        if (target is HomeChat) {
-            leaveChat(target.chat)
-            entries.open(selection)
-            return@LaunchedEffect
-        }
+        if (target is HomeChat) leaveChat(target.chat)
         if (target is AppLink.Chat) leaveChat(target.id)
         if (target is AppLink.Workspace) workspaces.closeTerminal()
         if (target is AppLink.NewChat) {

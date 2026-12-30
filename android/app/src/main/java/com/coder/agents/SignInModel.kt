@@ -180,7 +180,7 @@ internal class SignedIn(
         private set
 
     /** Windows on screen past the app lock. One opened from them needs no second unlock. */
-    var unlockedWindows by mutableStateOf(0)
+    var unlockedWindows = 0
         private set
 
     fun windowUnlocked() {

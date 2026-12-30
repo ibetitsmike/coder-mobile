@@ -114,19 +114,9 @@ class AppEntriesTest {
         val target = HomeChat.from("chat:account:chat:part")!!
         assertEquals("account", target.account)
         assertEquals("chat:part", target.chat)
-        assertEquals(target, target.forAccount("account"))
-        assertNull(target.forAccount("another"))
         for (bad in listOf(null, "", "chat:account", "chat::chat", "chat:account:", "other:account:chat")) {
             assertNull(HomeChat.from(bad))
         }
-    }
-
-    @Test fun `only known home chat shortcuts become entries`() {
-        val known = setOf("chat:account:chat")
-        assertEquals("chat", homeChatFrom("chat:account:chat") { it in known }?.chat)
-        assertNull(homeChatFrom("chat:another:chat") { it in known })
-        assertNull(homeChatFrom("chat:unknown:chat") { false })
-        assertNull(homeChatFrom(null) { true })
     }
 
     @Test fun `a home chat entry opens the chat in its shortcut id`() {

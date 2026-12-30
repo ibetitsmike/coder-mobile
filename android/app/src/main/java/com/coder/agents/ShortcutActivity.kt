@@ -40,24 +40,14 @@ internal class NamedChat(val name: String) : AppEntry {
     }
 }
 
-internal class HomeChat private constructor(
-    val shortcut: String,
+internal class HomeChat(
     val account: String,
     val chat: String,
 ) : AppEntry {
     companion object {
-        fun from(shortcut: String?): HomeChat? {
-            val id = shortcut ?: return null
-            val target = parseShortcutChat(id) ?: return null
-            return HomeChat(id, target.account, target.chat)
-        }
+        fun from(shortcut: String?): HomeChat? = parseShortcutChat(shortcut)
     }
-
-    fun forAccount(account: String): HomeChat? = takeIf { this.account == account }
 }
-
-internal fun homeChatFrom(shortcut: String?, known: (String) -> Boolean): HomeChat? =
-    HomeChat.from(shortcut)?.takeIf { known(it.shortcut) }
 
 internal enum class Shortcut(val action: String) : AppEntry {
     NewChat("com.coder.agents.NEW_CHAT"),
@@ -97,26 +87,12 @@ internal class AppEntries : ViewModel() {
         }
     }
 
-    fun dispatch(intent: Intent) = dispatch(intent) { false }
-
-    fun dispatch(intent: Intent, known: (String) -> Boolean) {
-        if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
-        if (intent.hasExtra(shortcutExtra)) {
-            receive(homeChatFrom(intent.getStringExtra(shortcutExtra), known))
-            return
-        }
-        dispatchWithoutShortcut(intent)
-    }
-
-    fun dispatch(intent: Intent, context: Context) {
+    fun dispatch(intent: Intent, find: suspend (String?) -> HomeChat?) {
         if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
         if (intent.hasExtra(shortcutExtra)) {
             val shortcut = intent.getStringExtra(shortcutExtra)
             clear()
-            viewModelScope.launch {
-                val target = ShareTargets(context.applicationContext).destination(shortcut)
-                if (target != null) receive(target)
-            }
+            viewModelScope.launch { receive(find(shortcut)) }
             return
         }
         dispatchWithoutShortcut(intent)
