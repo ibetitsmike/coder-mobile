@@ -49,8 +49,8 @@ import com.coder.agents.files.ShareTarget
 import com.coder.agents.files.TransferBlock
 import com.coder.agents.files.Transfers
 import com.coder.agents.ui.theme.CoderTheme
+import com.coder.agents.newShareFile
 import com.coder.agents.workspaceShareDirectory
-import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
 import kotlinx.coroutines.CancellationException
@@ -167,8 +167,9 @@ internal fun rememberWorkspaceFileTransferActions(
     }
     val share: (WorkspaceFile, FilePreview?) -> Unit = { file, preview ->
         val request = file.transferRequest()
-        val directory = workspaceShareDirectory(application)
-        val target = File(directory, uploadName(request.name))
+        val root = workspaceShareDirectory(application)
+        val target = newShareFile(root, uploadName(request.name))
+        val directory = target.parentFile!!
         val transfer = FileTransfer(
             request.name,
             ShareTarget(target, workspaceShareMedia(file.media, preview), host),
@@ -176,7 +177,7 @@ internal fun rememberWorkspaceFileTransferActions(
         host.fileTransfers.start(
             transfer, host.newSession(), request.path,
             open = {
-                if (!directory.deleteRecursively() && directory.exists()) {
+                if (!root.deleteRecursively() && root.exists()) {
                     throw IOException("Could not clear share directory")
                 }
                 if (!directory.mkdirs() && !directory.isDirectory) {

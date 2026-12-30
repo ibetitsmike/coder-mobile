@@ -93,6 +93,9 @@ private fun sharedFiles(context: Context) = File(context.cacheDir, "shared")
 internal fun workspaceShareDirectory(context: Context) = File(context.cacheDir, "files")
 internal fun logShareDirectory(context: Context) = File(context.cacheDir, "logs")
 
+internal fun newShareFile(root: File, name: String): File =
+    File(File(root, UUID.randomUUID().toString()), name)
+
 internal fun discardActiveDraftFiles(context: Context) {
     sharedFiles(context).deleteRecursively()
     File(context.cacheDir, "camera").deleteRecursively()

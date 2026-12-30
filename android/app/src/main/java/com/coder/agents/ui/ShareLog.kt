@@ -20,8 +20,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import com.coder.agents.R
+import com.coder.agents.logShareDirectory
+import com.coder.agents.newShareFile
 import com.coder.agents.ui.theme.CoderTheme
-import java.io.File
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -30,8 +31,12 @@ import kotlinx.coroutines.withContext
 // A file, because a long log does not fit in an intent. Only the last one stays.
 private suspend fun Context.shareText(name: String, text: String, title: String) {
     val uri = withContext(Dispatchers.IO) {
-        val directory = File(cacheDir, "logs").apply { deleteRecursively(); mkdirs() }
-        val file = File(directory, name.replace('/', '-')).apply { writeText(text) }
+        val root = logShareDirectory(this@shareText)
+        root.deleteRecursively()
+        val file = newShareFile(root, name.replace('/', '-')).apply {
+            parentFile?.mkdirs()
+            writeText(text)
+        }
         FileProvider.getUriForFile(this@shareText, "$packageName.camera", file)
     }
     val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_STREAM, uri)

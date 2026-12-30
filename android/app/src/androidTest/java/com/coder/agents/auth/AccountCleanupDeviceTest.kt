@@ -2,6 +2,7 @@ package com.coder.agents.auth
 
 import androidx.core.content.edit
 import androidx.test.platform.app.InstrumentationRegistry
+import com.coder.agents.workspaceShareDirectory
 import java.io.File
 import java.util.UUID
 import kotlinx.coroutines.runBlocking
@@ -22,7 +23,7 @@ class AccountCleanupDeviceTest {
     @Test fun `forget account clears transient state and shared files`() = runBlocking {
         val prefs = context.preferences(account)
         val store = CredentialStore(context)
-        val files = File(context.cacheDir, "files")
+        val files = workspaceShareDirectory(context)
         try {
             prefs.edit {
                 putBoolean(appLockKey, true)
