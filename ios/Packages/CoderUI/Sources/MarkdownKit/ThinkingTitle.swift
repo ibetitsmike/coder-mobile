@@ -90,7 +90,7 @@ private func parsePreviewDocument(_ markdown: String) -> PreviewDocument {
 }
 
 private func parseHeadingCandidate(_ markdown: String) -> PreviewDocument? {
-    markdown.utf16.count > parsedSourceMaxLength ? nil : parsePreviewDocument(markdown)
+    markdown.utf16.count > parsedSourceMaxLength || MarkdownNesting.delimiters(markdown) > MarkdownNesting.shallowDelimiters ? nil : parsePreviewDocument(markdown)
 }
 
 // swift-markdown reads "[^label]" as a link reference and "[^label]: url" as
@@ -392,14 +392,13 @@ private func getFirstHeading(_ text: String) -> HeadingMatch? {
                 candidateLine,
                 parsedSourceMaxLength - underline.utf16.count - 1
             )
-            let parsed = parsePreviewDocument("\(cut)\n\(underline)")
-            if let block = parsed.document.child(at: 0), block is Heading {
-                if cut != candidateLine {
-                    return nil
-                }
-                let heading = getPlainText(block, in: parsed.source)
-                if !heading.isEmpty {
-                    return HeadingMatch(text: heading, start: candidate.start, end: lineRange.nextStart)
+            let candidateSource = "\(cut)\n\(underline)"
+            if MarkdownNesting.delimiters(candidateSource) <= MarkdownNesting.shallowDelimiters {
+                let parsed = parsePreviewDocument(candidateSource)
+                if let block = parsed.document.child(at: 0), block is Heading {
+                    if cut != candidateLine { return nil }
+                    let heading = getPlainText(block, in: parsed.source)
+                    if !heading.isEmpty { return HeadingMatch(text: heading, start: candidate.start, end: lineRange.nextStart) }
                 }
             }
         }
@@ -474,6 +473,7 @@ private func getPreviewTitle(_ text: String, isStreaming: Bool) -> String {
     let source = sliceAtGraphemeBoundary(text, parsedSourceMaxLength)
     let isSourceCut = source.utf16.count < text.utf16.count
     let repaired = isStreaming || isSourceCut ? repairStreamSource(source) : source
+    guard MarkdownNesting.delimiters(repaired) <= MarkdownNesting.shallowDelimiters else { return "" }
     let parsed = parsePreviewDocument(repaired)
     let preview = getPlainText(parsed.document, in: parsed.source)
     let title = String(preview.prefix(previewTitleMaxGraphemes))
