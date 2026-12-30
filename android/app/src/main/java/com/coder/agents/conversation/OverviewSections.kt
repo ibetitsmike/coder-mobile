@@ -32,7 +32,7 @@ internal fun List<OverviewSection>.moving(section: OverviewSection, step: Int, s
     return map { if (it in shown) moved.next() else it }
 }
 
-private const val collapsedKey = "agents.overview-card-collapsed-sections"
+internal const val collapsedKey = "agents.overview-card-collapsed-sections"
 private const val expandedBranches = "expanded:pull_requests"
 private const val keptChats = 100
 

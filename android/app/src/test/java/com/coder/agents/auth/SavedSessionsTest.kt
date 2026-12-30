@@ -90,6 +90,22 @@ class SavedSessionsTest {
         assertThrows(SessionExpired::class.java) { runBlocking { saved.session(other) } }
     }
 
+    @Test fun `a cleanup failure does not keep the removed session`() = runBlocking {
+        val initialActive = account("active")
+        val initialOther = account("other")
+        var disk = Deployments(initialActive, listOf(initialOther)).encode()
+        val failing = SavedSessions(OAuth(testClient { error("Unexpected request") }), { disk }, { disk = it }) {
+            throw IllegalStateException("cleanup failed")
+        }
+        val accounts = failing.load()
+        val active = accounts.active!!
+        val other = accounts.others.single()
+
+        assertThrows(IllegalStateException::class.java) { runBlocking { failing.remove(active) } }
+
+        assertEquals(listOf(other.preferenceKey), Deployments.decode(disk).accounts.map { it.preferenceKey })
+    }
+
     @Test fun `switching retires only the old session and does not cancel account checks`() = runBlocking {
         val accounts = saved.load()
         val account = accounts.active!!

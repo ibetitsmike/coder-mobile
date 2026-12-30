@@ -4,9 +4,6 @@ import android.content.Context
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import com.coder.agents.alerts.BackgroundChecks
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import org.json.JSONObject
@@ -63,8 +60,11 @@ internal class SavedSessions(
         val next = Deployments(deployments.active?.takeUnless { it === account }, deployments.others - account)
         sessions.remove(account)
         deployments = next
-        removed(account)
-        write(next.encode())
+        try {
+            removed(account)
+        } finally {
+            write(next.encode())
+        }
     }
 
     companion object {
@@ -76,9 +76,7 @@ internal class SavedSessions(
             val app = context.applicationContext
             val store = CredentialStore(app)
             return SavedSessions(OAuth(), { store.read(sessionKey) }, { store.write(sessionKey, it) }) {
-                SavedCopies.of(app, it).deleteAll()
-                withContext(Dispatchers.IO) { RecentDeployments(app).add(it.host) }
-                withContext(Dispatchers.Main.immediate) { BackgroundChecks(app, it).disable() }
+                forgetAccount(app, store, it)
             }.also { instance = it }
         }
     }

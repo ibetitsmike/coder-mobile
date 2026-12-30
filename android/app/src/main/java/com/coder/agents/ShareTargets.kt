@@ -44,6 +44,8 @@ internal class ShareTargets(private val context: Context) {
     /** Titles stay only while their deployment is open and the app has no lock. */
     suspend fun keepOnly(account: String?) = quietly { withdraw { account == null || !it.startsWith("$prefix$account:") } }
 
+    suspend fun forgetAccount(account: String) = quietly { withdraw { it.startsWith("$prefix$account:") } }
+
     /** The chat of a shortcut that this app offered. Any app can put an ID in a share. */
     suspend fun chat(account: String, shortcut: String): String? {
         val known = withContext(Dispatchers.IO) { runCatching { all.any { it.id == shortcut } }.getOrDefault(false) }
