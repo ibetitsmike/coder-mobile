@@ -9,23 +9,33 @@ import QueryCache
 enum CoderIntentError: Error, CustomLocalizedStringResourceConvertible {
     case signedOut
     case agentsUnavailable
+    case locked
     case failed(String)
 
     var localizedStringResource: LocalizedStringResource {
         switch self {
         case .signedOut: "Sign in to Coder first."
         case .agentsUnavailable: "This account cannot use Coder Agents."
+        case .locked: "App lock is on. Open Coder to do this."
         case .failed(let message): "\(message)"
         }
     }
 }
 
+extension AppModel {
+    /// - Parameter behindLock: True for what only opens a page, which the lock then covers.
+    func intentSession(behindLock: Bool = false) throws(CoderIntentError) -> SignedInSession {
+        guard let session = accountSession else { throw .signedOut }
+        if session.canUseAgents == false { throw .agentsUnavailable }
+        if requireBiometry, !behindLock { throw .locked }
+        return session
+    }
+}
+
 extension SignedInSession {
     /// The signed-in deployment an intent acts on, which the demo is not.
-    static func forIntent() throws(CoderIntentError) -> SignedInSession {
-        guard let session = AppModel.shared.accountSession else { throw .signedOut }
-        if session.canUseAgents == false { throw .agentsUnavailable }
-        return session
+    static func forIntent(behindLock: Bool = false) throws(CoderIntentError) -> SignedInSession {
+        try AppModel.shared.intentSession(behindLock: behindLock)
     }
 
     /// The workspaces, projects and models the new chat page offers now.
@@ -53,13 +63,20 @@ struct ChatEntity: AppEntity {
         id = chat.id
         title = chat.title
     }
+
+    /// A saved shortcut still opens its chat, behind the lock and without its title.
+    init(lockedID: String) {
+        id = lockedID
+        title = String(localized: "Chat")
+    }
 }
 
 /// The Agents list's chats, then the server for any it has not loaded.
 struct ChatEntityQuery: EntityStringQuery {
     @MainActor
     func entities(for identifiers: [String]) async throws -> [ChatEntity] {
-        let session = try SignedInSession.forIntent()
+        let session = try SignedInSession.forIntent(behindLock: true)
+        if AppModel.shared.requireBiometry { return identifiers.map(ChatEntity.init(lockedID:)) }
         var found: [ChatEntity] = []
         for id in identifiers {
             if !session.agentsList.showsSavedRows, let chat = session.agentsList.chats?.first(where: { $0.id == id }) {

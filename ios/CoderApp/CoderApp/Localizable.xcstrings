@@ -957,6 +957,50 @@
           }
         }
       }
+    },
+    "App Lock Is Off": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "App Lock Is Off"
+          }
+        }
+      }
+    },
+    "This device has no passcode, so Coder cannot check who opens it. Set a passcode, then turn the lock on again in Settings.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This device has no passcode, so Coder cannot check who opens it. Set a passcode, then turn the lock on again in Settings."
+          }
+        }
+      }
+    },
+    "OK": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OK"
+          }
+        }
+      }
+    },
+    "App lock is on. Open Coder to do this.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "App lock is on. Open Coder to do this."
+          }
+        }
+      }
     }
   },
   "version": "1.0"
