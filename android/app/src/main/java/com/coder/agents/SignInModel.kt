@@ -180,7 +180,14 @@ internal class SignedIn(
 
     fun windowUnlocked() {
         unlockedWindows++
-        if (unlockedWindows == 1 && keepsChats) copies?.open()
+        if (unlockedWindows == 1 && keepsChats) {
+            copies?.open()
+            retryCopies()
+        }
+    }
+
+    fun retryCopies() {
+        scope.launch { copies?.retry() }
     }
 
     fun windowLeft() {
@@ -301,6 +308,8 @@ internal class SignedIn(
     val pins = ProjectPins(session)
     private val drafts = ConcurrentHashMap<String, Composer>()
     val copiesUnavailable: StateFlow<Boolean> = copies?.unavailable ?: MutableStateFlow(false)
+    val copiesLocked: StateFlow<Boolean> = copies?.keyLocked ?: MutableStateFlow(false)
+    val copiesReopened: StateFlow<Int> = copies?.reopened ?: MutableStateFlow(0)
     // The chats used last, which is the order of the map.
     private val feeds = LinkedHashMap<String, ConversationFeed>(16, 0.75f, true)
 

@@ -2881,6 +2881,34 @@ Each limit is far above what a real deployment or workspace needs.
   last change sorts as the oldest.
 - **Skills:** front matter may have 32 levels and 64 KiB, the size limit of a skill.
 
+### P99 Android: saved chats whose key is locked (2026-12-30)
+
+The key of the saved chats (P82) needs an unlocked phone. On a phone with
+Android 17 the app said that it could not save chats although the phone was
+unlocked. On emulators with Android 16 and 17 the same happens when Android
+unlocks the phone but holds back the keys that need it. How a phone gets there
+is not proven. An unlock without the PIN, for example by a trusted device, fits.
+
+- The key keeps its rule. Without it, code that runs on a locked phone could
+  open the chats.
+- In this state nothing is lost: the app makes no new key, overwrites nothing and
+  deletes only copies that are older than 30 days. It cannot save either.
+- The app says so below "Keep chats on this phone" in Settings and below the
+  offline line of the lists: "Saved chats are locked. Enter your phone's PIN,
+  pattern or password to open them." With a connection the lists say nothing.
+- "Unlock" opens the system's prompt for the PIN, pattern or password. A
+  fingerprint was not enough on an emulator, so the prompt does not offer it.
+  Cancel changes nothing, and no prompt opens by itself.
+- The app also tries again when it comes to the front, after the app lock and
+  when Android reports an unlock. A PIN typed into the app lock is enough.
+- When the user unlocks the phone with the app in front, Android calls the phone
+  locked for a moment more, 0.4 seconds on an emulator. An attempt in that time does not count, and
+  the app waits up to 5 seconds for the phone.
+- When the key opens, the app saves the current list and the open chats at once.
+- The system log gets one line when the state begins and one when it ends,
+  without any data of the account.
+- iOS has no such state.
+
 ### P105 The iOS app lock covers every way into the app (2026-12-29)
 
 "The app lock is on" means the setting, not that the app is locked right now. The

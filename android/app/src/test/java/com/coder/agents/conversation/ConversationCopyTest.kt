@@ -47,11 +47,13 @@ class ConversationCopyTest {
     @Volatile private var offline = false
     private lateinit var root: File
     private lateinit var copies: SavedCopies
+    private lateinit var keys: JvmCopyKeyStore
     private var confirmedAt = 1_234L
 
     @Before fun setUp() {
         root = Files.createTempDirectory("conversation-copies").toFile()
-        copies = SavedCopies(File(root, "account"), JvmCopyKeyStore(), clock = { confirmedAt })
+        keys = JvmCopyKeyStore()
+        copies = SavedCopies(File(root, "account"), keys, clock = { confirmedAt })
         runBlocking { copies.open() }
     }
 
@@ -853,6 +855,28 @@ class ConversationCopyTest {
                 val saved = copies.read("chat:c")!!
                 assertEquals(copiedAt, saved.confirmedAt)
                 assertEquals("running", JSONObject(saved.bytes.decodeToString()).getJSONObject("chat").getString("status"))
+            } finally {
+                job.cancelAndJoin()
+            }
+        }
+    }
+
+    @Test fun `a chat is saved when its key opens`() = runBlocking {
+        keys.keyLocked = true
+        val feed = feed(loadRecord = { 200 to titled("Current", "waiting") }) { 200 to copyPage().toString() }
+        withTimeout(6000) {
+            val job = launch { feed.run() }
+            try {
+                opened.receive()
+                feed.view.first { it.record?.title == "Current" && it.composer.connected }
+                assertTrue(copies.keyLocked.value)
+                assertNull(copies.read("chat:c"))
+
+                keys.keyLocked = false
+                copies.retry()
+                waitForCopy { it.getJSONObject("chat").getString("title") == "Current" }
+                assertEquals(1, copies.reopened.value)
+                assertFalse(job.isCompleted)
             } finally {
                 job.cancelAndJoin()
             }

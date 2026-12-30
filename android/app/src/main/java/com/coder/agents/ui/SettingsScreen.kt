@@ -347,6 +347,7 @@ internal fun SettingsScreen(account: SignedIn, savedCount: Int, scroll: ScrollSt
                     SwitchRowSpec(R.string.keep_chats_title,
                         if (copiesUnavailable && account.keepsChats) R.string.keep_chats_failed else R.string.keep_chats_sub,
                         account.keepsChats, true, account::keepChats)))
+                LockedCopies(account, Modifier.fillMaxWidth())
             }
             ChoiceField(stringResource(R.string.settings_theme), Appearance.entries, account.appearance, text = { option ->
                 stringResource(when (option) {
