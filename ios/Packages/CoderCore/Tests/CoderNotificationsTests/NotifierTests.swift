@@ -144,6 +144,12 @@ private func waitForPosts(_ harness: Harness, _ count: Int) async {
 }
 
 @MainActor
+private func waitForReads(_ harness: Harness, _ count: Int) async {
+    for _ in 0..<300 where harness.pendingInputCallCount() < count { try? await Task.sleep(for: .milliseconds(10)) }
+    try? await Task.sleep(for: .milliseconds(20))
+}
+
+@MainActor
 private func startRunningQuestion(_ notifier: Notifier, _ harness: Harness, _ question: PendingAlert) async throws {
     harness.setPendingInputs(["c1": [question]])
     notifier.receive(event(.statusChange, try asyncChat(.running)))
@@ -376,7 +382,7 @@ private final class CountingDefaults: UserDefaults {
         let quietNotifier = quietHarness.notifier()
         quietHarness.setPendingInputs(["c1": [nil]])
         quietNotifier.receive(event(.statusChange, try asyncChat(.running)))
-        try await Task.sleep(for: .milliseconds(80))
+        await waitForReads(quietHarness, 2)
         #expect(quietHarness.posted.isEmpty)
         #expect(quietHarness.pendingInputCallCount() == 2)
         quietNotifier.receive(event(.statusChange, try chat(.waiting)))
@@ -528,7 +534,7 @@ private final class CountingDefaults: UserDefaults {
         harness.setPendingInputs(["c1": [question]])
         let resumed = harness.notifier()
         resumed.receive(event(.statusChange, try asyncChat(.running)))
-        try await Task.sleep(for: .milliseconds(80))
+        await waitForReads(harness, 2)
         #expect(harness.pendingInputCallCount() == 2)
         #expect(harness.posted.map(\.kind) == [.question])
     }
