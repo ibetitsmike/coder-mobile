@@ -295,9 +295,9 @@ internal class AgentAlerts(
                     null
                 }
             } else if (live && turn.status in runningStatuses) {
+                resolving.remove(chat)?.cancel()
                 val current = shown[chat] as? ChatAlert ?: continue
                 if (current.question?.async != true) continue
-                resolving.remove(chat)?.cancel()
                 remove(current)
                 display(ChatAlert(turn))
             }

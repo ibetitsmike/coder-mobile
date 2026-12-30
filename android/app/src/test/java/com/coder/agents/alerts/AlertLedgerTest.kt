@@ -560,4 +560,18 @@ class AlertLedgerTest {
         assertEquals(100, JSONObject(ledger.encode()).getJSONArray("turn_questions").length())
         assertFalse(ledger.encode().contains("chat100"))
     }
+
+    @Test fun `a second running question takes the mark and keeps the first announced`() {
+        val ledger = AlertLedger()
+        assertTrue(ledger.announce("chat", "first"))
+        assertTrue(ledger.announceWhileRunning("chat", "first"))
+        assertTrue(ledger.announce("chat", "second"))
+        assertTrue(ledger.announceWhileRunning("chat", "second"))
+
+        assertTrue(ledger.announced("chat", "first"))
+        assertTrue(ledger.announced("chat", "second"))
+        assertFalse(ledger.announcedWhileRunning("chat", "first"))
+        assertTrue(ledger.announcedWhileRunning("chat", "second"))
+        assertTrue(ledger.hasRunningQuestion("chat"))
+    }
 }

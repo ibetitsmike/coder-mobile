@@ -54,9 +54,9 @@ internal fun pendingReadChats(
     firstCheck: Boolean,
 ): List<ChatSummary> {
     val running = if (firstCheck) emptyList() else rows.filter {
-        it.status in runningStatuses && it.waitsForAnswer && it.id !in marked
+        it.status in runningStatuses && it.waitsForAnswer
     }
-    return (finished + running).take(maxPendingReads)
+    return (finished + running.filter { it.id !in marked } + running.filter { it.id in marked }).take(maxPendingReads)
 }
 
 internal suspend fun retryableBuildIds(
