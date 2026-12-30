@@ -24,6 +24,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 private const val saveDelay = 1_000L
+private const val maxWorkspacePages = 40
 
 private fun plainJson(value: Any?): Any? = when (value) {
     null, JSONObject.NULL -> null
@@ -212,11 +213,13 @@ internal class DefaultScheduleModel(private val session: Session, private val wr
         try {
             val rows = LinkedHashMap<String, Workspace>()
             var offset = 0
+            var pages = 0
             do {
                 val page = requests.load(WorkspaceQuery(), offset, session::request)
                 page.rows.associateByTo(rows) { it.id }
                 offset += page.rows.size
-            } while (page.rows.isNotEmpty() && offset < page.total)
+                pages++
+            } while (pages < maxWorkspacePages && page.rows.isNotEmpty() && offset < page.total)
             workspaces = rows.values.toList()
         } catch (e: CancellationException) {
             throw e

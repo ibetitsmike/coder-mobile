@@ -1915,6 +1915,17 @@
         }
       }
     },
+    "form.cannotEdit": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This server can't change automations yet. You can delete this one and create it again."
+          }
+        }
+      }
+    },
     "form.notYet": {
       "extractionState": "manual",
       "localizations": {

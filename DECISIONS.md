@@ -1129,7 +1129,6 @@ the start error to 12 instead of 4, taking rows from the terminal above it
 (implementer scratch `b47/e-bothways.jpg`, default size, stacked then one
 row for each).
 
-
 ### P31 Tool card headers show the web's label (2026-12-10)
 
 Tool card headers show the web's label (`ToolCall.Header`,
@@ -1204,7 +1203,8 @@ shows most of a template's fields at once.
   that the latest build set, keeps its value whatever an answer says, as
   `useSyncFormParameters` does.
 - Submit waits until every value has been evaluated, no diagnostic is an
-  error and the web's validations pass (number min and max, string regex).
+  error and the web's validations pass (number min and max; Android leaves a
+  string's regex to the server, P97).
   Only mutable values are sent, with `reason: dashboard` and the template
   version `resolveTemplateVersionId` picks: the active one for a user held to
   it, else the latest build's.
@@ -2471,6 +2471,15 @@ commit. Android leads. The shared cases are in
 - The server searches names, prompts, owners and events. Filters: enabled or
   paused, mine or everyone's, and the organization. The web also picks one owner
   from all users; the search finds an owner's name.
+- Servers before coder/coder#33810 know only the owner and return the whole list.
+  So the apps also filter the answer themselves, by state and by the same fields
+  as the server: name, prompt, the owner's name and username, and for an event
+  automation "MCP event" and the event's name (2026-12-30). A field that the
+  answer lacks never hides a row.
+- Servers before coder/coder#33811 can only pause and resume. When one refuses an
+  edit, the apps say so and that deleting and creating again works. They do not
+  send `enabled` along, because such a server would then drop the other changes
+  without a word (2026-12-30).
 - **Accepted** means that the chat took the prompt, not that the work is done.
   `refused` shows as **Failed**, as on the web. The reason shows in words, and an
   unknown one with spaces for its underscores.
@@ -2846,6 +2855,31 @@ on (#355). This is the rule for both apps. Android already did it.
   Android's own record of how the app ended decides that, so closing the app by
   hand does not count. The screen stays until the user chooses, also when Android
   ends the app meanwhile. After Try Again, two more crashes bring it back.
+
+### P97 Android: limits for large and unusual data (2026-12-29)
+
+Each limit is far above what a real deployment or workspace needs.
+
+- **Files page:** one line of a workspace's answer may have 4 MiB, a whole answer
+  8 MiB. The longest real one, the names of 5,001 files, has under 2 MiB. More
+  ends the file session. A download stops as soon as the file gives more than the
+  size it had at the start. Before, it stopped after the last byte.
+- **Shared files:** the first 100 MiB of a share are always copied. After that the
+  copy goes on while the phone has more than 1 GiB free. Otherwise the app says
+  that it could not read the file. A share that the user leaves stops copying.
+- **Changed words in a diff:** the app stops marking words after 10 million steps
+  in one file, and the rest of the file shows without marks. At most two files
+  are worked out at once.
+- **Template parameters:** the app no longer tests a value against the template's
+  pattern. The server does that with each evaluation and reports the error on the
+  field, which holds the submit back as before. The minimum and maximum of a
+  number stay in the app. This changes the rule for the submit button above.
+- **Default schedule:** the list of the user's workspaces ends after 40 pages, which
+  is 1,000 workspaces.
+- **Times:** a time of a workspace or chat outside the range of JavaScript's dates
+  counts as no time, as in log lines already. A chat without a valid time of its
+  last change sorts as the oldest.
+- **Skills:** front matter may have 32 levels and 64 KiB, the size limit of a skill.
 
 ### P105 The iOS app lock covers every way into the app (2026-12-29)
 

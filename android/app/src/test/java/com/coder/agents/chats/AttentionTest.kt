@@ -1,7 +1,9 @@
 package com.coder.agents.chats
 
 import java.time.Instant
+import org.json.JSONObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -59,6 +61,16 @@ class AttentionTest {
         assertEquals("r0", selected.first().id)
         assertEquals("r1999", selected[1999].id)
         assertEquals("w1499", selected.last().id)
+    }
+
+    @Test fun `extreme server times cannot overflow an attention snapshot`() {
+        val chat = JSONObject("""{"id":"c","title":"T","status":"requires_action",
+            "updated_at":"+900000000-01-01T00:00:00Z","created_at":"-900000000-01-01T00:00:00Z",
+            "title_updated_at":"+900000000-01-01T00:00:00Z"}""").toChatSummary()
+        val snapshot = AttentionSnapshot.create("me", "host", listOf(chat))
+        assertEquals(0L, snapshot.items.single().updated)
+        assertNull(chat.createdAt)
+        assertNull(chat.titleUpdatedAt)
     }
 
     @Test fun `empty input yields empty result`() {

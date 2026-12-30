@@ -43,16 +43,20 @@ private func organization(
 private func automation(
     _ organizationID: String = organizationA,
     ownerID: String = owner,
-    name: String = "Automation"
+    name: String = "Automation",
+    ownerUsername: String? = nil,
+    isEnabled: Bool = true
 ) throws -> Automation {
-    try decode(Automation.self, [
+    var object: [String: Any] = [
         "id": UUID().uuidString,
         "organization_id": organizationID,
         "owner_id": ownerID,
         "name": name,
         "kind": "schedule",
-        "enabled": true,
-    ])
+        "enabled": isEnabled,
+    ]
+    if let ownerUsername { object["owner"] = ["username": ownerUsername] }
+    return try decode(Automation.self, object)
 }
 
 private actor FakeAutomations {
@@ -413,5 +417,35 @@ struct AutomationFeedTests {
         #expect(feed.organizationID == nil)
         #expect(feed.rows.map(\.name) == ["first"])
         #expect(feed.isLoaded)
+    }
+
+    @Test("Client filters apply to answers from older servers") func clientFilters() async throws {
+        let firstOrganization = try organization(organizationA, name: "First")
+        let deploy = try automation(name: "Deploy check", ownerUsername: "deploy", isEnabled: true)
+        let backup = try automation(name: "Backup", ownerUsername: "backup", isEnabled: false)
+        let fake = FakeAutomations()
+        await fake.setOrganizations(.success([firstOrganization]))
+        await fake.setList(.success([deploy, backup]), for: organizationA)
+        let feed = await makeFeed(fake)
+
+        feed.filter = AutomationFilter(isEnabled: true)
+        await feed.refresh()
+        #expect(feed.rows.map(\.name) == ["Deploy check"])
+
+        feed.filter = AutomationFilter(isEnabled: false)
+        await feed.refresh()
+        #expect(feed.rows.map(\.name) == ["Backup"])
+
+        feed.filter = AutomationFilter(search: " DEP ")
+        await feed.refresh()
+        #expect(feed.rows.map(\.name) == ["Deploy check"])
+
+        feed.filter = AutomationFilter(search: "dep", isEnabled: false)
+        await feed.refresh()
+        #expect(feed.rows.isEmpty)
+
+        feed.filter = AutomationFilter()
+        await feed.refresh()
+        #expect(feed.rows.map(\.name) == ["Deploy check", "Backup"])
     }
 }
