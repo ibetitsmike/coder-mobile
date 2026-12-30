@@ -3029,6 +3029,32 @@ is not proven. An unlock without the PIN, for example by a trusted device, fits.
   without any data of the account.
 - iOS has no such state.
 
+### P100 What the app shows as it is, and when it asks (2026-12-30)
+
+Both apps. Android leads the wording, iOS uses the same words.
+
+**Links**
+
+- A link in a message opens at once, as on the web. The app asks first when the
+  text of the link names another address than the one it opens: the text holds
+  an address with another host, or it is itself a bare domain with another host.
+  A leading "www." does not count, a subdomain is another host. A local address
+  is compared before it becomes the forwarded one.
+- A text without a scheme counts as a domain only when its last part is in a
+  list of usual top-level domains, or when it is the host of a deployment that
+  is signed in. File names (README.md, main.rs) and code (React.memo, ASP.NET)
+  never ask.
+- A link whose text holds hidden characters asks too.
+- In the terminal, a program can put a link on any text, and the library gives
+  the app only the address. Such a link always asks. An address that stands on
+  the screen itself opens at once. An address with a user name or a password
+  does not open.
+- The question is "Open This Link?" with the whole address below it, the host in
+  its ASCII form, and "Open" and "Cancel".
+- The SSH command and `coder rm --orphan` are offered only when every name in
+  them follows the rules of coderd (`codersdk/name.go`, `provisioner/regexes.go`,
+  and older agent names with underscores). The workspace stays in every list.
+
 ### P105 The iOS app lock covers every way into the app (2026-12-29)
 
 "The app lock is on" means the setting, not that the app is locked right now. The

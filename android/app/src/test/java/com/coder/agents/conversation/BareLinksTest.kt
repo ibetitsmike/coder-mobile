@@ -1,8 +1,10 @@
 package com.coder.agents.conversation
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import okhttp3.HttpUrl.Companion.toHttpUrl
 
 class BareLinksTest {
     private fun urls(text: String) = bareLinks(text).map { it.url.toString() }
@@ -105,5 +107,44 @@ class BareLinksTest {
     @Test fun `plain text without a scheme or www is empty`() {
         assertTrue(bareLinks("nothing linkable here").isEmpty())
         assertTrue(bareLinks("").isEmpty())
+    }
+
+    @Test fun `labels that only name files code or the destination stay ordinary`() {
+        val destination = "https://example.org/x".toHttpUrl()
+        val labels = listOf(
+            "README.md", "main.rs", "setup.py", "install.sh", "Node.js", "ASP.NET", "v1.2.3", "1.2.3.4",
+            "React.memo", "asyncio.gather", "Object.is", "docs/index.html", "config.in", "the docs", "",
+            "README.md.", "(main.rs)", "https://example.org.",
+        )
+        for (label in labels) assertFalse(label, misleadingLabel(label, destination))
+        for (label in listOf("https://example.org", "www.example.org", "example.org/other")) {
+            assertFalse(label, misleadingLabel(label, destination))
+        }
+        val local = "http://localhost:3000/a".toHttpUrl()
+        assertFalse(misleadingLabel("http://localhost:3000", local))
+    }
+
+    @Test fun `labels that name another address or hide text ask first`() {
+        val destination = "https://example.org/x".toHttpUrl()
+        val labels = listOf(
+            "https://github.com/a", "github.com", "github.com/a/b", "GitHub.com", "see https://github.com now",
+            "www.github.com", "docs.example.org", "github.com.", "(github.com)", "github.com,", "“github.com”",
+            "https://name@github.com", "https://name@example.org", "https://", "HTTP://name@example.org",
+        )
+        for (label in labels) assertTrue(label, misleadingLabel(label, destination))
+        assertTrue(misleadingLabel("the \u202Edocs", destination))
+    }
+
+    @Test fun `saved deployment hosts make their bare domains ask first`() {
+        val destination = "https://example.org/x".toHttpUrl()
+        val known = setOf("coder.internal")
+        assertTrue(misleadingLabel("coder.internal", destination, known))
+        assertFalse(misleadingLabel("coder.internal", destination))
+        assertFalse(misleadingLabel("coder.internal", "https://coder.internal/x".toHttpUrl(), known))
+        assertFalse(misleadingLabel("coder.internal", "https://www.coder.internal/x".toHttpUrl(), known))
+        assertTrue(misleadingLabel("Coder.Internal", destination, known))
+        assertTrue(misleadingLabel("coder.internal", destination, setOf("WWW.CODER.INTERNAL")))
+        assertFalse(misleadingLabel("coder", destination, setOf("coder")))
+        assertFalse(misleadingLabel("README.md", destination, known))
     }
 }
