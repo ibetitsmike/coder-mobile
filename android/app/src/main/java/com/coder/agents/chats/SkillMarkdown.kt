@@ -2,6 +2,11 @@ package com.coder.agents.chats
 
 import org.snakeyaml.engine.v2.api.Load
 import org.snakeyaml.engine.v2.api.LoadSettings
+import org.snakeyaml.engine.v2.api.lowlevel.Parse
+import org.snakeyaml.engine.v2.events.MappingEndEvent
+import org.snakeyaml.engine.v2.events.MappingStartEvent
+import org.snakeyaml.engine.v2.events.SequenceEndEvent
+import org.snakeyaml.engine.v2.events.SequenceStartEvent
 import org.snakeyaml.engine.v2.exceptions.MarkedYamlEngineException
 import org.snakeyaml.engine.v2.exceptions.YamlEngineException
 import org.snakeyaml.engine.v2.schema.CoreSchema
@@ -96,9 +101,28 @@ private fun Map<*, *>.text(key: String): String {
     return value.trimEnd('\r', '\n')
 }
 
-private val frontmatterSettings = LoadSettings.builder().setSchema(CoreSchema()).build()
+private const val maxFrontmatterDepth = 32
+
+private val frontmatterSettings = LoadSettings.builder().setSchema(CoreSchema())
+    .setCodePointLimit(SKILL_MAX_SIZE_BYTES).build()
+
+private fun checkFrontmatterDepth(yaml: String) {
+    var open = 0
+    for (event in Parse(frontmatterSettings).parseString(yaml)) {
+        when (event) {
+            is SequenceStartEvent, is MappingStartEvent -> {
+                open++
+                if (open > maxFrontmatterDepth) {
+                    throw SkillMarkdownException("Invalid frontmatter: nested too deeply")
+                }
+            }
+            is SequenceEndEvent, is MappingEndEvent -> open--
+        }
+    }
+}
 
 private fun readFrontmatter(yaml: String): Map<*, *> = try {
+    checkFrontmatterDepth(yaml)
     Load(frontmatterSettings).loadFromString(yaml) as? Map<*, *> ?: emptyMap<String, Any>()
 } catch (e: YamlEngineException) {
     throw SkillMarkdownException("Invalid frontmatter: ${(e as? MarkedYamlEngineException)?.problem ?: e.message}")

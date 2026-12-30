@@ -171,6 +171,25 @@ class ProjectSkillsTest {
         }
     }
 
+    @Test fun `frontmatter nesting and size are limited`() {
+        fun markdown(frontmatter: String) = "---\n$frontmatter\n---\nBody.\n"
+        for (frontmatter in listOf(
+            "[".repeat(60_000),
+            "- ".repeat(30_000),
+            "{a: ".repeat(15_000),
+        )) {
+            val content = markdown(frontmatter)
+            val error = assertThrows(SkillMarkdownException::class.java) { parseSkillMarkdown(content) }
+            assertEquals("Invalid frontmatter: nested too deeply", error.message)
+            assertNull(skillModelInvocable(content))
+        }
+        val nested = markdown("name: lint\nnested: " + "[".repeat(10) + "]".repeat(10))
+        assertEquals("lint", parseSkillMarkdown(nested).name)
+        val tooLarge = markdown("name: lint\ndescription: \"" + "a".repeat(SKILL_MAX_SIZE_BYTES) + "\"")
+        val error = assertThrows(SkillMarkdownException::class.java) { parseSkillMarkdown(tooLarge) }
+        assertTrue(error.message.orEmpty().startsWith("Invalid frontmatter: "))
+    }
+
     @Test fun `malformed SKILL file fails with the web's messages`() {
         val cases = mapOf(
             "name: lint\n---\n\nbody" to "Missing opening frontmatter delimiter.",

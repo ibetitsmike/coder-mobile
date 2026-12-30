@@ -10,7 +10,7 @@ internal object WordDiff {
     data class Change(val kind: Kind, val count: Int, val length: Int)
 
     /** [check] runs once per edit step, to stop a diff nobody waits for. */
-    fun diff(old: String, new: String, check: () -> Unit = {}): List<Change> {
+    fun diff(old: String, new: String, check: (Int) -> Unit = {}): List<Change> {
         val oldTokens = tokens(old)
         val newTokens = tokens(new)
         val ids = HashMap<String, Int>()
@@ -68,7 +68,7 @@ internal object WordDiff {
     private class Path(val old: Int, val last: Part?)
 
     // Diff.diffWithOptionsObj (base.js) without options.
-    private class Myers(private val old: IntArray, private val new: IntArray, private val check: () -> Unit) {
+    private class Myers(private val old: IntArray, private val new: IntArray, private val check: (Int) -> Unit) {
         fun run(): List<Part> {
             val longest = old.size + new.size
             val offset = longest + 1
@@ -77,7 +77,8 @@ internal object WordDiff {
             var highest = Int.MAX_VALUE
             best[offset] = follow(Path(-1, null), 0)
             for (edits in 0..longest) {
-                check()
+                val diagonals = (minOf(highest, edits) - maxOf(lowest, -edits)) / 2 + 1
+                check(diagonals.coerceAtLeast(1))
                 if (edits == 0) {
                     if (best[offset]!!.ends(0)) return best[offset]!!.parts()
                     continue
@@ -126,7 +127,7 @@ internal data class LineEmphasis(val deletion: List<IntRange>, val addition: Lis
 
         // computeLineDiffDecorations with the default "word-alt". One unchanged
         // character between two changes joins them, except at the line's end.
-        fun of(deletion: String, addition: String, check: () -> Unit = {}): LineEmphasis? {
+        fun of(deletion: String, addition: String, check: (Int) -> Unit = {}): LineEmphasis? {
             if (deletion.length > longestLine || addition.length > longestLine) return null
             val changes = WordDiff.diff(deletion, addition, check)
             val sides = List(2) { Spans() }

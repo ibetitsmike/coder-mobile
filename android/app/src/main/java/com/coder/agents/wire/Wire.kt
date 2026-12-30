@@ -20,10 +20,12 @@ internal fun JSONObject.optional(key: String): String? = if (isNull(key)) null e
 
 private const val maxJsDateSeconds = 8_640_000_000_000L
 
+internal fun Instant.jsDateOrNull(): Instant? = takeIf { it.epochSecond in -maxJsDateSeconds..maxJsDateSeconds }
+
 internal fun JSONObject.partTime(key: String): Instant? {
     val stamp = optional(key) ?: return null
     return try {
-        Instant.parse(stamp).takeIf { it.epochSecond in -maxJsDateSeconds..maxJsDateSeconds }
+        Instant.parse(stamp).jsDateOrNull()
     } catch (_: DateTimeParseException) {
         null
     }

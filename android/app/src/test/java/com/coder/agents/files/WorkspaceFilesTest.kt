@@ -357,6 +357,25 @@ class WorkspaceFilesTest {
         }
     }
 
+    @Test fun `download stops before a block that exceeds the original size`() = runTest {
+        val server = FileServer(this)
+        val block = ByteArray(262_144) { 1 }.toByteString()
+        server.onRequest = { _, request ->
+            when (fields(request)[1]) {
+                "at" -> atResponse(request, size = 1)
+                "read" -> readResponse(request, block)
+                else -> emptyList()
+            }
+        }
+        val files = WorkspaceFiles(server::open)
+        val output = ByteArrayOutputStream()
+        val failure = capture { files.download(path, output) { _, _ -> } }
+        settle()
+        assertTrue(failure.await() is FileChanged)
+        assertEquals(0, output.size())
+        files.close()
+    }
+
     @Test fun `download does not continue from the middle after a lost session`() = runTest {
         val blocks = listOf(ByteArray(262_144) { 1 }, byteArrayOf(2))
         val server = FileServer(this)

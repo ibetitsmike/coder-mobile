@@ -148,6 +148,8 @@ internal fun GitFileView(current: DiffFile, comment: LineComment?, pending: List
     }
 }
 
+private val diffWorkDispatcher = Dispatchers.Default.limitedParallelism(2)
+
 @Composable
 private fun shownDiff(file: DiffFile, opener: LineOpener, expandable: Boolean): ShownDiff {
     val changed = file.computed(emptyMap()) { words(it).mapKeys { (index, _) -> lines[index] } }
@@ -155,7 +157,7 @@ private fun shownDiff(file: DiffFile, opener: LineOpener, expandable: Boolean): 
     val opened = opener.opened
     // The last result stays until the next one is ready, so the rows do not flash.
     val shown by produceState(ShownDiff(file), file, expandable, text, opened) {
-        value = withContext(Dispatchers.Default) {
+        value = withContext(diffWorkDispatcher) {
             val (full, hidden) = if (expandable) file.expanded(text, opened) else file to emptyMap()
             ShownDiff(full, hidden, full.splitRows())
         }
@@ -167,7 +169,7 @@ private fun shownDiff(file: DiffFile, opener: LineOpener, expandable: Boolean): 
 @Composable
 private fun <T> DiffFile.computed(initial: T, compute: suspend DiffFile.(Context) -> T): T {
     val context = LocalContext.current
-    return key(this) { produceState(initial) { value = withContext(Dispatchers.Default) { compute(context) } }.value }
+    return key(this) { produceState(initial) { value = withContext(diffWorkDispatcher) { compute(context) } }.value }
 }
 
 private suspend fun DiffFile.words(context: Context): Map<Int, List<IntRange>> {
@@ -175,7 +177,7 @@ private suspend fun DiffFile.words(context: Context): Map<Int, List<IntRange>> {
     return emphasis(isPlainText = {
         val types = JSONObject(context.assets.open("filetypes.json").bufferedReader().use { it.readText() }).getJSONObject("types")
         listOfNotNull(path, oldPath).all { types.fileLanguage(it) == null }
-    }, job::ensureActive)
+    }, { _ -> job.ensureActive() })
 }
 
 @Composable

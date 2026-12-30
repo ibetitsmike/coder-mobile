@@ -84,23 +84,34 @@ internal fun DiffFile.splitRows(): List<SplitRow> = blocks().flatMap { block ->
     }
 }
 
+private class EmphasisLimit : Exception(null, null, false, false)
+
 /**
  * The changed words of each line, by its position in [DiffFile.lines] (renderDiffWithHighlighter).
  * [isPlainText] is asked only about a file with many rows.
  */
-internal fun DiffFile.emphasis(isPlainText: () -> Boolean, check: () -> Unit = {}): Map<Int, List<IntRange>> {
+internal fun DiffFile.emphasis(isPlainText: () -> Boolean, check: (Int) -> Unit = {}): Map<Int, List<IntRange>> {
     if (isLong() && (lines.size > 100_000 || isPlainText())) return emptyMap()
-    return buildMap {
+    val result = mutableMapOf<Int, List<IntRange>>()
+    var steps = 0L
+    fun counted(count: Int) {
+        check(count)
+        steps += count
+        if (steps > 10_000_000) throw EmphasisLimit()
+    }
+    try {
         for (block in blocks()) {
             if (block !is DiffBlock.Change) continue
             for ((deletion, addition) in block.deletions.zip(block.additions)) {
-                check()
-                val changed = LineEmphasis.of(lines[deletion].text, lines[addition].text, check) ?: continue
-                if (changed.deletion.isNotEmpty()) put(deletion, changed.deletion)
-                if (changed.addition.isNotEmpty()) put(addition, changed.addition)
+                val changed = LineEmphasis.of(lines[deletion].text, lines[addition].text, ::counted) ?: continue
+                if (changed.deletion.isNotEmpty()) result[deletion] = changed.deletion
+                if (changed.addition.isNotEmpty()) result[addition] = changed.addition
             }
         }
+    } catch (_: EmphasisLimit) {
+        // Keep the completed pairs and leave the rest of the file unmarked.
     }
+    return result
 }
 
 // Whether the unified view has over 1000 rows, counting those between hunks. The split view never has more.

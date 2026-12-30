@@ -1,5 +1,6 @@
 package com.coder.agents.chats
 
+import com.coder.agents.wire.jsDateOrNull
 import com.coder.agents.wire.optional
 import java.time.Instant
 import java.time.OffsetDateTime
@@ -88,6 +89,8 @@ internal fun decodeChatPage(body: String, search: Boolean = false, archived: Boo
     }, rows.length())
 }
 
+private fun chatTime(value: String): Instant? = OffsetDateTime.parse(value).toInstant().jsDateOrNull()
+
 internal fun JSONObject.toChatSummary(includeChildren: Boolean = true): ChatSummary {
     val diffs = optJSONArray("diff_statuses")
     val children = if (includeChildren) optJSONArray("children") else null
@@ -103,17 +106,17 @@ internal fun JSONObject.toChatSummary(includeChildren: Boolean = true): ChatSumm
         primary = optJSONObject("diff_status")?.toDiff(),
         title = getString("title"),
         status = ChatStatus.of(getString("status")),
-        updatedAt = OffsetDateTime.parse(getString("updated_at")).toInstant(),
+        updatedAt = chatTime(getString("updated_at")) ?: Instant.EPOCH,
         unread = optBoolean("has_unread"),
         pinOrder = if (isNull("pin_order")) null else optInt("pin_order"),
         projectId = optional("project_id"),
         lastTurn = optional("last_turn_summary"),
         summaryText = optional("summary")?.ifBlank { null },
-        createdAt = optional("created_at")?.let { OffsetDateTime.parse(it).toInstant() },
+        createdAt = optional("created_at")?.let(::chatTime),
         rootChatId = optional("root_chat_id")?.ifEmpty { null },
         automationId = optional("automation_id")?.ifEmpty { null },
         error = optJSONObject("last_error")?.optional("message"),
-        titleUpdatedAt = optional("title_updated_at")?.let { OffsetDateTime.parse(it).toInstant() },
+        titleUpdatedAt = optional("title_updated_at")?.let(::chatTime),
         diffs = if (diffs == null) emptyList() else List(diffs.length()) { diffs.getJSONObject(it).toDiff() },
         children = if (children == null) emptyList() else (0 until children.length()).mapNotNull {
             val child = children.getJSONObject(it)

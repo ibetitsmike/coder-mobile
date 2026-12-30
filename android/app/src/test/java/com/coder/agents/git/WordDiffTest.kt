@@ -4,6 +4,7 @@ import com.coder.agents.ui.fileLanguage
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -69,6 +70,33 @@ class WordDiffTest {
         assertEquals(0, count("generated-1001-rows.txt"))
         assertEquals(998, count("generated-1000-rows.txt"))
         assertEquals(1000, count("generated-1001-rows.go"))
+    }
+
+    @Test fun `emphasis stops at the file work limit`() {
+        val deletion = "a!".repeat(500)
+        val addition = "b?".repeat(500)
+        val patch = buildString {
+            append("--- a/file.txt\n+++ b/file.txt\n@@ -1,500 +1,500 @@\n")
+            repeat(500) { append('-').append(deletion).append('\n') }
+            repeat(500) { append('+').append(addition).append('\n') }
+        }
+        val file = parseUnifiedDiff(patch).single()
+        var steps = 0L
+        var lastStep = 0
+        val words = file.emphasis({ false }) {
+            steps += it
+            lastStep = it
+        }
+        val firstDeletion = file.lines.indexOfFirst { it.kind == '-' }
+        val lastDeletion = file.lines.indexOfLast { it.kind == '-' }
+        val firstAddition = file.lines.indexOfFirst { it.kind == '+' }
+        val lastAddition = file.lines.indexOfLast { it.kind == '+' }
+        assertTrue(words.containsKey(firstDeletion))
+        assertTrue(words.containsKey(firstAddition))
+        assertFalse(words.containsKey(lastDeletion))
+        assertFalse(words.containsKey(lastAddition))
+        assertTrue(steps > 10_000_000L)
+        assertTrue(steps <= 10_000_000L + lastStep)
     }
 
     @Test fun `side-by-side rows match the web`() {
