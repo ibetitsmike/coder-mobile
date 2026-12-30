@@ -276,6 +276,37 @@ class FilesHostTest {
         host.close()
     }
 
+    @Test fun `search button is available only for an unsearched query`() = runTest {
+        val server = FileServer(this)
+        server.onRequest = { _, request ->
+            if (fields(request)[1] == "find") listingResponse(request, emptyList(), pwd = null)
+            else response(request)
+        }
+        val host = host(server, this)
+        host.start()
+        settle()
+        assertFalse(host.canStartSearch)
+        host.query = " needle "
+        assertTrue(host.canStartSearch)
+        host.query = "   "
+        assertFalse(host.canStartSearch)
+        host.query = "needle"
+        host.search()
+        assertTrue(host.searching)
+        assertFalse(host.canStartSearch)
+        settle()
+        assertFalse(host.searching)
+        assertFalse(host.canStartSearch)
+        host.query = "other"
+        assertTrue(host.canStartSearch)
+        host.search()
+        settle()
+        assertFalse(host.canStartSearch)
+        host.cancelSearch()
+        assertFalse(host.canStartSearch)
+        host.close()
+    }
+
     @Test fun `refresh repeats a shown search instead of the folder list`() = runTest {
         val server = FileServer(this)
         var lists = 0

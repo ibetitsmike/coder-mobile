@@ -273,7 +273,8 @@ private fun startWorkspaceUpload(
         agentId = host.agentId,
     )
     transfer.progress(0, metadata.size)
-    return host.fileTransfers.upload(transfer, host.changes, folder, rawName, open = {
+    val entries = host.listing?.takeIf { it.folder == folder }?.entries.orEmpty()
+    return host.fileTransfers.upload(transfer, host.changes, folder, rawName, entries = entries, open = {
         metadata.failure?.let { throw it }
         context.contentResolver.openInputStream(uri) ?: throw IOException("Could not open document")
     })
@@ -384,11 +385,21 @@ internal fun WorkspaceUploadQuestion(host: FilesHost) {
             onDismissRequest = transfers::cancel,
             properties = DialogProperties(dismissOnClickOutside = false),
             title = { Text(stringResource(R.string.files_upload_exists_title, name), style = CoderTheme.type.heading) },
-            text = { Text(stringResource(R.string.files_upload_exists_text), style = CoderTheme.type.body) },
+            text = {
+                Text(
+                    stringResource(
+                        if (asking.canReplace) R.string.files_upload_exists_text
+                        else R.string.files_upload_folder_text
+                    ),
+                    style = CoderTheme.type.body,
+                )
+            },
             confirmButton = {
-                TextButton(onClick = transfers::replace,
-                    colors = ButtonDefaults.textButtonColors(contentColor = CoderTheme.colors.contentDestructive)) {
-                    Text(stringResource(R.string.files_replace))
+                if (asking.canReplace) {
+                    TextButton(onClick = transfers::replace,
+                        colors = ButtonDefaults.textButtonColors(contentColor = CoderTheme.colors.contentDestructive)) {
+                        Text(stringResource(R.string.files_replace))
+                    }
                 }
             },
             dismissButton = {

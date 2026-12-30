@@ -75,6 +75,7 @@ internal class VoiceMode(
     private val hearing: Hearing,
     private val text: VoiceText,
     val settings: VoiceSettings = VoiceSettings(),
+    private val retryNestedCalls: () -> Unit = {},
 ) {
     var state by mutableStateOf(VoiceState(working = view.value.agentWorks))
         private set
@@ -298,6 +299,7 @@ internal class VoiceMode(
             checking = false
             return
         }
+        retryNestedCalls()
         checking = true
         lateinit var job: Job
         job = currentScope.launch(start = CoroutineStart.LAZY) {

@@ -46,6 +46,8 @@ internal class FilesHost(
     var transfers by mutableStateOf<Transfers?>(null)
         private set
     var query by mutableStateOf("")
+    val canStartSearch: Boolean
+        get() = query.trim().isNotEmpty() && !searching && searched != query.trim()
     var opened by mutableStateOf<FileEntry?>(null)
         private set
     var openedPath by mutableStateOf<ByteString?>(null)

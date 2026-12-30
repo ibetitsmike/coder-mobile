@@ -4,6 +4,7 @@ import com.coder.agents.auth.forSlowAnswer
 import com.coder.agents.wire.authCheck
 import com.coder.agents.wire.jsonBody
 import com.coder.agents.wire.validResourceId
+import java.util.Locale
 import okhttp3.HttpUrl
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
@@ -13,7 +14,26 @@ internal data class AutomationFilter(
     val search: String = "",
     val enabled: Boolean? = null,
     val mine: Boolean = false,
-)
+) {
+    fun matches(automation: Automation): Boolean {
+        if (enabled != null && enabled != automation.enabled) return false
+        val query = search.trim().lowercase(Locale.ROOT)
+        if (query.isEmpty()) return true
+        val fields = mutableListOf(
+            automation.name,
+            automation.prompt,
+            automation.ownerName,
+            automation.ownerUsername,
+        )
+        if (automation.kind == AutomationKind.Event) {
+            fields += "mcp event"
+            fields += automation.eventName
+        }
+        if (fields.filterNotNull().any { it.lowercase(Locale.ROOT).contains(query) }) return true
+        return automation.ownerUsername == null ||
+            (automation.kind == AutomationKind.Event && automation.eventName == null)
+    }
+}
 
 internal class AutomationRequests(origin: HttpUrl, organization: String) {
     init { require(validResourceId(organization)) }

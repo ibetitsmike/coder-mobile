@@ -193,6 +193,39 @@ class AutomationEditorTest {
         assertTrue(editor.fieldErrors.isEmpty())
     }
 
+    @Test fun `an old server edit validation reports cannot edit`() = runTest {
+        val server = Server()
+        server.detailRow = row()
+        server.write = {
+            throw HttpFailure(400, "Bad", "Detail", validations = 1,
+                fields = mapOf("enabled" to "Validation failed for tag required"))
+        }
+        val editor = editEditor(server, backgroundScope)
+        editor.form = editor.form.copy(name = "New")
+        editor.save()
+        runCurrent()
+        assertEquals(SaveResult.CannotEdit, editor.result)
+        assertTrue(editor.fieldErrors.isEmpty())
+        assertEquals("New", editor.form.name)
+        assertTrue(editor.changed)
+        val sent = JSONObject(body(server.requests.single()))
+        assertEquals("New", sent.getString("name"))
+        assertFalse(sent.has("enabled"))
+    }
+
+    @Test fun `a create with an enabled validation keeps the existing result`() = runTest {
+        val server = Server()
+        server.write = {
+            throw HttpFailure(400, "Bad", "Detail", validations = 1,
+                fields = mapOf("enabled" to "Validation failed for tag required"))
+        }
+        val (editor, _) = newEditor(server, backgroundScope)
+        editor.save()
+        runCurrent()
+        assertEquals(SaveResult.NotSaved("Bad", "Validation failed for tag required"), editor.result)
+        assertTrue(editor.fieldErrors.isEmpty())
+    }
+
     @Test fun `a conflict is not saved and the edit is reread`() = runTest {
         val server = Server()
         server.detailRow = row()

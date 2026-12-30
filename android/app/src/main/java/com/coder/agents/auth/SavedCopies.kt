@@ -50,6 +50,8 @@ internal class SavedCopies(
     val unavailable: StateFlow<Boolean> get() = failed
     private val keyLockFailed = MutableStateFlow(false)
     val keyLocked: StateFlow<Boolean> get() = keyLockFailed
+    private val refused = MutableStateFlow(false)
+    val attemptRefused: StateFlow<Boolean> get() = refused
     private val reopenCount = MutableStateFlow(0)
     val reopened: StateFlow<Int> get() = reopenCount
 
@@ -63,11 +65,13 @@ internal class SavedCopies(
         tried = false
         unlocked = true
         failed.value = false
+        refused.value = false
     }
 
     suspend fun close() {
         // Clear unlocked on the caller's thread so a direct open cannot be undone.
         unlocked = false
+        refused.value = false
         withContext(Dispatchers.IO) { lock.withLock { if (!unlocked) clearKey() } }
     }
 
@@ -98,6 +102,7 @@ internal class SavedCopies(
     suspend fun deleteAll() {
         // Clear unlocked on the caller's thread so a direct open cannot be undone.
         unlocked = false
+        refused.value = false
         withContext(Dispatchers.IO) { lock.withLock {
             deleteAllLocked()
             keyLockFailed.value = false
@@ -106,7 +111,7 @@ internal class SavedCopies(
 
     suspend fun retry() = withContext(Dispatchers.IO) {
         val shouldRetry = lock.withLock {
-            unlocked && dataKey == null && keyLockFailed.value
+            unlocked && dataKey == null && (keyLockFailed.value || refused.value)
         }
         if (!shouldRetry) return@withContext
         if (locked()) {
@@ -116,7 +121,8 @@ internal class SavedCopies(
         }
         if (!unlocked || dataKey != null) return@withContext
         lock.withLock {
-            if (!unlocked || dataKey != null || !keyLockFailed.value || locked()) return@withLock
+            if (!unlocked || dataKey != null ||
+                (!keyLockFailed.value && !refused.value) || locked()) return@withLock
             tried = true
             openLocked()
         }
@@ -125,7 +131,10 @@ internal class SavedCopies(
     private fun ready(): Boolean {
         if (!unlocked) return false
         if (dataKey == null && !tried) {
-            if (locked()) return false
+            if (locked()) {
+                refused.value = true
+                return false
+            }
             tried = true
             openLocked()
         }
@@ -188,13 +197,15 @@ internal class SavedCopies(
         val derivation = Mac.getInstance(HMAC_ALGORITHM)
         derivation.init(SecretKeySpec(key, HMAC_ALGORITHM))
         val wasLocked = keyLockFailed.value
+        val wasRefused = refused.value
         dataKey = key
         nameKey = derivation.doFinal(NAME_KEY_LABEL.toByteArray(Charsets.UTF_8))
         failed.value = false
-        if (wasLocked) {
-            keyLockFailed.value = false
+        keyLockFailed.value = false
+        refused.value = false
+        if (wasLocked || wasRefused) {
             reopenCount.value++
-            log("The key for saved chats opened again")
+            if (wasLocked) log("The key for saved chats opened again")
         }
     }
 
