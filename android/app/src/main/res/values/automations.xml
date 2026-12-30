@@ -185,6 +185,7 @@
     <string name="automations_form_organization_required">Choose an organization.</string>
     <string name="automations_form_create_failed">Could not create the automation.</string>
     <string name="automations_form_save_failed">Could not save the automation.</string>
+    <string name="automations_form_cannot_edit">This server can\'t change automations yet. You can delete this one and create it again.</string>
     <string name="automations_form_not_yet">The connection was lost. The changes are not saved so far.</string>
     <string name="automations_form_may_exist">The connection was lost. The automation may exist. Look at the list before another try.</string>
     <string name="automations_form_lost">The connection was lost. Check whether the changes were saved.</string>

@@ -37,6 +37,7 @@ internal sealed interface SaveResult {
         val detail: String? = null,
     ) : SaveResult
 
+    data object CannotEdit : SaveResult
     data object MayExist : SaveResult
     data object NotYet : SaveResult
     data object Lost : SaveResult
@@ -295,6 +296,9 @@ internal class AutomationEditor(
         if (before == null && failure.status in 400..499) unsureCreate = unsureCreateBefore
         if (failure.status == 403 && before != null) forgetAccess(before)
         if (failure.status == 400 && (failure.validations > 0 || failure.fields.isNotEmpty())) {
+            if (before != null && !sent.has("enabled") && failure.fields.containsKey("enabled")) {
+                return SaveResult.CannotEdit
+            }
             return validationFailure(snapshot, before, failure)
         }
         if (failure.status !in 400..499) return uncertain(before, snapshot, sent)

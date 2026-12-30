@@ -140,7 +140,7 @@ internal class AutomationFeed(
     }
 
     private fun fits(automation: Automation, filter: AutomationFilter): Boolean =
-        filter.enabled == null || automation.enabled == filter.enabled
+        filter.matches(automation)
 
     fun replace(automation: Automation) {
         val ref = ref(automation)
@@ -190,7 +190,8 @@ internal class AutomationFeed(
         filter: AutomationFilter,
     ): OrganizationResult = try {
         val request = AutomationRequests(origin, organization.id).list(filter)
-        OrganizationResult(filter, decodeAutomations(send(request)), null)
+        val rows = decodeAutomations(send(request)).filter { filter.matches(it) }
+        OrganizationResult(filter, rows, null)
     } catch (e: CancellationException) {
         throw e
     } catch (e: HttpFailure) {
