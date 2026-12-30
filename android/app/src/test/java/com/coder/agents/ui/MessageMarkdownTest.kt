@@ -10,6 +10,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import com.coder.agents.conversation.PortForwardHost
+import okhttp3.HttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -26,8 +28,8 @@ class MessageMarkdownTest {
         MarkdownBlock.Rule -> emptyList()
     }
 
-    private fun sections(source: String, code: SpanStyle = SpanStyle(), host: PortForwardHost? = null, streaming: Boolean = false) =
-        formatMarkdown(source, code, Color.Blue, host, streaming).flatMap(::leaves)
+    private fun sections(source: String, code: SpanStyle = SpanStyle(), host: PortForwardHost? = null, streaming: Boolean = false,
+        ask: (HttpUrl) -> Unit = {}) = formatMarkdown(source, code, Color.Blue, host, streaming, ask = ask).flatMap(::leaves)
 
     private fun prose(source: String, code: SpanStyle = SpanStyle(), host: PortForwardHost? = null) =
         sections(source, code, host).single().text
@@ -142,11 +144,11 @@ class MessageMarkdownTest {
     }
 
     @Test fun `bare URLs never nest inside existing links, code, image descriptions or unfinished destinations`() {
-        val text = prose("[https://label.example.com](https://example.com) `https://code.example.com` " +
+        val text = prose("[https://example.com](https://example.com) `https://code.example.com` " +
             "[**www.blocked.example.com**](intent:local) [unfinished](https://example.com/partial")
         val link = text.getLinkAnnotations(0, text.length).single()
         assertEquals("https://example.com/", (link.item as LinkAnnotation.Url).url)
-        assertEquals("https://label.example.com", text.text.substring(link.start, link.end))
+        assertEquals("https://example.com", text.text.substring(link.start, link.end))
         val image = sections("![www.example.com](/a.png)").single()
         assertEquals(AnnotatedString("www.example.com"), image.text)
     }
@@ -220,6 +222,40 @@ class MessageMarkdownTest {
         val link = neighbors.getLinkAnnotations(0, neighbors.length).single()
         assertEquals("WWW.c.io", neighbors.text.substring(link.start, link.end))
         assertEquals("http://www.c.io/", (link.item as LinkAnnotation.Url).url)
+    }
+
+    @Test fun `a misleading styled label asks for the destination`() {
+        val asked = mutableListOf<HttpUrl>()
+        val text = sections("[**github.com**](https://example.org/x)", ask = asked::add).single().text
+        val link = text.getLinkAnnotations(0, text.length).single().item
+        assertTrue(link is LinkAnnotation.Clickable)
+        val clickable = link as LinkAnnotation.Clickable
+        assertEquals("github.com", clickable.tag)
+        clickable.linkInteractionListener!!.onClick(clickable)
+        assertEquals(listOf("https://example.org/x".toHttpUrl()), asked)
+
+        val ordinary = sections("[open](https://example.org/x)", ask = asked::add).single().text
+        assertTrue(ordinary.getLinkAnnotations(0, ordinary.length).single().item is LinkAnnotation.Url)
+    }
+
+    @Test fun `misleading labels ask in tables lists and forwarded links`() {
+        val asked = mutableListOf<HttpUrl>()
+        fun click(source: String, host: PortForwardHost? = null) {
+            val text = sections(source, host = host, ask = asked::add).map { it.text }.single { "github.com" in it.text }
+            val link = text.getLinkAnnotations(0, text.length).single().item
+            assertTrue(link is LinkAnnotation.Clickable)
+            val clickable = link as LinkAnnotation.Clickable
+            clickable.linkInteractionListener!!.onClick(clickable)
+        }
+        click("| A |\n| --- |\n| [github.com](https://example.org/x) |")
+        click("- [**github.com**](https://example.org/x)")
+        val host = PortForwardHost("*.apps.example.com", "worker", "lab", "owner")
+        click("[github.com](http://localhost:3000/a)", host)
+        assertEquals(listOf(
+            "https://example.org/x".toHttpUrl(),
+            "https://example.org/x".toHttpUrl(),
+            "https://3000--worker--lab--owner.apps.example.com/a".toHttpUrl(),
+        ), asked)
     }
 
     @Test fun `incomplete or invalid bare addresses never activate`() {

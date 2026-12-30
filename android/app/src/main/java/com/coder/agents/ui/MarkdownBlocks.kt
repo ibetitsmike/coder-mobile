@@ -14,6 +14,7 @@ import androidx.compose.ui.text.withStyle
 import com.coder.agents.conversation.PortForwardHost
 import com.coder.agents.conversation.bareLinks
 import com.coder.agents.conversation.markdownCode
+import com.coder.agents.conversation.misleadingLabel
 import com.coder.agents.conversation.parseChatMarkdown
 import com.coder.agents.conversation.takeTaskMarker
 import com.coder.agents.conversation.writtenNumbers
@@ -58,14 +59,16 @@ internal fun Node.children() = generateSequence(firstChild) { it.next }
 internal data class MarkdownLimits(val images: Int = maxImages, val diagrams: Int = maxDiagrams)
 
 internal fun formatMarkdown(text: String, code: SpanStyle, link: Color, host: PortForwardHost? = null,
-    streaming: Boolean = false, preserveBreaks: Boolean = false, limits: MarkdownLimits = MarkdownLimits()): List<MarkdownBlock> =
-    MarkdownFormatter(if (streaming) text.withoutOpenRow() else text, code, link, host, streaming, preserveBreaks, limits).format()
+    streaming: Boolean = false, preserveBreaks: Boolean = false, limits: MarkdownLimits = MarkdownLimits(),
+    ask: (HttpUrl) -> Unit = {}): List<MarkdownBlock> =
+    MarkdownFormatter(if (streaming) text.withoutOpenRow() else text, code, link, host, streaming, preserveBreaks, limits, ask).format()
 
 /** The first pipe of a row that is still arriving would end the table and show as a paragraph for a moment. */
 private fun String.withoutOpenRow() = if (substringAfterLast('\n').trim() == "|") substringBeforeLast('\n', "") else this
 
 internal class MarkdownFormatter(private val source: String, private val code: SpanStyle, private val link: Color,
-    private val host: PortForwardHost?, private val streaming: Boolean, private val preserveBreaks: Boolean, limits: MarkdownLimits) {
+    private val host: PortForwardHost?, private val streaming: Boolean, private val preserveBreaks: Boolean, limits: MarkdownLimits,
+    private val ask: (HttpUrl) -> Unit = {}) {
     private class ImageSpan(val start: Int, val end: Int, val url: String)
 
     private var remainingImages = limits.images
@@ -179,9 +182,10 @@ internal class MarkdownFormatter(private val source: String, private val code: S
 
     /** Images record their span, or are null inside alt text, where nested images are plain text. */
     private fun AnnotatedString.Builder.write(node: Node, depth: Int, autoLink: Boolean, images: MutableList<ImageSpan>?) {
-        fun children(nested: MutableList<ImageSpan>? = images) {
+        fun children(nested: MutableList<ImageSpan>? = images, builder: AnnotatedString.Builder? = null) {
+            val target = builder ?: this
             if (depth < maxDepth) node.children().forEach {
-                write(it, depth + 1, autoLink && node !is Link && node !is Image, nested)
+                target.write(it, depth + 1, autoLink && node !is Link && node !is Image, nested)
             }
         }
         when (node) {
@@ -201,17 +205,34 @@ internal class MarkdownFormatter(private val source: String, private val code: S
                 images.add(ImageSpan(start, length, node.destination))
                 remainingImages--
             }
-            is Link -> web(node.destination.webLink()) { children() }
+            is Link -> {
+                val labelBuilder = AnnotatedString.Builder()
+                val start = labelBuilder.length
+                children(null, labelBuilder)
+                val label = labelBuilder.toAnnotatedString().text.substring(start, labelBuilder.length)
+                web(node.destination.webLink(), label) { children() }
+            }
             else -> children()
         }
     }
 
     private fun Node.inTable() = generateSequence(parent) { it.parent }.any { it is TableCell }
 
-    private fun AnnotatedString.Builder.web(url: HttpUrl?, content: () -> Unit) {
-        val destination = if (host == null || url == null) url else host.rewrite(url)
-        if (destination == null) content()
-        else withLink(LinkAnnotation.Url(destination.toString(), TextLinkStyles(SpanStyle(color = link)))) { content() }
+    private fun AnnotatedString.Builder.web(url: HttpUrl?, label: String? = null, content: () -> Unit) {
+        if (url == null) {
+            content()
+            return
+        }
+        val destination = if (host == null) url else host.rewrite(url)
+        if (destination == null) {
+            content()
+            return
+        }
+        val styles = TextLinkStyles(SpanStyle(color = link))
+        val annotation = if (label != null && misleadingLabel(label, url)) {
+            LinkAnnotation.Clickable(label, styles) { ask(destination) }
+        } else LinkAnnotation.Url(destination.toString(), styles)
+        withLink(annotation) { content() }
     }
 
     private fun AnnotatedString.Builder.proseLinks(value: String) {

@@ -6,6 +6,7 @@ import com.coder.agents.conversation.PortForwardHost
 import com.coder.agents.conversation.parseChatMarkdown
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import okhttp3.HttpUrl
 import org.commonmark.node.Document
 
 /**
@@ -14,7 +15,7 @@ import org.commonmark.node.Document
  * The result is the full parse of the text.
  */
 internal class MarkdownStream(private val code: SpanStyle, private val link: Color, private val host: PortForwardHost?,
-    private val preserveBreaks: Boolean) {
+    private val preserveBreaks: Boolean, private val ask: (HttpUrl) -> Unit = {}) {
     // Immutable, because a cancelled render can still run while the next one starts.
     private class State(val source: String = "", val finishedLength: Int = 0, val finished: List<MarkdownBlock> = emptyList(),
         val limits: MarkdownLimits = MarkdownLimits())
@@ -27,7 +28,7 @@ internal class MarkdownStream(private val code: SpanStyle, private val link: Col
         state = current
         val tail = repair(source.substring(current.finishedLength), false)
         return withContext(Dispatchers.Default) {
-            current.finished + formatMarkdown(tail, code, link, host, streaming = true, preserveBreaks, current.limits)
+            current.finished + formatMarkdown(tail, code, link, host, streaming = true, preserveBreaks, current.limits, ask)
         }
     }
 
@@ -46,7 +47,7 @@ internal class MarkdownStream(private val code: SpanStyle, private val link: Col
         val open = starts.indexOfLast { it < lastLine }
         if (open <= 0) return State(source, last.finishedLength, last.finished, last.limits)
         val length = tail.lastIndexOf('\n', starts[open] - 1) + 1
-        val formatter = MarkdownFormatter(repair(tail.substring(0, length), true), code, link, host, streaming = true, preserveBreaks, last.limits)
+        val formatter = MarkdownFormatter(repair(tail.substring(0, length), true), code, link, host, streaming = true, preserveBreaks, last.limits, ask)
         val finished = formatter.format()
         return State(source, last.finishedLength + length, last.finished + finished, formatter.limits)
     }
