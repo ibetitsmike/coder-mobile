@@ -176,7 +176,7 @@ private fun TerminalSurface(host: TerminalHost, forward: PortForwardHost?, keybo
             onHyperlinkClick = { text ->
                 terminalLink(text, forward)?.let { url ->
                     val urls = emulator.getUrls(UrlScanScope.ScreenAndScrollback)
-                    if (opensTerminalLinkDirectly(text, urls)) context.openWebLink(url) else question.url = url
+                    if (opensTerminalLinkDirectly(text, urls)) context.openWebLink(url) else question?.url = url
                 }
             },
             onPasteRequest = ::paste,

@@ -7,7 +7,6 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.staticCompositionLocalOf
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
@@ -16,9 +15,6 @@ import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.coder.agents.R
-import com.coder.agents.ui.LinkQuestion
-import com.coder.agents.ui.LinkQuestionDialog
-import com.coder.agents.ui.LocalLinkQuestion
 
 private val LocalPalette = staticCompositionLocalOf { CoderLightPalette }
 
@@ -58,8 +54,7 @@ object CoderType {
 fun CoderTheme(dark: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit) {
     val palette = if (dark) CoderDarkPalette else CoderLightPalette
     val scheme = if (dark) darkColorScheme() else lightColorScheme()
-    val question = rememberSaveable(saver = LinkQuestion.saver) { LinkQuestion() }
-    CompositionLocalProvider(LocalPalette provides palette, LocalLinkQuestion provides question) {
+    CompositionLocalProvider(LocalPalette provides palette) {
         MaterialTheme(
             colorScheme = scheme.copy(
                 primary = palette.surfaceInvert,
@@ -83,10 +78,7 @@ fun CoderTheme(dark: Boolean = isSystemInDarkTheme(), content: @Composable () ->
                 outline = palette.borderDefault,
                 error = palette.contentDestructive,
             ),
-            content = {
-                content()
-                LinkQuestionDialog(question)
-            },
+            content = content,
         )
     }
 }

@@ -79,7 +79,7 @@ internal fun MessageMarkdown(
     val host = LocalPortForwardHost.current
     val known = LocalKnownDeploymentHosts.current
     val question = LocalLinkQuestion.current
-    val ask = remember(question) { { url: HttpUrl -> question.url = url } }
+    val ask = remember(question) { { url: HttpUrl -> question?.url = url } }
     val engine = if (streaming) LocalMarkdownEngine.current else null
     val code = SpanStyle(fontFamily = type.mono.fontFamily, background = colors.surfaceSecondary, fontSize = 0.9.em)
     // Raw text first and the layout later would change the height while the list scrolls.
