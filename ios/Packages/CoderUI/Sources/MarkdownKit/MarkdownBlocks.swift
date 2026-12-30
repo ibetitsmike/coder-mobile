@@ -67,7 +67,14 @@ public func parseMarkdown(
     _ source: String,
     options: MarkdownParseOptions = MarkdownParseOptions()
 ) -> [MarkdownBlock] {
-    MarkdownConverter(source: source, options: options).blocks(Document(parsing: source, options: .disableSmartOpts))
+    let count = MarkdownNesting.delimiters(source)
+    if count > MarkdownNesting.maxDelimiters { return [.paragraph([.text(source)])] }
+    if count > MarkdownNesting.shallowDelimiters {
+        return MarkdownNesting.onDeepStack {
+            MarkdownConverter(source: source, options: options).blocks(Document(parsing: source, options: .disableSmartOpts))
+        }
+    }
+    return MarkdownConverter(source: source, options: options).blocks(Document(parsing: source, options: .disableSmartOpts))
 }
 
 /// Whether the last block of `document`, parsed from `source`, is a fenced
@@ -112,11 +119,14 @@ struct MarkdownConverter {
         self.source = MarkdownSourceText(source)
     }
 
-    func blocks(_ markup: any Markup) -> [MarkdownBlock] {
-        markup.children.compactMap { block($0) }
+    func blocks(_ markup: any Markup, depth: Int = 0) -> [MarkdownBlock] {
+        markup.children.compactMap { block($0, depth: depth) }
     }
 
-    func block(_ node: any Markup) -> MarkdownBlock? {
+    func block(_ node: any Markup, depth: Int = 0) -> MarkdownBlock? {
+        if depth >= MarkdownNesting.maxBlocks, node is BlockQuote || node is OrderedList || node is UnorderedList {
+            return .paragraph([.text(plainText(node))])
+        }
         switch node {
         case let paragraph as Paragraph:
             return .paragraph(inlineContent(paragraph))
@@ -125,11 +135,11 @@ struct MarkdownConverter {
         case let codeBlock as CodeBlock:
             return .code(language: codeLanguage(codeBlock), text: droppingLastNewline(codeBlock.code))
         case let list as OrderedList:
-            return .list(ordered: true, start: Int(list.startIndex), items: listItems(list, ordered: true))
+            return .list(ordered: true, start: Int(list.startIndex), items: listItems(list, ordered: true, depth: depth))
         case let list as UnorderedList:
-            return .list(ordered: false, start: 1, items: listItems(list, ordered: false))
+            return .list(ordered: false, start: 1, items: listItems(list, ordered: false, depth: depth))
         case let quote as BlockQuote:
-            return .quote(blocks(quote))
+            return .quote(blocks(quote, depth: depth + 1))
         case let table as Table:
             return .table(convertTable(table))
         case is ThematicBreak:
@@ -142,7 +152,7 @@ struct MarkdownConverter {
         }
     }
 
-    private func listItems(_ list: any Markup, ordered: Bool) -> [MarkdownListItem] {
+    private func listItems(_ list: any Markup, ordered: Bool, depth: Int = 0) -> [MarkdownListItem] {
         var items = list.children.map { child in
             if let item = child as? ListItem {
                 let checkbox: Bool?
@@ -151,9 +161,9 @@ struct MarkdownConverter {
                 case .unchecked: checkbox = false
                 case .none: checkbox = nil
                 }
-                return MarkdownListItem(checkbox: checkbox, blocks: blocks(item))
+                return MarkdownListItem(checkbox: checkbox, blocks: blocks(item, depth: depth + 1))
             }
-            return MarkdownListItem(blocks: [block(child) ?? .paragraph([])])
+            return MarkdownListItem(blocks: [block(child, depth: depth + 1) ?? .paragraph([])])
         }
         if ordered, let numbers = writtenNumbers(list) {
             for index in items.indices { items[index].number = numbers[index] }
@@ -195,7 +205,7 @@ struct MarkdownConverter {
 
     /// Text outside links gets autolink literals. cmark splits text at unmatched
     /// delimiters, escapes and entities, so adjacent text joins first.
-    private func inlineContent(_ markup: any Markup, inLink: Bool = false) -> [MarkdownInline] {
+    private func inlineContent(_ markup: any Markup, inLink: Bool = false, depth: Int = 0) -> [MarkdownInline] {
         var inlines: [MarkdownInline] = []
         var text = ""
         func flushText() {
@@ -203,7 +213,7 @@ struct MarkdownConverter {
             inlines += inLink ? [.text(text)] : autolinkLiterals(text)
             text = ""
         }
-        func appendChildren(of markup: any Markup) {
+        func appendChildren(of markup: any Markup, depth: Int) {
             for child in markup.children {
                 if let plain = child as? Text {
                     text += plain.string
@@ -215,33 +225,41 @@ struct MarkdownConverter {
                     // `singleTilde: false` in `chatMarkdown.ts`). cmark has no
                     // such option.
                     text += "~"
-                    appendChildren(of: strikethrough)
+                    if depth + 1 >= MarkdownNesting.maxInlines {
+                        text += plainText(strikethrough)
+                    } else {
+                        appendChildren(of: strikethrough, depth: depth + 1)
+                    }
                     text += "~"
                 } else {
                     flushText()
-                    if let inline = convertInline(child, inLink: inLink) { inlines.append(inline) }
+                    if let inline = convertInline(child, inLink: inLink, depth: depth) { inlines.append(inline) }
                 }
             }
         }
-        appendChildren(of: markup)
+        appendChildren(of: markup, depth: depth)
         flushText()
         return mergeTexts(inlines)
     }
 
-    private func convertInline(_ node: any Markup, inLink: Bool) -> MarkdownInline? {
+    private func convertInline(_ node: any Markup, inLink: Bool, depth: Int = 0) -> MarkdownInline? {
+        if depth >= MarkdownNesting.maxInlines, node is Emphasis || node is Strong || node is Strikethrough || node is Link {
+            return .text(plainText(node))
+        }
         switch node {
         case let code as InlineCode:
             return .code(code.code)
         case let emphasis as Emphasis:
-            return .emphasis(inlineContent(emphasis, inLink: inLink))
+            return .emphasis(inlineContent(emphasis, inLink: inLink, depth: depth + 1))
         case let strong as Strong:
-            return .strong(inlineContent(strong, inLink: inLink))
+            return .strong(inlineContent(strong, inLink: inLink, depth: depth + 1))
         case let strikethrough as Strikethrough:
-            return .strikethrough(inlineContent(strikethrough, inLink: inLink))
+            return .strikethrough(inlineContent(strikethrough, inLink: inLink, depth: depth + 1))
         case let link as Link:
-            return .link(destination: link.destination ?? "", children: inlineContent(link, inLink: true))
+            return .link(destination: link.destination ?? "", children: inlineContent(link, inLink: true, depth: depth + 1))
         case let image as Image:
-            return .image(alt: image.plainText, source: image.source ?? "")
+            let alt = hasDeepChildren(image) ? plainText(image, separator: "") : image.plainText
+            return .image(alt: alt, source: image.source ?? "")
         case is SoftBreak, is LineBreak:
             return .lineBreak
         case let html as InlineHTML:
@@ -306,6 +324,26 @@ final class MarkdownSourceText {
         let lineEnd = location.line < lineStarts.count ? lineStarts[location.line] : bytes.count
         return index >= lineStart && index < lineEnd ? bytes[index] : nil
     }
+}
+
+private func plainText(_ root: any Markup, separator: String = " ") -> String {
+    var stack: [any Markup] = [root], parts: [String] = []
+    while let node = stack.popLast() {
+        if let text = node as? Text { parts.append(text.string) }
+        else if let code = node as? InlineCode { parts.append(code.code) }
+        else if let code = node as? CodeBlock { parts.append(code.code) }
+        stack.append(contentsOf: node.children.reversed())
+    }
+    return parts.joined(separator: separator)
+}
+
+private func hasDeepChildren(_ root: any Markup) -> Bool {
+    var stack = [(root, 0)]
+    while let (node, depth) = stack.popLast() {
+        if depth >= MarkdownNesting.maxInlines { return true }
+        stack.append(contentsOf: node.children.map { ($0, depth + 1) })
+    }
+    return false
 }
 
 private func mergeTexts(_ inlines: [MarkdownInline]) -> [MarkdownInline] {

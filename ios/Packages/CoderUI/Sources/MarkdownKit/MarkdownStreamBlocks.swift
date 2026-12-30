@@ -1,6 +1,23 @@
 import Foundation
 import Markdown
 
+private nonisolated struct ParsedTail: Sendable {
+    let isCode: [Bool], starts: [Int], lastLine: Int
+    let blocks: [MarkdownBlock?], endsInOpenFence: Bool
+
+    init(_ tail: String, options: MarkdownParseOptions) {
+        let document = Document(parsing: tail, options: .disableSmartOpts)
+        let children = Array(document.children)
+        let lines = lineStarts(tail)
+        starts = children.compactMap { $0.range.map { lines[$0.lowerBound.line - 1] } }
+        lastLine = lines[lines.count - 1]
+        let converter = MarkdownConverter(source: tail, options: options)
+        blocks = children.map { converter.block($0) }
+        isCode = children.map { $0 is CodeBlock }
+        endsInOpenFence = MarkdownKit.endsInOpenFence(document, source: tail)
+    }
+}
+
 /// The blocks of a message that is still arriving, parsed so that a finished
 /// block is parsed once: streamdown's `parseMarkdownIntoBlocks` and memoized
 /// blocks, which render again only the block that is still growing. A block
@@ -46,34 +63,33 @@ final class MarkdownStreamParser {
         scanForWholeTextMarkers(&source)
 
         let tail = text(source, from: finishedLength)
-        let document = Document(parsing: tail, options: .disableSmartOpts)
-        let children = Array(document.children)
-        let lines = lineStarts(tail)
-        let starts = children.compactMap { $0.range.map { lines[$0.lowerBound.line - 1] } }
-        let cut = finishedChildren(children, starts: starts, lastLine: lines[lines.count - 1])
-        // Source positions are relative to the tail, the text cmark parsed.
-        let converter = MarkdownConverter(source: tail, options: options)
+        let delimiters = MarkdownNesting.delimiters(tail)
+        if delimiters > MarkdownNesting.maxDelimiters { return (finished + [.paragraph([.text(tail)])], false) }
+        let parsed = delimiters <= MarkdownNesting.shallowDelimiters
+            ? ParsedTail(tail, options: options)
+            : MarkdownNesting.onDeepStack { ParsedTail(tail, options: options) }
+        let cut = finishedChildren(parsed.isCode.count, starts: parsed.starts, lastLine: parsed.lastLine)
         if cut.count > 0 {
             let source = text(tail, to: cut.length)
-            let repaired = repairing(tail, children[..<cut.count], starts: starts, in: 0..<cut.length, finished: true)
+            let repaired = repairing(tail, parsed.isCode[..<cut.count], starts: parsed.starts, in: 0..<cut.length, finished: true)
             finishedSource += repaired
             finishedLength += cut.length
             if !parsesWholeText {
                 finished += repaired == source
-                    ? children[..<cut.count].compactMap { converter.block($0) }
+                    ? parsed.blocks[..<cut.count].compactMap { $0 }
                     : parseMarkdown(repaired, options: options)
             }
         }
         let growing = text(tail, from: cut.length)
-        let repaired = repairing(tail, children[cut.count...], starts: starts, in: cut.length..<tail.utf8.count, finished: false)
+        let repaired = repairing(tail, parsed.isCode[cut.count...], starts: parsed.starts, in: cut.length..<tail.utf8.count, finished: false)
         let blocks = if parsesWholeText {
             parseMarkdown(finishedSource + repaired, options: options)
         } else if repaired == growing {
-            finished + children[cut.count...].compactMap { converter.block($0) }
+            finished + parsed.blocks[cut.count...].compactMap { $0 }
         } else {
             finished + parseMarkdown(repaired, options: options)
         }
-        return (blocks, endsInOpenFence(document, source: tail))
+        return (blocks, parsed.endsInOpenFence)
     }
 
     /// How many of the top-level blocks can no longer change, and the UTF-8
@@ -83,31 +99,31 @@ final class MarkdownStreamParser {
     /// is an empty heading after a paragraph, "#x" continues the paragraph.
     /// So the last block that starts before the last line, and every block
     /// after it, still change.
-    private func finishedChildren(_ children: [any Markup], starts: [Int], lastLine: Int) -> (count: Int, length: Int) {
-        guard starts.count == children.count, let cut = starts.lastIndex(where: { $0 < lastLine }), cut > 0 else {
+    private func finishedChildren(_ count: Int, starts: [Int], lastLine: Int) -> (count: Int, length: Int) {
+        guard starts.count == count, let cut = starts.lastIndex(where: { $0 < lastLine }), cut > 0 else {
             return (0, 0)
         }
         return (cut, starts[cut])
     }
 
-    /// The source of `children`, `range` of `tail`, repaired around its code
+    /// The source of `isCode`, `range` of `tail`, repaired around its code
     /// blocks: remend protects only backtick fences, and would add its
     /// markers and escapes to other code.
     private func repairing(
-        _ tail: String, _ children: ArraySlice<any Markup>, starts: [Int], in range: Range<Int>, finished: Bool
+        _ tail: String, _ isCode: ArraySlice<Bool>, starts: [Int], in range: Range<Int>, finished: Bool
     ) -> String {
-        guard starts.count >= children.endIndex, children.contains(where: { $0 is CodeBlock }) else {
+        guard starts.count >= isCode.endIndex, isCode.contains(true) else {
             return repair(text(tail, from: range.lowerBound, to: range.upperBound), finished)
         }
         var result = ""
         var from = range.lowerBound
-        for index in children.indices {
-            let isLast = index == children.endIndex - 1
-            let isCode = children[index] is CodeBlock
-            guard isLast || children[index + 1] is CodeBlock != isCode else { continue }
+        for index in isCode.indices {
+            let isLast = index == isCode.endIndex - 1
+            let code = isCode[index]
+            guard isLast || isCode[index + 1] != code else { continue }
             let end = isLast ? range.upperBound : starts[index + 1]
             let run = text(tail, from: from, to: end)
-            result += isCode ? run : repair(run, finished || !isLast)
+            result += code ? run : repair(run, finished || !isLast)
             from = end
         }
         return result
