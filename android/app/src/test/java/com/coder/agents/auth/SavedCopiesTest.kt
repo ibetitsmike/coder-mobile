@@ -490,7 +490,7 @@ class SavedCopiesTest {
         now = base + 100
         copies.write("chat:fresh", "fresh".toByteArray())
 
-        now = base + SavedCopies.MAX_AGE_MILLIS
+        now = base + SavedCopies.MAX_AGE_MILLIS - 1
         assertEquals(base, copies.read("chat:old")!!.confirmedAt)
         assertEquals(now, oldFile.lastModified())
         now += 1
@@ -542,12 +542,10 @@ class SavedCopiesTest {
     @Test fun `a new server write corrects a future confirmation`() = runBlocking {
         val base = 1_000_000L
         val day = 24L * 60 * 60 * 1000
-        now = base
+        now = base + 60 * day
         val copies = store()
         copies.open()
-        copies.write("chat:future", "future".toByteArray(), confirmedAt = base + 60 * day)
-        copies.write("chat:other", "other".toByteArray(), confirmedAt = base)
-        now = base + 60 * day
+        copies.write("chat:future", "future".toByteArray(), confirmedAt = now)
         assertArrayEquals("future".toByteArray(), copies.read("chat:future")!!.bytes)
 
         now = base
@@ -556,7 +554,24 @@ class SavedCopiesTest {
         assertTrue(copies.write("chat:fresh", "fresh".toByteArray()))
         assertArrayEquals("fresh".toByteArray(), copies.read("chat:fresh")!!.bytes)
         assertNull(copies.read("chat:future"))
+        assertTrue(copies.write("chat:other", "other".toByteArray(), confirmedAt = base))
         assertArrayEquals("other".toByteArray(), copies.read("chat:other")!!.bytes)
+    }
+
+    @Test fun `a future copy without a seen file is pruned and not read`() = runBlocking {
+        val base = 1_000_000L
+        val day = 24L * 60 * 60 * 1000
+        now = base + 60 * day
+        val copies = store()
+        copies.open()
+        copies.write("chat:future", "future".toByteArray(), confirmedAt = now)
+        assertEquals(1, dataFiles().size)
+        assertTrue(seenFile().delete())
+
+        now = base
+        copies.prune()
+        assertTrue(dataFiles().isEmpty())
+        assertNull(copies.read("chat:future"))
     }
 
     @Test fun `a supplied confirmation never moves the stored time back`() = runBlocking {

@@ -227,7 +227,7 @@ internal class SavedCopies(
                 GCMParameterSpec(TAG_BITS, bytes, HEADER_BYTES, IV_BYTES))
             cipher.updateAAD(additionalData(name, header))
             val plain = cipher.doFinal(bytes, HEADER_BYTES + IV_BYTES, bytes.size - HEADER_BYTES - IV_BYTES)
-            if (confirmedAt < time.effective - MAX_AGE_MILLIS) {
+            if (expired(time, confirmedAt)) {
                 attempt { file.delete() }
                 return null
             }
@@ -240,12 +240,7 @@ internal class SavedCopies(
         val now = clock()
         val time = seen.current()
         if (time.hidden && confirmedAt != null) return false
-        if (confirmedAt == null && time.stored != null && now < time.stored) {
-            seen.reset(now)
-            storedFiles().filter { it.confirmedAt > now + CLOCK_BEHIND_MILLIS }.forEach {
-                attempt { it.file.delete() }
-            }
-        }
+        if (confirmedAt == null && time.stored != null && now < time.stored) seen.reset(now)
         val header = ByteBuffer.allocate(HEADER_BYTES).putInt(FORMAT).putLong(confirmedAt ?: now).array()
         val cipher = Cipher.getInstance(TRANSFORMATION)
         cipher.init(Cipher.ENCRYPT_MODE, SecretKeySpec(key, "AES"))
@@ -264,8 +259,7 @@ internal class SavedCopies(
         val time = seen.current()
         if (time.hidden) return
         val entries = storedFiles()
-        val cutoff = time.effective - MAX_AGE_MILLIS
-        val (expired, remaining) = entries.partition { it.confirmedAt <= cutoff }
+        val (expired, remaining) = entries.partition { expired(time, it.confirmedAt) }
         expired.forEach { attempt { it.file.delete() } }
         var count = remaining.size
         var bytes = remaining.sumOf { it.size }
@@ -276,6 +270,9 @@ internal class SavedCopies(
             bytes -= entry.size
         }
     }
+
+    private fun expired(time: CopySeen.Time, confirmedAt: Long) =
+        confirmedAt <= time.effective - MAX_AGE_MILLIS || confirmedAt > time.effective + CLOCK_BEHIND_MILLIS
 
     private fun storedFiles(): List<StoredFile> = dataFiles().mapNotNull { file ->
         val header = readHeader(file) ?: return@mapNotNull null
@@ -301,7 +298,6 @@ internal class SavedCopies(
         attempt { File(directory, KEY_FILE).delete() }
         directory.listFiles().orEmpty().forEach { child -> attempt { child.deleteRecursively() } }
         attempt { directory.delete() }
-        seen.clear()
     }
 
     private fun clearKey() { dataKey?.fill(0); nameKey?.fill(0); dataKey = null; nameKey = null }
@@ -314,7 +310,7 @@ internal class SavedCopies(
     }
 
     private fun temporaryFiles() = directory.listFiles().orEmpty().filter {
-        it.name != SEEN_FILE && it.name.startsWith(".") && it.name.endsWith(".tmp")
+        it.name.startsWith(".") && it.name.endsWith(".tmp")
     }
 
     private fun dataFiles() = directory.listFiles().orEmpty().filter {
@@ -428,7 +424,6 @@ private class AndroidCopyKeyStore : CopyKeyStore {
 /** The latest clock value observed for an account, persisted without its chat keys. */
 private class CopySeen(private val directory: File, private val clock: () -> Long) {
     private val file get() = File(directory, SEEN_FILE)
-    private var lastWrite: Long? = null
 
     data class Time(val stored: Long?, val effective: Long, val hidden: Boolean)
 
@@ -438,33 +433,25 @@ private class CopySeen(private val directory: File, private val clock: () -> Lon
         if (stored != null && now < stored && stored - now > CLOCK_BEHIND_MILLIS) {
             return Time(stored, stored, hidden = true)
         }
-        if (stored == null || now > stored) write(now)
+        if (stored == null || now - stored >= SEEN_WRITE_INTERVAL) write(now)
         return Time(stored, maxOf(now, stored ?: now), hidden = false)
     }
 
-    fun reset(now: Long) = write(now, force = true)
-
-    fun clear() { lastWrite = null }
+    fun reset(now: Long) = write(now)
 
     private fun read(): Long? = try {
         val bytes = file.readBytes()
         if (bytes.size == CONFIRMED_BYTES) ByteBuffer.wrap(bytes).getLong() else null
     } catch (_: Exception) { null }
 
-    private fun write(value: Long, force: Boolean = false) {
-        val now = clock()
-        val modified = file.lastModified()
-        val previous = lastWrite ?: modified.takeIf { it > 0 && it <= now }
-        if (!force && previous != null && now - previous < SEEN_WRITE_INTERVAL) return
+    private fun write(value: Long) {
         try {
             val parent = file.parentFile ?: return
-            if (!parent.isDirectory && !parent.mkdirs() && !parent.isDirectory) return
+            if (!parent.isDirectory) return
             FileOutputStream(file).use {
                 it.write(ByteBuffer.allocate(CONFIRMED_BYTES).putLong(value).array())
                 it.fd.sync()
             }
-            file.setLastModified(value)
-            lastWrite = value
         } catch (_: Exception) { }
     }
 }
