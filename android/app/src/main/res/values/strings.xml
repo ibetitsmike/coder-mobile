@@ -64,6 +64,9 @@
     <string name="files_upload">Upload file</string>
     <string name="files_uploading">Uploading %1$s</string>
     <string name="files_uploaded">%1$s was uploaded.</string>
+    <string name="files_upload_unusual_name_title">Upload as \"%1$s\"?</string>
+    <string name="files_upload_unusual_name_text">The name was chosen by the app that the file comes from. Programs in the workspace may read files with such names as settings.</string>
+    <string name="files_upload_confirm">Upload</string>
     <string name="files_upload_exists_title">%1$s exists already</string>
     <string name="files_upload_exists_text">Replace it, or keep both?</string>
     <string name="files_upload_folder_text">This name belongs to a folder. The upload can get another name.</string>

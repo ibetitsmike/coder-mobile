@@ -48,6 +48,7 @@ import com.coder.agents.files.fileName
 import com.coder.agents.files.ShareTarget
 import com.coder.agents.files.TransferBlock
 import com.coder.agents.files.Transfers
+import com.coder.agents.files.UploadQuestion
 import com.coder.agents.ui.theme.CoderTheme
 import com.coder.agents.workspaceShareDirectory
 import java.io.File
@@ -381,6 +382,18 @@ internal fun WorkspaceUploadQuestion(host: FilesHost) {
     val asking = transfer.state as? FileTransfer.State.Asking ?: return
     val name = fileNameText(transfer.name)
     when (asking.reason) {
+        UploadQuestion.UnusualName -> AlertDialog(
+            onDismissRequest = transfers::cancel,
+            properties = DialogProperties(dismissOnClickOutside = false),
+            title = { Text(stringResource(R.string.files_upload_unusual_name_title, name), style = CoderTheme.type.heading) },
+            text = { Text(stringResource(R.string.files_upload_unusual_name_text), style = CoderTheme.type.body) },
+            confirmButton = {
+                TextButton(onClick = transfers::confirmUpload) { Text(stringResource(R.string.files_upload_confirm)) }
+            },
+            dismissButton = {
+                TextButton(onClick = transfers::cancel) { Text(stringResource(R.string.files_cancel)) }
+            },
+        )
         FileEnd.Exists -> AlertDialog(
             onDismissRequest = transfers::cancel,
             properties = DialogProperties(dismissOnClickOutside = false),
@@ -450,17 +463,18 @@ private fun TransferNote(text: String, modifier: Modifier) {
 
 @Composable
 private fun FileTransferStatus(transfer: FileTransfer, transfers: FileTransfers, modifier: Modifier) {
+    val name = fileNameText(transfer.name)
     when (val state = transfer.state) {
         FileTransfer.State.Running, is FileTransfer.State.Asking ->
             RunningTransferStatus(transfer, transfers, modifier)
         FileTransfer.State.Finished -> TransferResult(
-            if (transfer.download) stringResource(R.string.files_transfer_saved, transfer.name)
-            else stringResource(R.string.files_uploaded, transfer.name),
+            if (transfer.download) stringResource(R.string.files_transfer_saved, name)
+            else stringResource(R.string.files_uploaded, name),
             transfers, transfer, modifier, failure = false,
         )
         is FileTransfer.State.Failed -> TransferResult(
             if (transfer.download) stringResource(transferFailureMessage(state.error))
-            else uploadFailureMessage(state.error, transfer.name).render(),
+            else uploadFailureMessage(state.error, name).render(),
             transfers, transfer, modifier, failure = true,
         )
     }
@@ -470,10 +484,11 @@ private fun FileTransferStatus(transfer: FileTransfer, transfers: FileTransfers,
 private fun RunningTransferStatus(transfer: FileTransfer, transfers: FileTransfers, modifier: Modifier) {
     val context = LocalContext.current
     val total = transfer.total
+    val name = fileNameText(transfer.name)
     val title = when {
-        transfer.share != null -> stringResource(R.string.files_transfer_preparing, transfer.name)
-        !transfer.download -> stringResource(R.string.files_uploading, transfer.name)
-        else -> stringResource(R.string.files_transfer_downloading, transfer.name)
+        transfer.share != null -> stringResource(R.string.files_transfer_preparing, name)
+        !transfer.download -> stringResource(R.string.files_uploading, name)
+        else -> stringResource(R.string.files_transfer_downloading, name)
     }
     val fraction = total?.takeIf { it > 0 }?.let { (transfer.done.toFloat() / it).coerceIn(0f, 1f) }
     Column(modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),

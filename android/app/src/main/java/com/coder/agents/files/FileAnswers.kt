@@ -6,7 +6,11 @@ import okio.ByteString.Companion.decodeBase64
 import okio.ByteString.Companion.encodeUtf8
 import okio.ByteString.Companion.toByteString
 
-internal enum class FileEnd { Ok, Gone, Denied, Failed, Exists, Link, Name, Moved, Home, Mount;
+internal sealed interface UploadQuestion {
+    data object UnusualName : UploadQuestion
+}
+
+internal enum class FileEnd : UploadQuestion { Ok, Gone, Denied, Failed, Exists, Link, Name, Moved, Home, Mount;
 
     companion object {
         fun fromWord(word: String): FileEnd =
