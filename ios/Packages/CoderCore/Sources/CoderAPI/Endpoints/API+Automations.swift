@@ -12,7 +12,8 @@ public struct AutomationFilter: Hashable, Sendable {
         self.isMine = isMine
     }
 
-    /// What the server filters by, `matchesChatAutomation` in coder/coder#33810. Servers before it return the whole list. A field that the answer lacks never hides a row:
+    /// What the server filters by, `matchesChatAutomation` in coder/coder#33810. Servers before it
+    /// return the whole list. A field that the answer lacks never hides a row.
     public func matches(_ automation: Automation) -> Bool {
         if let isEnabled, isEnabled != automation.isEnabled { return false }
         let query = search.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
