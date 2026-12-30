@@ -38,7 +38,7 @@ internal class NestedCallReader(
         var olderStarted = 0
         state.map { it.history }
             .distinctUntilChanged { a, b -> a?.messages === b?.messages && a?.nested === b?.nested }
-            .map { history -> history?.nestedReads().orEmpty().map { it to history!!.isLastTurn(it.messageId) } }
+            .map { history -> history?.run { nestedReads().map { it to isLastTurn(it.messageId) } }.orEmpty() }
             .distinctUntilChanged()
             .collect { wanted ->
                 for ((read, lastTurn) in wanted) {
