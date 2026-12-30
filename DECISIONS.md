@@ -475,10 +475,11 @@ follow `forkNestedTools.ts` and `askUserQuestionState.ts` in ibetitsmike/coder
   from the card, an alert or voice mode, because it would be a chat message.
   Voice mode refuses spoken words only in the turn that asked. An async one can
   stay open for long, and the user must be able to go on.
-- **`fork_activity.waits_for_answer`** on an idle chat means "Needs you" in the
-  list, the widget and the launcher, without reading its messages. Widget and
-  launcher look only at the newest idle chats, 50 on Android and 12 on the
-  iPhone, as they did before.
+- **`fork_activity.waits_for_answer`** on an idle chat means "Needs you", without
+  reading its messages: in the row of the list in both apps (product owner,
+  2026-12-30), in the widget and in the launcher. Widget and launcher look only
+  at the newest idle chats, 50 on Android and 12 on the iPhone, as they did
+  before.
 - **A running chat with the flag** stays "Working" in the list, in its group and
   its place, and gets the question card's icon in the quiet color of the row
   (product owner, 2026-12-30). Screen readers say "Working, has a question for
