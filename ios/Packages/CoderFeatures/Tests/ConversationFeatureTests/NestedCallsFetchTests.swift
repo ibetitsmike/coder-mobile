@@ -74,14 +74,15 @@ func nestedFetchCall(
     toolID: String = "builtin:ask_user_question",
     state: String = "completed",
     input: JSONValue? = nil,
-    result: ChatNestedCall.Result? = nil
+    result: ChatNestedCall.Result? = nil,
+    userResult: JSONValue? = nil
 ) -> ChatNestedCall {
     ChatNestedCall(
         key: .init(
             assistantMessageID: assistantMessageID, providerCallID: providerCallID, requestID: requestID
         ),
         toolID: toolID, rewrittenBy: nil, state: state, seq: 1, input: input, result: result,
-        createdAt: Timestamp(date: Date(timeIntervalSince1970: 200))
+        createdAt: Timestamp(date: Date(timeIntervalSince1970: 200)), userResult: userResult
     )
 }
 
@@ -351,6 +352,44 @@ struct NestedCallsFetchTests {
         #expect(asked.toolID == nestedFetchRequestID)
         #expect(asked.isAsync)
         #expect(recorder.ids == [2])
+    }
+
+    @Test func pendingInputReadsUserResultAsyncMark() async throws {
+        let userResult = try WireJSON.decoder.decode(JSONValue.self, from: Data(nestedFetchAsyncQuestion.utf8))
+        let call = nestedFetchCall(
+            input: nestedFetchQuestionInput,
+            result: nestedFetchTextResult("answer"),
+            userResult: userResult
+        )
+        let chat = try nestedFetchChat()
+        let service = nestedFetchService(chat: chat, messages: nestedFetchMessages(), fetch: { _ in
+            .init(calls: [call])
+        })
+        guard case .question(let asked)? = try await service.fetchPendingInput() else {
+            Issue.record("no question")
+            return
+        }
+        #expect(asked.isAsync)
+    }
+
+    @Test func voiceReadingReadsUserResultSecretMark() throws {
+        let userResult = JSONValue.object([
+            "questions": .array([.object([
+                "header": .string("Store"),
+                "question": .string("Which database?"),
+                "secret": .bool(true),
+                "options": .array([.object(["label": .string("Postgres"), "description": .string("")])]),
+            ])]),
+            "async": .bool(true),
+        ])
+        let call = nestedFetchCall(
+            input: nestedFetchQuestionInput,
+            result: nestedFetchTextResult("answer"),
+            userResult: userResult
+        )
+        let messages = nestedFetchMessages()
+        let reading = voiceTurnReading(parseMessagesWithMergedTools(messages, nestedCalls: [call]))
+        #expect(reading.asksForSecret)
     }
 
     @Test func pendingInputHidesAnAsyncQuestionWithAQueuedAnswer() async throws {

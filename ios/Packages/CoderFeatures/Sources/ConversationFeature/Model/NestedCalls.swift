@@ -20,6 +20,7 @@ private func nestedArgs(_ input: JSONValue?) -> JSONValue? {
 }
 
 private func nestedResult(_ call: ChatNestedCall, bash: MergedTool) -> JSONValue? {
+    if let result = call.userResult { return result }
     // The server drops large and old results. The `bash` call has the same one.
     guard let content = call.result?.content?.first else { return bash.shellResult }
     if content.type == "json" { return content.json }

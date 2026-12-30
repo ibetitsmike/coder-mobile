@@ -26,9 +26,11 @@ public struct ChatNestedCall: Codable, Hashable, Sendable {
     public var seq: Int64
     public var input: JSONValue?
     public var result: Result?
+    /// The result for the user, when it differs from the one for the model.
+    public var userResult: JSONValue?
     public var createdAt: Timestamp
 
-    public init(key: Key, toolID: String, rewrittenBy: String?, state: String, seq: Int64, input: JSONValue?, result: Result?, createdAt: Timestamp) {
+    public init(key: Key, toolID: String, rewrittenBy: String?, state: String, seq: Int64, input: JSONValue?, result: Result?, createdAt: Timestamp, userResult: JSONValue? = nil) {
         self.key = key
         self.toolID = toolID
         self.rewrittenBy = rewrittenBy
@@ -37,10 +39,11 @@ public struct ChatNestedCall: Codable, Hashable, Sendable {
         self.input = input
         self.result = result
         self.createdAt = createdAt
+        self.userResult = userResult
     }
 
     enum CodingKeys: String, CodingKey {
-        case key, toolID = "tool_id", rewrittenBy = "rewritten_by", state, seq, input, result
+        case key, toolID = "tool_id", rewrittenBy = "rewritten_by", state, seq, input, result, userResult = "user_result"
         case createdAt = "created_at"
     }
 

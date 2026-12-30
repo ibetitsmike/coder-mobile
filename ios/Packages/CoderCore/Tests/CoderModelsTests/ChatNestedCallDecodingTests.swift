@@ -78,4 +78,19 @@ struct ChatNestedCallDecodingTests {
         #expect(plan.result == nil)
         #expect(plan.createdAt == Timestamp(rfc3339: "2026-11-20T10:00:03Z"))
     }
+
+    @Test func userResultDecodesAndDefaultsToNil() throws {
+        let json = #"""
+        {"calls":[
+          {"key":{"assistant_message_id":2,"provider_call_id":"call-bash","request_id":"req-q"},"tool_id":"builtin:ask_user_question","state":"completed","seq":7,"user_result":{"async":true},"created_at":"2026-11-20T10:00:02Z"},
+          {"key":{"assistant_message_id":2,"provider_call_id":"call-bash","request_id":"req-null"},"tool_id":"builtin:ask_user_question","state":"completed","seq":8,"user_result":null,"created_at":"2026-11-20T10:00:03Z"},
+          {"key":{"assistant_message_id":2,"provider_call_id":"call-bash","request_id":"req-missing"},"tool_id":"builtin:ask_user_question","state":"completed","seq":9,"created_at":"2026-11-20T10:00:04Z"}
+        ]}
+        """#
+        let snapshot = try WireJSON.decoder.decode(ChatNestedCallSnapshot.self, from: Data(json.utf8))
+        #expect(snapshot.calls.count == 3)
+        #expect(snapshot.calls[0].userResult == .object(["async": .bool(true)]))
+        #expect(snapshot.calls[1].userResult == nil)
+        #expect(snapshot.calls[2].userResult == nil)
+    }
 }
