@@ -269,7 +269,7 @@ internal class AgentAlerts(
     }
 
     fun observe(chat: ChatSummary, event: String?) {
-        if (AlertReceiver.active !== this) return
+        if (event == "fork_change" || AlertReceiver.active !== this) return
         val ledger = background.ledger
         if (event == null && ledger?.refresh(chat) == true) saveLedger()
         val last = turns[chat.id]

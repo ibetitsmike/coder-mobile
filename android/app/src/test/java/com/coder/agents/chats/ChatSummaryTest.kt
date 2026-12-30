@@ -137,6 +137,31 @@ class ChatSummaryTest {
         assertEquals(listOf("a"), decodeChatPage(body, archived = true).rows.map { it.id })
     }
 
+    @Test fun `fork activity counts only the JSON true value`() {
+        val values = listOf("true", "false", "\"true\"", "1", "null")
+        val rows = values.mapIndexed { index, value ->
+            """{"id":"c$index","title":"T","status":"waiting","updated_at":"2026-02-01T05:05:00Z",
+                "fork_activity":{"waits_for_answer":$value}}"""
+        }
+        val decoded = decodeRows(*rows.toTypedArray())
+        assertEquals(listOf(true, false, false, false, false), decoded.map { it.waitsForAnswer })
+        assertFalse(decodeRows("""{"id":"old","title":"T","status":"waiting","updated_at":"2026-02-01T05:05:00Z"}""")
+            .single().waitsForAnswer)
+    }
+
+    @Test fun `shown status marks only an unarchived waiting chat as needing an answer`() {
+        fun row(status: String, archived: Boolean = false) = JSONObject(
+            """{"id":"c","title":"T","status":"$status","updated_at":"2026-02-01T05:05:00Z",
+                "archived":$archived,"fork_activity":{"waits_for_answer":true}}"""
+        ).toChatSummary()
+        val waiting = row("waiting")
+        assertTrue(waiting.waitsForAnswer)
+        assertEquals(ChatStatus.RequiresAction, waiting.shownStatus)
+        assertEquals(ChatStatus.Waiting, waiting.status)
+        assertEquals(ChatStatus.Running, row("running").shownStatus)
+        assertEquals(ChatStatus.Waiting, row("waiting", archived = true).shownStatus)
+    }
+
     @Test fun `rejects the capture envelope`() {
         assertThrows(JSONException::class.java) { decodeChatPage(fixture("chats-sidebar-default")) }
     }
