@@ -48,6 +48,21 @@ struct MergeWatchedChatTests {
         #expect(next.queuedForCapacity == false)
     }
 
+    @Test("A fresh record takes fork activity")
+    func forkActivity() throws {
+        let cachedChat = try cached { $0.forkActivity = Chat.ForkChatActivity(waitsForAnswer: false) }
+        let watchedChat = try watched {
+            $0.forkActivity = Chat.ForkChatActivity(waitsForAnswer: true)
+            $0.updatedAt = t1
+        }
+        let next = mergeWatchedChatSummary(
+            cached: cachedChat,
+            watched: watchedChat,
+            options: ChatWatchMergeOptions(eventKind: .statusChange)
+        )
+        #expect(next.forkActivity?.waitsForAnswer == true)
+    }
+
     @Test("A status_change for the active chat keeps has_unread false")
     func activeChatStaysRead() throws {
         let cachedChat = try cached()

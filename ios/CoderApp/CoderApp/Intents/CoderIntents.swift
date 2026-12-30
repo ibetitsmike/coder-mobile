@@ -98,7 +98,8 @@ struct CheckMyAgentsIntent: AppIntent {
         let client = session.client
         do {
             return try await AgentsDigest.fetch(service: .live(client: client)) { chat in
-                try await ConversationService.live(client: client, chatID: chat.id).fetchPendingInput() != nil
+                if chat.forkActivity?.waitsForAnswer == true { return true }
+                return try await ConversationService.live(client: client, chatID: chat.id).fetchPendingInput() != nil
             }
         } catch {
             throw AgentsDigestFailure(error, host: session.account.deployment.displayHost)

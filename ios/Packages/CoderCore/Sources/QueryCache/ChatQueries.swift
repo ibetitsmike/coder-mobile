@@ -343,6 +343,7 @@ public func mergeWatchedChatSummary(cached: Chat, watched: Chat, options: ChatWa
 
     next.queuedForCapacity = isStatusEvent && next.status != .running ? false : (cached.queuedForCapacity ?? false)
     if adoptsRowFields {
+        next.forkActivity = watched.forkActivity
         next.workspaceID = watched.workspaceID ?? cached.workspaceID
         if watched.agentID == cached.agentID {
             next.buildID = watched.buildID ?? cached.buildID

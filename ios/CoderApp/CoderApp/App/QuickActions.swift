@@ -55,6 +55,7 @@ final class QuickActions {
             defer { end() }
             let client = session.client
             let digest = try? await AgentsDigest.fetch(service: .live(client: client)) { chat in
+                if chat.forkActivity?.waitsForAnswer == true { return true }
                 if let known = await self.checked[chat.id], known.updatedAt == chat.updatedAt { return known.waits }
                 let waits = try await ConversationService.live(client: client, chatID: chat.id).fetchPendingInput() != nil
                 await self.record(chat, waits: waits)
