@@ -85,11 +85,8 @@ final class RecordingAudio {
         }
         let reading = voiceTurnReading(fixture.conversation.transcript?.parsedMessages ?? [])
         #expect(!reading.utterances.isEmpty)
-        #expect(speech.spoken.count == 1)
-        #expect(speech.spoken.first?.starts(with: reading.utterances) == true)
-        let remainingSpeech = speech.spoken.first?.dropFirst(reading.utterances.count)
-        #expect(remainingSpeech?.isEmpty == false && remainingSpeech?.first == reading.question?.questions.first?.question)
-        #expect(reading.question?.isAsync == true)
+        #expect(speech.spoken == [reading.utterances])
+        #expect(reading.question == nil)
         #expect(!audio.events.contains("earcon"))
     }
 

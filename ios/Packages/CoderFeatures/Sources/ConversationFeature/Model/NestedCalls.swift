@@ -90,7 +90,16 @@ func fetchNestedCalls(_ messageID: Int64, _ fetch: ChatNestedCallsFetch) async t
     }
 }
 
-func nestedInputMessageIDs(_ entries: some Sequence<ParsedMessageEntry>) -> [Int64] {
-    let ids = entries.filter { $0.parsed.tools.contains(where: \.mayHoldNestedInput) }.map(\.message.id)
-    return Array(Set(ids)).sorted(by: >)
+/// A finished `bash` call that may hold a question or a plan.
+struct NestedInputCall: Hashable, Sendable {
+    var messageID: Int64
+    var toolID: String
+}
+
+func nestedInputCalls(_ entries: some Sequence<ParsedMessageEntry>) -> [NestedInputCall] {
+    Array(entries).sorted { $0.message.id > $1.message.id }.flatMap { entry in
+        entry.parsed.tools.filter(\.mayHoldNestedInput).map {
+            NestedInputCall(messageID: entry.message.id, toolID: $0.id)
+        }
+    }
 }

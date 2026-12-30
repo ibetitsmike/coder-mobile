@@ -7,7 +7,7 @@ public struct ConversationTranscript: Sendable {
     /// The stream's status if one has arrived, otherwise the record's.
     public var chatStatus: ChatStatus?
     public var parsedMessages: [ParsedMessageEntry]
-    var nestedInputMessageIDs: [Int64]
+    var nestedInputCalls: [NestedInputCall]
     public var rows: [TimelineRow]
     /// The stream state without tool output whose call is already durable.
     public var liveStream: StreamState?
@@ -99,7 +99,7 @@ public struct ConversationTranscript: Sendable {
 
         let parsed = durable.parsed
         parsedMessages = parsed
-        nestedInputMessageIDs = durable.nestedInputMessageIDs
+        nestedInputCalls = durable.nestedInputCalls
         (subagentTitles, subagentVariants) = (durable.subagentTitles, durable.subagentVariants)
         acpSessions = buildACPSessionDescriptors(durable.persistedTools + streamTools)
         askUserQuestions = durable.askUserQuestions
@@ -204,7 +204,7 @@ struct DurableTranscriptParse {
     }
 
     var parsed: [ParsedMessageEntry]
-    var nestedInputMessageIDs: [Int64]
+    var nestedInputCalls: [NestedInputCall]
     var displayMessages: [ParsedMessageEntry]
     var subagentTitles: [String: String]
     var subagentVariants: [String: SubagentVariant]
@@ -221,7 +221,7 @@ struct DurableTranscriptParse {
             pendingToolCallIDs: pendingToolCallIDs(messages, chatStatus: key.chatStatus),
             liveToolResults: key.liveToolResults
         ), nestedCalls: key.nestedCalls)
-        nestedInputMessageIDs = ConversationFeature.nestedInputMessageIDs(parsed)
+        nestedInputCalls = ConversationFeature.nestedInputCalls(parsed)
         displayMessages = buildDisplayMessages(parsed)
         (subagentTitles, subagentVariants) = buildSubagentMaps(parsed)
         persistedTools = parsed.flatMap(\.parsed.tools)

@@ -7509,7 +7509,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The agent asks for a secret. Answer it in Coder on the web."
+            "value": "This asks for a secret. Answer it in Coder on the web."
           }
         }
       }

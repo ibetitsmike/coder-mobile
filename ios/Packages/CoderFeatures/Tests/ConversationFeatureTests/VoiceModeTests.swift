@@ -326,6 +326,21 @@ import Testing
         #expect(machine.question == nil)
     }
 
+    @Test func aSecretQuestionBlocksTheNextSpokenMessage() {
+        var machine = VoiceModeMachine(pause: .seconds(1))
+        _ = machine.handle(.turnEnded(answer: ["Which?"], question: nil, asksForSecret: true))
+        _ = machine.handle(.speechFinished)
+        _ = machine.handle(.heard("the secret", at: at(0)))
+        #expect(machine.handle(.tick(at: at(1))) == [.restartListening, .speak([L10n.string("voice.question.secret")])])
+
+        _ = machine.handle(.speechFinished)
+        _ = machine.handle(.agentBusyChanged(true))
+        _ = machine.handle(.turnEnded(answer: ["Done."], question: nil))
+        _ = machine.handle(.speechFinished)
+        _ = machine.handle(.heard("Run the tests", at: at(2)))
+        #expect(machine.handle(.tick(at: at(3))) == [.restartListening, .send("Run the tests", tag(1))])
+    }
+
     @Test func aTapOnTheCardEndsTheVoiceAnswer() {
         var machine = VoiceModeMachine(pause: .seconds(1))
         _ = machine.handle(.turnEnded(answer: [], question: form))

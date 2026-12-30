@@ -231,7 +231,7 @@ public final class VoiceModeModel {
         if transcript.liveStatus.isFailed {
             reading.utterances.append(L10n.string("voice.turn.failed"))
         }
-        handle(.turnEnded(answer: reading.utterances, question: reading.question))
+        handle(.turnEnded(answer: reading.utterances, question: reading.question, asksForSecret: reading.asksForSecret))
     }
 
     /// False when the synthesizer has not finished well after the text's

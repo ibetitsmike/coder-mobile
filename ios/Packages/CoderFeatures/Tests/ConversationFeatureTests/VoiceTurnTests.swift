@@ -91,13 +91,50 @@ private func result(_ id: String, _ name: String, _ value: String) -> String {
             ].joined(separator: ",") + "]")
             let reading = voiceTurnReading(turn)
             let secretLine = L10n.string("voice.question.secret")
+            #expect(reading.asksForSecret == isSecret)
             if isSecret {
                 #expect(reading.question == nil)
-                #expect(reading.utterances.last == secretLine)
+                #expect(reading.utterances == ["Which database?", secretLine])
             } else {
                 #expect(reading.question?.isSecret == false)
                 #expect(!reading.utterances.contains(secretLine))
             }
         }
+    }
+
+    @Test func anOlderSecretQuestionIsNotReadAgain() throws {
+        let args = #"{"questions":[{"header":"Store","question":"Which database?","secret":true,"options":[{"label":"Postgres","description":""}]}],"async":true}"#
+        let turn = try entries("[" + [
+            message(1, "user", text("Ask")),
+            message(2, "assistant", call("q", "ask_user_question", args)),
+            message(3, "tool", result("q", "ask_user_question", args)),
+            message(4, "user", text("Continue")),
+            message(5, "assistant", text("Done.")),
+        ].joined(separator: ",") + "]")
+        let reading = voiceTurnReading(turn)
+        #expect(reading.question == nil)
+        #expect(!reading.asksForSecret)
+        #expect(reading.utterances == ["Done."])
+    }
+
+    @Test func anAsyncQuestionIsPassedOnlyWhenItIsFresh() throws {
+        let args = #"{"questions":[{"header":"Store","question":"Which database?","options":[{"label":"Postgres","description":""}]}],"async":true}"#
+        let fresh = try entries("[" + [
+            message(1, "user", text("Ask")),
+            message(2, "assistant", call("q", "ask_user_question", args)),
+            message(3, "tool", result("q", "ask_user_question", args)),
+        ].joined(separator: ",") + "]")
+        #expect(voiceTurnReading(fresh).question?.toolID == "q")
+
+        let older = try entries("[" + [
+            message(1, "user", text("Ask")),
+            message(2, "assistant", call("q", "ask_user_question", args)),
+            message(3, "tool", result("q", "ask_user_question", args)),
+            message(4, "user", text("Continue")),
+            message(5, "assistant", text("Done.")),
+        ].joined(separator: ",") + "]")
+        let reading = voiceTurnReading(older)
+        #expect(reading.question == nil)
+        #expect(!reading.asksForSecret)
     }
 }

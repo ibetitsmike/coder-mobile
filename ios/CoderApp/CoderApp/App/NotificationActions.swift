@@ -16,7 +16,8 @@ extension PendingAlert {
             let choices = asked.single?.options.map(\.label).filter { !$0.isEmpty }
             self.init(
                 body: asked.text.isEmpty ? String(localized: "notifications.question.fallback") : asked.text,
-                action: choices.flatMap { $0.count > Self.maxChoices ? nil : .answer(chatID: chatID, toolID: asked.toolID, choices: $0) }
+                action: choices.flatMap { $0.count > Self.maxChoices ? nil : .answer(chatID: chatID, toolID: asked.toolID, choices: $0) },
+                questionID: asked.toolID
             )
         case .plan: self.init(body: String(localized: "notifications.plan.ready"))
         case nil: return nil

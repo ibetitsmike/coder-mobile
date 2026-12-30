@@ -268,7 +268,7 @@ public final class ConversationModel {
     /// about 1.5 ms in a debug build and the waiter rechecks on every chunk.
     @ObservationIgnored private var persistedSpawnModelIDs: (key: [Int64], ids: Set<String>)?
     private var nestedCalls: [ChatNestedCall] = []
-    private var readNestedMessageIDs: Set<Int64> = []
+    private var readNestedInputCalls: Set<NestedInputCall> = []
     private var hasNestedCalls = true
 
     /// The workspace tool cards' build logs.
@@ -476,7 +476,7 @@ public final class ConversationModel {
 
     private var nextNestedMessageID: Int64? {
         guard service.fetchNestedCalls != nil, hasNestedCalls, let transcript else { return nil }
-        return transcript.nestedInputMessageIDs.first { !readNestedMessageIDs.contains($0) }
+        return transcript.nestedInputCalls.first { !readNestedInputCalls.contains($0) }?.messageID
     }
 
     var isReadingNestedCalls: Bool { nextNestedMessageID != nil }
@@ -625,13 +625,15 @@ public final class ConversationModel {
         var delay = 1.0
         while !Task.isCancelled {
             if let messageID = nextNestedMessageID {
+                let asked = (transcript?.nestedInputCalls ?? []).filter { $0.messageID == messageID }
                 do {
                     guard let calls = try await fetchNestedCalls(messageID, fetch) else {
                         hasNestedCalls = false
                         return
                     }
+                    nestedCalls.removeAll { $0.key.assistantMessageID == messageID }
                     nestedCalls.append(contentsOf: calls)
-                    readNestedMessageIDs.insert(messageID)
+                    readNestedInputCalls.formUnion(asked)
                     delay = 1
                 } catch {
                     try? await Task.sleep(for: .seconds(delay))

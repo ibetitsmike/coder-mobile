@@ -19,9 +19,8 @@ public struct AskedQuestion: Hashable, Sendable {
     public var isAsync = false
 }
 
-/// `messages` are oldest first. Only the turn after the last user message
-/// counts. The last question or plan in it decides which one waits, and all
-/// its open questions wait together.
+/// `messages` are oldest first. A plan counts only after the last user message.
+/// An async question stays open until its answer (DECISIONS.md O17).
 public func pendingInput(_ messages: [ChatMessage], nestedCalls: [ChatNestedCall] = []) -> PendingInput? {
     let entries = parseMessagesWithMergedTools(messages, nestedCalls: nestedCalls)
     let start = (entries.lastIndex { $0.message.role == .user }).map { $0 + 1 } ?? entries.startIndex
@@ -29,8 +28,7 @@ public func pendingInput(_ messages: [ChatMessage], nestedCalls: [ChatNestedCall
         .filter { $0.message.role == .assistant }
         .flatMap(\.parsed.tools)
         .last { interactiveToolNames.contains($0.name) }
-    guard let tool else { return nil }
-    if tool.name == "propose_plan" { return tool.isError ? nil : .plan }
+    if let tool, tool.name == "propose_plan" { return tool.isError ? nil : .plan }
     guard let form = openQuestions(entries, timeline: buildAskUserQuestionTimeline(entries))?.form else { return nil }
     let text = form.questions.first?.question ?? ""
     return .question(AskedQuestion(toolID: form.toolID, text: text, single: !form.isSecret && form.questions.count == 1 && !text.isEmpty ? form.questions[0] : nil, isAsync: form.isAsync))
@@ -41,15 +39,37 @@ extension ConversationService {
     /// stream, which would mark the chat read (docs/05 point 11).
     public func fetchPendingInput() async throws -> PendingInput? {
         let page = try await fetchMessagesPage(beforeID: nil, fetch: fetchMessages)
-        let messages = Array(page.messages.reversed())
-        guard let fetch = fetchNestedCalls else { return pendingInput(messages) }
+        return try await pendingInput(in: Array(page.messages.reversed()))
+    }
+
+    /// `messages` are oldest first.
+    public func pendingInput(in messages: [ChatMessage]) async throws -> PendingInput? {
+        guard let fetch = fetchNestedCalls else { return ConversationFeature.pendingInput(messages) }
         let entries = parseMessagesWithMergedTools(messages)
-        let start = (entries.lastIndex { $0.message.role == .user }).map { $0 + 1 } ?? entries.startIndex
+        let lastUser = entries.lastIndex { $0.message.role == .user }
+        let start = lastUser.map { $0 + 1 } ?? entries.startIndex
         var nestedCalls: [ChatNestedCall] = []
-        for messageID in nestedInputMessageIDs(entries[start...]) {
-            guard let calls = try await ConversationFeature.fetchNestedCalls(messageID, fetch) else { break }
+        var readMessageIDs = Set<Int64>()
+        var answeredNil = false
+        for call in nestedInputCalls(entries[start...]) {
+            guard readMessageIDs.insert(call.messageID).inserted else { continue }
+            guard let calls = try await ConversationFeature.fetchNestedCalls(call.messageID, fetch) else {
+                answeredNil = true
+                break
+            }
             nestedCalls.append(contentsOf: calls)
         }
-        return pendingInput(messages, nestedCalls: nestedCalls)
+        let pending = ConversationFeature.pendingInput(messages, nestedCalls: nestedCalls)
+        guard pending == nil, !answeredNil, let lastUser else { return pending }
+        var requests = 0
+        // A command can name the tool without calling it; this bounds the requests.
+        for call in nestedInputCalls(entries[..<lastUser]) {
+            guard requests < 5, readMessageIDs.insert(call.messageID).inserted else { continue }
+            requests += 1
+            guard let calls = try await ConversationFeature.fetchNestedCalls(call.messageID, fetch) else { break }
+            nestedCalls.append(contentsOf: calls)
+            if calls.contains(where: { $0.toolID == "builtin:ask_user_question" && $0.state == "completed" }) { break }
+        }
+        return ConversationFeature.pendingInput(messages, nestedCalls: nestedCalls)
     }
 }
