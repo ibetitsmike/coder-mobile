@@ -288,14 +288,18 @@ extension QueryCache {
             chat.children = chat.children.map(merge)
             return chat
         }
+        let entityFilter = QueryFilter { if case .chatEntity = $0 { true } else { false } }
+        let refetching = keysRefetching(entityFilter)
         writeListsOverRefetches { cache, _ in cache.updateInfiniteChatsCache { chats in chats.map(mergeFamily) } }
-        for key in keys(matching: QueryFilter {
-            if case .chatEntity = $0 { true } else { false }
-        }) {
-            guard let cached = data(key, as: Chat.self),
-                  activity[cached.id] != nil || cached.children.contains(where: { activity[$0.id] != nil }) else { continue }
-            setData(key, as: Chat.self) { cached in cached.map(mergeFamily) }
+        let write = { (cache: QueryCache) in
+            for key in cache.keys(matching: entityFilter) {
+                guard let cached = cache.data(key, as: Chat.self),
+                      activity[cached.id] != nil || cached.children.contains(where: { activity[$0.id] != nil }) else { continue }
+                cache.setData(key, as: Chat.self) { cached in cached.map(mergeFamily) }
+            }
         }
+        write(self)
+        for key in refetching { replayAfterRefetch(key) { [weak self] in if let self { write(self) } } }
     }
 }
 

@@ -170,6 +170,15 @@ struct ChatOverviewTests {
         #expect(overridden.shownSubagents.map(\.id) == ["a", "b"])
     }
 
+    @Test func runningSubagentAppliesLiveStatusBeforeShownStatus() {
+        var running = child("a", "running")
+        running["fork_activity"] = ["waits_for_answer": true]
+        let chat = makeChat(extra: ["children": [running]])
+        #expect(overview(chat: chat, overrides: ["a": .waiting]).subagents[0].status == .requiresAction)
+        #expect(overview(chat: chat, overrides: ["a": .running]).subagents[0].status == .running)
+        #expect(overview(chat: chat).subagents[0].status == .running)
+    }
+
     @Test func allIdleSubagentsStillShowTheCount() {
         let result = overview(chat: makeChat(extra: ["children": [child("a", "waiting")]]))
         #expect(result.shownSubagents.map(\.id) == ["a"])
