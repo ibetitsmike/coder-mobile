@@ -30,6 +30,7 @@ public struct VoiceModeMachine: Hashable, Sendable {
         public var questions: [QuestionPrompt]
         public var answers: [QuestionAnswer] = []
         public var proposed: Int?
+        public var isAsync = false
 
         public var current: QuestionPrompt? {
             answers.count < questions.count ? questions[answers.count] : nil
@@ -42,9 +43,11 @@ public struct VoiceModeMachine: Hashable, Sendable {
         case sendTapped
         case sent(SendTag)
         case sendFailed(SendTag)
+        /// The last turn asks for a secret, so the message was not sent. It can be the secret, so there is no Retry.
+        case secretRefused(SendTag, [String])
         case agentBusyChanged(Bool)
         /// The turn ended: the answer to read and the card it asks, if any.
-        case turnEnded(answer: [String], question: QuestionForm?)
+        case turnEnded(answer: [String], question: QuestionForm?, asksForSecret: Bool = false)
         /// A one-line step summary while the agent works.
         case step(String)
         case speechFinished
@@ -78,6 +81,7 @@ public struct VoiceModeMachine: Hashable, Sendable {
     public private(set) var isMuted = false
     public private(set) var isAgentBusy: Bool
     public private(set) var question: QuestionFlow?
+    private(set) var asksForSecret = false
     /// The last send failed and has not gone through since.
     public private(set) var sendFailed = false
     /// Why the mic stopped, until Unmute. Kept apart from `sendFailed` so a
@@ -181,12 +185,19 @@ public struct VoiceModeMachine: Hashable, Sendable {
             sendFailed = true
             return []
 
+        case .secretRefused(let tag, let lines):
+            inFlight.remove(tag.attempt)
+            lastSend = nil
+            sendFailed = false
+            return speak(lines)
+
         case .retryTapped:
             guard canRetry else { return [] }
             let stop: [Effect] = phase == .speaking ? [.stopSpeaking] : []
             return stop + attempt()
 
         case .agentBusyChanged(let busy):
+            if busy { asksForSecret = false }
             guard busy != isAgentBusy else { return [] }
             isAgentBusy = busy
             guard busy else { return [] }
@@ -194,10 +205,11 @@ public struct VoiceModeMachine: Hashable, Sendable {
             question = nil
             return [.playEarcon]
 
-        case .turnEnded(let answer, let form):
+        case .turnEnded(let answer, let form, let asksForSecret):
+            self.asksForSecret = asksForSecret
             var utterances = answer
             if let form, form.isOpen, form.previousResponseText == nil, !form.questions.isEmpty {
-                let flow = QuestionFlow(toolID: form.toolID, questions: form.questions)
+                let flow = QuestionFlow(toolID: form.toolID, questions: form.questions, isAsync: form.isAsync)
                 question = flow
                 utterances += Self.read(flow)
             }
@@ -261,6 +273,10 @@ public struct VoiceModeMachine: Hashable, Sendable {
         // A recording that ended by itself muted voice mode; what it heard
         // still sends, but the mic stays off.
         let restart: [Effect] = isMuted ? [] : [.restartListening]
+        if asksForSecret {
+            // What is said now can be the secret, and must not become a chat message.
+            return restart + speak([L10n.string("voice.question.secret")])
+        }
         if question != nil { return restart + answer(text) }
         return restart + send(text, isAnswer: false)
     }
@@ -323,7 +339,7 @@ public struct VoiceModeMachine: Hashable, Sendable {
             return speak(Self.read(flow))
         }
         question = nil
-        return send(formatAnswerMessage(flow.questions, flow.answers), isAnswer: true)
+        return send(answerMessage(formatAnswerMessage(flow.questions, flow.answers), toolID: flow.toolID, isAsync: flow.isAsync), isAnswer: true)
     }
 
     /// The current question with its options numbered.

@@ -6,7 +6,11 @@ import Foundation
 /// the open questions to answer by voice.
 public struct VoiceTurnReading: Hashable, Sendable {
     public var utterances: [String]
+    public var secretLines: [String] = []
+    /// A question from an earlier turn stays on its card: read again after every turn, it would take each spoken message for its answer.
     public var question: QuestionForm?
+    /// The last turn asked for a secret. What is said next must not be sent.
+    public var asksForSecret = false
 }
 
 /// The turn is everything after the last user message. The answer is the
@@ -42,7 +46,24 @@ public func voiceTurnReading(_ entries: [ParsedMessageEntry]) -> VoiceTurnReadin
         utterances.append(L10n.string("voice.plan.ready"))
     }
     let question = openQuestions(entries, timeline: buildAskUserQuestionTimeline(entries))?.form
-    return VoiceTurnReading(utterances: utterances, question: question)
+    let isFresh = question.map { form in
+        turn.flatMap(\.parsed.tools).contains { $0.id == form.toolID }
+    } ?? false
+    let asksForSecret = isFresh && question?.isSecret == true
+    let freshSecretLines = asksForSecret ? question.map(secretLines) ?? [] : []
+    if asksForSecret {
+        utterances += freshSecretLines
+    }
+    return VoiceTurnReading(
+        utterances: utterances,
+        secretLines: freshSecretLines,
+        question: isFresh && question?.isSecret == false ? question : nil,
+        asksForSecret: asksForSecret
+    )
+}
+
+func secretLines(_ form: QuestionForm) -> [String] {
+    form.questions.map(\.question) + [L10n.string("voice.question.secret")]
 }
 
 /// The step line for a tool that just started, as its card names it. A

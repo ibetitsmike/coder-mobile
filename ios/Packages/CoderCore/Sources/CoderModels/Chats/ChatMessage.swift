@@ -219,10 +219,13 @@ public struct ChatTextPart: Codable, Hashable, Sendable {
     public var type: String = "text"
     public var text: String
     public var narration: Bool?
+    /// Who wrote the text: absent or "user" for the user.
+    public var origin: String?
 
-    public init(text: String, narration: Bool? = nil) {
+    public init(text: String, narration: Bool? = nil, origin: String? = nil) {
         self.text = text
         self.narration = narration
+        self.origin = origin
     }
 }
 

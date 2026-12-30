@@ -15,6 +15,7 @@ public final class VoiceModeModel {
     public private(set) var downloadProgress: Double?
     /// What is being read aloud.
     public private(set) var caption: String?
+    var isChatLoading: Bool { conversation.isReadingLastTurn }
 
     @ObservationIgnored public let composer: ComposerModel
     @ObservationIgnored private let conversation: ConversationModel
@@ -27,6 +28,7 @@ public final class VoiceModeModel {
     @ObservationIgnored private var recordingID = 0
     @ObservationIgnored private var speechID = 0
     @ObservationIgnored private var activeRuns = 0
+    @ObservationIgnored private var hasCheckedForSecret = false
     @ObservationIgnored private var spokenToolIDs: Set<String> = []
     @ObservationIgnored private var turnRead: Task<Void, Never>?
     private static let log = Logger(subsystem: "com.coder.ios", category: "voice")
@@ -71,6 +73,15 @@ public final class VoiceModeModel {
             if activeRuns == 0 { end() }
         }
         spokenToolIDs = Set(conversation.streamTools.map(\.id))
+        if !composer.isBusy { await waitForNestedCalls() }
+        guard !Task.isCancelled else { return }
+        if !composer.isBusy, !hasCheckedForSecret {
+            hasCheckedForSecret = true
+            if let reading = conversation.transcript.map({ voiceTurnReading($0.parsedMessages) }), reading.asksForSecret {
+                // It can open after the turn that asked.
+                handle(.turnEnded(answer: reading.secretLines, question: nil, asksForSecret: true))
+            }
+        }
         if !machine.isMuted { startListening() }
         await withDiscardingTaskGroup { group in
             group.addTask { await self.followAgent() }
@@ -87,6 +98,11 @@ public final class VoiceModeModel {
         for await (busy, tools) in activity {
             observeAgent(busy: busy, tools: tools)
         }
+    }
+
+    private func waitForNestedCalls() async {
+        // A question inside a bash call arrives after its message.
+        for _ in 0..<50 where conversation.isReadingLastTurn { try? await Task.sleep(for: .milliseconds(100)) }
     }
 
     /// Wakes the machine only when a pause or a send can time out.
@@ -155,7 +171,13 @@ public final class VoiceModeModel {
     private func perform(_ effect: VoiceModeMachine.Effect) {
         switch effect {
         case .send(let text, let tag):
-            submit(tag) { try await $0.sendSpoken(text) }
+            if isChatLoading {
+                handle(.sendFailed(tag))
+            } else if let reading = conversation.transcript.map({ voiceTurnReading($0.parsedMessages) }), reading.asksForSecret {
+                handle(.secretRefused(tag, reading.secretLines))
+            } else {
+                submit(tag) { try await $0.sendSpoken(text) }
+            }
         case .submitAnswer(let message, let tag):
             submit(tag) { try await $0.submitAnswer(message) }
         case .restartListening:
@@ -208,6 +230,7 @@ public final class VoiceModeModel {
                 // The final message lands as the stream settles.
                 turnRead = Task {
                     try? await Task.sleep(for: .milliseconds(500))
+                    await waitForNestedCalls()
                     guard !Task.isCancelled, !machine.isAgentBusy else { return }
                     readTurn()
                 }
@@ -229,7 +252,8 @@ public final class VoiceModeModel {
         if transcript.liveStatus.isFailed {
             reading.utterances.append(L10n.string("voice.turn.failed"))
         }
-        handle(.turnEnded(answer: reading.utterances, question: reading.question))
+        let question = reading.question.flatMap { composer.queuedAnswer(to: $0) == nil ? $0 : nil }
+        handle(.turnEnded(answer: reading.utterances, question: question, asksForSecret: reading.asksForSecret))
     }
 
     /// False when the synthesizer has not finished well after the text's

@@ -101,6 +101,13 @@ private final class Harness {
     }
 }
 
+@MainActor
+private func snapshot(_ notifier: Notifier, _ status: ChatStatus, question: PendingAlert? = nil) async throws {
+    let current = try chat(status) { $0.hasUnread = status == .waiting }
+    notifier.receiveSnapshot([current], announce: true, questions: question.map { ["c1": $0] } ?? [:])
+    await notifier.settle()
+}
+
 /// Counts the notifier's memory writes.
 private final class CountingDefaults: UserDefaults {
     var memoryWrites = 0
@@ -241,6 +248,51 @@ private final class CountingDefaults: UserDefaults {
             "chat.c1 failedTurn Rate limited",
             "chat.c3 finishedTurn Finished latest turn",
         ])
+    }
+
+    @Test func questionIDsAlertOnceAcrossTurnsAndRelaunches() async throws {
+        let harness = Harness()
+        let notifier = harness.notifier()
+        try await snapshot(notifier, .running)
+        let first = PendingAlert(body: "Which database?", questionID: "q1")
+        try await snapshot(notifier, .waiting, question: first)
+        #expect(harness.posted.map(\.kind) == [.question])
+
+        try await snapshot(notifier, .running)
+        try await snapshot(notifier, .waiting, question: first)
+        #expect(harness.posted.map(\.kind) == [.question, .finishedTurn])
+
+        let resumed = harness.notifier()
+        try await snapshot(resumed, .running)
+        try await snapshot(resumed, .waiting, question: first)
+        #expect(harness.posted.map(\.kind) == [.question, .finishedTurn, .finishedTurn])
+
+        let second = PendingAlert(body: "Which region?", questionID: "q2")
+        try await snapshot(resumed, .running)
+        try await snapshot(resumed, .waiting, question: second)
+        #expect(harness.posted.map(\.kind) == [.question, .finishedTurn, .finishedTurn, .question])
+        #expect(harness.posted.last?.body == "Which region?")
+    }
+
+    @Test func aPlanWithoutAQuestionIDAlertsEveryTurn() async throws {
+        let harness = Harness()
+        let notifier = harness.notifier()
+        let plan = PendingAlert(body: "Approve?")
+        try await snapshot(notifier, .running)
+        try await snapshot(notifier, .waiting, question: plan)
+        try await snapshot(notifier, .running)
+        try await snapshot(notifier, .waiting, question: plan)
+        #expect(harness.posted.map(\.body) == ["Approve?", "Approve?"])
+    }
+
+    @Test func savedMemoryWithoutQuestionIDsStillLoads() async throws {
+        let harness = Harness()
+        let old = #"{"chats":{},"since":null,"inboxBaselines":null,"inboxIDs":null}"#
+        harness.defaults.set(Data(old.utf8), forKey: Harness.memoryKey)
+        let notifier = harness.notifier()
+        try await snapshot(notifier, .running)
+        try await snapshot(notifier, .waiting, question: PendingAlert(body: "Which?", questionID: "q"))
+        #expect(harness.posted.map(\.kind) == [.question])
     }
 }
 

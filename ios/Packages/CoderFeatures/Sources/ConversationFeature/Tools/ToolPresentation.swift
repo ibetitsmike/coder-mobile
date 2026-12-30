@@ -275,6 +275,10 @@ public struct QuestionForm: Hashable, Sendable {
     public var isOpen: Bool
     /// The text of the user message that answered it.
     public var previousResponseText: String?
+    /// The answer is a secret, which must never be a chat message.
+    public var isSecret = false
+    /// The agent works on, and only an answer that names the call ends it.
+    public var isAsync = false
 
     public init(toolID: String, questions: [QuestionPrompt], status: ToolStatus, isOpen: Bool, previousResponseText: String?) {
         self.toolID = toolID
