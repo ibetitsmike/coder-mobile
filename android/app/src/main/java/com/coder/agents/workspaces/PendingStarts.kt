@@ -1,6 +1,7 @@
 package com.coder.agents.workspaces
 
 import java.util.concurrent.ConcurrentHashMap
+import okhttp3.HttpUrl
 import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
@@ -12,7 +13,7 @@ import org.json.JSONObject
 internal data class PendingStart(val workspace: String, val action: WorkspaceAction, val version: String, val after: Long,
     val stop: String? = null)
 
-internal data class PendingStartClaim(val userId: String, val workspace: String)
+internal data class PendingStartClaim(val origin: HttpUrl, val userId: String, val workspace: String)
 
 internal val pendingStartClaims = ConcurrentHashMap.newKeySet<PendingStartClaim>()
 
