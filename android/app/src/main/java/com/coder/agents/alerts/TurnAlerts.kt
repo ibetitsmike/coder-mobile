@@ -16,6 +16,7 @@ import com.coder.agents.conversation.freshQuestion
 import com.coder.agents.conversation.openQuestions
 import com.coder.agents.conversation.openPlan
 import com.coder.agents.conversation.send
+import com.coder.agents.conversation.withNestedCalls
 import java.time.Instant
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.withTimeoutOrNull
@@ -130,7 +131,8 @@ internal suspend fun perform(
             }
             is ChatAction.Answer -> {
                 if (action.text.isBlank()) return@withTimeoutOrNull ActionResult.Failed
-                val question = ConversationState.seed(action.chat, requests.page(fetch = get)).question()
+                val question = ConversationState.seed(action.chat, requests.page(fetch = get))
+                    .withNestedCalls(requests, get).question()
                 if (question == null || question.id != action.question || question.questions.size != 1 || question.secret) {
                     return@withTimeoutOrNull ActionResult.Outdated
                 }

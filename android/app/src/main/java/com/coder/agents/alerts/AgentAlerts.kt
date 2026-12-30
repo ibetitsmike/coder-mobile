@@ -15,6 +15,7 @@ import com.coder.agents.chats.ChatSummary
 import com.coder.agents.conversation.ConversationFeed
 import com.coder.agents.conversation.ConversationRequests
 import com.coder.agents.conversation.ConversationState
+import com.coder.agents.conversation.withNestedCalls
 import com.coder.agents.startedWindows
 import com.coder.agents.workspaces.BuildStatus
 import com.coder.agents.workspaces.Workspace
@@ -294,8 +295,9 @@ internal class AgentAlerts(
         }
         resolve(turn.id, load = {
             withContext(Dispatchers.Default) {
-                val page = ConversationRequests(account.origin, turn.id).page(fetch = session::get)
-                ConversationState.seed(turn.id, page).pending()
+                val requests = ConversationRequests(account.origin, turn.id)
+                val page = requests.page(fetch = session::get)
+                ConversationState.seed(turn.id, page).withNestedCalls(requests, session::get).pending()
             }
         }) { pending ->
             turns[turn.id]?.let { tell(ChatAlert(it, pending?.question, plan = pending?.plan == true), chimes) }

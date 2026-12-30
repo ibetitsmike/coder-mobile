@@ -157,4 +157,31 @@ class AlertReadsTest {
         val (failing, _) = reads { throw IOException("offline") }
         assertThrows(IOException::class.java) { runBlocking { failing.pending("chat") } }
     }
+
+    private fun nestedPage() = """{"messages":[
+        {"id":1,"role":"user","content":[{"type":"text","text":"Set up"}]},
+        {"id":2,"role":"assistant","content":[{"type":"tool-call","tool_call_id":"call-bash",
+            "tool_name":"bash","args":{"command":"coder tool ask_user_question"}}]},
+        {"id":3,"role":"tool","content":[{"type":"tool-result","tool_call_id":"call-bash",
+            "tool_name":"bash","result":{}}]}]}"""
+
+    private fun nestedJournal() = """{"calls":[{
+        "key":{"chat_id":"chat","assistant_message_id":2,"provider_call_id":"call-bash",
+            "request_id":"00000000-0000-4000-8000-000000000001"},
+        "tool_id":"builtin:ask_user_question","state":"completed","seq":1,
+        "input":{"questions":[{"question":"Nested question?","options":[{"label":"Yes"}]}]},
+        "result":{"status":"completed","user_result":{
+            "questions":[{"question":"Nested question?","options":[{"label":"Yes"}]}],"async":true}}}]}"""
+
+    @Test fun `pending resolves a question inside bash`() = runBlocking {
+        val (reads, requested) = reads { url ->
+            if (url.encodedPath.endsWith("/nested-calls")) nestedJournal() else nestedPage()
+        }
+        val pending = reads.pending("chat")!!
+        assertEquals("00000000-0000-4000-8000-000000000001", pending.question?.id)
+        assertEquals("Nested question?", pending.question?.questions?.single()?.question)
+        assertTrue(pending.question?.async == true)
+        assertEquals(2, requested.size)
+        assertEquals("/api/v2/chats/fork/chat/nested-calls", requested[1].toHttpUrl().encodedPath)
+    }
 }

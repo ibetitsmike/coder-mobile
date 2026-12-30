@@ -235,7 +235,8 @@ internal class VoiceMode(
         val question = state.question
         if (question == null) {
             // A secret question cannot be answered by an ordinary spoken message.
-            if (view.value.history?.openQuestions()?.secret != true) deliver(Spoken(words))
+            val secret = view.value.history?.openQuestions()?.secret == true
+            if (secret) speak(listOf(text.text(R.string.question_secret))) else deliver(Spoken(words))
         } else reply(question, words)
         // Reading aloud turned the recording off already.
         if (state.phase != VoicePhase.Speaking) listen()

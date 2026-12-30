@@ -1,0 +1,131 @@
+package com.coder.agents.conversation
+
+import kotlinx.coroutines.runBlocking
+import okhttp3.HttpUrl.Companion.toHttpUrl
+import org.json.JSONArray
+import org.json.JSONObject
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class NestedCallsTest {
+    private val origin = "https://coder.example.com".toHttpUrl()
+
+    private fun fixture(name: String): String = requireNotNull(
+        javaClass.getResourceAsStream("/chat-nested-calls/$name")
+    ).bufferedReader().use { it.readText() }
+
+    private val contract = JSONObject(fixture("cases.json"))
+    private val chatId = contract.getString("chat_id")
+    private val answer = contract.getString("answer")
+    private val requests = ConversationRequests(origin, chatId)
+
+    private fun cases(): List<JSONObject> {
+        val rows = contract.getJSONArray("cases")
+        return List(rows.length()) { rows.getJSONObject(it) }
+    }
+
+    private fun case(name: String) = cases().single { it.getString("name") == name }
+
+    private fun seed(row: JSONObject): ConversationState = ConversationState.seed(chatId,
+        JSONObject().put("messages", row.getJSONArray("messages")))
+
+    private fun journal(row: JSONObject, messageId: Long): String {
+        val selected = JSONArray()
+        val calls = row.getJSONArray("nested_calls")
+        for (index in 0 until calls.length()) {
+            val call = calls.getJSONObject(index)
+            val owner = call.getJSONObject("key").getLong("assistant_message_id")
+            if (row.getString("name") == "wrong_message" || owner == messageId) selected.put(call)
+        }
+        return JSONObject().put("calls", selected).toString()
+    }
+
+    @Test fun `all nested call cases preserve the ordinary question and plan behavior`() = runBlocking {
+        for (row in cases()) {
+            val name = row.getString("name")
+            var state = seed(row)
+            val reads = state.nestedReads()
+            val expectedReads = row.getJSONArray("reads")
+            val wanted = (0 until expectedReads.length()).map { expectedReads.getLong(it) }.toSet()
+            assertEquals(name, wanted, reads.toSet())
+            for (messageId in reads) {
+                val calls = requests.readNestedCalls(messageId) { journal(row, messageId) }
+                state = state.withNested(messageId, calls)
+            }
+
+            val expected = row.getJSONObject("expected")
+            val expectedQuestion = expected.optJSONObject("open_question")
+            val question = state.openQuestions()
+            if (expectedQuestion == null) {
+                assertNull(name, question)
+            } else {
+                assertNotNull(name, question)
+                assertEquals(name, expectedQuestion.getString("id"), question!!.id)
+                assertEquals(name, expectedQuestion.getBoolean("async"), question.async)
+                assertEquals(name, expectedQuestion.getBoolean("secret"), question.secret)
+                val texts = expectedQuestion.getJSONArray("questions")
+                assertEquals(name, (0 until texts.length()).map { texts.getString(it) },
+                    question.questions.map { it.question })
+                if (!question.secret) assertEquals(name, expectedQuestion.getString("reply"), question.reply(answer).text)
+            }
+
+            val expectedPlan = expected.opt("open_plan") as? String
+            assertEquals(name, expectedPlan != null, state.openPlan())
+            if (expectedPlan != null) assertNotNull(name, state.completedTool(expectedPlan, "propose_plan"))
+            val history = QuestionHistory(state.shownMessages)
+            val answered = expected.getJSONArray("answered")
+            for (index in 0 until answered.length()) {
+                assertTrue("$name:${answered.getString(index)}", history.answered(answered.getString(index)))
+            }
+        }
+    }
+
+    @Test fun `nested pages use the cursor and keep only the highest completed copy`() = runBlocking {
+        val first = fixture("page-1.json")
+        val second = fixture("page-2.json")
+        val seen = mutableListOf<okhttp3.HttpUrl>()
+        val calls = requests.readNestedCalls(2) { url ->
+            seen += url
+            if (seen.size == 1) first else second
+        }
+        assertEquals(2, seen.size)
+        assertEquals("2", seen[0].queryParameter("min_message_id"))
+        assertEquals("3", seen[0].queryParameter("before_message_id"))
+        assertEquals("200", seen[0].queryParameter("limit"))
+        assertEquals(JSONObject(first).getString("next_page"), seen[1].queryParameter("page"))
+        assertEquals("200", seen[1].queryParameter("limit"))
+        assertNull(seen[1].queryParameter("min_message_id"))
+        assertNull(seen[1].queryParameter("before_message_id"))
+        assertEquals(listOf("00000000-0000-4000-8000-000000000001"), calls.map { it.id })
+    }
+
+    @Test fun `an endless cursor stops after five requests`() = runBlocking {
+        var requestsMade = 0
+        val calls = requests.readNestedCalls(2) {
+            requestsMade++
+            JSONObject().put("calls", JSONArray()).put("next_page", "again").toString()
+        }
+        assertEquals(5, requestsMade)
+        assertTrue(calls.isEmpty())
+    }
+
+    @Test fun `broken journal entries are skipped without throwing`() {
+        val valid = case("async_question").getJSONArray("nested_calls").getJSONObject(0)
+        val rows = JSONArray()
+            .put("not an object")
+            .put(JSONObject())
+            .put(JSONObject().put("key", "wrong"))
+            .put(JSONObject(valid.toString()).put("tool_id", "mcp:other"))
+            .put(JSONObject(valid.toString()).put("key", JSONObject(valid.getJSONObject("key").toString())
+                .put("chat_id", "another-chat")))
+            .put(JSONObject(valid.toString()).put("key", JSONObject(valid.getJSONObject("key").toString())
+                .put("request_id", "../../users/me")))
+            .put(valid)
+        val page = decodeNestedCalls(chatId, JSONObject().put("calls", rows).toString())
+        assertEquals(1, page.calls.size)
+        assertEquals(valid.getJSONObject("key").getString("request_id"), page.calls.single().id)
+    }
+}

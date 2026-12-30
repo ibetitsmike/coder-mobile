@@ -6,7 +6,7 @@ import okhttp3.HttpUrl
 import org.json.JSONException
 import org.json.JSONObject
 
-internal class ConversationRequests(private val origin: HttpUrl, chatId: String) {
+internal class ConversationRequests(private val origin: HttpUrl, internal val chatId: String) {
     val chat: HttpUrl
     val preferences = origin.userPreferences
 
@@ -29,6 +29,16 @@ internal class ConversationRequests(private val origin: HttpUrl, chatId: String)
         require(snapshotVersion > 0)
         return chat.newBuilder().addPathSegment("stream")
             .addQueryParameter("snapshot_version", snapshotVersion.toString()).build()
+    }
+
+    fun nestedCalls(messageId: Long, page: String? = null): HttpUrl {
+        val builder = origin.resolve("/api/v2/chats/fork")!!.newBuilder()
+            .addPathSegment(chatId).addPathSegment("nested-calls")
+            .addQueryParameter("limit", "200")
+        if (page != null) builder.addQueryParameter("page", page)
+        else builder.addQueryParameter("min_message_id", messageId.toString())
+            .addQueryParameter("before_message_id", (messageId + 1).toString())
+        return builder.build()
     }
 
     suspend fun page(beforeId: Long? = null, fetch: suspend (HttpUrl) -> String): JSONObject {

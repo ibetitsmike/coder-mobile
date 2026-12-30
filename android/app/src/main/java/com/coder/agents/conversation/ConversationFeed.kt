@@ -64,6 +64,7 @@ import org.json.JSONException
 import org.json.JSONObject
 
 private const val chatCopyBytes = 2 * 1024 * 1024
+private val nestedRetryDelays = listOf(2_000L, 5_000L, 15_000L)
 
 internal data class DisplayPreferences(
     val thinking: String = Auto,
@@ -646,6 +647,57 @@ internal class ConversationFeed(
             }
         }
         launch { fetchPages() }
+        launch {
+            fresh.await()
+            val abandoned = mutableSetOf<Long>()
+            var reads = 0
+            var ended = false
+            state.map { view -> view.history?.nestedReads().orEmpty() }
+                .distinctUntilChanged()
+                .collect { wanted ->
+                    if (ended) return@collect
+                    for (messageId in wanted) {
+                        if (messageId in abandoned) continue
+                        if (reads >= 50) {
+                            ended = true
+                            return@collect
+                        }
+                        reads++
+                        var failures = 0
+                        while (true) {
+                            try {
+                                val calls = requests.readNestedCalls(messageId, session::get)
+                                state.update { view ->
+                                    val history = view.history ?: return@update view
+                                    view.copy(history = history.withNested(messageId, calls))
+                                }
+                                break
+                            } catch (e: HttpFailure) {
+                                if (e.status == 403 || e.status == 404) {
+                                    ended = true
+                                    return@collect
+                                }
+                                if (failures == nestedRetryDelays.size) {
+                                    abandoned += messageId
+                                    break
+                                }
+                            } catch (_: IOException) {
+                                if (failures == nestedRetryDelays.size) {
+                                    abandoned += messageId
+                                    break
+                                }
+                            } catch (_: JSONException) {
+                                if (failures == nestedRetryDelays.size) {
+                                    abandoned += messageId
+                                    break
+                                }
+                            }
+                            delay(nestedRetryDelays[failures])
+                            failures++
+                        }
+                    }
+                }
+        }
         launch { refreshRecord(fresh) }
         launch { state.watchWorkspace(session, requests, sockets, workspaceRetries, ::refresh) }
         // Each of these asks once, so without a network they would replace what the last visit loaded.

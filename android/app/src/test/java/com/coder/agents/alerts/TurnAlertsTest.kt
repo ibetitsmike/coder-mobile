@@ -343,4 +343,36 @@ class TurnAlertsTest {
         assertEquals(ActionResult.Outdated, answer(secretPage))
         assertEquals(1, sent.size)
     }
+
+    private fun nestedPage() = """{"messages":[
+        {"id":1,"role":"user","content":[{"type":"text","text":"Set up"}]},
+        {"id":2,"role":"assistant","content":[{"type":"tool-call","tool_call_id":"call-bash",
+            "tool_name":"bash","args":{"command":"coder tool ask_user_question"}}]},
+        {"id":3,"role":"tool","content":[{"type":"tool-result","tool_call_id":"call-bash",
+            "tool_name":"bash","result":{}}]}]}"""
+
+    private fun nestedJournal() = """{"calls":[{
+        "key":{"chat_id":"chat","assistant_message_id":2,"provider_call_id":"call-bash",
+            "request_id":"00000000-0000-4000-8000-000000000001"},
+        "tool_id":"builtin:ask_user_question","state":"completed","seq":1,
+        "input":{"questions":[{"question":"Nested question?","options":[{"label":"Yes"}]}]},
+        "result":{"status":"completed","user_result":{
+            "questions":[{"question":"Nested question?","options":[{"label":"Yes"}]}],"async":true}}}]}"""
+
+    @Test fun `an alert answer to a nested async question uses its call line`() = runBlocking {
+        val sent = mutableListOf<Request>()
+        raw.put("status", "running")
+        val result = perform(ChatAction.Answer("chat", "00000000-0000-4000-8000-000000000001", "Yes"),
+            "me", origin, { url ->
+                when {
+                    url.encodedPath.endsWith("/nested-calls") -> nestedJournal()
+                    url.encodedPath.endsWith("/messages") -> nestedPage()
+                    else -> raw.toString()
+                }
+            }) { sent += it }
+        assertEquals(ActionResult.Sent, result)
+        val body = JSONObject(Buffer().also { sent.single().body!!.writeTo(it) }.readUtf8())
+        assertEquals("Answer to ask_user_question call 00000000-0000-4000-8000-000000000001:\nYes",
+            body.getJSONArray("content").getJSONObject(0).getString("text"))
+    }
 }

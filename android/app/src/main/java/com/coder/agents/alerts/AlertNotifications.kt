@@ -200,10 +200,9 @@ internal class AlertNotifications(
     }
 
     private fun Alert.notificationBody(): String? = when (this) {
-        is ChatAlert -> question?.let { asked ->
-            asked.questions.first().question +
-                if (asked.secret) "\n${context.getString(R.string.question_secret)}" else ""
-        } ?: body
+        is ChatAlert -> body?.let { text ->
+            text + if (question?.secret == true) "\n${context.getString(R.string.question_secret)}" else ""
+        }
         else -> body
     }
 
@@ -275,7 +274,7 @@ internal class AlertNotifications(
             }
             notification.addAction(0, context.getString(R.string.notify_open), open)
         } else if (!locked && alert is ChatAlert && !alert.closed && alert.question?.questions?.size == 1 &&
-            alert.question?.let { !it.secret } == true) {
+            !alert.question.secret) {
             val choices = alert.question.choices
             if (choices.size <= 2) choices.forEachIndexed { index, label ->
                 notification.addAction(action(alert, index.toString(), label, background).build())

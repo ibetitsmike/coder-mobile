@@ -1464,4 +1464,74 @@ class ConversationFeedTest {
             job.cancelAndJoin()
         }
     }
+
+    private fun nestedHistory() = """{"snapshot_version":1,"messages":[
+        {"id":1,"role":"user","content":[{"type":"text","text":"Set up"}]},
+        {"id":2,"role":"assistant","content":[{"type":"tool-call","tool_call_id":"call-bash",
+            "tool_name":"bash","args":{"command":"coder tool ask_user_question"}}]},
+        {"id":3,"role":"tool","content":[{"type":"tool-result","tool_call_id":"call-bash",
+            "tool_name":"bash","result":{}}]}]}"""
+
+    private fun nestedJournal() = """{"calls":[{
+        "key":{"chat_id":"c","assistant_message_id":2,"provider_call_id":"call-bash",
+            "request_id":"00000000-0000-4000-8000-000000000001"},
+        "tool_id":"builtin:ask_user_question","state":"completed","seq":1,
+        "input":{"questions":[{"question":"Nested question?","options":[{"label":"Yes"}]}]},
+        "result":{"status":"completed","user_result":{
+            "questions":[{"question":"Nested question?","options":[{"label":"Yes"}]}]}}}]}"""
+
+    @Test fun `a chat without a bash question sends no nested request`() = runBlocking {
+        val requested = AtomicInteger()
+        val feed = feed(history = { url ->
+            if (url.encodedPath.endsWith("/nested-calls")) requested.incrementAndGet()
+            200 to newest
+        })
+        withTimeout(6000) {
+            val job = launch { feed.run() }
+            opened.receive()
+            feed.view.first { it.history != null }
+            delay(100)
+            assertEquals(0, requested.get())
+            job.cancelAndJoin()
+        }
+    }
+
+    @Test fun `a missing nested journal is silent and is not asked again in the visit`() = runBlocking {
+        val requested = AtomicInteger()
+        val feed = feed(history = { url ->
+            if (url.encodedPath.endsWith("/nested-calls")) {
+                requested.incrementAndGet()
+                404 to ""
+            } else 200 to nestedHistory()
+        })
+        withTimeout(6000) {
+            val job = launch { feed.run() }
+            opened.receive()
+            while (requested.get() == 0) delay(10)
+            feed.refresh()
+            delay(100)
+            assertEquals(1, requested.get())
+            assertNull(feed.view.value.failure)
+            assertNull(feed.view.value.history?.openQuestions())
+            job.cancelAndJoin()
+        }
+    }
+
+    @Test fun `a failed nested read retries and shows the question`() = runBlocking {
+        val requested = AtomicInteger()
+        val feed = feed(history = { url ->
+            if (url.encodedPath.endsWith("/nested-calls")) {
+                if (requested.incrementAndGet() == 1) 503 to ""
+                else 200 to nestedJournal()
+            } else 200 to nestedHistory()
+        })
+        withTimeout(8000) {
+            val job = launch { feed.run() }
+            opened.receive()
+            feed.view.first { it.history?.openQuestions() != null }
+            assertTrue(requested.get() >= 2)
+            assertEquals("Nested question?", feed.view.value.history?.openQuestions()?.questions?.single()?.question)
+            job.cancelAndJoin()
+        }
+    }
 }

@@ -366,6 +366,7 @@ class VoiceModeTest {
         mic.say("Yes")
         pass(1501)
         assertTrue(sent.isEmpty())
+        assertEquals("This asks for a secret. Answer it in Coder on the web.", speech.lines.last())
         assertNull(mode.state.question)
     }
 

@@ -9,6 +9,7 @@ import com.coder.agents.conversation.ConversationRequests
 import com.coder.agents.conversation.ConversationState
 import com.coder.agents.conversation.openPlan
 import com.coder.agents.conversation.openQuestions
+import com.coder.agents.conversation.withNestedCalls
 import com.coder.agents.workspaces.Workspace
 import com.coder.agents.workspaces.WorkspaceQuery
 import com.coder.agents.workspaces.WorkspaceRequests
@@ -38,6 +39,9 @@ internal class AlertReads(private val account: Account, private val get: suspend
         return state.openQuestions() != null || state.openPlan()
     }
 
-    private suspend fun history(id: String) =
-        ConversationState.seed(id, JSONObject(get(ConversationRequests(account.origin, id).messages(null, null, 50))))
+    private suspend fun history(id: String): ConversationState {
+        val requests = ConversationRequests(account.origin, id)
+        val state = ConversationState.seed(id, JSONObject(get(requests.messages(null, null, 50))))
+        return state.withNestedCalls(requests, get)
+    }
 }

@@ -48,6 +48,7 @@ internal data class ConversationState(
     private val catchUpDone: Boolean = false,
     /** The last frame's messages that are new since the stream caught up. */
     val arrived: List<ChatMessage> = emptyList(),
+    val nested: Map<Long, List<NestedCall>> = emptyMap(),
 ) {
     val shownLive get() = if (pending.editedId == null) live else MessageContent()
     val shownMessages get() = pending.messages(messages)
@@ -59,12 +60,19 @@ internal data class ConversationState(
 
     fun reopened() = copy(live = MessageContent(), retry = null, catchUpDone = false)
 
+    fun nestedReads(): List<Long> = nestedReadIds(messages, nested)
+
+    fun withNested(messageId: Long, calls: List<NestedCall>): ConversationState =
+        copy(nested = nested + (messageId to calls)).mergeNested()
+
+    private fun mergeNested(): ConversationState = copy(messages = mergeNestedMessages(messages, nested))
+
     fun older(page: JSONObject, requested: ConversationState): ConversationState {
         if (requested.resetVersion != resetVersion || requested.historyGeneration != historyGeneration) return this
         val before = messages.firstOrNull()?.id ?: return this
         val earlier = page.messages().filter { it.id < before }
         return copy(messages = earlier + messages, hasMore = earlier.isNotEmpty() && page.optBoolean("has_more"),
-            turnStartId = page.turnStartId()?.takeIf { earlier.isNotEmpty() } ?: turnStartId)
+            turnStartId = page.turnStartId()?.takeIf { earlier.isNotEmpty() } ?: turnStartId).mergeNested()
     }
 
     fun frame(text: String): ConversationState {
@@ -132,7 +140,7 @@ internal data class ConversationState(
             }
         }
         if (changed == null && fresh == null) return state
-        return state.copy(messages = changed ?: messages, arrived = fresh ?: emptyList())
+        return state.copy(messages = changed ?: messages, arrived = fresh ?: emptyList()).mergeNested()
     }
 
     companion object {
