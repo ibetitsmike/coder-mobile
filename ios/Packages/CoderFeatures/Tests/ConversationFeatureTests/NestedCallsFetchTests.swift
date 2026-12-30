@@ -85,6 +85,18 @@ func nestedFetchCall(
     )
 }
 
+private func nestedFetchDirectAsyncQuestion(_ id: Int64, requestID: String = "direct") -> [ChatMessage] {
+    let result = try! WireJSON.decoder.decode(JSONValue.self, from: Data(nestedFetchAsyncQuestion.utf8))
+    return [
+        nestedFetchMessage(id, .assistant, [.toolCall(ChatToolCallPart(
+            toolCallID: requestID, toolName: "ask_user_question", args: nestedFetchQuestionInput
+        ))]),
+        nestedFetchMessage(id + 1, .tool, [.toolResult(ChatToolResultPart(
+            toolCallID: requestID, toolName: "ask_user_question", result: result, isError: false
+        ))]),
+    ]
+}
+
 private func nestedFetchChat() throws -> Chat {
     try WireJSON.decoder.decode(Chat.self, from: Fixture.data("chat", "no-children"))
 }
@@ -439,4 +451,127 @@ struct NestedCallsFetchTests {
             #expect(error.status == 500)
         }
     }
+    @Test func pendingInputPrefersANewerNestedAsyncQuestion() async throws {
+        let recorder = NestedFetchRecorder()
+        let chat = try nestedFetchChat()
+        let messages = [nestedFetchUser()]
+            + nestedFetchDirectAsyncQuestion(2)
+            + [
+                nestedFetchBash(4), nestedFetchResult(5), nestedFetchUser(6),
+                nestedFetchMessage(7, .assistant, [.text(ChatTextPart(text: "Done."))]),
+            ]
+        let service = nestedFetchService(chat: chat, messages: messages, fetch: { id in
+            recorder.record(id)
+            return .init(calls: [nestedFetchCall(
+                assistantMessageID: 4, input: nestedFetchQuestionInput,
+                result: nestedFetchTextResult(nestedFetchAsyncQuestion)
+            )])
+        })
+        guard case .question(let asked)? = try await service.fetchPendingInput() else {
+            Issue.record("no question")
+            return
+        }
+        #expect(asked.toolID == nestedFetchRequestID)
+        #expect(recorder.ids == [4])
+    }
+
+    @Test func pendingInputStopsAtANewerDirectAsyncQuestion() async throws {
+        let recorder = NestedFetchRecorder()
+        let chat = try nestedFetchChat()
+        let messages = [nestedFetchUser(), nestedFetchBash(2), nestedFetchResult(3)]
+            + nestedFetchDirectAsyncQuestion(4)
+            + [
+                nestedFetchUser(6),
+                nestedFetchMessage(7, .assistant, [.text(ChatTextPart(text: "Done."))]),
+            ]
+        let service = nestedFetchService(chat: chat, messages: messages, fetch: { id in
+            recorder.record(id)
+            return .init(calls: [nestedFetchCall(
+                input: nestedFetchQuestionInput,
+                result: nestedFetchTextResult(nestedFetchAsyncQuestion)
+            )])
+        })
+        guard case .question(let asked)? = try await service.fetchPendingInput() else {
+            Issue.record("no question")
+            return
+        }
+        #expect(asked.toolID == "direct")
+        #expect(recorder.ids == [])
+    }
+
+    @Test func pendingInputSkipsAnErroredNestedQuestion() async throws {
+        let recorder = NestedFetchRecorder()
+        let chat = try nestedFetchChat()
+        let messages = [
+            nestedFetchUser(),
+            nestedFetchBash(2, callID: "call-older"), nestedFetchResult(3, callID: "call-older"),
+            nestedFetchBash(4, callID: "call-newer"), nestedFetchResult(5, callID: "call-newer"),
+            nestedFetchUser(6),
+            nestedFetchMessage(7, .assistant, [.text(ChatTextPart(text: "Done."))]),
+        ]
+        let service = nestedFetchService(chat: chat, messages: messages, fetch: { id in
+            recorder.record(id)
+            let result: ChatNestedCall.Result = id == 4
+                ? .init(status: "error", content: [.init(type: "text", json: nil, text: "error")])
+                : nestedFetchTextResult(nestedFetchAsyncQuestion)
+            return .init(calls: [nestedFetchCall(
+                assistantMessageID: id,
+                requestID: id == 4 ? "55555555-5555-4555-8555-555555555555" : nestedFetchRequestID,
+                providerCallID: id == 4 ? "call-newer" : "call-older",
+                input: nestedFetchQuestionInput, result: result
+            )])
+        })
+        guard case .question(let asked)? = try await service.fetchPendingInput() else {
+            Issue.record("no question")
+            return
+        }
+        #expect(asked.toolID == nestedFetchRequestID)
+        #expect(recorder.ids == [4, 2])
+    }
+
+    @Test func pendingInputFindsAnOlderDirectAsyncQuestion() async throws {
+        let recorder = NestedFetchRecorder()
+        let chat = try nestedFetchChat()
+        let messages = [nestedFetchUser()]
+            + nestedFetchDirectAsyncQuestion(2)
+            + [
+                nestedFetchBash(4, callID: "call-newer"), nestedFetchResult(5, callID: "call-newer"),
+                nestedFetchUser(6),
+                nestedFetchMessage(7, .assistant, [.text(ChatTextPart(text: "Done."))]),
+            ]
+        let service = nestedFetchService(chat: chat, messages: messages, fetch: { id in
+            recorder.record(id)
+            return .init(calls: [nestedFetchCall(
+                assistantMessageID: 4, providerCallID: "call-newer", input: nestedFetchQuestionInput,
+                result: .init(status: "error", content: [.init(type: "text", json: nil, text: "error")])
+            )])
+        })
+        guard case .question(let asked)? = try await service.fetchPendingInput() else {
+            Issue.record("no question")
+            return
+        }
+        #expect(asked.toolID == "direct")
+        #expect(recorder.ids == [4])
+    }
+
+    @Test func pendingInputDoesNotReturnAnAsyncQuestionAfterANewerAnswer() async throws {
+        let recorder = NestedFetchRecorder()
+        let chat = try nestedFetchChat()
+        let messages = [nestedFetchUser()]
+            + nestedFetchDirectAsyncQuestion(2)
+            + [
+                nestedFetchBash(4), nestedFetchResult(5), nestedFetchUser(6),
+                nestedFetchMessage(7, .assistant, [.text(ChatTextPart(text: "Done."))]),
+            ]
+        let service = nestedFetchService(chat: chat, messages: messages, fetch: { id in
+            recorder.record(id)
+            return .init(calls: [nestedFetchCall(
+                assistantMessageID: 4, input: nestedFetchQuestionInput,
+                result: nestedFetchTextResult("answer")
+            )])
+        })
+        #expect(try await service.fetchPendingInput() == nil)
+        #expect(recorder.ids == [4])
+    }
+
 }

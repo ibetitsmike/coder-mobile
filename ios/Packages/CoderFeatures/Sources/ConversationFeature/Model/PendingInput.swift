@@ -68,15 +68,26 @@ extension ConversationService {
             nestedCalls.append(contentsOf: calls)
         }
         let pending = ConversationFeature.pendingInput(messages, nestedCalls: nestedCalls)
-        guard pending == nil, !answeredNil, let lastUser else { return withoutQueuedAnswer(pending) }
+        let isOlder = lastUser.map { lastUser in
+            guard case .question(let question)? = pending else { return false }
+            return entries[..<lastUser].contains { $0.parsed.tools.contains { $0.id == question.toolID } }
+        } ?? false
+        guard let lastUser, !answeredNil, pending == nil || isOlder else { return withoutQueuedAnswer(pending) }
         var requests = 0
         // A command can name the tool without calling it; this bounds the requests.
-        for call in nestedInputCalls(entries[..<lastUser]) {
-            guard requests < 5, readMessageIDs.insert(call.messageID).inserted else { continue }
-            requests += 1
-            guard let calls = try await ConversationFeature.fetchNestedCalls(call.messageID, fetch) else { break }
-            nestedCalls.append(contentsOf: calls)
-            if calls.contains(where: { $0.toolID == "builtin:ask_user_question" && $0.state == "completed" }) { break }
+        for entry in entries[..<lastUser].reversed() where entry.message.role == .assistant {
+            var entry = entry
+            if !nestedInputCalls([entry]).isEmpty, readMessageIDs.insert(entry.message.id).inserted {
+                guard requests < 5 else { break }
+                requests += 1
+                guard let calls = try await ConversationFeature.fetchNestedCalls(entry.message.id, fetch) else { break }
+                nestedCalls.append(contentsOf: calls)
+                var copied = [entry]
+                addNestedInputs(calls, to: &copied)
+                entry = copied[0]
+            }
+            // The newest question of the earlier turns decides.
+            if entry.parsed.tools.contains(where: { $0.name == "ask_user_question" && $0.status == .completed && !$0.isError }) { break }
         }
         return withoutQueuedAnswer(ConversationFeature.pendingInput(messages, nestedCalls: nestedCalls))
     }
