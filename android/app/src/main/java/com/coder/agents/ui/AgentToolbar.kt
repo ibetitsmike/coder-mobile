@@ -203,9 +203,9 @@ internal fun ScopeHeading(
     canCreateProject: Boolean,
     onNewProject: () -> Unit,
     loadIcons: Boolean,
+    modifier: Modifier = Modifier,
     large: Boolean = false,
     compact: Boolean = false,
-    modifier: Modifier = Modifier,
     onProjectSettings: (() -> Unit)? = null,
 ) {
     val colors = CoderTheme.colors
