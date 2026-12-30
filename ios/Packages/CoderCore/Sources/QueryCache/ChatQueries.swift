@@ -274,6 +274,33 @@ extension QueryCache {
         let merge = { (cached: Chat) in mergeWatchedChatSummary(cached: cached, watched: watched, options: options) }
         setData(.chatEntity(chatID: watched.id), as: Chat.self) { cached in cached.map(merge) }
     }
+
+    public func mergeForkActivity(_ updates: [ChatWatchEvent.ForkChange.Update]) {
+        let activity = Dictionary(updates.map { ($0.chatID, $0.activity) }, uniquingKeysWith: { $1 })
+        func merge(_ chat: Chat) -> Chat {
+            guard let value = activity[chat.id] else { return chat }
+            var chat = chat
+            chat.forkActivity = value
+            return chat
+        }
+        func mergeFamily(_ chat: Chat) -> Chat {
+            var chat = merge(chat)
+            chat.children = chat.children.map(merge)
+            return chat
+        }
+        let entityFilter = QueryFilter { if case .chatEntity = $0 { true } else { false } }
+        let refetching = keysRefetching(entityFilter)
+        writeListsOverRefetches { cache, _ in cache.updateInfiniteChatsCache { chats in chats.map(mergeFamily) } }
+        let write = { (cache: QueryCache) in
+            for key in cache.keys(matching: entityFilter) {
+                guard let cached = cache.data(key, as: Chat.self),
+                      activity[cached.id] != nil || cached.children.contains(where: { activity[$0.id] != nil }) else { continue }
+                cache.setData(key, as: Chat.self) { cached in cached.map(mergeFamily) }
+            }
+        }
+        write(self)
+        for key in refetching { replayAfterRefetch(key) { [weak self] in if let self { write(self) } } }
+    }
 }
 
 /// `MergeWatchedChatOptions` (`queries/chats.ts:670-674`).
@@ -343,7 +370,8 @@ public func mergeWatchedChatSummary(cached: Chat, watched: Chat, options: ChatWa
 
     next.queuedForCapacity = isStatusEvent && next.status != .running ? false : (cached.queuedForCapacity ?? false)
     if adoptsRowFields {
-        next.forkActivity = watched.forkActivity
+        // Watch events leave it out, which does not mean that nothing waits.
+        next.forkActivity = watched.forkActivity ?? cached.forkActivity
         next.workspaceID = watched.workspaceID ?? cached.workspaceID
         if watched.agentID == cached.agentID {
             next.buildID = watched.buildID ?? cached.buildID

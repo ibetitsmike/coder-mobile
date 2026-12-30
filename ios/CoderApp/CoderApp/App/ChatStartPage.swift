@@ -30,7 +30,7 @@ struct ChatStartPage: View {
 
     var body: some View {
         let chats = session.agentsList.chats ?? []
-        let waiting = chats.filter { $0.status == .requiresAction }
+        let waiting = chats.filter { $0.shownStatus == .requiresAction }
         let choices = (waiting.isEmpty ? chats : waiting).sorted { $0.updatedAt > $1.updatedAt }.prefix(2)
         DetailChooser(
             symbol: nil,
@@ -69,7 +69,7 @@ struct ChatStartPage: View {
         let subtitle = row.subtitle ?? ChatStatusAppearance(row.status).label
         let age = shortRelativeTime(chat.updatedAt.date, now: session.agentsList.clock())
         return DetailChoice(action: { openChat(chat.id) }) {
-            ChatStatusGlyph(chat.status)
+            ChatStatusGlyph(chat.shownStatus)
             VStack(alignment: .leading, spacing: 4) {
                 Text(verbatim: chat.title).coderTextStyle(.rowTitle)
                 Text(verbatim: "\(subtitle) · \(age)")

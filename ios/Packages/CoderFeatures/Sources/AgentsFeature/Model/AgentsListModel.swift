@@ -690,6 +690,7 @@ public final class AgentsListModel {
                     #if DEBUG
                     StreamPerfSpans.end("watch.apply", span)
                     #endif
+                    if watchEvent.kind == .forkChange { continue }
                     if Self.changesProjectSummaries(watchEvent) { invalidateProjectSummariesSoon() }
                     onWatchEvent?(watchEvent)
                 case .disconnected(let schedule):

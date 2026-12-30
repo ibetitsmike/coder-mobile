@@ -5,6 +5,38 @@ import Foundation
 @testable import QueryCache
 import Testing
 
+private final class FetchGate: @unchecked Sendable {
+    private let lock = NSLock()
+    private var released = false
+    private var continuation: CheckedContinuation<Void, Never>?
+
+    func wait() async {
+        await withCheckedContinuation { continuation in
+            let resume = lock.withLock { () -> Bool in
+                if released {
+                    released = false
+                    return true
+                }
+                self.continuation = continuation
+                return false
+            }
+            if resume { continuation.resume() }
+        }
+    }
+
+    func release() {
+        let continuation = lock.withLock { () -> CheckedContinuation<Void, Never>? in
+            if let continuation {
+                self.continuation = nil
+                return continuation
+            }
+            released = true
+            return nil
+        }
+        continuation?.resume()
+    }
+}
+
 @MainActor
 @Suite("Chat watch handling (docs/06 2.3)")
 struct ChatWatchHandlingTests {
@@ -27,6 +59,139 @@ struct ChatWatchHandlingTests {
         var event = try Fixture.watchEvent(name)
         event.chat.id = chatID
         return event
+    }
+
+    func forkEvent(_ chatID: String, waitsForAnswer: Bool) throws -> ChatWatchEvent {
+        var event = try Fixture.watchEvent("status_change")
+        event.kind = .forkChange
+        event.forkChange = ChatWatchEvent.ForkChange(activity: [
+            ChatWatchEvent.ForkChange.Update(
+                chatID: chatID,
+                activity: Chat.ForkChatActivity(waitsForAnswer: waitsForAnswer)
+            )
+        ])
+        return event
+    }
+
+    @Test("Fork activity updates cached roots, children and entities")
+    func forkActivity() throws {
+        var root = try Fixture.chat()
+        var child = try Fixture.chat()
+        root.id = "root"
+        child.id = "child"
+        root.children = [child]
+        let cache = seededCache([root])
+        cache.setData(.chatEntity(chatID: root.id), as: Chat.self) { _ in root }
+
+        cache.applyChatWatchEvent(try forkEvent(root.id, waitsForAnswer: true), activeChatID: nil, hasPRStatusFilter: false)
+        #expect(try #require(cache.findChatInListCaches(root.id)).forkActivity?.waitsForAnswer == true)
+        #expect(try #require(cache.data(.chatEntity(chatID: root.id), as: Chat.self)).forkActivity?.waitsForAnswer == true)
+
+        cache.applyChatWatchEvent(try forkEvent(child.id, waitsForAnswer: true), activeChatID: nil, hasPRStatusFilter: false)
+        #expect(try #require(cache.findChatInListCaches(root.id)).children.first?.forkActivity?.waitsForAnswer == true)
+        #expect(cache.data(.chatEntity(chatID: child.id), as: Chat.self) == nil)
+
+        let beforeUnknown = try firstPage(cache, listKey)
+        cache.applyChatWatchEvent(try forkEvent("unknown", waitsForAnswer: true), activeChatID: nil, hasPRStatusFilter: false)
+        #expect(try firstPage(cache, listKey) == beforeUnknown)
+        #expect(cache.data(.chatEntity(chatID: "unknown"), as: Chat.self) == nil)
+
+        cache.applyChatWatchEvent(try forkEvent(root.id, waitsForAnswer: false), activeChatID: nil, hasPRStatusFilter: false)
+        #expect(try #require(cache.findChatInListCaches(root.id)).forkActivity?.waitsForAnswer == false)
+        #expect(try #require(cache.data(.chatEntity(chatID: root.id), as: Chat.self)).forkActivity?.waitsForAnswer == false)
+    }
+
+    @Test("Fork activity invalidates searches only when updates exist")
+    func forkActivityInvalidatesSearches() throws {
+        let searchKey = QueryKey.chatSearch(q: "root")
+        let chat = try Fixture.chat()
+        let cache = QueryCache()
+        cache.setData(searchKey, as: [Chat].self) { _ in [] }
+        cache.applyChatWatchEvent(try forkEvent(chat.id, waitsForAnswer: true), activeChatID: nil, hasPRStatusFilter: false)
+        #expect(cache.state(searchKey).isInvalidated)
+
+        let noUpdates: [ChatWatchEvent.ForkChange?] = [
+            nil,
+            ChatWatchEvent.ForkChange(activity: nil),
+            ChatWatchEvent.ForkChange(activity: [])
+        ]
+        for forkChange in noUpdates {
+            var event = try forkEvent(chat.id, waitsForAnswer: true)
+            event.forkChange = forkChange
+            let emptyCache = QueryCache()
+            emptyCache.setData(searchKey, as: [Chat].self) { _ in [] }
+            emptyCache.applyChatWatchEvent(event, activeChatID: nil, hasPRStatusFilter: false)
+            #expect(!emptyCache.state(searchKey).isInvalidated)
+        }
+    }
+
+    @Test("Fork activity updates a cached parent entity only")
+    func forkActivityUpdatesCachedParent() throws {
+        var root = try Fixture.chat()
+        var child = try Fixture.chat()
+        root.id = "root"
+        child.id = "child"
+        root.children = [child]
+        var other = try Fixture.chat()
+        other.id = "other"
+        other.children = []
+        let cache = seededCache([root])
+        cache.setData(.chatEntity(chatID: root.id), as: Chat.self) { _ in root }
+        cache.setData(.chatEntity(chatID: other.id), as: Chat.self) { _ in other }
+
+        for waitsForAnswer in [true, false] {
+            cache.applyChatWatchEvent(
+                try forkEvent(child.id, waitsForAnswer: waitsForAnswer),
+                activeChatID: nil,
+                hasPRStatusFilter: false
+            )
+            let merged = try #require(cache.data(.chatEntity(chatID: root.id), as: Chat.self))
+            #expect(merged.children.first?.forkActivity?.waitsForAnswer == waitsForAnswer)
+            #expect(try #require(cache.data(.chatEntity(chatID: other.id), as: Chat.self)) == other)
+        }
+    }
+
+    @Test("Fork activity is replayed over an entity refetch already in flight")
+    func forkActivityOverEntityRefetch() async throws {
+        var root = try Fixture.chat()
+        var child = try Fixture.chat()
+        root.id = "root"
+        child.id = "child"
+        child.forkActivity = Chat.ForkChatActivity(waitsForAnswer: true)
+        root.children = [child]
+        let cache = QueryCache()
+        let entityKey = QueryKey.chatEntity(chatID: root.id)
+        cache.setData(entityKey, as: Chat.self) { _ in root }
+        let log = FetchLog()
+        let gate = FetchGate()
+        let fetchedRoot = root
+        cache.observe(QueryDefinition(
+            key: entityKey,
+            options: QueryOptions(staleTime: .seconds(86_400))
+        ) {
+            try await log.record(0)
+            if log.count == 1 { await gate.wait() }
+            return fetchedRoot
+        })
+
+        cache.invalidate(.key(entityKey))
+        await waitForCalls(log, 1)
+        cache.applyChatWatchEvent(
+            try forkEvent(child.id, waitsForAnswer: false),
+            activeChatID: nil,
+            hasPRStatusFilter: false
+        )
+        #expect(try #require(cache.data(entityKey, as: Chat.self)).children.first?.forkActivity?.waitsForAnswer == false)
+
+        gate.release()
+        await settle(cache, entityKey)
+        #expect(log.count == 1)
+        #expect(try #require(cache.data(entityKey, as: Chat.self)).children.first?.forkActivity?.waitsForAnswer == false)
+
+        cache.invalidate(.key(entityKey))
+        await settle(cache, entityKey)
+        #expect(log.count == 2)
+        #expect(try #require(cache.data(entityKey, as: Chat.self)).children.first?.forkActivity?.waitsForAnswer == true)
     }
 
     @Test("The captured created event prepends a new root chat once")
