@@ -457,7 +457,10 @@ follow `forkNestedTools.ts` and `askUserQuestionState.ts` in ibetitsmike/coder
 - **An alert for an async question** comes once. It comes while the agent still
   works, when `fork_activity.waits_for_answer` turns true for a running chat or
   the chat first appears with it. The app then reads the chat once, and once
-  more after 5 seconds, because the flag can come before the journal. Without
+  more after 5 seconds, because the flag can come before the journal. While the
+  flag stays true, later events of the chat can mean another question. On iOS
+  they lead to one more such check at most every 30 seconds, because a chat with
+  many subagents gets many events. Without
   the flag, or when no such question is found, it comes at the end of the first
   turn in which the question is open and was not announced yet. The server also
   starts turns by itself, so that is not always the turn that asked.
