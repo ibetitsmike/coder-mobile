@@ -41,7 +41,7 @@ private func nestedMessages(
 }
 
 private func nestedCall(
-    _ requestID: String = "req-q",
+    _ requestID: String = "11111111-1111-4111-8111-111111111111",
     toolID: String = "builtin:ask_user_question",
     assistantMessageID: Int64 = 2,
     providerCallID: String = "call-bash",
@@ -78,20 +78,20 @@ struct NestedCallsTests {
         let entries = nestedEntries([call])
         let parsed = entries[1].parsed
         #expect(parsed.tools.map(\.name) == ["bash", "ask_user_question"])
-        #expect(parsed.blocks.map(\.toolID) == ["call-bash", "req-q"])
+        #expect(parsed.blocks.map(\.toolID) == ["call-bash", "11111111-1111-4111-8111-111111111111"])
         let form = openQuestions(entries, timeline: buildAskUserQuestionTimeline(entries))?.form
-        #expect(form?.toolID == "req-q")
+        #expect(form?.toolID == "11111111-1111-4111-8111-111111111111")
         #expect(form?.isOpen == true)
     }
 
     @Test func completedPlanHasTheSameNameAndBlockOrder() {
         let call = nestedCall(
-            "req-p", toolID: "builtin:propose_plan",
+            "22222222-2222-4222-8222-222222222222", toolID: "builtin:propose_plan",
             input: .object(["path": .string("PLAN.md")]), result: nestedTextResult("plan")
         )
         let parsed = nestedEntries([call])[1].parsed
         #expect(parsed.tools.map(\.name) == ["bash", "propose_plan"])
-        #expect(parsed.blocks.map(\.toolID) == ["call-bash", "req-p"])
+        #expect(parsed.blocks.map(\.toolID) == ["call-bash", "22222222-2222-4222-8222-222222222222"])
     }
 
     @Test func callsOutsideTheBashKeyStateOrToolAreIgnored() {
@@ -110,7 +110,7 @@ struct NestedCallsTests {
         let first = nestedCall(seq: 1, input: nestedQuestionInput, result: nestedTextResult("seq-1"))
         let second = nestedCall(seq: 2, input: nestedQuestionInput, result: nestedTextResult("seq-2"))
         let parsed = nestedEntries([first, second])[1].parsed
-        #expect(parsed.tools.map(\.id) == ["call-bash", "req-q"])
+        #expect(parsed.tools.map(\.id) == ["call-bash", "11111111-1111-4111-8111-111111111111"])
         #expect(parsed.tools[1].result == .object(["output": .string("seq-2")]))
     }
 
@@ -140,8 +140,32 @@ struct NestedCallsTests {
         let call = nestedCall(input: nestedQuestionInput, result: nestedTextResult("answer"))
         let parsed = nestedEntries([call], afterText: "After")[1].parsed
         #expect(parsed.blocks == [
-            .tool(id: "call-bash"), .tool(id: "req-q"), .response(text: "After"),
+            .tool(id: "call-bash"), .tool(id: "11111111-1111-4111-8111-111111111111"), .response(text: "After"),
         ])
         #expect(parsed.partBlockIndices == [0, 2])
+    }
+
+    @Test func aNewerDeniedCopyDoesNotUseAnOlderCompletedCopy() {
+        let first = nestedCall(seq: 1, input: nestedQuestionInput, result: nestedTextResult("seq-1"))
+        let second = nestedCall(
+            state: "denied", seq: 2, input: nestedQuestionInput,
+            result: .init(status: "denied", content: nil)
+        )
+        #expect(nestedEntries([first, second])[1].parsed.tools.map(\.id) == ["call-bash"])
+    }
+
+    @Test func aNonUUIDRequestIDIsLeftOut() {
+        let call = nestedCall("not-a-uuid", input: nestedQuestionInput, result: nestedTextResult("answer"))
+        #expect(nestedEntries([call])[1].parsed.tools.map(\.id) == ["call-bash"])
+    }
+
+    @Test func rewrittenQuestionWithOmittedInputAndContentIsLeftOut() {
+        let omitted = JSONValue.object(["omitted": .string("large"), "bytes": .number(1024)])
+        let call = nestedCall(
+            input: omitted,
+            result: .init(status: "completed", content: [.init(type: "text", json: nil, text: "answer")]),
+            rewrittenBy: "hook"
+        )
+        #expect(nestedEntries([call])[1].parsed.tools.map(\.id) == ["call-bash"])
     }
 }

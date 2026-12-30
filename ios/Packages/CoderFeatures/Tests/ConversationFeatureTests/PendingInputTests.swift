@@ -1,4 +1,5 @@
 import CoderModels
+import CoderTestSupport
 import Foundation
 import Testing
 @testable import ConversationFeature
@@ -150,10 +151,16 @@ private let asked = PendingInput.question(AskedQuestion(
             message(2, "assistant", call("q", "ask_user_question", question)),
             message(1, "user", text("Add storage")),
         ])
-        let pending = try await fetchPendingInput { beforeID, afterID, limit in
-            #expect(beforeID == nil && afterID == nil && limit == 50)
-            return ChatMessagesResponse(messages: newestFirst, queuedMessages: [], hasMore: false)
-        }
+        let chat = try WireJSON.decoder.decode(Chat.self, from: Fixture.data("chat", "no-children"))
+        let service = ConversationService(
+            getChat: { chat },
+            fetchMessages: { beforeID, afterID, limit in
+                #expect(beforeID == nil && afterID == nil && limit == 50)
+                return ChatMessagesResponse(messages: newestFirst, queuedMessages: [], hasMore: false)
+            },
+            streamEvents: { _, _ in AsyncStream { _ in } }
+        )
+        let pending = try await service.fetchPendingInput()
         #expect(pending == asked)
     }
 }

@@ -125,7 +125,7 @@ enum NotificationActions {
             guard answer.isValid else { throw Failure.failed }
             let chat = try await client.send(API.getChat(chatID: chatID))
             guard chat.ownerID == userID, !chat.archived,
-                  case .question(let asked)? = try await fetchPendingInput(ConversationService.live(client: client, chatID: chatID).fetchMessages),
+                  case .question(let asked)? = try await ConversationService.live(client: client, chatID: chatID).fetchPendingInput(),
                   asked.toolID == toolID, let question = asked.single else { throw Failure.outdated }
             _ = try await client.send(API.createChatMessage(chatID: chatID, request: CreateChatMessageRequest(
                 content: [.text(formatAnswerMessage([question], [answer]))],

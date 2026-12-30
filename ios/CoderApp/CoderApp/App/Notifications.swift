@@ -317,8 +317,8 @@ extension SignedInSession {
                 UIApplication.shared.applicationState == .active && agentsList?.activeChatID == chatID
             },
             pendingInput: { chat in
-                let fetch = ConversationService.live(client: client, chatID: chat.id).fetchMessages
-                return PendingAlert(try? await fetchPendingInput(fetch), chatID: chat.id)
+                let service = ConversationService.live(client: client, chatID: chat.id)
+                return PendingAlert(try? await service.fetchPendingInput(), chatID: chat.id)
             },
             post: { LocalNotifications.shared.post($0, accountID: notificationID) },
             chime: { LocalNotifications.shared.chime() }

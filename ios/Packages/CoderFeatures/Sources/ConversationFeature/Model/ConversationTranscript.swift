@@ -7,6 +7,7 @@ public struct ConversationTranscript: Sendable {
     /// The stream's status if one has arrived, otherwise the record's.
     public var chatStatus: ChatStatus?
     public var parsedMessages: [ParsedMessageEntry]
+    var nestedInputMessageIDs: [Int64]
     public var rows: [TimelineRow]
     /// The stream state without tool output whose call is already durable.
     public var liveStream: StreamState?
@@ -98,6 +99,7 @@ public struct ConversationTranscript: Sendable {
 
         let parsed = durable.parsed
         parsedMessages = parsed
+        nestedInputMessageIDs = durable.nestedInputMessageIDs
         (subagentTitles, subagentVariants) = (durable.subagentTitles, durable.subagentVariants)
         acpSessions = buildACPSessionDescriptors(durable.persistedTools + streamTools)
         askUserQuestions = durable.askUserQuestions
@@ -187,8 +189,9 @@ struct DurableTranscriptParse {
         var chatStatus: ChatStatus?
         var liveToolResults: OrderedRecord<StreamToolResult>?
         var chatFiles: [ChatFileMetadata]?
+        var nestedCalls: [ChatNestedCall]
 
-        init(state: ChatStoreState, view: ChatView, chat: Chat?) {
+        init(state: ChatStoreState, view: ChatView, chat: Chat?, nestedCalls: [ChatNestedCall] = []) {
             messagesByID = view.messagesByID
             orderedMessageIDs = view.orderedMessageIDs
             chatStatus = state.chatStatus ?? chat?.status
@@ -196,10 +199,12 @@ struct DurableTranscriptParse {
             // keeps the parse.
             liveToolResults = view.streamState?.toolResults.nonEmpty
             chatFiles = chat?.files
+            self.nestedCalls = nestedCalls
         }
     }
 
     var parsed: [ParsedMessageEntry]
+    var nestedInputMessageIDs: [Int64]
     var displayMessages: [ParsedMessageEntry]
     var subagentTitles: [String: String]
     var subagentVariants: [String: SubagentVariant]
@@ -215,7 +220,8 @@ struct DurableTranscriptParse {
         parsed = parseMessagesWithMergedTools(messages, options: MergeToolsOptions(
             pendingToolCallIDs: pendingToolCallIDs(messages, chatStatus: key.chatStatus),
             liveToolResults: key.liveToolResults
-        ))
+        ), nestedCalls: key.nestedCalls)
+        nestedInputMessageIDs = ConversationFeature.nestedInputMessageIDs(parsed)
         displayMessages = buildDisplayMessages(parsed)
         (subagentTitles, subagentVariants) = buildSubagentMaps(parsed)
         persistedTools = parsed.flatMap(\.parsed.tools)

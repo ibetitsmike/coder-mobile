@@ -199,6 +199,8 @@ public final class VoiceModeModel {
                 // The final message lands as the stream settles.
                 turnRead = Task {
                     try? await Task.sleep(for: .milliseconds(500))
+                    // A question inside a bash call arrives after its message.
+                    for _ in 0..<50 where conversation.isReadingNestedCalls { try? await Task.sleep(for: .milliseconds(100)) }
                     guard !Task.isCancelled, !machine.isAgentBusy else { return }
                     readTurn()
                 }

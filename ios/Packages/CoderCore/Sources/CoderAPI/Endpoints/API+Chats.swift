@@ -63,16 +63,11 @@ extension API {
         return APIRequest(method: .get, path: "/api/v2/chats/\(encodeURIComponent(chatID))/attachments", query: params.items)
     }
 
-    public static func getChatNestedCalls(chatID: String, minMessageID: Int64) -> APIRequest<ChatNestedCallSnapshot> {
+    /// the calls that bash commands of one assistant message made
+    public static func getChatNestedCalls(chatID: String, messageID: Int64) -> APIRequest<ChatNestedCallSnapshot> {
         var params = SearchParams()
-        params.add("min_message_id", String(minMessageID))
-        params.add("limit", 200)
-        return APIRequest(method: .get, path: "/api/v2/chats/fork/\(encodeURIComponent(chatID))/nested-calls", query: params.items)
-    }
-
-    public static func getChatNestedCalls(chatID: String, page: String) -> APIRequest<ChatNestedCallSnapshot> {
-        var params = SearchParams()
-        params.add("page", page)
+        params.add("min_message_id", String(messageID))
+        params.add("before_message_id", String(messageID + 1))
         params.add("limit", 200)
         return APIRequest(method: .get, path: "/api/v2/chats/fork/\(encodeURIComponent(chatID))/nested-calls", query: params.items)
     }

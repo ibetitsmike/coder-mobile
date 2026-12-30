@@ -1,6 +1,8 @@
 import Foundation
 
+/// One call that a `bash` command of the chat made (codersdk/fork_chat_nested_calls.go in ibetitsmike/coder).
 public struct ChatNestedCall: Codable, Hashable, Sendable {
+    /// The `bash` call it belongs to, and its own ID.
     public struct Key: Codable, Hashable, Sendable {
         public var assistantMessageID: Int64
         public var providerCallID: String
@@ -71,12 +73,10 @@ public struct ChatNestedCall: Codable, Hashable, Sendable {
 
 public struct ChatNestedCallSnapshot: Codable, Hashable, Sendable {
     public var calls: [ChatNestedCall]
-    public var nextPage: String?
 
-    public init(calls: [ChatNestedCall], nextPage: String?) {
+    public init(calls: [ChatNestedCall]) {
         self.calls = calls
-        self.nextPage = nextPage
     }
 
-    enum CodingKeys: String, CodingKey { case calls, nextPage = "next_page" }
+    enum CodingKeys: String, CodingKey { case calls }
 }

@@ -21,8 +21,8 @@ public struct AskedQuestion: Hashable, Sendable {
 /// `messages` are oldest first. Only the turn after the last user message
 /// counts. The last question or plan in it decides which one waits, and all
 /// its open questions wait together.
-public func pendingInput(_ messages: [ChatMessage]) -> PendingInput? {
-    let entries = parseMessagesWithMergedTools(messages)
+public func pendingInput(_ messages: [ChatMessage], nestedCalls: [ChatNestedCall] = []) -> PendingInput? {
+    let entries = parseMessagesWithMergedTools(messages, nestedCalls: nestedCalls)
     let start = (entries.lastIndex { $0.message.role == .user }).map { $0 + 1 } ?? entries.startIndex
     let tool = entries[start...]
         .filter { $0.message.role == .assistant }
@@ -35,9 +35,20 @@ public func pendingInput(_ messages: [ChatMessage]) -> PendingInput? {
     return .question(AskedQuestion(toolID: form.toolID, text: text, single: form.questions.count == 1 && !text.isEmpty ? form.questions[0] : nil))
 }
 
-/// Reads the newest page of the chat's messages. It does not open the chat
-/// stream, which would mark the chat read (docs/05 point 11).
-public func fetchPendingInput(_ fetch: ChatMessagesFetch) async throws -> PendingInput? {
-    let page = try await fetchMessagesPage(beforeID: nil, fetch: fetch)
-    return pendingInput(page.messages.reversed())
+extension ConversationService {
+    /// Reads the newest page of the chat's messages. It does not open the chat
+    /// stream, which would mark the chat read (docs/05 point 11).
+    public func fetchPendingInput() async throws -> PendingInput? {
+        let page = try await fetchMessagesPage(beforeID: nil, fetch: fetchMessages)
+        let messages = Array(page.messages.reversed())
+        guard let fetch = fetchNestedCalls else { return pendingInput(messages) }
+        let entries = parseMessagesWithMergedTools(messages)
+        let start = (entries.lastIndex { $0.message.role == .user }).map { $0 + 1 } ?? entries.startIndex
+        var nestedCalls: [ChatNestedCall] = []
+        for messageID in nestedInputMessageIDs(entries[start...]) {
+            guard let calls = try await ConversationFeature.fetchNestedCalls(messageID, fetch) else { break }
+            nestedCalls.append(contentsOf: calls)
+        }
+        return pendingInput(messages, nestedCalls: nestedCalls)
+    }
 }

@@ -47,7 +47,6 @@ struct ChatNestedCallDecodingTests {
         }
         """#
         let snapshot = try WireJSON.decoder.decode(ChatNestedCallSnapshot.self, from: Data(json.utf8))
-        #expect(snapshot.nextPage == "page-2")
         #expect(snapshot.calls.count == 2)
 
         let question = snapshot.calls[0]
