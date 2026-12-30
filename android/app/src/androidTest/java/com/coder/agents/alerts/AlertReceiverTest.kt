@@ -194,6 +194,29 @@ class AlertReceiverTest {
         assertEquals(failed, text(redrawn.notification))
     }
 
+    @Test fun chatAlertCarriesItsKeyForAppAndCheckNotifications() = runBlocking {
+        if (!manager.areNotificationsEnabled()) return@runBlocking
+        val notifications = AlertNotifications(context, account.host, account)
+        val appAlert = questionAlert()
+        val checkAlert = appAlert.copy(key = UUID.randomUUID().toString())
+        try {
+            withContext(Dispatchers.Main) {
+                notifications.update(listOf(appAlert), locked = false, changed = appAlert)
+            }
+            val app = awaitAlert(1, appAlert.tag)
+            assertEquals(chatAlertKey(appAlert.id), app.notification.extras.getString(alertChatKeyExtra))
+            awaitNotificationQuota()
+            withContext(Dispatchers.Main) { notifications.postBackground(checkAlert, locked = false) }
+            val check = awaitAlert(3, checkAlert.key)
+            assertEquals(chatAlertKey(checkAlert.id), check.notification.extras.getString(alertChatKeyExtra))
+            assertEquals(app.tag, notifications.activeChatAlert(appAlert.id)?.tag)
+        } finally {
+            manager.cancel(appAlert.tag, 1)
+            manager.cancel(checkAlert.key, 3)
+            manager.cancel(2)
+        }
+    }
+
     @Test fun checkAlertUsesDetachedActionsWhileRunning() = runBlocking {
         if (!manager.areNotificationsEnabled()) return@runBlocking
         val notifications = AlertNotifications(context, account.host, account)
