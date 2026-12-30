@@ -4,7 +4,9 @@ import android.Manifest
 import android.app.KeyguardManager
 import android.app.NotificationChannel
 import android.app.NotificationManager
+import android.content.BroadcastReceiver
 import android.content.Context
+import android.content.IntentFilter
 import android.content.SharedPreferences
 import android.hardware.biometrics.BiometricManager.Authenticators.BIOMETRIC_STRONG
 import android.hardware.biometrics.BiometricManager.Authenticators.DEVICE_CREDENTIAL
@@ -89,7 +91,17 @@ internal fun AccountGate(account: SignedIn, onBack: () -> Unit, content: @Compos
     }
     if (!locked) LifecycleStartEffect(account) {
         account.windowUnlocked()
-        onStopOrDispose { account.windowLeft() }
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(context: Context, intent: android.content.Intent) {
+                if (intent.action == android.content.Intent.ACTION_USER_PRESENT) account.retryCopies()
+            }
+        }
+        context.registerReceiver(receiver, IntentFilter(android.content.Intent.ACTION_USER_PRESENT),
+            Context.RECEIVER_NOT_EXPORTED)
+        onStopOrDispose {
+            context.unregisterReceiver(receiver)
+            account.windowLeft()
+        }
     }
     // The lock takes the content away while a picker or the camera is open. Their answer
     // finds its way back only under the saved keys of the launchers.

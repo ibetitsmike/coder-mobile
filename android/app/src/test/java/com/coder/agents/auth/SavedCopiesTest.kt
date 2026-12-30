@@ -42,8 +42,8 @@ class SavedCopiesTest {
         root.deleteRecursively()
     }
 
-    private fun store(folder: String = "folder") = SavedCopies(File(root, folder), keys,
-        locked = { locked }, clock = { now })
+    private fun store(folder: String = "folder", log: (String) -> Unit = {}) = SavedCopies(File(root, folder), keys,
+        locked = { locked }, clock = { now }, log = log)
 
     private fun accountDir(folder: String = "folder") = File(root, folder)
 
@@ -536,6 +536,131 @@ class SavedCopiesTest {
         assertTrue(keys.deleted.isEmpty())
     }
 
+    @Test fun `a locked key keeps every file and retry reopens it`() = runBlocking {
+        val copies = store()
+        val bytes = "payload".toByteArray()
+        copies.open()
+        assertTrue(copies.write("chat:one", bytes))
+        copies.close()
+        val keyFile = File(accountDir(), "key")
+        val keyBytes = keyFile.readBytes()
+        val dataBytes = dataFiles().single().readBytes()
+        val wraps = keys.wrapCalls
+        keys.keyLocked = true
+        copies.open()
+
+        assertNull(copies.read("chat:one"))
+        assertFalse(copies.write("chat:two", "other".toByteArray()))
+        assertTrue(copies.keyLocked.value)
+        assertFalse(copies.unavailable.value)
+        assertArrayEquals(keyBytes, keyFile.readBytes())
+        assertArrayEquals(dataBytes, dataFiles().single().readBytes())
+        assertEquals(wraps, keys.wrapCalls)
+        assertTrue(keys.deleted.isEmpty())
+
+        keys.keyLocked = false
+        copies.retry()
+        assertArrayEquals(bytes, copies.read("chat:one")!!.bytes)
+        assertFalse(copies.keyLocked.value)
+        assertEquals(1, copies.reopened.value)
+    }
+
+    @Test fun `open and failed retries keep the locked state until a key opens`() = runBlocking {
+        val copies = store()
+        copies.open()
+        copies.write("chat:one", "payload".toByteArray())
+        copies.close()
+        keys.keyLocked = true
+        copies.open()
+        assertNull(copies.read("chat:one"))
+        copies.open()
+        assertTrue(copies.keyLocked.value)
+        repeat(3) {
+            copies.retry()
+            assertTrue(copies.keyLocked.value)
+        }
+
+        keys.keyLocked = false
+        copies.open()
+        assertArrayEquals("payload".toByteArray(), copies.read("chat:one")!!.bytes)
+        assertFalse(copies.keyLocked.value)
+        assertEquals(1, copies.reopened.value)
+    }
+
+    @Test fun `a locked key without a key file leaves no files and retry creates them`() = runBlocking {
+        keys.keyLocked = true
+        val copies = store()
+        copies.open()
+        assertFalse(copies.write("chat:one", "payload".toByteArray()))
+        assertNull(copies.read("chat:one"))
+        assertFalse(File(accountDir(), "key").exists())
+        assertTrue(dataFiles().isEmpty())
+        assertTrue(keys.deleted.isEmpty())
+
+        keys.keyLocked = false
+        copies.retry()
+        assertTrue(copies.write("chat:one", "payload".toByteArray()))
+        assertTrue(File(accountDir(), "key").isFile)
+        assertEquals(1, dataFiles().size)
+        assertEquals(1, copies.reopened.value)
+    }
+
+    @Test fun `a nonlock failure during retry keeps the locked state`() = runBlocking {
+        val copies = store()
+        copies.open()
+        copies.write("chat:one", "payload".toByteArray())
+        copies.close()
+        keys.keyLocked = true
+        copies.open()
+        assertNull(copies.read("chat:one"))
+
+        keys.keyLocked = false
+        keys.busy = true
+        copies.retry()
+        assertTrue(copies.keyLocked.value)
+        assertFalse(copies.unavailable.value)
+        assertEquals(0, copies.reopened.value)
+
+        keys.busy = false
+        copies.retry()
+        assertArrayEquals("payload".toByteArray(), copies.read("chat:one")!!.bytes)
+        assertEquals(1, copies.reopened.value)
+    }
+
+    @Test fun `a locked phone clears both failure flags`() = runBlocking {
+        keys.keyLocked = true
+        locked = true
+        val copies = store()
+        copies.open()
+        assertNull(copies.read("chat:one"))
+        assertFalse(copies.write("chat:one", "payload".toByteArray()))
+        assertFalse(copies.keyLocked.value)
+        assertFalse(copies.unavailable.value)
+        assertFalse(accountDir().exists())
+
+        locked = false
+        keys.keyLocked = false
+        copies.open()
+        assertTrue(copies.write("chat:one", "payload".toByteArray()))
+    }
+
+    @Test fun `locked key logs enter once and leave once`() = runBlocking {
+        val lines = mutableListOf<String>()
+        keys.keyLocked = true
+        val copies = store(log = { lines += it })
+        copies.open()
+        assertNull(copies.read("chat:one"))
+        repeat(3) { copies.retry() }
+        assertEquals(listOf("The key for saved chats is locked while the phone is unlocked"), lines)
+
+        keys.keyLocked = false
+        copies.retry()
+        assertEquals(listOf(
+            "The key for saved chats is locked while the phone is unlocked",
+            "The key for saved chats opened again",
+        ), lines)
+    }
+
     @Test fun `a locked phone leaves the store closed`() = runBlocking {
         val copies = store()
         locked = true
@@ -560,11 +685,13 @@ internal class JvmCopyKeyStore : CopyKeyStore {
     var busy = false
     var failWrap = false
     var failDelete = false
+    var keyLocked = false
     var wrapCalls = 0
     var onDelete: (() -> Unit)? = null
 
     override fun wrap(dataKey: ByteArray, alias: String): ByteArray {
         wrapCalls++
+        if (keyLocked) throw CopyKeyLockedException()
         if (failWrap) throw IOException()
         if (lost) {
             wrappingKey = SecretKeySpec(ByteArray(32).also(random::nextBytes), "AES")
@@ -578,6 +705,7 @@ internal class JvmCopyKeyStore : CopyKeyStore {
     }
 
     override fun unwrap(wrapped: ByteArray, alias: String): ByteArray {
+        if (keyLocked) throw CopyKeyLockedException()
         if (busy) throw IOException()
         if (lost) throw CopyKeyLostException()
         if (wrapped.size < 28) throw GeneralSecurityException()

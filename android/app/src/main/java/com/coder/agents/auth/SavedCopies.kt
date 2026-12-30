@@ -3,7 +3,9 @@ package com.coder.agents.auth
 import android.app.KeyguardManager
 import android.content.Context
 import android.os.Build
+import android.security.KeyStoreException
 import android.security.keystore.*
+import android.util.Log
 import java.io.*
 import java.nio.ByteBuffer
 import java.nio.file.*
@@ -20,6 +22,7 @@ import okio.ByteString.Companion.toByteString
 internal data class SavedCopy(val bytes: ByteArray, val confirmedAt: Long)
 
 internal class CopyKeyLostException : GeneralSecurityException()
+internal class CopyKeyLockedException : GeneralSecurityException()
 
 internal interface CopyKeyStore {
     fun wrap(dataKey: ByteArray, alias: String): ByteArray
@@ -31,6 +34,7 @@ internal class SavedCopies(
     private val directory: File, private val keyStore: CopyKeyStore,
     private val locked: () -> Boolean = { false },
     private val clock: () -> Long = { System.currentTimeMillis() },
+    private val log: (String) -> Unit = {},
 ) {
     private val lock = Mutex()
     private val random = SecureRandom()
@@ -42,18 +46,24 @@ internal class SavedCopies(
     // Names that were deleted while no key was there. File names need the key.
     private val undeleted = mutableSetOf<String>()
     private val failed = MutableStateFlow(false)
-    /** No key could be made or opened since the last unlock. */
+    /** A key could not be made or opened for a reason other than a locked key. */
     val unavailable: StateFlow<Boolean> get() = failed
+    private val keyLockFailed = MutableStateFlow(false)
+    val keyLocked: StateFlow<Boolean> get() = keyLockFailed
+    private val reopenCount = MutableStateFlow(0)
+    val reopened: StateFlow<Int> get() = reopenCount
 
     constructor(context: Context, account: Account) : this(
         File(File(context.noBackupFilesDir, "copies"), copiesFolderName(account)), AndroidCopyKeyStore(),
         locked = { context.getSystemService(KeyguardManager::class.java).isDeviceLocked },
+        log = { Log.i("SavedCopies", it) },
     )
 
     fun open() {
         tried = false
         unlocked = true
         failed.value = false
+        phoneLocked()
     }
 
     suspend fun close() {
@@ -84,16 +94,36 @@ internal class SavedCopies(
     } }
 
     suspend fun prune() =
-        withContext(Dispatchers.IO) { lock.withLock { pruneLocked() } }
+        withContext(Dispatchers.IO) { lock.withLock {
+            if (!phoneLocked() && !keyLockFailed.value) pruneLocked()
+        } }
 
     suspend fun deleteAll() {
         // Clear unlocked on the caller's thread so a direct open cannot be undone.
         unlocked = false
-        withContext(Dispatchers.IO) { lock.withLock { deleteAllLocked() } }
+        withContext(Dispatchers.IO) { lock.withLock {
+            deleteAllLocked()
+            keyLockFailed.value = false
+        } }
+    }
+
+    suspend fun retry() = withContext(Dispatchers.IO) { lock.withLock {
+        if (!unlocked || dataKey != null || !keyLockFailed.value || phoneLocked()) return@withLock
+        tried = true
+        openLocked()
+    } }
+
+    private fun phoneLocked(): Boolean {
+        if (!locked()) return false
+        clearKey()
+        failed.value = false
+        keyLockFailed.value = false
+        return true
     }
 
     private fun ready(): Boolean {
         if (!unlocked) return false
+        if (phoneLocked()) return false
         if (dataKey == null && !tried) {
             tried = true
             openLocked()
@@ -106,35 +136,53 @@ internal class SavedCopies(
     }
 
     private fun openLocked() {
-        if (locked()) { clearKey(); return }
+        if (phoneLocked()) return
         clearKey()
-        temporaryFiles().forEach { attempt { it.delete() } }
         val keyFile = File(directory, KEY_FILE)
         val wrapped = try { if (keyFile.exists()) keyFile.readBytes() else null } catch (_: IOException) { return }
         if (wrapped == null) {
-            if (dataFiles().isNotEmpty()) deleteAllLocked()
-            createKey()
+            createKey(discardData = dataFiles().isNotEmpty())
         } else try {
             if (wrapped.size < IV_BYTES + TAG_BYTES) throw CopyKeyLostException()
             setKey(keyStore.unwrap(wrapped, alias))
         } catch (e: Exception) {
-            if (locked()) clearKey()
-            else if (e is CopyKeyLostException || e is AEADBadTagException) {
+            if (!phoneLocked() && !keyLockFailed.value && (e is CopyKeyLostException || e is AEADBadTagException)) {
                 deleteAllLocked(); createKey()
-            } else { clearKey(); failed.value = true }
+            } else if (!phoneLocked()) failKey(e)
         }
-        pruneLocked()
+        if (!phoneLocked() && (dataKey != null || !keyLockFailed.value)) {
+            temporaryFiles().forEach { attempt { it.delete() } }
+            pruneLocked()
+        }
     }
 
-    private fun createKey() {
+    private fun createKey(discardData: Boolean = false) {
         val key = ByteArray(DATA_KEY_BYTES).also(random::nextBytes)
         try {
-            writeFile(File(directory, KEY_FILE), keyStore.wrap(key, alias))
+            val wrapped = keyStore.wrap(key, alias)
+            if (discardData) directory.listFiles().orEmpty().forEach { child ->
+                if (child.name != KEY_FILE) attempt { child.deleteRecursively() }
+            }
+            writeFile(File(directory, KEY_FILE), wrapped)
             setKey(key)
-        } catch (_: Exception) {
-            clearKey()
-            attempt { keyStore.delete(alias) }
-            if (!locked()) failed.value = true
+        } catch (e: Exception) {
+            failKey(e, deleteKey = true)
+        }
+    }
+
+    private fun failKey(error: Exception, deleteKey: Boolean = false) {
+        clearKey()
+        if (phoneLocked()) return
+        val lockedFailure = generateSequence<Throwable>(error) { it.cause }.any { it is CopyKeyLockedException }
+        if (keyLockFailed.value || lockedFailure) {
+            failed.value = false
+            if (!keyLockFailed.value) {
+                keyLockFailed.value = true
+                log("The key for saved chats is locked while the phone is unlocked")
+            }
+        } else {
+            if (deleteKey) attempt { keyStore.delete(alias) }
+            failed.value = true
         }
     }
 
@@ -142,9 +190,15 @@ internal class SavedCopies(
         if (key.size != DATA_KEY_BYTES) throw CopyKeyLostException()
         val derivation = Mac.getInstance(HMAC_ALGORITHM)
         derivation.init(SecretKeySpec(key, HMAC_ALGORITHM))
+        val wasLocked = keyLockFailed.value
         dataKey = key
         nameKey = derivation.doFinal(NAME_KEY_LABEL.toByteArray(Charsets.UTF_8))
         failed.value = false
+        if (wasLocked) {
+            keyLockFailed.value = false
+            reopenCount.value++
+            log("The key for saved chats opened again")
+        }
     }
 
     private fun readLocked(name: String, key: ByteArray, nameKey: ByteArray): SavedCopy? {
@@ -162,7 +216,13 @@ internal class SavedCopies(
             val plain = cipher.doFinal(bytes, HEADER_BYTES + IV_BYTES, bytes.size - HEADER_BYTES - IV_BYTES)
             file.setLastModified(clock())
             SavedCopy(plain, confirmedAt)
-        } catch (_: GeneralSecurityException) { deleteAllLocked(); tried = false; null }
+        } catch (_: GeneralSecurityException) {
+            if (!phoneLocked()) {
+                deleteAllLocked()
+                tried = false
+            }
+            null
+        }
     }
 
     private fun writeLocked(name: String, bytes: ByteArray, key: ByteArray, nameKey: ByteArray, confirmedAt: Long?) {
@@ -294,8 +354,13 @@ private class AndroidCopyKeyStore : CopyKeyStore {
             updateAAD(alias.toByteArray(Charsets.UTF_8))
             iv + doFinal(dataKey)
         }
-        return try { encrypt(generate(alias, strongBox = true)) } catch (_: Exception) {
-            encrypt(generate(alias, strongBox = false))
+        fun wrapWith(strongBox: Boolean) = encrypt(generate(alias, strongBox))
+        try { return wrapWith(strongBox = true) } catch (e: Exception) {
+            if (lockedFailure(e)) throw CopyKeyLockedException()
+        }
+        try { return wrapWith(strongBox = false) } catch (e: Exception) {
+            if (lockedFailure(e)) throw CopyKeyLockedException()
+            throw e
         }
     }
 
@@ -307,6 +372,7 @@ private class AndroidCopyKeyStore : CopyKeyStore {
         cipher.updateAAD(alias.toByteArray(Charsets.UTF_8))
         cipher.doFinal(wrapped, IV_BYTES, wrapped.size - IV_BYTES)
     } catch (e: Exception) {
+        if (lockedFailure(e)) throw CopyKeyLockedException()
         if (generateSequence<Throwable>(e) { it.cause }.any { it is KeyPermanentlyInvalidatedException }) throw CopyKeyLostException()
         throw e
     }
@@ -328,6 +394,12 @@ private class AndroidCopyKeyStore : CopyKeyStore {
     }
 
     private fun keyStore() = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+
+    private fun lockedFailure(error: Throwable): Boolean = error is CopyKeyLockedException ||
+        generateSequence<Throwable>(error) { it.cause }.any {
+            it is UserNotAuthenticatedException || Build.VERSION.SDK_INT >= 33 &&
+                it is KeyStoreException && it.requiresUserAuthentication()
+        }
 }
 
 private inline fun attempt(block: () -> Unit) = try { block() } catch (_: Exception) { }

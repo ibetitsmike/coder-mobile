@@ -619,8 +619,14 @@ internal class ConversationFeed(
         }
         // Undispatched: a visit that ends at once would cancel this before it starts, and nothing would be written.
         if (copies != null) launch(start = CoroutineStart.UNDISPATCHED) {
+            val initialReopened = copies.reopened.value
             try {
                 fresh.await()
+                launch {
+                    copies.reopened.collect { reopened ->
+                        if (reopened != initialReopened && !state.value.active) writeCopy(copies)
+                    }
+                }
                 state.map { it.active to it.copiedAt }.distinctUntilChanged().drop(1).collect { (active, _) ->
                     if (!active) writeCopy(copies)
                 }
