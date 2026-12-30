@@ -226,6 +226,18 @@ struct SpawnModelQueryTests {
         #expect(fetches.calls.sorted() == ["org-1/\(modelA)", "org-1/\(modelB)"])
     }
 
+    @Test func aMessageReplacedUnderItsIDLooksUpItsNewModel() async throws {
+        let fetches = ModelFetches()
+        let (conversation, _) = try conversation(organizationID: "org-1", rows: messages([spawnCall("a", modelID: modelA)]), fetches: fetches)
+        let run = Task { await conversation.run() }
+        defer { run.cancel() }
+        try await until { conversation.transcript?.spawnModels.count == 1 }
+        let replacement = try messages([spawnCall("a", modelID: modelB)])
+        conversation.store?.batch { $0.upsertDurableMessages(replacement) }
+        try await until { conversation.transcript?.spawnModels[modelB] != nil }
+        #expect(fetches.calls == ["org-1/\(modelA)", "org-1/\(modelB)"])
+    }
+
     @Test func aFailedLookupNamesNothingAndIsNotRetried() async throws {
         let fetches = ModelFetches()
         let rows = try messages([spawnCall("a", modelID: modelA, effort: "high")])

@@ -89,6 +89,28 @@ extension QueryCache {
         }
     }
 
+    /// Changes one chat in every cached list.
+    public func patchListedChat(_ chatID: String, _ change: (inout Chat) -> Void) {
+        updateInfiniteChatsCache { chats in
+            chats.map { chat in
+                guard chat.id == chatID else { return chat }
+                var chat = chat
+                change(&chat)
+                return chat
+            }
+        }
+    }
+
+    /// Changes one chat in every cached list and in its own entry.
+    public func patchChat(_ chatID: String, _ change: (inout Chat) -> Void) {
+        patchListedChat(chatID, change)
+        setData(.chatEntity(chatID: chatID), as: Chat.self) { chat in
+            guard var chat else { return nil }
+            change(&chat)
+            return chat
+        }
+    }
+
     /// `findChatInListCaches`.
     public func findChatInListCaches(_ chatID: String) -> Chat? {
         for key in keys(matching: .chatLists) + keys(matching: .chatProjectLists) {

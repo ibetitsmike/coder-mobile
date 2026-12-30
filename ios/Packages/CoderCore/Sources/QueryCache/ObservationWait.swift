@@ -18,6 +18,12 @@ public func waitUntil(_ condition: @escaping @MainActor () -> Bool) async {
     }
 }
 
+/// Returns once the calling task is cancelled.
+@MainActor
+public func waitUntilCancelled() async {
+    await waitUntil { false }
+}
+
 /// Resumes its continuation once, whether it fires before or after arming.
 private final class Wake: Sendable {
     private enum State {
