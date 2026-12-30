@@ -57,7 +57,7 @@ public final class WorkspaceSharingModel: Identifiable {
 
     @ObservationIgnored private let service: WorkspacesService
     @ObservationIgnored private let cache: QueryCache
-    @ObservationIgnored private var isObserving = false
+    @ObservationIgnored private let queries: QueryObservations
 
     public init(workspace: Workspace, access: WorkspaceSharingAccess, service: WorkspacesService, cache: QueryCache) {
         workspaceID = workspace.id
@@ -65,9 +65,8 @@ public final class WorkspaceSharingModel: Identifiable {
         canManage = access == .manage
         self.service = service
         self.cache = cache
+        queries = QueryObservations(cache: cache)
     }
-
-    isolated deinit { stop() }
 
     private var aclKey: QueryKey { .workspaceACL(workspaceID: workspaceID) }
     private var settingsKey: QueryKey { .workspaceSharingSettings(organizationID: organizationID) }
@@ -75,21 +74,14 @@ public final class WorkspaceSharingModel: Identifiable {
     // MARK: Loading
 
     public func start() {
-        guard !isObserving else { return }
-        isObserving = true
         let service = service
         let organizationID = organizationID
         let workspaceID = workspaceID
-        cache.observe(QueryDefinition(key: settingsKey) { try await service.sharingSettings(organizationID) })
-        cache.observe(QueryDefinition(key: aclKey) { try await service.acl(workspaceID) })
+        queries.observe(QueryDefinition(key: settingsKey) { try await service.sharingSettings(organizationID) })
+        queries.observe(QueryDefinition(key: aclKey) { try await service.acl(workspaceID) })
     }
 
-    public func stop() {
-        guard isObserving else { return }
-        isObserving = false
-        cache.release(settingsKey)
-        cache.release(aclKey)
-    }
+    public func stop() { queries.releaseAll() }
 
     public var settings: WorkspaceSharingSettings? { cache.data(settingsKey, as: WorkspaceSharingSettings.self) }
     public var settingsState: QueryState { cache.state(settingsKey) }

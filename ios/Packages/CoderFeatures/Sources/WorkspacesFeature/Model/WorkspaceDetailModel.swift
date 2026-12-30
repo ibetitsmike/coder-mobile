@@ -45,6 +45,7 @@ public final class WorkspaceDetailModel {
     public let portPreferences: PortProtocolPreference
 
     @ObservationIgnored let service: WorkspacesService
+    @ObservationIgnored private let queries: QueryObservations
     @ObservationIgnored private let canUseAgents: Bool
     @ObservationIgnored private let sleep: @Sendable (Duration) async throws -> Void
     @ObservationIgnored private let now: @Sendable () -> Date
@@ -58,7 +59,6 @@ public final class WorkspaceDetailModel {
     @ObservationIgnored private var extendTask: Task<Void, Never>?
     @ObservationIgnored private var deadlineBeforeExtend: Timestamp??
     @ObservationIgnored private var changeBeforeExtend: WorkspaceDeadlineChange?
-    @ObservationIgnored private var sharingSettingsKey: QueryKey?
     /// The latest version and `resolve-autostart`, observed only while a
     /// notice needs them.
     @ObservationIgnored private var noticeKeys: Set<QueryKey> = []
@@ -79,6 +79,7 @@ public final class WorkspaceDetailModel {
         self.workspaceName = workspaceName
         self.actions = actions
         self.service = service
+        queries = QueryObservations(cache: actions.cache)
         self.canUseAgents = canUseAgents
         self.sleep = sleep
         self.now = now
@@ -217,7 +218,7 @@ public final class WorkspaceDetailModel {
         let fetch = service.workspace
         let owner = ownerName
         let name = workspaceName
-        cache.observe(QueryDefinition(key: key) {
+        queries.observe(QueryDefinition(key: key) {
             try await fetch(owner, name)
         })
         showListed()
@@ -237,20 +238,11 @@ public final class WorkspaceDetailModel {
         timings.stop()
         buildHistory?.openBuild?.stop()
         buildHistory?.stop()
-        cache.release(key)
-        if let workspace {
-            cache.release(.template(templateID: workspace.templateID))
-            cache.release(.workspacePermissions(workspaceID: workspace.id))
-        }
-        if let sharingSettingsKey { cache.release(sharingSettingsKey) }
-        sharingSettingsKey = nil
-        if dependentsLoaded { cache.release(.entitlements) }
-        noticeKeys.forEach(cache.release)
-        noticeKeys = []
         pendingNoticeTask?.cancel()
         pendingNoticeTask = nil
-        observeChat(nil)
-        if let chatLookupKey { cache.release(chatLookupKey) }
+        queries.releaseAll()
+        noticeKeys = []
+        observedChatID = nil
         chatLookupKey = nil
         dependentsLoaded = false
     }
@@ -270,18 +262,18 @@ public final class WorkspaceDetailModel {
         guard !dependentsLoaded else { return }
         dependentsLoaded = true
         let service = service
-        cache.observe(QueryDefinition(key: .template(templateID: workspace.templateID)) {
+        queries.observe(QueryDefinition(key: .template(templateID: workspace.templateID)) {
             try await service.template(workspace.templateID)
         })
         // `staleTime: Infinity` (`queries/workspaces.ts:586`).
-        cache.observe(QueryDefinition(
+        queries.observe(QueryDefinition(
             key: .workspacePermissions(workspaceID: workspace.id),
             options: QueryOptions(staleTime: .seconds(Int64.max / 2))
         ) {
             try await service.permissions(workspace)
         })
         // The dormant notice needs `advanced_template_scheduling`.
-        cache.observe(QueryDefinition(key: .entitlements) { try await service.ports.entitlements() })
+        queries.observe(QueryDefinition(key: .entitlements) { try await service.ports.entitlements() })
         tasks.append(Task { [proxies = actions.proxies] in await proxies.load() })
         tasks.append(Task { [weak self] in await self?.watch(workspace.id) })
         tasks.append(Task { [weak self] in
@@ -292,7 +284,7 @@ public final class WorkspaceDetailModel {
         if canUseAgents {
             let key = QueryKey.chatsByWorkspace(workspaceIDs: [workspace.id])
             chatLookupKey = key
-            cache.observe(QueryDefinition(key: key) { try await service.chatsByWorkspace([workspace.id]) })
+            queries.observe(QueryDefinition(key: key) { try await service.chatsByWorkspace([workspace.id]) })
             tasks.append(Task { [weak self] in
                 for await chatID in Observations({ [weak self] in self?.linkedChatID }) {
                     guard !Task.isCancelled else { break }
@@ -306,23 +298,22 @@ public final class WorkspaceDetailModel {
     /// Only a reader who cannot share needs the setting before the sheet
     /// opens; the sheet loads it for a sharer.
     private func observeSharingSettingsForReader(_ workspace: Workspace) {
-        guard let permissions, sharingSettingsKey == nil,
+        guard let permissions,
               permissions[AuthorizationRequest.WorkspacePermission.shareWorkspace] != true,
               permissions[AuthorizationRequest.WorkspacePermission.readWorkspace] == true else { return }
         let key = QueryKey.workspaceSharingSettings(organizationID: workspace.organizationID)
-        sharingSettingsKey = key
         let service = service
         let organizationID = workspace.organizationID
-        cache.observe(QueryDefinition(key: key) { try await service.sharingSettings(organizationID) })
+        queries.observe(QueryDefinition(key: key) { try await service.sharingSettings(organizationID) })
     }
 
     private func observeChat(_ chatID: String?) {
         guard chatID != observedChatID else { return }
-        if let observedChatID { cache.release(.chatEntity(chatID: observedChatID)) }
+        if let observedChatID { queries.release(.chatEntity(chatID: observedChatID)) }
         observedChatID = chatID
         guard let chatID else { return }
         let fetch = service.chat
-        cache.observe(QueryDefinition(key: .chatEntity(chatID: chatID)) { try await fetch(chatID) })
+        queries.observe(QueryDefinition(key: .chatEntity(chatID: chatID)) { try await fetch(chatID) })
     }
 
     // MARK: Watch (docs/08 section 4.2)
@@ -425,14 +416,14 @@ public final class WorkspaceDetailModel {
         var wanted: Set<QueryKey> = []
         if workspace.outdated { wanted.insert(.templateVersion(versionID: workspace.templateActiveVersionID)) }
         if WorkspaceNotices.needsResolveAutostart(workspace) { wanted.insert(.workspaceResolveAutostart(workspaceID: workspace.id)) }
-        noticeKeys.subtracting(wanted).forEach(cache.release)
+        noticeKeys.subtracting(wanted).forEach(queries.release)
         let service = service
         for key in wanted.subtracting(noticeKeys) {
             switch key {
             case .templateVersion(let versionID):
-                cache.observe(QueryDefinition(key: key) { try await service.templateVersion(versionID) })
+                queries.observe(QueryDefinition(key: key) { try await service.templateVersion(versionID) })
             case .workspaceResolveAutostart(let workspaceID):
-                cache.observe(QueryDefinition(key: key) { try await service.resolveAutostart(workspaceID) })
+                queries.observe(QueryDefinition(key: key) { try await service.resolveAutostart(workspaceID) })
             default:
                 break
             }

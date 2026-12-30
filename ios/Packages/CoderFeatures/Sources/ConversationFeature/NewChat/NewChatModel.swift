@@ -179,29 +179,18 @@ public final class NewChatModel {
     /// shared lists observed while the page shows.
     public func load() async {
         let service = service
-        cache.observe(QueryDefinition(key: .organizations) { try await service.organizations() })
-        cache.observe(QueryDefinition(key: .entitlements) { try await service.entitlements() })
-        cache.observe(QueryDefinition(key: .chatProjects) { try await service.projects() })
-        cache.observe(QueryDefinition(key: .preferenceSettings, fetch: service.preferences))
-        cache.observe(QueryDefinition(key: Self.workspacesKey, fetch: service.workspaces))
-        defer {
-            cache.release(.organizations)
-            cache.release(.entitlements)
-            cache.release(.chatProjects)
-            cache.release(.preferenceSettings)
-            cache.release(Self.workspacesKey)
-        }
-        // `enabled: showOrganizations` (`AgentCreateForm.tsx:374-381`), known
-        // once the organization list and entitlements are.
-        await waitUntil { self.organizations != nil && self.cache.areEntitlementsSettled }
-        let observesPermissions = !Task.isCancelled && showsOrganizations
-        if observesPermissions {
+        await cache.observeUntilCancelled { queries in
+            queries.observe(QueryDefinition(key: .organizations) { try await service.organizations() })
+            queries.observe(QueryDefinition(key: .entitlements) { try await service.entitlements() })
+            queries.observe(QueryDefinition(key: .chatProjects) { try await service.projects() })
+            queries.observe(QueryDefinition(key: .preferenceSettings, fetch: service.preferences))
+            queries.observe(QueryDefinition(key: Self.workspacesKey, fetch: service.workspaces))
+            // `enabled: showOrganizations` (`AgentCreateForm.tsx:374-381`), known
+            // once the organization list and entitlements are.
+            await waitUntil { self.organizations != nil && self.cache.areEntitlementsSettled }
+            guard !Task.isCancelled, showsOrganizations else { return }
             let check = Self.chatCreateCheck
-            cache.observe(QueryDefinition(key: Self.permittedOrganizationsKey) { try await service.permittedOrganizations(check) })
-        }
-        defer { if observesPermissions { cache.release(Self.permittedOrganizationsKey) } }
-        while !Task.isCancelled {
-            try? await Task.sleep(for: .seconds(3600))
+            queries.observe(QueryDefinition(key: Self.permittedOrganizationsKey) { try await service.permittedOrganizations(check) })
         }
     }
 
@@ -229,16 +218,10 @@ public final class NewChatModel {
         let modelsKey = QueryKey.organizationChatModels(organizationID: organizationID)
         let serversKey = QueryKey.mcpServerConfigs(organizationID: organizationID)
         let overridesKey = QueryKey.userChatPersonalModelOverrides(organizationID: organizationID)
-        cache.observe(QueryDefinition(key: modelsKey) { try await service.models(organizationID) })
-        cache.observe(QueryDefinition(key: serversKey) { try await service.mcpServers(organizationID) })
-        cache.observe(QueryDefinition(key: overridesKey) { try await service.modelOverrides(organizationID) })
-        defer {
-            cache.release(modelsKey)
-            cache.release(serversKey)
-            cache.release(overridesKey)
-        }
-        while !Task.isCancelled {
-            try? await Task.sleep(for: .seconds(3600))
+        await cache.observeUntilCancelled { queries in
+            queries.observe(QueryDefinition(key: modelsKey) { try await service.models(organizationID) })
+            queries.observe(QueryDefinition(key: serversKey) { try await service.mcpServers(organizationID) })
+            queries.observe(QueryDefinition(key: overridesKey) { try await service.modelOverrides(organizationID) })
         }
     }
 

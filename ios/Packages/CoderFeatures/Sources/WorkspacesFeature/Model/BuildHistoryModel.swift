@@ -18,7 +18,7 @@ public final class BuildHistoryModel: Identifiable, Hashable {
     @ObservationIgnored private let service: WorkspacesService
     @ObservationIgnored private let workspaceKey: QueryKey
     @ObservationIgnored private let sleep: @Sendable (Duration) async throws -> Void
-    @ObservationIgnored private var observing = false
+    @ObservationIgnored private let queries: QueryObservations
 
     static let pageSize = 25
 
@@ -34,10 +34,7 @@ public final class BuildHistoryModel: Identifiable, Hashable {
         self.cache = cache
         self.service = service
         self.sleep = sleep
-    }
-
-    isolated deinit {
-        if observing { cache.release(key) }
+        queries = QueryObservations(cache: cache)
     }
 
     public nonisolated var id: String { workspaceID }
@@ -64,12 +61,10 @@ public final class BuildHistoryModel: Identifiable, Hashable {
     public var loadMoreFailed: Bool { state.status == .error && builds != nil }
 
     public func start() {
-        guard !observing else { return }
-        observing = true
         let fetch = service.builds
         let workspaceID = workspaceID
         let limit = Self.pageSize
-        cache.observe(InfiniteQueryDefinition<[WorkspaceBuild]>(
+        queries.observe(InfiniteQueryDefinition<[WorkspaceBuild]>(
             key: key,
             initialPageParam: 0,
             nextPageParam: { last, pages in last.count < limit ? nil : pages.count + 1 },
@@ -77,11 +72,7 @@ public final class BuildHistoryModel: Identifiable, Hashable {
         ))
     }
 
-    public func stop() {
-        guard observing else { return }
-        observing = false
-        cache.release(key)
-    }
+    public func stop() { queries.releaseAll() }
 
     public func showMore() {
         cache.fetchNextPage(key)

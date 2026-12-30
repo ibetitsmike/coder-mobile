@@ -598,14 +598,9 @@ public final class WorkspaceActionsModel {
 
     /// `toggleFavorite` (`queries/workspaces.ts:485-508`).
     public func toggleFavorite(_ workspace: Workspace) {
-        let service = service
         Task {
             do {
-                try await service.setFavorite(workspace.id, !workspace.favorite)
-                var flipped = workspace
-                flipped.favorite.toggle()
-                cache.setWorkspace(flipped)
-                cache.invalidate(.key(.workspaceByOwnerAndName(owner: workspace.ownerName, name: workspace.name)))
+                try await setFavorite(workspace, !workspace.favorite)
             } catch {
                 // `toggleFavoriteMutation.onError` is the page's `handleError`.
                 fail(error, workspace: workspace, surface: .detail)
@@ -640,11 +635,9 @@ public final class WorkspaceActionsModel {
         guard Self.isOrphanStatus(workspace) else { return }
         let key = QueryKey.workspacePermissions(workspaceID: workspace.id)
         let service = service
-        cache.observe(QueryDefinition(key: key, options: QueryOptions(staleTime: .seconds(Int64.max / 2))) {
+        await cache.observeUntilCancelled(QueryDefinition(key: key, options: QueryOptions(staleTime: .seconds(Int64.max / 2))) {
             try await service.permissions(workspace)
         })
-        defer { cache.release(key) }
-        while !Task.isCancelled { try? await Task.sleep(for: .seconds(3600)) }
     }
 
     /// `deleteWorkspaceMutation` (`WorkspaceMoreActions.tsx:99-112`).
@@ -678,11 +671,9 @@ public final class WorkspaceActionsModel {
         cache.updateWorkspaceBuild(build)
     }
 
-    func batchSetFavorite(_ workspace: Workspace, _ favorite: Bool) async throws {
+    func setFavorite(_ workspace: Workspace, _ favorite: Bool) async throws {
         try await service.setFavorite(workspace.id, favorite)
-        var changed = workspace
-        changed.favorite = favorite
-        cache.setWorkspace(changed)
+        cache.patchWorkspace(workspace) { $0.favorite = favorite }
         cache.invalidate(.key(.workspaceByOwnerAndName(owner: workspace.ownerName, name: workspace.name)))
     }
 

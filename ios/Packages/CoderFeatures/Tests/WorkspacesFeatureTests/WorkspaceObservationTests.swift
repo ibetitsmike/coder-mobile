@@ -162,4 +162,29 @@ struct WorkspaceObservationTests {
         }
         await until { released == nil }
     }
+
+    @Test("A detail that goes away without stop leaves nothing observed")
+    func detailReleasesObservations() async throws {
+        let workspace = try Fixture.workspace()
+        let log = CallLog()
+        let service = WorkspacesService(workspaces: { _, _, _ in WorkspacesResponse(workspaces: [], count: 0) }, workspace: { _, _ in
+            log.append("workspace")
+            return workspace
+        })
+        weak var released: WorkspaceDetailModel?
+        let cache: QueryCache
+        do {
+            let model = detail(service)
+            cache = model.cache
+            model.start()
+            await until { model.workspace != nil }
+            try await Task.sleep(for: .milliseconds(20))
+            released = model
+        }
+        await until { released == nil }
+        let calls = log.calls
+        cache.invalidate(.key(.workspaceByOwnerAndName(owner: "jordan", name: "dev")))
+        try await Task.sleep(for: .milliseconds(50))
+        #expect(log.calls == calls)
+    }
 }

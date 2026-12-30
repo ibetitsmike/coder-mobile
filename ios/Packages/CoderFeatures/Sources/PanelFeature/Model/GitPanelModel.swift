@@ -364,11 +364,7 @@ public final class GitPanelModel {
         let selector = GitViews.refSelector(for: status)
         let chatID = chatID
         let fetchDiff = fetchDiff
-        cache.observe(QueryDefinition(key: key) { try await fetchDiff(chatID, selector) })
-        defer { cache.release(key) }
-        while !Task.isCancelled {
-            try? await Task.sleep(for: .seconds(3600))
-        }
+        await cache.observeUntilCancelled(QueryDefinition(key: key) { try await fetchDiff(chatID, selector) })
     }
 
     public struct ExternalAuthPrompt: Equatable {

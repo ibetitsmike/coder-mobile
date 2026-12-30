@@ -371,9 +371,7 @@ public final class UsageIndicatorModel {
             self.username = username
             polling = Task { await self.observeAll() }
         }
-        while !Task.isCancelled {
-            try? await Task.sleep(for: .seconds(3600))
-        }
+        await waitUntilCancelled()
         observers -= 1
         if observers == 0, let polling {
             self.polling = nil
@@ -452,7 +450,9 @@ public final class UsageIndicatorModel {
         while true {
             do { try await sleep(.seconds(60)) } catch { return }
             if Task.isCancelled { return }
-            for key in keys { await cache.refetch(key) }
+            await withDiscardingTaskGroup { group in
+                for key in keys { group.addTask { await self.cache.refetch(key) } }
+            }
             refetched()
         }
     }

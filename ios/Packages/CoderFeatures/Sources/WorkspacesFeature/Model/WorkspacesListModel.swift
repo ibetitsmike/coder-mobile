@@ -69,6 +69,7 @@ public final class WorkspacesListModel {
 
     /// When the server last confirmed the user's own workspaces.
     private var confirmedAt: Date?
+    @ObservationIgnored private let queries: QueryObservations
     @ObservationIgnored private var isStarted = false
     @ObservationIgnored private var pollTask: Task<Void, Never>?
     @ObservationIgnored private var pageUpdatesTask: Task<Void, Never>?
@@ -81,6 +82,7 @@ public final class WorkspacesListModel {
         sleep: @escaping @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) }
     ) {
         self.cache = cache
+        queries = QueryObservations(cache: cache)
         self.service = service
         self.canUseAgents = canUseAgents
         self.sleep = sleep
@@ -90,7 +92,6 @@ public final class WorkspacesListModel {
         pollTask?.cancel()
         pageUpdatesTask?.cancel()
         searchTask?.cancel()
-        if let chatLookupKey { cache.release(chatLookupKey) }
     }
 
     // MARK: Lifecycle
@@ -101,7 +102,7 @@ public final class WorkspacesListModel {
             isStarted = true
             observeList()
             Task { [weak self] in await self?.showSavedList() }
-            cache.observe(QueryDefinition(key: .templates, fetch: service.templates))
+            queries.observe(QueryDefinition(key: .templates, fetch: service.templates))
         }
         startPolling()
     }
@@ -191,7 +192,7 @@ public final class WorkspacesListModel {
     public func setQuery(_ newValue: String) {
         let trimmed = newValue.trimmingCharacters(in: .whitespaces)
         guard trimmed != query else { return }
-        cache.release(listKey)
+        queries.release(listKey)
         query = trimmed
         loadChats()
         observeList()
@@ -302,7 +303,7 @@ public final class WorkspacesListModel {
         let query = query
         let fetch = service.workspaces
         let pageSize = Self.pageSize
-        cache.observe(InfiniteQueryDefinition<WorkspacesResponse>(
+        queries.observe(InfiniteQueryDefinition<WorkspacesResponse>(
             key: .workspaces(q: query),
             options: QueryOptions(refetchOnForeground: true),
             initialPageParam: 0,
@@ -366,10 +367,10 @@ public final class WorkspacesListModel {
         let ids = canUseAgents && pageUpdatesTask != nil ? (workspaces ?? []).map(\.id).sorted() : []
         let key: QueryKey? = ids.isEmpty ? nil : .chatsByWorkspace(workspaceIDs: ids)
         guard chatLookupKey != key else { return }
-        if let chatLookupKey { cache.release(chatLookupKey) }
+        if let chatLookupKey { queries.release(chatLookupKey) }
         chatLookupKey = key
         guard let key else { return }
         let fetch = service.chatsByWorkspace
-        cache.observe(QueryDefinition(key: key) { try await fetch(ids) })
+        queries.observe(QueryDefinition(key: key) { try await fetch(ids) })
     }
 }
