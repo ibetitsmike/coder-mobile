@@ -50,7 +50,7 @@ class NestedCallsTest {
             val reads = state.nestedReads()
             val expectedReads = row.getJSONArray("reads")
             val wanted = (0 until expectedReads.length()).map { expectedReads.getLong(it) }.toSet()
-            assertEquals(name, wanted, nestedReadIds(state.messages, state.nested).toSet())
+            assertEquals(name, wanted, reads.map { it.messageId }.toSet())
             for (read in reads) {
                 val calls = requests.readNestedCalls(read.messageId) { journal(row, read.messageId) }
                 state = state.withNested(read, calls)

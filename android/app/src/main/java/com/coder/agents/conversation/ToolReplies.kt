@@ -66,7 +66,6 @@ internal fun parseAnswerLine(text: String): AnswerLine? {
     return AnswerLine(id, match.range.last + 1)
 }
 
-
 /** The call named by the first text part and a copy without its answer line. */
 internal fun answerParts(parts: JSONArray): Pair<String, JSONArray>? {
     for (index in 0 until parts.length()) {

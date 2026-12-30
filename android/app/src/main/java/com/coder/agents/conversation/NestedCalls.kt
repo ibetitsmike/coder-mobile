@@ -176,9 +176,6 @@ internal fun findNestedReads(
     return reads
 }
 
-internal fun nestedReadIds(messages: List<ChatMessage>, nested: Map<Long, List<NestedCall>>): List<Long> =
-    findNestedReads(messages) { messageId, _ -> messageId in nested }.map { it.messageId }
-
 internal fun mergeNestedMessages(
     messages: List<ChatMessage>,
     nested: Map<Long, List<NestedCall>>,
