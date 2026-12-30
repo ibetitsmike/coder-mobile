@@ -1,5 +1,6 @@
 import CoderAuth
 import CoderRealtime
+import CoderVoice
 import CoderTestSupport
 import Foundation
 @testable import CoderModels
@@ -13,6 +14,17 @@ private func staleStatus(_ chatID: String, _ status: ChatStatus) -> RealtimeEven
 
 private func staleDisconnect() -> RealtimeEvent {
     .disconnected(ReconnectSchedule(attempt: 1, delayMilliseconds: 1000, retryingAt: .now))
+}
+
+private func staleMessage(_ id: Int64, _ chatID: String, _ role: ChatMessageRole, _ text: String) -> ChatMessage {
+    ChatMessage(
+        id: id, chatID: chatID, createdAt: Timestamp(date: Date(timeIntervalSince1970: Double(id))),
+        role: role, content: [.text(ChatTextPart(text: text))]
+    )
+}
+
+private func staleFrame(_ events: [ChatStreamEvent]) -> RealtimeEvent {
+    .frame(.binary(try! WireJSON.encoder.encode(events)))
 }
 
 private func runningToolStream(chatID: String) -> [RealtimeEvent] {
@@ -187,5 +199,141 @@ private func runningToolStream(chatID: String) -> [RealtimeEvent] {
         defer { run.cancel() }
         try await open.until { model.hasLookedForCopy }
         #expect(model.pageState == .loading)
+    }
+
+    @Test(arguments: [true, false])
+    func savedCopyWaitsForTheFirstStreamStatus(_ secret: Bool) async throws {
+        let (copies, folder) = try open.makeCopies()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let chat = try open.chat()
+        let page = ChatMessagesResponse(
+            messages: [
+                staleMessage(1, chat.id, .user, "Ask"),
+                staleMessage(2, chat.id, .assistant, "Done."),
+            ],
+            queuedMessages: [], hasMore: false, turnStartID: 1, snapshotVersion: 7
+        )
+        try await open.writeCopy(copies, chat: chat, page: page)
+        let newerMessages: [ChatMessage]
+        if secret {
+            newerMessages = VoiceModeModelTests().directQuestionMessages(chatID: chat.id, secret: true).map {
+                var message = $0
+                message.id += 10
+                message.createdAt = Timestamp(date: Date(timeIntervalSince1970: Double(message.id)))
+                return message
+            }
+        } else {
+            newerMessages = [
+                staleMessage(11, chat.id, .user, "Next"),
+                staleMessage(12, chat.id, .assistant, "Done."),
+            ]
+        }
+        let gate = SavedChatGate()
+        defer { gate.release() }
+        let fixture = try ComposerFixture(
+            chat: ["status": "waiting"],
+            copies: copies,
+            streamEvents: { _, _ in
+                AsyncStream { continuation in
+                    let task = Task {
+                        await gate.wait()
+                        continuation.yield(.open)
+                        continuation.yield(staleFrame(newerMessages.map {
+                            ChatStreamEvent(type: .message, chatID: chat.id, message: $0, snapshotVersion: 8)
+                        }))
+                        continuation.yield(staleStatus(chat.id, .waiting))
+                    }
+                    continuation.onTermination = { _ in task.cancel() }
+                }
+            }
+        )
+        try await fixture.start()
+        defer { fixture.stop() }
+        let speech = RecordingSpeech(), audio = RecordingAudio()
+        let model = VoiceModeModel(
+            composer: fixture.composer,
+            conversation: fixture.conversation,
+            engine: ScriptedDictationEngine(scripts: PromptQueue(["Postgres"]), wordInterval: .milliseconds(1)),
+            speech: speech,
+            settings: VoiceSettings(sendAfterPause: .tapToSend),
+            context: ToolPresentationContext(),
+            audio: audio.audio
+        )
+        let run = Task { await model.run() }
+        defer { run.cancel() }
+        for _ in 0..<700 where model.machine.transcript.isEmpty {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        #expect(model.machine.transcript == "Postgres")
+        model.sendNow()
+        #expect(fixture.server.calls.isEmpty)
+        #expect(model.machine.sendFailed)
+        #expect(model.isChatLoading)
+        gate.release()
+        try await fixture.until { !model.isChatLoading }
+        #expect(fixture.conversation.hasCaughtUp)
+        if secret {
+            let transcript = try #require(fixture.conversation.transcript)
+            let reading = voiceTurnReading(transcript.parsedMessages)
+            #expect(reading.asksForSecret)
+            model.retry()
+            try await fixture.until { speech.spoken.contains(reading.secretLines) }
+            #expect(fixture.server.calls.isEmpty)
+            #expect(!model.machine.canRetry)
+        } else {
+            model.retry()
+            try await fixture.until { fixture.server.calls.count == 1 }
+            #expect(fixture.server.calls == [.send(textBody("Postgres"))])
+        }
+    }
+
+    @Test func aLoadedPageWithoutAStreamStatusIsCaughtUp() async throws {
+        let fixture = try ComposerFixture()
+        try await fixture.start()
+        defer { fixture.stop() }
+        #expect(fixture.conversation.hasCaughtUp)
+        #expect(!fixture.conversation.isReadingLastTurn)
+    }
+
+    @Test func aDisconnectMakesTheShownTurnUnreadUntilTheNextStatus() async throws {
+        let firstStatus = SavedChatGate()
+        let disconnect = SavedChatGate()
+        let reconnect = SavedChatGate()
+        defer {
+            firstStatus.release()
+            disconnect.release()
+            reconnect.release()
+        }
+        let chat = try open.chat()
+        let fixture = try ComposerFixture(
+            chat: ["status": "waiting"],
+            streamEvents: { _, _ in
+                AsyncStream { continuation in
+                    let task = Task {
+                        await firstStatus.wait()
+                        continuation.yield(staleStatus(chat.id, .running))
+                        await disconnect.wait()
+                        continuation.yield(staleDisconnect())
+                        await reconnect.wait()
+                        continuation.yield(.open)
+                        continuation.yield(staleStatus(chat.id, .waiting))
+                    }
+                    continuation.onTermination = { _ in task.cancel() }
+                }
+            }
+        )
+        try await fixture.start()
+        defer { fixture.stop() }
+        firstStatus.release()
+        try await fixture.until { fixture.conversation.transcript?.chatStatus == .running }
+        #expect(!fixture.conversation.isReadingLastTurn)
+        disconnect.release()
+        try await fixture.until { fixture.conversation.isReadingLastTurn }
+        #expect(!fixture.conversation.hasCaughtUp)
+        reconnect.release()
+        try await fixture.until {
+            fixture.conversation.hasCaughtUp && !fixture.conversation.isReadingLastTurn
+                && fixture.conversation.transcript?.chatStatus == .waiting
+        }
     }
 }
