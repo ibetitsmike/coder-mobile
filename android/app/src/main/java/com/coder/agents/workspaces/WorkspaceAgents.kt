@@ -212,6 +212,17 @@ private fun decodeAgentMetadata(row: JSONObject): AgentMetadata {
 // (AgentMetadata.tsx:180-183).
 private val epochStart = Instant.parse("1971-01-01T00:00:00Z")
 
+// Lookaheads express the segment rules without nested repetition on bad input.
+private val hyphenatedNamePattern = Regex("(?!.*--)(?!.*-$)[a-zA-Z0-9][a-zA-Z0-9-]*")
+private val underscoredNamePattern = Regex("(?!.*__)(?!.*_$)[a-zA-Z0-9][a-zA-Z0-9_]*")
+private val hostSuffixPattern = Regex("[a-zA-Z0-9][a-zA-Z0-9._-]*")
+
+internal fun validWorkspaceName(name: String) = name.length in 1..32 && hyphenatedNamePattern.matches(name)
+
+internal fun validAgentName(name: String) = hyphenatedNamePattern.matches(name) || underscoredNamePattern.matches(name)
+
+internal fun validHostSuffix(suffix: String) = suffix.length in 1..253 && hostSuffixPattern.matches(suffix)
+
 // The connect command of the web's SSHButton (site/src/modules/resources/
 // SSHButton/SSHButton.tsx:30-53). A shared workspace or a host that matches
 // the legacy prefix needs the full hostname, because SSH has no workspace
@@ -222,18 +233,26 @@ internal fun sshCommand(
     userId: String,
     prefix: String?,
     suffix: String?,
-): String {
+): String? {
+    if (!validWorkspaceName(workspace.name)) return null
     val single = workspace.agents.size == 1
-    return if (suffix.isNullOrEmpty()) {
-        if (single) "coder ssh ${workspace.ownerName}/${workspace.name}"
+    if (suffix.isNullOrEmpty()) {
+        if (!validWorkspaceName(workspace.ownerName)) return null
+        if (!single && !validAgentName(agent.name)) return null
+        return if (single) "coder ssh ${workspace.ownerName}/${workspace.name}"
         else "coder ssh ${workspace.ownerName}/${workspace.name}.${agent.name}"
-    } else {
-        val short = "${workspace.name}.$suffix"
-        val legacy = prefix != null && short.startsWith(prefix, ignoreCase = true)
-        if (single && workspace.ownerId == userId && !legacy) "ssh $short"
-        else "ssh ${agent.name}.${workspace.name}.${workspace.ownerName}.$suffix"
     }
+    if (!validHostSuffix(suffix)) return null
+    val short = "${workspace.name}.$suffix"
+    val legacy = prefix != null && short.startsWith(prefix, ignoreCase = true)
+    if (single && workspace.ownerId == userId && !legacy) return "ssh $short"
+    if (!validAgentName(agent.name) || !validWorkspaceName(workspace.ownerName)) return null
+    return "ssh ${agent.name}.${workspace.name}.${workspace.ownerName}.$suffix"
 }
+
+internal fun orphanCommand(workspace: Workspace): String? =
+    if (validWorkspaceName(workspace.ownerName) && validWorkspaceName(workspace.name))
+        "coder rm ${workspace.ownerName}/${workspace.name} --orphan" else null
 
 // The web's terminal page opens the first top-level agent
 // (WorkspacesTable.tsx:738-741).

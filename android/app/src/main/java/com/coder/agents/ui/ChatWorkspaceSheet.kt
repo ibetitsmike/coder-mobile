@@ -97,12 +97,15 @@ internal fun ChatWorkspaceSheet(feed: ConversationFeed, view: ConversationView, 
                     HorizontalDivider(color = colors.borderDefault)
                 }
                 if (agent != null) {
-                    val label = stringResource(R.string.ws_ssh_copy)
-                    DetailLink(label, {
-                        onDismiss()
-                        context.copyOrTell(label, sshCommand(row, agent, feed.userId, detail.ssh?.prefix, detail.ssh?.suffix))
-                    }, icon = { DetailIcon(R.drawable.ic_copy_message) }) {}
-                    HorizontalDivider(color = colors.borderDefault)
+                    val command = sshCommand(row, agent, feed.userId, detail.ssh?.prefix, detail.ssh?.suffix)
+                    if (command != null) {
+                        val label = stringResource(R.string.ws_ssh_copy)
+                        DetailLink(label, {
+                            onDismiss()
+                            context.copyOrTell(label, command)
+                        }, icon = { DetailIcon(R.drawable.ic_copy_message) }) {}
+                        HorizontalDivider(color = colors.borderDefault)
+                    }
                 }
                 DetailLink(stringResource(R.string.ws_tool_view), {
                     onDismiss()
