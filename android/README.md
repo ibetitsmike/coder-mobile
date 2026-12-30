@@ -717,8 +717,10 @@ this directory:
 ```
 
 Look at the new hashes with `git diff -- gradle/verification-metadata.xml`.
-Include Linux artifacts for platform-specific dependencies, then run the same
-tasks with `--offline` to check the metadata.
+Gradle adds only the files of the platform that it runs on. `aapt2` has one file
+for each platform and CI runs on Linux, so after a change on a Mac add the hash
+of its `-linux.jar` from `https://dl.google.com/dl/android/maven2/` too. Then
+run the same tasks with `--offline` to check the metadata.
 
 ## What's new
 
