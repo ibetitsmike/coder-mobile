@@ -19,6 +19,7 @@ import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
@@ -42,12 +43,23 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import com.coder.agents.R
+import com.coder.agents.auth.Account
 import com.coder.agents.conversation.PortForwardHost
 import com.coder.agents.ui.theme.CoderTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import okhttp3.HttpUrl
 
 internal val LocalPortForwardHost = compositionLocalOf<PortForwardHost?> { null }
+internal val LocalKnownDeploymentHosts = compositionLocalOf<Set<String>> { emptySet() }
+
+@Composable
+internal fun KnownDeployments(accounts: List<Account>, content: @Composable () -> Unit) {
+    val known = remember(accounts) {
+        accounts.mapTo(mutableSetOf()) { it.origin.host }
+    }
+    CompositionLocalProvider(LocalKnownDeploymentHosts provides known, content = content)
+}
 
 // Longer messages parse in the background.
 private const val immediateLimit = 16 * 1024
@@ -65,19 +77,22 @@ internal fun MessageMarkdown(
     val colors = CoderTheme.colors
     val type = CoderTheme.type
     val host = LocalPortForwardHost.current
+    val known = LocalKnownDeploymentHosts.current
+    val question = LocalLinkQuestion.current
+    val ask = remember(question) { { url: HttpUrl -> question.url = url } }
     val engine = if (streaming) LocalMarkdownEngine.current else null
     val code = SpanStyle(fontFamily = type.mono.fontFamily, background = colors.surfaceSecondary, fontSize = 0.9.em)
     // Raw text first and the layout later would change the height while the list scrolls.
-    val rendered = if (!streaming && text.length <= immediateLimit) remember(text, code, colors, host, preserveBreaks) {
-        formatMarkdown(text, code, colors.contentLink, host, preserveBreaks = preserveBreaks)
+    val rendered = if (!streaming && text.length <= immediateLimit) remember(text, code, colors, host, preserveBreaks, ask, known) {
+        formatMarkdown(text, code, colors.contentLink, host, preserveBreaks = preserveBreaks, ask = ask, known = known)
     } else key(host) {
         val initial = if (streaming) emptyList() else listOf(MarkdownBlock.Section(AnnotatedString(text)))
-        val stream = if (streaming) remember(code, colors, preserveBreaks, engine) {
-            MarkdownStream(code, colors.contentLink, host, preserveBreaks)
+        val stream = if (streaming) remember(code, colors, preserveBreaks, engine, ask, known) {
+            MarkdownStream(code, colors.contentLink, host, preserveBreaks, ask, known)
         } else null
-        rememberRenderedText(text, streaming, initial, colors, engine, preserveBreaks, smooth = smooth) { source ->
+        rememberRenderedText(text, streaming, initial, colors, engine, preserveBreaks, ask, known, smooth = smooth) { source ->
             stream?.render(source) { part, finished -> engine?.repair(part, finished) ?: part } ?: withContext(Dispatchers.Default) {
-                formatMarkdown(source, code, colors.contentLink, host, preserveBreaks = preserveBreaks)
+                formatMarkdown(source, code, colors.contentLink, host, preserveBreaks = preserveBreaks, ask = ask, known = known)
             }
         }.value
     }

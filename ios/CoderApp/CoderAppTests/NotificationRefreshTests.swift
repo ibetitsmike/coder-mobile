@@ -4,12 +4,14 @@ import CoderDemo
 import CoderModels
 import CoderNotifications
 import Foundation
+import Synchronization
 import Testing
 @testable import CoderApp
 
 actor RefreshServer: HTTPTransport {
     let user: User
     var chat: Chat
+    var additionalChats: [Chat] = []
     var failures: [InboxNotification] = []
     var requests: [URLRequest] = []
     var offline: String?
@@ -19,6 +21,7 @@ actor RefreshServer: HTTPTransport {
     var bashQuestion = false
     var bashQuestionAfterUser = false
     var nestedStatus = 200
+    var messageFails = false
     var workspace: Workspace
     var bodies: [String] = []
     private var response: CheckedContinuation<Void, Never>?
@@ -45,6 +48,19 @@ actor RefreshServer: HTTPTransport {
     }
 
     func answer() { answered = true }
+    func setWaitingForAnswer(_ waits: Bool?) {
+        chat.forkActivity = waits.map { value in
+            let data = try! JSONSerialization.data(withJSONObject: ["waits_for_answer": value])
+            return try! JSONDecoder().decode(Chat.ForkChatActivity.self, from: data)
+        }
+    }
+    func setAdditionalChats(_ chats: [Chat]) { additionalChats = chats }
+    func chatCopy(id: String) -> Chat {
+        var copy = chat
+        copy.id = id
+        copy.title = "Chat \(id)"
+        return copy
+    }
     func askInsideBash(_ status: Int = 200) {
         bashQuestion = true
         nestedStatus = status
@@ -53,6 +69,7 @@ actor RefreshServer: HTTPTransport {
         bashQuestion = true
         bashQuestionAfterUser = true
     }
+    func failNextMessageRead() { messageFails = true }
     func build(_ transition: WorkspaceTransition, at date: Date) {
         workspace.latestBuild.transition = transition
         workspace.latestBuild.createdAt = Timestamp(date: date)
@@ -65,6 +82,11 @@ actor RefreshServer: HTTPTransport {
             id: "failure", userID: user.id, templateID: "381df2a9-c0c0-4749-420f-80a9280c66f9", targets: ["workspace"],
             title: "Build failed", content: "Failed", readAt: nil, createdAt: Timestamp(date: date)
         )]
+    }
+    func finishQuestion(at date: Date) {
+        chat.status = .waiting
+        chat.hasUnread = true
+        chat.updatedAt = Timestamp(date: date)
     }
 
     private var losesAfterInterrupt = false
@@ -99,6 +121,15 @@ actor RefreshServer: HTTPTransport {
             """#.utf8) : Data()
             return (data, HTTPURLResponse(url: url, statusCode: nestedStatus, httpVersion: nil, headerFields: nil)!)
         }
+        if request.httpMethod == "GET", url.path() == "/api/v2/chats/same/messages", messageFails {
+            messageFails = false
+            return (Data(), HTTPURLResponse(url: url, statusCode: 500, httpVersion: nil, headerFields: nil)!)
+        }
+        if request.httpMethod == "GET", url.path().hasSuffix("/messages"), url.path() != "/api/v2/chats/same/messages" {
+            let id = url.path().split(separator: "/").dropLast().last!
+            let data = Data(#"{"messages":[{"id":9,"chat_id":"\#(id)","created_at":"2026-11-20T10:00:00Z","role":"assistant","content":[{"type":"tool-call","tool_call_id":"q","tool_name":"ask_user_question","args":{"questions":[{"header":"Store","question":"Which database?","options":[{"label":"Postgres","description":""}]}]}}]}],"queued_messages":[],"has_more":false}"#.utf8)
+            return (data, HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil, headerFields: nil)!)
+        }
         let data: Data
         if request.httpMethod == "POST" { bodies.append(url.path() + " " + String(decoding: request.httpBody ?? Data(), as: UTF8.self)) }
         switch url.path() {
@@ -117,7 +148,7 @@ actor RefreshServer: HTTPTransport {
             chat.status = .waiting
             if losesAfterInterrupt { offline = url.host() }
         case "/api/v2/chats/same": data = try WireJSON.encoder.encode(chat)
-        case "/api/v2/chats": data = try WireJSON.encoder.encode([chat])
+        case "/api/v2/chats": data = try WireJSON.encoder.encode([chat] + additionalChats)
         case "/api/v2/notifications/inbox": data = try WireJSON.encoder.encode(ListInboxNotificationsResponse(notifications: failures))
         case "/api/v2/chats/same/messages" where bashQuestionAfterUser:
             data = Data(#"""
@@ -154,6 +185,10 @@ actor RefreshServer: HTTPTransport {
     }
 }
 
+private final class RefreshNotificationState: Sendable {
+    let shown = Mutex<Set<String>>([])
+}
+
 @MainActor
 final class RefreshHarness {
     let defaults = UserDefaults(suiteName: UUID().uuidString)!
@@ -162,9 +197,23 @@ final class RefreshHarness {
     let start = Date()
     var permitted = true
     var alerts: [(LocalAlert, String)] = []
+    var withdrawn: [String] = []
+    private let notificationState = RefreshNotificationState()
+    var shown: Set<String> {
+        get { notificationState.shown.withLock { $0 } }
+        set { notificationState.shown.withLock { $0 = newValue } }
+    }
     lazy var worker = NotificationRefresh(
         defaults: defaults, authorized: { [unowned self] in permitted },
-        post: { [unowned self] in alerts.append(($0, $1)) }
+        post: { [unowned self] in alerts.append(($0, $1)) },
+        isShown: { [state = notificationState] identifier, accountID in
+            state.shown.withLock { $0.contains(accountID + "." + identifier) }
+        },
+        withdraw: { [unowned self] identifier, accountID in
+            let identifier = accountID + "." + identifier
+            self.withdrawn.append(identifier)
+            _ = self.notificationState.shown.withLock { $0.remove(identifier) }
+        }
     )
 
     init(quickActions: QuickActions? = nil) async throws {
@@ -230,6 +279,105 @@ struct NotificationRefreshTests {
         #expect(await h.run(1800))
         #expect(h.alerts.map { $0.0.kind } == [.question])
         #expect(h.alerts.first?.0.body == "Which database?")
+    }
+
+    @Test func runningQuestionAlertsOnceInBackground() async throws {
+        let h = try await RefreshHarness()
+        try h.add("one.test", .init(questions: true))
+        #expect(await h.next() == h.start.addingTimeInterval(900))
+        await h.server.askInsideBashAfterUser()
+        await h.server.setWaitingForAnswer(true)
+        #expect(await h.run(900))
+        #expect(h.alerts.map { $0.0.kind } == [.question])
+        #expect(await h.run(1800))
+        #expect(h.alerts.map { $0.0.kind } == [.question])
+    }
+
+    @Test func threeFinishedChatsUseTheWholeReadBudget() async throws {
+        let h = try await RefreshHarness()
+        try h.add("one.test", .init(questions: true))
+        #expect(await h.next() == h.start.addingTimeInterval(900))
+        var finished = [
+            await h.server.chatCopy(id: "finished1"),
+            await h.server.chatCopy(id: "finished2"),
+            await h.server.chatCopy(id: "finished3"),
+        ]
+        await h.server.setAdditionalChats(finished)
+        #expect(await h.run(900))
+        for index in finished.indices {
+            finished[index].status = .waiting
+            finished[index].hasUnread = true
+            finished[index].updatedAt = Timestamp(date: h.start.addingTimeInterval(1000))
+        }
+        await h.server.setAdditionalChats(finished)
+        await h.server.setWaitingForAnswer(true)
+        #expect(await h.run(1800))
+        let requests = await h.server.requests
+        let messagePaths = requests.map { $0.url?.path() }.compactMap { $0 }.filter { $0.hasSuffix("/messages") }
+        #expect(messagePaths.count == 3)
+        #expect(!messagePaths.contains("/api/v2/chats/same/messages"))
+    }
+
+    @Test func runningChatWithoutActivityFlagIsNotRead() async throws {
+        let h = try await RefreshHarness()
+        try h.add("one.test", .init(questions: true))
+        #expect(await h.next() == h.start.addingTimeInterval(900))
+        await h.server.setWaitingForAnswer(nil)
+        #expect(await h.run(900))
+        #expect(await h.run(1800))
+        let requests = await h.server.requests
+        #expect(!requests.contains { $0.url?.path().hasSuffix("/messages") == true })
+        #expect(requests.filter { $0.url?.path() == "/api/v2/chats" }.count == 2)
+    }
+
+    @Test(arguments: [true, false])
+    func aQuestionThatIsStillShownKeepsItsAlert(shown: Bool) async throws {
+        let h = try await RefreshHarness()
+        try h.add("one.test", .init(questions: true, finishedTurns: true))
+        #expect(await h.next() == h.start.addingTimeInterval(900))
+        await h.server.askInsideBashAfterUser()
+        await h.server.setWaitingForAnswer(true)
+        #expect(await h.run(900))
+        #expect(h.alerts.map { $0.0.kind } == [.question])
+        let alert = try #require(h.alerts.first)
+        let identifier = alert.1 + "." + alert.0.identifier
+        h.shown = shown ? [identifier] : []
+        await h.server.finishQuestion(at: h.start.addingTimeInterval(1000))
+        #expect(await h.run(1800))
+        let expected: [LocalAlert.Kind] = shown ? [.question] : [.question, .finishedTurn]
+        #expect(h.alerts.map { $0.0.kind } == expected)
+        #expect(h.withdrawn.isEmpty)
+    }
+
+    @Test func anAnsweredQuestionLosesItsAlertInBackground() async throws {
+        let h = try await RefreshHarness()
+        try h.add("one.test", .init(questions: true))
+        #expect(await h.next() == h.start.addingTimeInterval(900))
+        await h.server.askInsideBashAfterUser()
+        await h.server.setWaitingForAnswer(true)
+        #expect(await h.run(900))
+        #expect(h.alerts.map { $0.0.kind } == [.question])
+        let alert = try #require(h.alerts.first)
+        let identifier = alert.1 + "." + alert.0.identifier
+        h.shown = [identifier]
+        await h.server.answer()
+        await h.server.setWaitingForAnswer(false)
+        #expect(await h.run(1800))
+        #expect(h.withdrawn == [identifier])
+        #expect(h.alerts.map { $0.0.kind } == [.question])
+    }
+
+    @Test func aFailedReadOfARunningChatDoesNotFailTheCheck() async throws {
+        let h = try await RefreshHarness()
+        try h.add("one.test", .init(questions: true))
+        #expect(await h.next() == h.start.addingTimeInterval(900))
+        await h.server.askInsideBashAfterUser()
+        await h.server.setWaitingForAnswer(true)
+        await h.server.failNextMessageRead()
+        #expect(await h.run(900))
+        #expect(h.alerts.isEmpty)
+        #expect(await h.run(1800))
+        #expect(h.alerts.map { $0.0.kind } == [.question])
     }
 
     @Test func aFailedNestedQuestionReadDefersTheChat() async throws {

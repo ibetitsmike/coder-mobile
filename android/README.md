@@ -56,6 +56,8 @@ After sign-in, choose notification categories and an optional app lock.
 Android handles authentication on return to the app. **Settings > Notifications**
 controls device alerts and links to the deployment's notification settings.
 In **Settings**, change the app lock, theme or active account, or sign out.
+However a session ends, the app deletes what it kept for that account except its
+settings (`DECISIONS.md` P98).
 Blocked notification categories open Android settings. Foreground alerts do not require background checks.
 
 **Keep chats on this phone** is on by default for each account. The chats you
@@ -224,9 +226,10 @@ require the same signed-in session and a fresh check of the turn. With app lock 
 details and require opening the app to act.
 
 In Agents, use the search and filter icons at the top of the list.
-Tap **All chats** to choose a project. Tap its name and choose
-**All chats** to clear the project without clearing your filter. The app
-remembers the project for each account. The menu marks projects that need
+Tap the title **All chats** above the list to choose a project. Tap its name
+and choose **All chats** to clear the project without clearing your filter. The
+app remembers the project for each account. The rings beside your picture show
+your AI spend and workspace quota. The menu marks projects that need
 attention, are working or have unread chats, and **All projects** opens the
 full list with a search field. Scroll to
 load older pages, expand subagents and pull to refresh. The foreground

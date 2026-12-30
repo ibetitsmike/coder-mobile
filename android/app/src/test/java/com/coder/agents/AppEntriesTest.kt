@@ -5,13 +5,24 @@ import com.coder.agents.chats.ChatSummary
 import com.coder.agents.chats.named
 import com.coder.agents.ui.ChatSelection
 import com.coder.agents.ui.HomeSection
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
 import org.junit.Assert.*
 import org.junit.Test
 import java.time.Instant
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class AppEntriesTest {
     private val entries = AppEntries()
     private val selection = ChatSelection()
+
+    private fun held(result: CompletableDeferred<HomeChat>) : suspend (String?) -> HomeChat? = {
+        withContext(NonCancellable) { result.await() }
+    }
 
     @Test fun `new chat opens once after account setup without discarding previous selection`() {
         selection.open("previous")
@@ -110,6 +121,22 @@ class AppEntriesTest {
         assertNull(entries.pending)
     }
 
+    @Test fun `home chat ids keep their own account and chat`() {
+        val target = HomeChat.from("chat:account:chat:part")!!
+        assertEquals("account", target.account)
+        assertEquals("chat:part", target.chat)
+        for (bad in listOf(null, "", "chat:account", "chat::chat", "chat:account:", "other:account:chat")) {
+            assertNull(HomeChat.from(bad))
+        }
+    }
+
+    @Test fun `a home chat entry opens the chat in its shortcut id`() {
+        entries.receive(HomeChat.from("chat:account:c1"))
+        entries.open(selection, "resolved-chat")
+        assertEquals("c1", selection.chatId)
+        assertNull(entries.pending)
+    }
+
     @Test fun `a share opens the chat it was sent to, or a new one`() {
         val share = IncomingShare("text", emptyList(), "chat:account:c1")
         entries.receive(share)
@@ -158,6 +185,71 @@ class AppEntriesTest {
         assertEquals("\uD83D\uDE80 launch", prompt("prompt=%F0%9F%9A%80%20launch"))
         assertEquals(AppLink.NewChat("hi", build), AppLink.from("com.coder.mobile://agents?debug_workspace_build=$build&prompt=hi"))
         assertEquals(AppLink.NewChat("hi"), AppLink.from("com.coder.mobile://agents?debug_workspace_build=nope&prompt=hi"))
+    }
+
+    @Test fun `an alert stays pending when an older shortcut lookup finishes`() = runTest {
+        val entries = AppEntries(this)
+        val result = CompletableDeferred<HomeChat>()
+        entries.dispatch("chat:account:old", held(result))
+        runCurrent()
+        val alert = AlertRoute.from(AlertRoute.prefix + "00000000-0000-4000-8000-000000000002")!!
+        entries.dispatch(alert)
+        result.complete(HomeChat("account", "old"))
+        runCurrent()
+        assertSame(alert, entries.pending)
+    }
+
+    @Test fun `a second shortcut wins over the first`() = runTest {
+        val entries = AppEntries(this)
+        val first = CompletableDeferred<HomeChat>()
+        val second = CompletableDeferred<HomeChat>()
+        entries.dispatch("chat:account:first", held(first))
+        runCurrent()
+        entries.dispatch("chat:account:second", held(second))
+        runCurrent()
+        first.complete(HomeChat("account", "first"))
+        runCurrent()
+        assertNull(entries.pending)
+        second.complete(HomeChat("account", "second"))
+        runCurrent()
+        assertEquals("second", (entries.pending as HomeChat).chat)
+    }
+
+    @Test fun `a second shortcut wins when the first lookup finishes last`() = runTest {
+        val entries = AppEntries(this)
+        val first = CompletableDeferred<HomeChat>()
+        val second = CompletableDeferred<HomeChat>()
+        entries.dispatch("chat:account:first", held(first))
+        runCurrent()
+        entries.dispatch("chat:account:second", held(second))
+        runCurrent()
+        second.complete(HomeChat("account", "second"))
+        runCurrent()
+        assertEquals("second", (entries.pending as HomeChat).chat)
+        first.complete(HomeChat("account", "first"))
+        runCurrent()
+        assertEquals("second", (entries.pending as HomeChat).chat)
+    }
+
+    @Test fun `clear during a shortcut lookup leaves nothing pending`() = runTest {
+        val entries = AppEntries(this)
+        val result = CompletableDeferred<HomeChat>()
+        entries.dispatch("chat:account:old", held(result))
+        runCurrent()
+        entries.clear()
+        result.complete(HomeChat("account", "old"))
+        runCurrent()
+        assertNull(entries.pending)
+    }
+
+    @Test fun `a shortcut lookup without another intent opens its chat`() = runTest {
+        val entries = AppEntries(this)
+        entries.dispatch("chat:account:chat") { HomeChat("account", "chat") }
+        runCurrent()
+        assertEquals("chat", (entries.pending as HomeChat).chat)
+        entries.open(selection)
+        assertEquals("chat", selection.chatId)
+        assertNull(entries.pending)
     }
 
     @Test fun `unrecognized actions never open a destination`() {

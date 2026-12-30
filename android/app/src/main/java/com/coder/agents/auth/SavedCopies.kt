@@ -54,6 +54,7 @@ internal class SavedCopies(
     val attemptRefused: StateFlow<Boolean> get() = refused
     private val reopenCount = MutableStateFlow(0)
     val reopened: StateFlow<Int> get() = reopenCount
+    private val seen = CopySeen(directory, clock)
 
     constructor(context: Context, account: Account) : this(
         File(File(context.noBackupFilesDir, "copies"), copiesFolderName(account)), AndroidCopyKeyStore(),
@@ -82,12 +83,14 @@ internal class SavedCopies(
 
     suspend fun write(name: String, bytes: ByteArray, confirmedAt: Long? = null): Boolean = withContext(Dispatchers.IO) { lock.withLock {
         if (!ready()) return@withLock false
-        try { writeLocked(name, bytes, dataKey!!, nameKey!!, confirmedAt); true } catch (_: IOException) { false }
+        try { writeLocked(name, bytes, dataKey!!, nameKey!!, confirmedAt) } catch (_: IOException) { false }
     } }
 
     /** Those of [names] that have a file. */
     suspend fun kept(names: Collection<String>): Set<String> = withContext(Dispatchers.IO) { lock.withLock {
         if (!ready()) return@withLock emptySet()
+        val time = seen.current()
+        if (time.hidden) return@withLock emptySet()
         names.filterTo(mutableSetOf()) { fileFor(it, nameKey!!).isFile }
     } }
 
@@ -210,6 +213,8 @@ internal class SavedCopies(
     }
 
     private fun readLocked(name: String, key: ByteArray, nameKey: ByteArray): SavedCopy? {
+        val time = seen.current()
+        if (time.hidden) return null
         val file = fileFor(name, nameKey)
         val bytes = try { if (!file.isFile) return null else file.readBytes() } catch (_: IOException) { return null }
         if (bytes.size < MIN_FILE_BYTES) { deleteAllLocked(); tried = false; return null }
@@ -222,13 +227,20 @@ internal class SavedCopies(
                 GCMParameterSpec(TAG_BITS, bytes, HEADER_BYTES, IV_BYTES))
             cipher.updateAAD(additionalData(name, header))
             val plain = cipher.doFinal(bytes, HEADER_BYTES + IV_BYTES, bytes.size - HEADER_BYTES - IV_BYTES)
+            if (expired(time, confirmedAt)) {
+                attempt { file.delete() }
+                return null
+            }
             file.setLastModified(clock())
             SavedCopy(plain, confirmedAt)
         } catch (_: GeneralSecurityException) { deleteAllLocked(); tried = false; null }
     }
 
-    private fun writeLocked(name: String, bytes: ByteArray, key: ByteArray, nameKey: ByteArray, confirmedAt: Long?) {
+    private fun writeLocked(name: String, bytes: ByteArray, key: ByteArray, nameKey: ByteArray, confirmedAt: Long?): Boolean {
         val now = clock()
+        val time = seen.current()
+        if (time.hidden && confirmedAt != null) return false
+        if (confirmedAt == null && time.stored != null && now < time.stored) seen.reset(now)
         val header = ByteBuffer.allocate(HEADER_BYTES).putInt(FORMAT).putLong(confirmedAt ?: now).array()
         val cipher = Cipher.getInstance(TRANSFORMATION)
         cipher.init(Cipher.ENCRYPT_MODE, SecretKeySpec(key, "AES"))
@@ -240,12 +252,14 @@ internal class SavedCopies(
         writeFile(file, output)
         file.setLastModified(now)
         pruneLocked()
+        return true
     }
 
     private fun pruneLocked() {
+        val time = seen.current()
+        if (time.hidden) return
         val entries = storedFiles()
-        val cutoff = clock() - MAX_AGE_MILLIS
-        val (expired, remaining) = entries.partition { it.confirmedAt <= cutoff }
+        val (expired, remaining) = entries.partition { expired(time, it.confirmedAt) }
         expired.forEach { attempt { it.file.delete() } }
         var count = remaining.size
         var bytes = remaining.sumOf { it.size }
@@ -256,6 +270,9 @@ internal class SavedCopies(
             bytes -= entry.size
         }
     }
+
+    private fun expired(time: CopySeen.Time, confirmedAt: Long) =
+        confirmedAt <= time.effective - MAX_AGE_MILLIS || confirmedAt > time.effective + CLOCK_BEHIND_MILLIS
 
     private fun storedFiles(): List<StoredFile> = dataFiles().mapNotNull { file ->
         val header = readHeader(file) ?: return@mapNotNull null
@@ -297,7 +314,7 @@ internal class SavedCopies(
     }
 
     private fun dataFiles() = directory.listFiles().orEmpty().filter {
-        it.isFile && it.name != KEY_FILE && !it.name.startsWith(".")
+        it.isFile && it.name != KEY_FILE && it.name != SEEN_FILE && !it.name.startsWith(".")
     }
 
     private fun fileFor(name: String, key: ByteArray): File {
@@ -404,9 +421,45 @@ private class AndroidCopyKeyStore : CopyKeyStore {
         }
 }
 
+/** The latest clock value observed for an account, persisted without its chat keys. */
+private class CopySeen(private val directory: File, private val clock: () -> Long) {
+    private val file get() = File(directory, SEEN_FILE)
+
+    data class Time(val stored: Long?, val effective: Long, val hidden: Boolean)
+
+    fun current(): Time {
+        val now = clock()
+        val stored = read()
+        if (stored != null && now < stored && stored - now > CLOCK_BEHIND_MILLIS) {
+            return Time(stored, stored, hidden = true)
+        }
+        if (stored == null || now - stored >= SEEN_WRITE_INTERVAL) write(now)
+        return Time(stored, maxOf(now, stored ?: now), hidden = false)
+    }
+
+    fun reset(now: Long) = write(now)
+
+    private fun read(): Long? = try {
+        val bytes = file.readBytes()
+        if (bytes.size == CONFIRMED_BYTES) ByteBuffer.wrap(bytes).getLong() else null
+    } catch (_: Exception) { null }
+
+    private fun write(value: Long) {
+        try {
+            val parent = file.parentFile ?: return
+            if (!parent.isDirectory) return
+            FileOutputStream(file).use {
+                it.write(ByteBuffer.allocate(CONFIRMED_BYTES).putLong(value).array())
+                it.fd.sync()
+            }
+        } catch (_: Exception) { }
+    }
+}
+
 private inline fun attempt(block: () -> Unit) = try { block() } catch (_: Exception) { }
 
 private const val KEY_FILE = "key"
+private const val SEEN_FILE = "seen"
 private const val KEY_ALIAS_PREFIX = "coder.saved_copies."
 private const val HMAC_ALGORITHM = "HmacSHA256"
 private const val TRANSFORMATION = "AES/GCM/NoPadding"
@@ -414,6 +467,8 @@ private const val NAME_KEY_LABEL = "coder.saved_copies.file_names"
 private const val FORMAT = 1
 private const val FORMAT_BYTES = 4
 private const val CONFIRMED_BYTES = 8
+private const val CLOCK_BEHIND_MILLIS = 24L * 60 * 60 * 1000
+private const val SEEN_WRITE_INTERVAL = 60L * 60 * 1000
 private const val HEADER_BYTES = FORMAT_BYTES + CONFIRMED_BYTES
 private const val IV_BYTES = 12
 private const val TAG_BITS = 128

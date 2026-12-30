@@ -119,18 +119,18 @@ internal fun ChatRow(row: ChatRowData, pane: Boolean, hasDisclosure: Boolean) {
                     if (row.costNote != null) Icon(painterResource(R.drawable.ic_error), null, Modifier.size(11.dp), colors.contentWarning)
                 }
             }
-            if (largeText) Trailing(row)
+            if (largeText) Trailing(row, largeText = true)
         }
         if (!largeText) Trailing(row)
     }
 }
 
 @Composable
-private fun Trailing(row: ChatRowData) {
+private fun Trailing(row: ChatRowData, largeText: Boolean = false) {
     val colors = CoderTheme.colors
     val caption = CoderTheme.type.caption
     val badge = row.badge()
-    Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    Column(horizontalAlignment = if (largeText) Alignment.Start else Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             if (badge != null) RowMarker(row)
             Text(row.time, style = caption, color = colors.contentSecondary)

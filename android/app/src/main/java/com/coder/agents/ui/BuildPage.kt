@@ -47,7 +47,7 @@ internal fun ColumnScope.BuildPage(builds: WorkspaceBuilds, row: Workspace, entr
         BuildFacts(entry)
         build.error?.let { Text(it, Modifier.padding(horizontal = 4.dp), style = CoderTheme.type.bodySmall, color = CoderTheme.colors.contentDestructive) }
         // WorkspaceBuildPageView.tsx:210-226.
-        if (build.transition == "delete" && build.jobStatus == BuildStatus.Failed) OrphanNotice("coder rm ${row.ownerName}/${row.name} --orphan")
+        if (build.transition == "delete" && build.jobStatus == BuildStatus.Failed) OrphanNotice(orphanCommand(row))
         // The row follows the latest build live.
         val latest = build.id == row.build.id
         BuildTimelineSection(builds, build, (if (latest) row.agents else entry.agents).expectedTimings(latest), onStage)
@@ -123,9 +123,9 @@ private fun BuildParameters(builds: WorkspaceBuilds, row: Workspace, build: Work
 }
 
 @Composable
-private fun OrphanNotice(command: String) = NoteCard(CoderTheme.colors.contentDestructive) {
+private fun OrphanNotice(command: String?) = NoteCard(CoderTheme.colors.contentDestructive) {
     Text(stringResource(R.string.build_orphan), style = CoderTheme.type.bodySmall)
-    Row(verticalAlignment = Alignment.CenterVertically) {
+    if (command != null) Row(verticalAlignment = Alignment.CenterVertically) {
         SelectionContainer(Modifier.weight(1f)) { Text(command, style = CoderTheme.type.mono) }
         CopyButton(command, stringResource(R.string.build_orphan_copy))
     }

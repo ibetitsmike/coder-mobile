@@ -58,6 +58,7 @@ import com.coder.agents.terminal.TerminalAlert
 import com.coder.agents.terminal.TerminalHost
 import com.coder.agents.terminal.TerminalKey
 import com.coder.agents.terminal.terminalAlert
+import com.coder.agents.terminal.opensTerminalLinkDirectly
 import com.coder.agents.terminal.terminalLink
 import com.coder.agents.ui.theme.CoderTheme
 import com.coder.agents.ui.theme.largeTextScale
@@ -65,6 +66,7 @@ import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
 import org.connectbot.terminal.SelectionController
 import org.connectbot.terminal.Terminal
+import org.connectbot.terminal.UrlScanScope
 
 // xterm.js's default palette, which the web keeps.
 private val ansiPalette = longArrayOf(
@@ -143,6 +145,7 @@ internal fun TerminalScreenBody(host: TerminalHost, lifecycle: String?, forward:
 @Composable
 private fun TerminalSurface(host: TerminalHost, forward: PortForwardHost?, keyboard: Boolean, onTap: () -> Unit, modifier: Modifier) {
     val context = LocalContext.current
+    val question = LocalLinkQuestion.current
     val colors = CoderTheme.colors
     val emulator = host.emulator
     val typeface = remember(context) { ResourcesCompat.getFont(context, R.font.geist_mono_regular) ?: Typeface.MONOSPACE }
@@ -170,7 +173,12 @@ private fun TerminalSurface(host: TerminalHost, forward: PortForwardHost?, keybo
             modifierManager = host.modifiers,
             onTerminalTap = onTap,
             onSelectionControllerAvailable = { selection = it },
-            onHyperlinkClick = { context.openWebLink(terminalLink(it, forward)) },
+            onHyperlinkClick = { text ->
+                terminalLink(text, forward)?.let { url ->
+                    val urls = emulator.getUrls(UrlScanScope.ScreenAndScrollback)
+                    if (opensTerminalLinkDirectly(text, urls)) context.openWebLink(url) else question.url = url
+                }
+            },
             onPasteRequest = ::paste,
             // The terminal gets every Ctrl key, so Shift makes Ctrl+C and Ctrl+V
             // the clipboard's, as in desktop terminals, and the rest the app's.

@@ -51,7 +51,10 @@ class SavedCopiesTest {
     private fun accountDir(folder: String = "folder") = File(root, folder)
 
     private fun dataFiles(folder: String = "folder") = accountDir(folder).listFiles().orEmpty()
-        .filter { it.isFile && it.name != "key" && !it.name.startsWith(".") }
+        .filter { it.isFile && it.name != "key" && it.name != "seen" && !it.name.startsWith(".") }
+
+    private fun seenFile(folder: String = "folder") = File(accountDir(folder), "seen")
+    private fun seenTime(folder: String = "folder") = ByteBuffer.wrap(seenFile(folder).readBytes()).getLong()
 
     private suspend fun lockedKeyStore(): SavedCopies {
         val copies = store()
@@ -487,13 +490,138 @@ class SavedCopiesTest {
         now = base + 100
         copies.write("chat:fresh", "fresh".toByteArray())
 
-        now = base + SavedCopies.MAX_AGE_MILLIS
+        now = base + SavedCopies.MAX_AGE_MILLIS - 1
         assertEquals(base, copies.read("chat:old")!!.confirmedAt)
         assertEquals(now, oldFile.lastModified())
         now += 1
         copies.prune()
         assertNull(copies.read("chat:old"))
         assertArrayEquals("fresh".toByteArray(), copies.read("chat:fresh")!!.bytes)
+    }
+
+    @Test fun `expired copies disappear on reopen and on read`() = runBlocking {
+        val base = 1_000_000L
+        now = base
+        val closed = store("closed")
+        closed.open()
+        closed.write("chat:old", "old".toByteArray())
+        closed.close()
+        now = base + SavedCopies.MAX_AGE_MILLIS + 1
+        val reopened = store("closed")
+        reopened.open()
+        assertNull(reopened.read("chat:old"))
+
+        now = base
+        val open = store("open")
+        open.open()
+        open.write("chat:old", "old".toByteArray())
+        now = base + SavedCopies.MAX_AGE_MILLIS + 1
+        assertNull(open.read("chat:old"))
+    }
+
+    @Test fun `a clock behind the stored time hides copies until it returns`() = runBlocking {
+        val base = 1_000_000L
+        val day = 24L * 60 * 60 * 1000
+        now = base
+        val copies = store()
+        copies.open()
+        copies.write("chat:one", "payload".toByteArray())
+        now = base + 2 * day
+        copies.prune()
+
+        now -= 23 * 60 * 60 * 1000
+        assertArrayEquals("payload".toByteArray(), copies.read("chat:one")!!.bytes)
+        now = base
+        assertNull(copies.read("chat:one"))
+        assertTrue(copies.kept(listOf("chat:one")).isEmpty())
+
+        now = base + 2 * day
+        assertArrayEquals("payload".toByteArray(), copies.read("chat:one")!!.bytes)
+    }
+
+    @Test fun `a new server write corrects a future confirmation`() = runBlocking {
+        val base = 1_000_000L
+        val day = 24L * 60 * 60 * 1000
+        now = base + 60 * day
+        val copies = store()
+        copies.open()
+        copies.write("chat:future", "future".toByteArray(), confirmedAt = now)
+        assertArrayEquals("future".toByteArray(), copies.read("chat:future")!!.bytes)
+
+        now = base
+        assertNull(copies.read("chat:future"))
+        assertFalse(copies.write("chat:other", "other".toByteArray(), confirmedAt = base))
+        assertTrue(copies.write("chat:fresh", "fresh".toByteArray()))
+        assertArrayEquals("fresh".toByteArray(), copies.read("chat:fresh")!!.bytes)
+        assertNull(copies.read("chat:future"))
+        assertTrue(copies.write("chat:other", "other".toByteArray(), confirmedAt = base))
+        assertArrayEquals("other".toByteArray(), copies.read("chat:other")!!.bytes)
+    }
+
+    @Test fun `a future copy without a seen file is pruned and not read`() = runBlocking {
+        val base = 1_000_000L
+        val day = 24L * 60 * 60 * 1000
+        now = base + 60 * day
+        val copies = store()
+        copies.open()
+        copies.write("chat:future", "future".toByteArray(), confirmedAt = now)
+        assertEquals(1, dataFiles().size)
+        assertTrue(seenFile().delete())
+
+        now = base
+        copies.prune()
+        assertTrue(dataFiles().isEmpty())
+        assertNull(copies.read("chat:future"))
+    }
+
+    @Test fun `a supplied confirmation never moves the stored time back`() = runBlocking {
+        val base = 1_000_000L
+        val day = 24L * 60 * 60 * 1000
+        now = base
+        val copies = store()
+        copies.open()
+        copies.write("chat:one", "payload".toByteArray())
+        now = base + 2 * day
+        copies.prune()
+        assertEquals(base + 2 * day, seenTime())
+
+        now -= 23 * 60 * 60 * 1000
+        assertTrue(copies.write("chat:one", "payload".toByteArray(), confirmedAt = base))
+        assertEquals(base + 2 * day, seenTime())
+    }
+
+    @Test fun `missing and broken seen files are harmless and deleteAll removes them`() = runBlocking {
+        val copies = store()
+        copies.open()
+        copies.write("chat:one", "payload".toByteArray())
+        val seen = seenFile()
+        seen.writeBytes(byteArrayOf(1, 2, 3))
+        now += 1_000
+        assertArrayEquals("payload".toByteArray(), copies.read("chat:one")!!.bytes)
+
+        assertTrue(seen.delete())
+        assertArrayEquals("payload".toByteArray(), copies.read("chat:one")!!.bytes)
+        copies.deleteAll()
+        assertFalse(seen.exists())
+        assertFalse(accountDir().exists())
+    }
+
+    @Test fun `the seen file is written at most once an hour`() = runBlocking {
+        val base = 1_000_000L
+        now = base
+        val copies = store()
+        copies.open()
+        copies.write("chat:one", "payload".toByteArray())
+        val seen = seenFile()
+        val first = seen.readBytes()
+        assertEquals(8, seen.length())
+
+        now += 1_000
+        copies.read("chat:one")
+        assertArrayEquals(first, seen.readBytes())
+        now += 3_600_000
+        copies.prune()
+        assertEquals(now, seenTime())
     }
 
     @Test fun `start cleanup removes only unlisted accounts`() = runBlocking {

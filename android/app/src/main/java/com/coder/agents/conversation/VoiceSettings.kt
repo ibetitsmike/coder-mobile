@@ -24,10 +24,10 @@ internal data class VoiceSettings(
     }
 
     companion object {
-        private const val PAUSE = "voice.pause"
-        private const val VOICE = "voice.voice"
-        private const val SPEED = "voice.speed"
-        private const val STEPS = "voice.steps"
+        internal const val PAUSE = "voice.pause"
+        internal const val VOICE = "voice.voice"
+        internal const val SPEED = "voice.speed"
+        internal const val STEPS = "voice.steps"
         val speeds = listOf(0.75f, null, 1.25f, 1.5f, 2f)
 
         fun load(prefs: SharedPreferences) = VoiceSettings(

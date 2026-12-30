@@ -1,6 +1,7 @@
 package com.coder.agents.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -8,7 +9,9 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
@@ -54,6 +57,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.coder.agents.R
@@ -79,15 +84,20 @@ internal fun AgentToolbar(
     onNewProject: () -> Unit,
     preview: Boolean,
     pane: Boolean,
+    searching: Boolean,
+    onSearching: (Boolean) -> Unit,
+    inlineTitle: Boolean,
+    usageVisible: Boolean,
+    usage: @Composable (Boolean, Boolean) -> Unit = { _, _ -> },
+    onProjectSettings: (String) -> Unit = {},
 ) {
-    var searching by remember { mutableStateOf(input.isNotEmpty()) }
     var filtering by remember { mutableStateOf(false) }
     val colors = CoderTheme.colors
     val search = stringResource(R.string.toolbar_search)
     val field = remember { FocusRequester() }
     if (!preview) KeyShortcuts {
         if (it != KeyShortcut.Find) return@KeyShortcuts false
-        if (searching) field.requestFocus() else searching = true
+        if (searching) field.requestFocus() else onSearching(true)
         true
     }
     Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp),
@@ -96,7 +106,7 @@ internal fun AgentToolbar(
             fun close() {
                 onInput("")
                 onEverywhere(false)
-                searching = false
+                onSearching(false)
             }
             if (!preview) BackHandler(onBack = ::close)
             IconButton(onClick = ::close) {
@@ -109,11 +119,32 @@ internal fun AgentToolbar(
             }
         } else {
             if (!pane) account()
-            Box(Modifier.weight(1f).padding(start = 8.dp)) {
-                ScopeHeading(scope, counts, onScope, onManageProjects,
-                    canCreateProject, onNewProject, loadIcons = !preview)
+            if (pane) {
+                Box(Modifier.weight(1f).padding(start = 8.dp)) {
+                    ScopeHeading(scope, counts, onScope, onManageProjects,
+                        canCreateProject, onNewProject, loadIcons = !preview)
+                }
+            } else {
+                Crossfade(
+                    targetState = inlineTitle,
+                    modifier = Modifier.weight(1f),
+                    animationSpec = tween<Float>(150),
+                    label = "agentScopeTitle",
+                ) { inline ->
+                    when {
+                        inline -> ScopeHeading(scope, counts, onScope, onManageProjects,
+                            canCreateProject, onNewProject, loadIcons = !preview, compact = true,
+                            modifier = Modifier.fillMaxWidth().padding(start = 8.dp),
+                            onProjectSettings = { scope.id?.let { id -> onProjectSettings(id) } })
+                        usageVisible -> CompactUsageSlot(
+                            usage = { usage(true, !preview) },
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        else -> Spacer(Modifier.fillMaxWidth())
+                    }
+                }
             }
-            IconButton(onClick = { searching = true }) {
+            IconButton(onClick = { onSearching(true) }) {
                 Icon(painterResource(R.drawable.ic_search), search)
             }
         }
@@ -141,8 +172,30 @@ internal fun AgentToolbar(
     }
 }
 
+/** Measures the rings without constraining them to the space left in the bar. */
 @Composable
-private fun ScopeHeading(
+private fun CompactUsageSlot(
+    usage: @Composable () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Layout(content = usage, modifier = modifier) { measurables, constraints ->
+        val placeables = measurables.map { child ->
+            child.measure(Constraints(
+                minWidth = 0, maxWidth = Constraints.Infinity,
+                minHeight = 0, maxHeight = Constraints.Infinity,
+            ))
+        }
+        val width = placeables.maxOfOrNull { it.width } ?: 0
+        val height = placeables.maxOfOrNull { it.height } ?: 0
+        val fits = width <= constraints.maxWidth
+        layout(constraints.maxWidth, if (fits) height.coerceIn(constraints.minHeight, constraints.maxHeight) else 0) {
+            if (fits) placeables.forEach { it.place(0, 0) }
+        }
+    }
+}
+
+@Composable
+internal fun ScopeHeading(
     scope: ProjectScope,
     counts: Map<String?, Int>?,
     onScope: (String?) -> Unit,
@@ -150,6 +203,10 @@ private fun ScopeHeading(
     canCreateProject: Boolean,
     onNewProject: () -> Unit,
     loadIcons: Boolean,
+    modifier: Modifier = Modifier,
+    large: Boolean = false,
+    compact: Boolean = false,
+    onProjectSettings: (() -> Unit)? = null,
 ) {
     val colors = CoderTheme.colors
     val type = CoderTheme.type
@@ -157,86 +214,141 @@ private fun ScopeHeading(
     val projects = scope.projects
     val title = scope.name ?: allChats
     val spoken = stringResource(R.string.scope_unread_elsewhere, title)
+    val hasMenu = projects.isNotEmpty() || scope.id != null
     var menuOpen by remember { mutableStateOf(false) }
     var showAll by remember { mutableStateOf(false) }
-    Row(
-        Modifier.heightIn(min = 48.dp).clickable(
-            enabled = projects.isNotEmpty() || scope.id != null,
-            onClickLabel = stringResource(R.string.toolbar_scope_hint),
-            role = Role.DropdownList,
-        ) { menuOpen = true },
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        val narrow = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() < 340.dp || fontScale > 1.2f }
-        Text(title, style = if (narrow) type.barTitle else type.heading,
-            maxLines = if (narrow) 2 else 1, overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f, fill = false).semantics { if (scope.unreadElsewhere) contentDescription = spoken })
-        if (projects.isNotEmpty() || scope.id != null) Box(
-            Modifier.padding(start = 6.dp).size(20.dp).background(colors.surfaceTertiary, CircleShape),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(painterResource(R.drawable.ic_conversation_chevron), null,
-                Modifier.size(12.dp).disclosure(expanded = true), tint = colors.contentPrimary)
-            if (scope.unreadElsewhere) UnreadDot(Modifier.align(Alignment.TopEnd).offset(x = 2.dp, y = (-2).dp))
-        }
-    }
-    if (menuOpen) {
-        val height = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() }
-        val visible = scope.menu((height / 2 / 48.dp).toInt().coerceIn(2, 8))
-        val unread = stringResource(R.string.chat_row_unread)
-        AgentMenu(menuOpen, onDismissRequest = { menuOpen = false }) {
-            DropdownMenuItem(
-                text = { Text(allChats, style = type.body) },
-                modifier = Modifier.semantics {
-                    selected = scope.id == null
-                    if (scope.anyUnread) stateDescription = unread
-                },
-                trailingIcon = {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        if (scope.anyUnread) UnreadDot()
-                        ScopeCheck(scope.id == null)
-                    }
-                },
-                onClick = { menuOpen = false; onScope(null) },
-            )
-            for (project in visible) {
-                val count = counts?.getOrDefault(project.id, 0)
-                val mark = scope.mark(project)
-                val state = mark?.label()
+    val clickable = if (hasMenu) Modifier.clickable(
+        onClickLabel = stringResource(R.string.toolbar_scope_hint),
+        role = if (compact || large) Role.Button else Role.DropdownList,
+    ) { menuOpen = true } else Modifier
+    val titleSemantics = Modifier.semantics { if (scope.unreadElsewhere) contentDescription = spoken }
+    @Composable
+    fun scopeMenu() {
+        if (menuOpen) {
+            val height = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() }
+            val visible = scope.menu((height / 2 / 48.dp).toInt().coerceIn(2, 8))
+            val unread = stringResource(R.string.chat_row_unread)
+            AgentMenu(menuOpen, onDismissRequest = { menuOpen = false }) {
                 DropdownMenuItem(
-                    text = { Text(project.name, style = type.body, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    text = { Text(allChats, style = type.body) },
                     modifier = Modifier.semantics {
-                        selected = project.id == scope.id
-                        if (state != null) stateDescription = state
+                        selected = scope.id == null
+                        if (scope.anyUnread) stateDescription = unread
                     },
-                    leadingIcon = { MarkedTile(project, mark, loadIcons) },
                     trailingIcon = {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            if (count != null) ProjectCount(count)
-                            ScopeCheck(project.id == scope.id)
+                            if (scope.anyUnread) UnreadDot()
+                            ScopeCheck(scope.id == null)
                         }
                     },
-                    onClick = { menuOpen = false; onScope(project.id) },
+                    onClick = { menuOpen = false; onScope(null) },
+                )
+                for (project in visible) {
+                    val count = counts?.getOrDefault(project.id, 0)
+                    val mark = scope.mark(project)
+                    val state = mark?.label()
+                    DropdownMenuItem(
+                        text = { Text(project.name, style = type.body, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                        modifier = Modifier.semantics {
+                            selected = project.id == scope.id
+                            if (state != null) stateDescription = state
+                        },
+                        leadingIcon = { MarkedTile(project, mark, loadIcons) },
+                        trailingIcon = {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                if (count != null) ProjectCount(count)
+                                ScopeCheck(project.id == scope.id)
+                            }
+                        },
+                        onClick = { menuOpen = false; onScope(project.id) },
+                    )
+                }
+                if (projects.size > visible.size) DropdownMenuItem(
+                    text = { Text(stringResource(R.string.toolbar_all_projects, projects.size), style = type.body) },
+                    trailingIcon = if (scope.unreadOutside(visible)) ({ UnreadDot() }) else null,
+                    onClick = { menuOpen = false; showAll = true },
+                )
+                if (canCreateProject) DropdownMenuItem(
+                    text = { Text(stringResource(R.string.projects_new), style = type.body) },
+                    leadingIcon = { Icon(painterResource(R.drawable.ic_plus), null) },
+                    onClick = { menuOpen = false; onNewProject() },
+                )
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.scope_manage_projects), style = type.body) },
+                    leadingIcon = { Icon(painterResource(R.drawable.ic_folder), null) },
+                    onClick = { menuOpen = false; onManageProjects() },
+                )
+                if (compact && scope.id != null && onProjectSettings != null) DropdownMenuItem(
+                    text = { Text(stringResource(R.string.scope_project_settings), style = type.body) },
+                    leadingIcon = { Icon(painterResource(R.drawable.ic_settings), null) },
+                    onClick = { menuOpen = false; onProjectSettings() },
                 )
             }
-            if (projects.size > visible.size) DropdownMenuItem(
-                text = { Text(stringResource(R.string.toolbar_all_projects, projects.size), style = type.body) },
-                trailingIcon = if (scope.unreadOutside(visible)) ({ UnreadDot() }) else null,
-                onClick = { menuOpen = false; showAll = true },
-            )
-            if (canCreateProject) DropdownMenuItem(
-                text = { Text(stringResource(R.string.projects_new), style = type.body) },
-                leadingIcon = { Icon(painterResource(R.drawable.ic_plus), null) },
-                onClick = { menuOpen = false; onNewProject() },
-            )
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.scope_manage_projects), style = type.body) },
-                leadingIcon = { Icon(painterResource(R.drawable.ic_folder), null) },
-                onClick = { menuOpen = false; onManageProjects() },
-            )
+        }
+    }
+    if (large) {
+        Column(modifier.fillMaxWidth()) {
+            Box {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Layout(
+                        content = {
+                            Text(title, style = type.display, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                                modifier = titleSemantics)
+                            if (hasMenu) ScopeChevron(32.dp, scope.unreadElsewhere, spacing = 10.dp, iconSize = 16.dp)
+                        },
+                        modifier = Modifier.weight(1f).heightIn(min = 48.dp).then(clickable),
+                    ) { measurables, constraints ->
+                        val chevron = measurables.getOrNull(1)?.measure(constraints.copy(minWidth = 0, minHeight = 0))
+                        val titleWidth = (constraints.maxWidth - (chevron?.width ?: 0)).coerceAtLeast(0)
+                        val title = measurables[0].measure(
+                            constraints.copy(minWidth = 0, minHeight = 0, maxWidth = titleWidth))
+                        val height = maxOf(title.height, chevron?.height ?: 0)
+                            .coerceIn(constraints.minHeight, constraints.maxHeight)
+                        layout(constraints.maxWidth, height) {
+                            title.place(0, (height - title.height) / 2)
+                            chevron?.place(title.width, (height - chevron.height) / 2)
+                        }
+                    }
+                    if (scope.id != null && onProjectSettings != null) {
+                        IconButton(onClick = onProjectSettings, modifier = Modifier.size(48.dp)) {
+                            Icon(painterResource(R.drawable.ic_settings), stringResource(R.string.scope_project_settings))
+                        }
+                    }
+                }
+                scopeMenu()
+            }
+            scope.active?.description?.takeIf { it.isNotBlank() }?.let { description ->
+                Text(description, Modifier.padding(top = 2.dp), style = type.bodySmall,
+                    color = colors.contentSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
+    } else {
+        val narrow = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() < 340.dp || fontScale > 1.2f }
+        Box(modifier) {
+            Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).then(clickable),
+                verticalAlignment = Alignment.CenterVertically) {
+                Text(title, style = if (compact || narrow) type.barTitle else type.heading,
+                    maxLines = if (narrow) 2 else 1, overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false).then(titleSemantics))
+                if (hasMenu) ScopeChevron(20.dp, scope.unreadElsewhere)
+            }
+            scopeMenu()
         }
     }
     if (showAll) ProjectSheet(scope, counts, loadIcons, onScope) { showAll = false }
+}
+
+@Composable
+private fun ScopeChevron(size: Dp, unread: Boolean, spacing: Dp = 6.dp, iconSize: Dp = 12.dp) {
+    val colors = CoderTheme.colors
+    Box(
+        Modifier.padding(start = spacing).size(size).background(colors.surfaceTertiary, CircleShape),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(painterResource(R.drawable.ic_conversation_chevron), null,
+            Modifier.size(iconSize).disclosure(expanded = true), tint = colors.contentPrimary)
+        if (unread) UnreadDot(Modifier.align(Alignment.TopEnd).offset(x = 2.dp, y = (-2).dp))
+    }
 }
 
 @Composable

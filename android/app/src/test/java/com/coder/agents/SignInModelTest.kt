@@ -1,14 +1,48 @@
 package com.coder.agents
 
 import com.coder.agents.automations.AutomationFeed
+import com.coder.agents.auth.Deployments
 import com.coder.agents.auth.Session
 import com.coder.agents.conversation.assertBody
 import kotlinx.coroutines.runBlocking
 import okhttp3.Request
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.junit.Assert.*
 import org.junit.Test
 
 class SignInModelTest {
+    @Test fun `selecting the open account while idle does nothing`() {
+        val open = testAccount()
+        val other = testAccount(origin = "https://other.example.com/".toHttpUrl())
+        val choices = Deployments(open, listOf(other))
+
+        assertEquals(SelectionDecision.NothingToDo, selectionDecision(false, open, open, choices))
+    }
+
+    @Test fun `selecting an unknown account refuses the switch`() {
+        val open = testAccount()
+        val other = testAccount(origin = "https://other.example.com/".toHttpUrl())
+        val unknown = testAccount(origin = "https://unknown.example.com/".toHttpUrl())
+        val choices = Deployments(open, listOf(other))
+
+        assertEquals(SelectionDecision.Refused, selectionDecision(false, open, unknown, choices))
+    }
+
+    @Test fun `selecting the open account while busy refuses the switch`() {
+        val open = testAccount()
+        val choices = Deployments(open)
+
+        assertEquals(SelectionDecision.Refused, selectionDecision(true, open, open, choices))
+    }
+
+    @Test fun `selecting another saved account switches`() {
+        val open = testAccount()
+        val other = testAccount(origin = "https://other.example.com/".toHttpUrl())
+        val choices = Deployments(open, listOf(other))
+
+        assertEquals(SelectionDecision.Switch, selectionDecision(false, open, other, choices))
+    }
+
     private fun emptyFeed(session: Session) = AutomationFeed(
         session.account.origin,
         send = { error("Unexpected feed request") },

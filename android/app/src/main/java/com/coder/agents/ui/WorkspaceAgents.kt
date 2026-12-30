@@ -207,7 +207,7 @@ internal fun WorkspaceFacts(workspace: Workspace, userId: String, ssh: SshConfig
         rule()
         Fact(R.string.ws_detail_last_used, workspace.lastUsed?.let { relativeTime(it, now) } ?: stringResource(R.string.ws_never))
         for (agent in workspace.agents) {
-            val command = sshCommand(workspace, agent, userId, ssh?.prefix, ssh?.suffix)
+            val command = sshCommand(workspace, agent, userId, ssh?.prefix, ssh?.suffix) ?: continue
             rule()
             Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(command, Modifier.weight(1f), style = CoderTheme.type.mono, maxLines = 2, overflow = TextOverflow.Ellipsis)
