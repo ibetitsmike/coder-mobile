@@ -103,10 +103,13 @@ internal suspend fun ConversationState.withNestedCalls(
     requests: ConversationRequests,
     get: suspend (HttpUrl) -> String,
 ): ConversationState {
-    val reads = nestedReads().take(3)
+    val reads = nestedReads()
     if (reads.isEmpty()) return this
     var next = this
+    var olderReads = 0
     for (read in reads) {
+        val lastTurn = isLastTurn(read.messageId)
+        if (!lastTurn && olderReads >= 5) break
         val calls = try {
             requests.readNestedCalls(read.messageId, get)
         } catch (e: HttpFailure) {
@@ -114,6 +117,10 @@ internal suspend fun ConversationState.withNestedCalls(
             throw e
         }
         next = next.withNested(read, calls)
+        if (next.openQuestions() != null) break
+        val history = QuestionHistory(next.shownMessages)
+        if (next.nested.values.flatten().any { history.answered(it.id) }) break
+        if (!lastTurn) olderReads++
     }
     return next
 }

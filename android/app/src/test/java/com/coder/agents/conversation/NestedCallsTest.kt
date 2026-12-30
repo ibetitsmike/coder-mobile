@@ -1,5 +1,6 @@
 package com.coder.agents.conversation
 
+import java.io.IOException
 import kotlinx.coroutines.runBlocking
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.json.JSONArray
@@ -8,6 +9,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -225,4 +227,141 @@ class NestedCallsTest {
         assertTrue(reverse.nestedReads().isEmpty())
     }
 
+    private data class SearchCall(
+        val messageId: Long,
+        val bashId: String,
+        val name: String = "ask_user_question",
+        val question: String = "Question?",
+        val async: Boolean = true,
+        val error: Boolean = false,
+    )
+
+    private fun searchId(messageId: Long) = "00000000-0000-4000-8000-%012d".format(messageId)
+
+    private fun searchBash(call: SearchCall): List<ChatMessage> {
+        val command = if (call.name == "propose_plan") "coder tool propose_plan" else "coder tool ask_user_question"
+        val bash = MessageBlock.Tool(call.bashId, "bash",
+            Payload(JSONObject().put("command", command).toString(), false), false)
+        val result = ToolResult(Payload("{}", false), failed = false, streaming = false, reasoning = "")
+        return listOf(
+            ChatMessage(call.messageId, "assistant", MessageContent(listOf(bash))),
+            ChatMessage(call.messageId + 1, "tool", MessageContent(results = mapOf(call.bashId to result))),
+        )
+    }
+
+    private fun searchJournal(call: SearchCall): String {
+        val questions = JSONArray().put(JSONObject().put("question", call.question))
+        val input = if (call.name == "ask_user_question") JSONObject().put("questions", questions) else JSONObject()
+        val userResult = if (call.name == "ask_user_question")
+            JSONObject().put("questions", questions).put("async", call.async) else JSONObject()
+        val result = if (call.error) JSONObject().put("status", "error")
+            .put("error", JSONObject().put("message", "failed")) else JSONObject().put("status", "completed")
+        val row = JSONObject()
+            .put("key", JSONObject()
+                .put("chat_id", chatId)
+                .put("assistant_message_id", call.messageId)
+                .put("provider_call_id", call.bashId)
+                .put("request_id", searchId(call.messageId)))
+            .put("tool_id", "builtin:${call.name}")
+            .put("state", "completed")
+            .put("seq", 1)
+            .put("input", input)
+            .put("user_result", userResult)
+            .put("result", result)
+        return JSONObject().put("calls", JSONArray().put(row)).toString()
+    }
+
+    private fun searchState(calls: List<SearchCall>, answered: Long? = null): ConversationState {
+        val messages = buildList {
+            add(ChatMessage(1, "user", MessageContent()))
+            for (call in calls) addAll(searchBash(call))
+            if (answered != null) add(ChatMessage(100, "user", MessageContent(), answerTo = searchId(answered)))
+        }
+        return ConversationState(chatId, messages, emptyList(), false, 1)
+    }
+
+    private suspend fun search(
+        state: ConversationState,
+        journals: Map<Long, String>,
+    ): Pair<ConversationState, List<Long>> {
+        val requested = mutableListOf<Long>()
+        val merged = state.withNestedCalls(requests) { url ->
+            val messageId = requireNotNull(url.queryParameter("min_message_id")).toLong()
+            requested += messageId
+            journals[messageId] ?: JSONObject().put("calls", JSONArray()).toString()
+        }
+        return merged to requested
+    }
+
+    private suspend fun searchCalls(
+        vararg calls: SearchCall,
+        answered: Long? = null,
+    ): Pair<ConversationState, List<Long>> =
+        search(searchState(calls.toList(), answered), calls.associate { it.messageId to searchJournal(it) })
+
+    @Test fun `a question behind three later plans is found`() = runBlocking {
+        val (merged, requested) = searchCalls(
+            SearchCall(2, "bash-question", question = "Older question?"),
+            SearchCall(4, "bash-plan-1", name = "propose_plan"),
+            SearchCall(6, "bash-plan-2", name = "propose_plan"),
+            SearchCall(8, "bash-plan-3", name = "propose_plan"),
+        )
+        assertEquals(listOf(8L, 6L, 4L, 2L), requested)
+        assertEquals("Older question?", merged.openQuestions()?.questions?.single()?.question)
+    }
+
+    @Test fun `a question behind three later question errors is found`() = runBlocking {
+        val (merged, requested) = searchCalls(
+            SearchCall(2, "bash-question", question = "Older question?"),
+            SearchCall(4, "bash-error-1", error = true),
+            SearchCall(6, "bash-error-2", error = true),
+            SearchCall(8, "bash-error-3", error = true),
+        )
+        assertEquals(listOf(8L, 6L, 4L, 2L), requested)
+        assertEquals("Older question?", merged.openQuestions()?.questions?.single()?.question)
+    }
+
+    @Test fun `a newer open question stops after one read`() = runBlocking {
+        val (merged, requested) = searchCalls(
+            SearchCall(2, "bash-old", question = "Older question?"),
+            SearchCall(4, "bash-new", question = "Newer question?"),
+        )
+        assertEquals(listOf(4L), requested)
+        assertEquals("Newer question?", merged.openQuestions()?.questions?.single()?.question)
+    }
+
+    @Test fun `an answered question stops the search`() = runBlocking {
+        val (merged, requested) = searchCalls(
+            SearchCall(2, "bash-old", question = "Older question?"),
+            SearchCall(4, "bash-new", question = "Newer question?"),
+            answered = 4,
+        )
+        assertEquals(listOf(4L), requested)
+        assertNull(merged.openQuestions())
+        assertTrue(QuestionHistory(merged.shownMessages).answered(searchId(4)))
+    }
+
+    @Test fun `older turns stop after five reads`() = runBlocking {
+        val messages = buildList {
+            for (turn in 0 until 7) {
+                val userId = 1L + turn * 3
+                add(ChatMessage(userId, "user", MessageContent()))
+                addAll(searchBash(SearchCall(userId + 1, "bash-$turn")))
+            }
+            add(ChatMessage(22, "user", MessageContent()))
+            addAll(searchBash(SearchCall(23, "bash-last-1")))
+            addAll(searchBash(SearchCall(25, "bash-last-2")))
+        }
+        val state = ConversationState(chatId, messages, emptyList(), false, 1)
+        val (merged, requested) = search(state, emptyMap())
+        assertEquals(listOf(25L, 23L, 20L, 17L, 14L, 11L, 8L), requested)
+        assertNull(merged.openQuestions())
+    }
+
+    @Test fun `a nested read failure is thrown`() {
+        val state = searchState(listOf(SearchCall(2, "bash-question")))
+        assertThrows(IOException::class.java) {
+            runBlocking { state.withNestedCalls(requests) { throw IOException("offline") } }
+        }
+    }
 }
