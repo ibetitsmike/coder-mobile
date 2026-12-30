@@ -421,12 +421,18 @@ internal class SignedIn(
     }
 }
 
-internal fun selectionRejected(
+internal enum class SelectionDecision { NothingToDo, Refused, Switch }
+
+internal fun selectionDecision(
     busy: Boolean,
     openAccount: Account?,
     account: Account,
     choices: Deployments,
-): Boolean = busy || (openAccount !== account && account !in choices.others)
+): SelectionDecision = when {
+    !busy && openAccount === account -> SelectionDecision.NothingToDo
+    busy || account !in choices.others -> SelectionDecision.Refused
+    else -> SelectionDecision.Switch
+}
 
 internal class SignInModel(application: Application) : AndroidViewModel(application) {
     private val store = CredentialStore(application)
@@ -619,7 +625,8 @@ internal class SignInModel(application: Application) : AndroidViewModel(applicat
     }
 
     fun select(account: Account, onFailure: () -> Unit = {}) {
-        if (selectionRejected(busy, session?.account, account, choices)) return onFailure()
+        if (selectionDecision(busy, session?.account, account, choices) == SelectionDecision.NothingToDo) return
+        if (busy || account !in choices.others) return onFailure()
         busy = true
         viewModelScope.launch {
             try {

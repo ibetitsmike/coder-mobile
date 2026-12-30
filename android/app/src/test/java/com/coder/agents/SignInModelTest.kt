@@ -11,28 +11,36 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class SignInModelTest {
-    @Test fun `selecting the open account does not fail`() {
+    @Test fun `selecting the open account while idle does nothing`() {
         val open = testAccount()
         val other = testAccount(origin = "https://other.example.com/".toHttpUrl())
         val choices = Deployments(open, listOf(other))
 
-        assertFalse(selectionRejected(false, open, open, choices))
+        assertEquals(SelectionDecision.NothingToDo, selectionDecision(false, open, open, choices))
     }
 
-    @Test fun `selecting an unknown account fails`() {
+    @Test fun `selecting an unknown account refuses the switch`() {
         val open = testAccount()
         val other = testAccount(origin = "https://other.example.com/".toHttpUrl())
         val unknown = testAccount(origin = "https://unknown.example.com/".toHttpUrl())
         val choices = Deployments(open, listOf(other))
 
-        assertTrue(selectionRejected(false, open, unknown, choices))
+        assertEquals(SelectionDecision.Refused, selectionDecision(false, open, unknown, choices))
     }
 
-    @Test fun `selecting while busy still fails`() {
+    @Test fun `selecting the open account while busy refuses the switch`() {
         val open = testAccount()
         val choices = Deployments(open)
 
-        assertTrue(selectionRejected(true, open, open, choices))
+        assertEquals(SelectionDecision.Refused, selectionDecision(true, open, open, choices))
+    }
+
+    @Test fun `selecting another saved account switches`() {
+        val open = testAccount()
+        val other = testAccount(origin = "https://other.example.com/".toHttpUrl())
+        val choices = Deployments(open, listOf(other))
+
+        assertEquals(SelectionDecision.Switch, selectionDecision(false, open, other, choices))
     }
 
     private fun emptyFeed(session: Session) = AutomationFeed(
