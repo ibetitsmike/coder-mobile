@@ -9,6 +9,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import okhttp3.HttpUrl
 import okio.ByteString
 
 internal sealed interface Transfers {
@@ -28,6 +29,7 @@ internal class FilesHost(
     val fileTransfers: FileTransfers,
     val changes: FileChanges,
     val otherWorkspaceName: String? = null,
+    val origin: HttpUrl? = null,
 ) {
     var listing by mutableStateOf<Listing?>(null)
         private set

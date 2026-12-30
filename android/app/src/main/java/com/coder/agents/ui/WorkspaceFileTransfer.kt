@@ -167,7 +167,7 @@ internal fun rememberWorkspaceFileTransferActions(
     }
     val share: (WorkspaceFile, FilePreview?) -> Unit = { file, preview ->
         val request = file.transferRequest()
-        val root = workspaceShareDirectory(application)
+        val root = workspaceShareDirectory(application, host.origin)
         val target = newShareFile(root, uploadName(request.name))
         val directory = target.parentFile!!
         val transfer = FileTransfer(

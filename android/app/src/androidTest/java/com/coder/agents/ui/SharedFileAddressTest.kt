@@ -4,6 +4,7 @@ import androidx.core.content.FileProvider
 import androidx.test.platform.app.InstrumentationRegistry
 import com.coder.agents.newShareFile
 import com.coder.agents.workspaceShareDirectory
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Test
@@ -11,7 +12,7 @@ import org.junit.Test
 class SharedFileAddressTest {
     @Test fun `same file name gets a new share address`() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
-        val root = workspaceShareDirectory(context)
+        val root = workspaceShareDirectory(context, "https://share.invalid/".toHttpUrl())
         val first = newShareFile(root, "same.txt").apply {
             parentFile?.mkdirs()
             writeText("first")
@@ -30,7 +31,7 @@ class SharedFileAddressTest {
         } finally {
             first.parentFile?.deleteRecursively()
             second.parentFile?.deleteRecursively()
-            root.delete()
+            root.deleteRecursively()
         }
     }
 }

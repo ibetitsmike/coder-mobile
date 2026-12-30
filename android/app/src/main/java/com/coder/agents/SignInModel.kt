@@ -254,6 +254,7 @@ internal class SignedIn(
                 if (workspace.agents.size > 1) agent.name else workspace.name,
                 agent.hasFiles, files, { host -> transferBlock(session, workspace, host) }, scope, fileTransfers,
                 changes = changes,
+                origin = session.account.origin,
                 otherWorkspaceName = if (workspace.ownerId == session.account.id) null
                     else "${workspace.ownerName}/${workspace.name}")
         }

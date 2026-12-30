@@ -49,8 +49,8 @@ internal suspend fun forgetAccount(context: Context, store: CredentialStore, acc
     cleanupStep { store.write(draftsKey(account), null) }
     cleanupStep { context.preferences(account).keepSettings() }
     cleanupStep { ShareTargets(context).forgetAccount(account.windowKey) }
-    cleanupStep { withContext(Dispatchers.IO) { logShareDirectory(context).deleteRecursively() } }
-    cleanupStep { withContext(Dispatchers.IO) { workspaceShareDirectory(context).deleteRecursively() } }
+    cleanupStep { withContext(Dispatchers.IO) { logShareDirectory(context, account.origin).deleteRecursively() } }
+    cleanupStep { withContext(Dispatchers.IO) { workspaceShareDirectory(context, account.origin).deleteRecursively() } }
 }
 
 private suspend fun cleanupStep(step: suspend () -> Unit) {

@@ -7,6 +7,7 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Process
 import android.os.storage.StorageManager
+import com.coder.agents.auth.credentialFileName
 import com.coder.agents.conversation.DraftFile
 import com.coder.agents.conversation.FileInfo
 import com.coder.agents.conversation.chatFileLimit
@@ -24,6 +25,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
+import okhttp3.HttpUrl
 
 /** As in iOS's share sheet: this many pictures, and this many other files. The message for more names it. */
 private const val sharedFileLimit = 10
@@ -90,8 +92,14 @@ internal class IncomingShare(val text: String, private val uris: List<Uri>, val 
 
 private fun sharedFiles(context: Context) = File(context.cacheDir, "shared")
 
-internal fun workspaceShareDirectory(context: Context) = File(context.cacheDir, "files")
-internal fun logShareDirectory(context: Context) = File(context.cacheDir, "logs")
+internal fun shareDirectoryName(origin: HttpUrl?): String =
+    origin?.let { credentialFileName(it.toString()) } ?: "none"
+
+internal fun workspaceShareDirectory(context: Context, origin: HttpUrl?) =
+    File(File(context.cacheDir, "files"), shareDirectoryName(origin))
+
+internal fun logShareDirectory(context: Context, origin: HttpUrl?) =
+    File(File(context.cacheDir, "logs"), shareDirectoryName(origin))
 
 internal fun newShareFile(root: File, name: String): File =
     File(File(root, UUID.randomUUID().toString()), name)
@@ -104,8 +112,8 @@ internal fun discardActiveDraftFiles(context: Context) {
 /** No draft keeps a local file past the process that shared it. */
 internal fun discardOldShares(context: Context) {
     sharedFiles(context).deleteRecursively()
-    workspaceShareDirectory(context).deleteRecursively()
-    logShareDirectory(context).deleteRecursively()
+    File(context.cacheDir, "files").deleteRecursively()
+    File(context.cacheDir, "logs").deleteRecursively()
 }
 
 private suspend fun AttachmentFile.copyInto(
