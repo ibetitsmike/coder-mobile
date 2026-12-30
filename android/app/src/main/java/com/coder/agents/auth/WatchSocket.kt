@@ -7,6 +7,7 @@ import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.channels.trySendBlocking
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.buffer
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.collectLatest
 import okhttp3.HttpUrl
@@ -103,6 +104,9 @@ internal sealed interface SocketFrame {
     class Closing(val code: Int, val reason: String) : SocketFrame
 }
 
+// Keep a slow collector from letting a large stream queue without bound.
+private const val waitingFrames = 4
+
 internal fun WebSocket.Factory.frames(request: Request) = callbackFlow<SocketFrame> {
     val budget = MessageBudget()
     val socket = newWebSocket(request.newBuilder().tag(MessageBudget::class.java, budget).build(), object : WebSocketListener() {
@@ -131,4 +135,4 @@ internal fun WebSocket.Factory.frames(request: Request) = callbackFlow<SocketFra
         }
     })
     awaitClose { socket.cancel() }
-}
+}.buffer(waitingFrames)
