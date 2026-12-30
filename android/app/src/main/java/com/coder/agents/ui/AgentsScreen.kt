@@ -753,11 +753,7 @@ private fun ChatList(
     val windowHeight = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() }
     val titleRow = hasChatTitleRow(windowHeight, searching, pane)
     val titleGone by remember(scroll, titleRow) {
-        derivedStateOf {
-            if (!titleRow) true
-            else if (scroll.firstVisibleItemIndex == 0 && scroll.firstVisibleItemScrollOffset == 0) false
-            else scroll.layoutInfo.visibleItemsInfo.none { it.index == 0 }
-        }
+        derivedStateOf { !titleRow || scroll.firstVisibleItemIndex > 0 }
     }
     val inlineTitle = !pane && !searching && (!titleRow || titleGone)
     val demo = signedIn?.session?.demo != null
@@ -792,7 +788,7 @@ private fun ChatList(
         AgentToolbar(account, inbox, input, onInput, selection.filters, { selection.filters = it },
             scope, counts, { selection.projectId = it }, everywhere, onEverywhere,
             onManageProjects, canCreateProject, onNewProject, preview, pane,
-            searching, onSearching, inlineTitle, usageVisible, usage)
+            searching, onSearching, inlineTitle, usageVisible, usage, onProjectSettings)
         if (pane) filtersAndStatus()
         PullToRefreshBox(isRefreshing = feed.refreshing, onRefresh = {
             feed.refresh()

@@ -39,6 +39,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
@@ -58,7 +59,6 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.layout.Layout
-import androidx.compose.ui.layout.SubcomposeLayout
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -90,6 +90,7 @@ internal fun AgentToolbar(
     inlineTitle: Boolean,
     usageVisible: Boolean,
     usage: @Composable (Boolean, Boolean) -> Unit = { _, _ -> },
+    onProjectSettings: (String) -> Unit = {},
 ) {
     var filtering by remember { mutableStateOf(false) }
     val colors = CoderTheme.colors
@@ -134,10 +135,11 @@ internal fun AgentToolbar(
                     when {
                         inline -> ScopeHeading(scope, counts, onScope, onManageProjects,
                             canCreateProject, onNewProject, loadIcons = !preview, compact = true,
-                            modifier = Modifier.fillMaxWidth().padding(start = 8.dp))
+                            modifier = Modifier.fillMaxWidth().padding(start = 8.dp),
+                            onProjectSettings = { scope.id?.let { id -> onProjectSettings(id) } })
                         usageVisible -> CompactUsageSlot(
                             usage = { usage(true, !preview) },
-                            modifier = Modifier.fillMaxWidth().padding(start = 8.dp),
+                            modifier = Modifier.fillMaxWidth(),
                         )
                         else -> Spacer(Modifier.fillMaxWidth())
                     }
@@ -177,8 +179,8 @@ private fun CompactUsageSlot(
     usage: @Composable () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    SubcomposeLayout(modifier) { constraints ->
-        val placeables = subcompose("usage") { usage() }.map { child ->
+    Layout(content = usage, modifier = modifier) { measurables, constraints ->
+        val placeables = measurables.map { child ->
             child.measure(Constraints(
                 minWidth = 0, maxWidth = Constraints.Infinity,
                 minHeight = 0, maxHeight = Constraints.Infinity,
@@ -221,32 +223,100 @@ internal fun ScopeHeading(
         role = if (compact || large) Role.Button else Role.DropdownList,
     ) { menuOpen = true } else Modifier
     val titleSemantics = Modifier.semantics { if (scope.unreadElsewhere) contentDescription = spoken }
+    @Composable
+    fun scopeMenu() {
+        if (menuOpen) {
+            val height = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() }
+            val visible = scope.menu((height / 2 / 48.dp).toInt().coerceIn(2, 8))
+            val unread = stringResource(R.string.chat_row_unread)
+            AgentMenu(menuOpen, onDismissRequest = { menuOpen = false }) {
+                DropdownMenuItem(
+                    text = { Text(allChats, style = type.body) },
+                    modifier = Modifier.semantics {
+                        selected = scope.id == null
+                        if (scope.anyUnread) stateDescription = unread
+                    },
+                    trailingIcon = {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            if (scope.anyUnread) UnreadDot()
+                            ScopeCheck(scope.id == null)
+                        }
+                    },
+                    onClick = { menuOpen = false; onScope(null) },
+                )
+                for (project in visible) {
+                    val count = counts?.getOrDefault(project.id, 0)
+                    val mark = scope.mark(project)
+                    val state = mark?.label()
+                    DropdownMenuItem(
+                        text = { Text(project.name, style = type.body, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                        modifier = Modifier.semantics {
+                            selected = project.id == scope.id
+                            if (state != null) stateDescription = state
+                        },
+                        leadingIcon = { MarkedTile(project, mark, loadIcons) },
+                        trailingIcon = {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                if (count != null) ProjectCount(count)
+                                ScopeCheck(project.id == scope.id)
+                            }
+                        },
+                        onClick = { menuOpen = false; onScope(project.id) },
+                    )
+                }
+                if (projects.size > visible.size) DropdownMenuItem(
+                    text = { Text(stringResource(R.string.toolbar_all_projects, projects.size), style = type.body) },
+                    trailingIcon = if (scope.unreadOutside(visible)) ({ UnreadDot() }) else null,
+                    onClick = { menuOpen = false; showAll = true },
+                )
+                if (canCreateProject) DropdownMenuItem(
+                    text = { Text(stringResource(R.string.projects_new), style = type.body) },
+                    leadingIcon = { Icon(painterResource(R.drawable.ic_plus), null) },
+                    onClick = { menuOpen = false; onNewProject() },
+                )
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.scope_manage_projects), style = type.body) },
+                    leadingIcon = { Icon(painterResource(R.drawable.ic_folder), null) },
+                    onClick = { menuOpen = false; onManageProjects() },
+                )
+                if (compact && scope.id != null && onProjectSettings != null) DropdownMenuItem(
+                    text = { Text(stringResource(R.string.scope_project_settings), style = type.body) },
+                    leadingIcon = { Icon(painterResource(R.drawable.ic_settings), null) },
+                    onClick = { menuOpen = false; onProjectSettings() },
+                )
+            }
+        }
+    }
     if (large) {
         Column(modifier.fillMaxWidth()) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Layout(
-                    content = {
-                        Text(title, style = type.title, maxLines = 2, overflow = TextOverflow.Ellipsis,
-                            modifier = titleSemantics)
-                        if (hasMenu) ScopeChevron(26.dp, scope.unreadElsewhere)
-                    },
-                    modifier = Modifier.weight(1f).heightIn(min = 48.dp).then(clickable),
-                ) { measurables, constraints ->
-                    val chevron = measurables.getOrNull(1)?.measure(constraints.copy(minWidth = 0))
-                    val titleWidth = (constraints.maxWidth - (chevron?.width ?: 0)).coerceAtLeast(0)
-                    val title = measurables[0].measure(constraints.copy(minWidth = 0, maxWidth = titleWidth))
-                    val height = maxOf(title.height, chevron?.height ?: 0)
-                        .coerceIn(constraints.minHeight, constraints.maxHeight)
-                    layout(constraints.maxWidth, height) {
-                        title.place(0, (height - title.height) / 2)
-                        chevron?.place(title.width, (height - chevron.height) / 2)
+            Box {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Layout(
+                        content = {
+                            Text(title, style = type.title, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                                modifier = titleSemantics)
+                            if (hasMenu) ScopeChevron(26.dp, scope.unreadElsewhere)
+                        },
+                        modifier = Modifier.weight(1f).heightIn(min = 48.dp).then(clickable),
+                    ) { measurables, constraints ->
+                        val chevron = measurables.getOrNull(1)?.measure(constraints.copy(minWidth = 0, minHeight = 0))
+                        val titleWidth = (constraints.maxWidth - (chevron?.width ?: 0)).coerceAtLeast(0)
+                        val title = measurables[0].measure(
+                            constraints.copy(minWidth = 0, minHeight = 0, maxWidth = titleWidth))
+                        val height = maxOf(title.height, chevron?.height ?: 0)
+                            .coerceIn(constraints.minHeight, constraints.maxHeight)
+                        layout(constraints.maxWidth, height) {
+                            title.place(0, (height - title.height) / 2)
+                            chevron?.place(title.width, (height - chevron.height) / 2)
+                        }
+                    }
+                    if (scope.id != null && onProjectSettings != null) {
+                        IconButton(onClick = onProjectSettings, modifier = Modifier.size(48.dp)) {
+                            Icon(painterResource(R.drawable.ic_settings), stringResource(R.string.scope_project_settings))
+                        }
                     }
                 }
-                if (scope.id != null && onProjectSettings != null) {
-                    IconButton(onClick = onProjectSettings, modifier = Modifier.size(48.dp)) {
-                        Icon(painterResource(R.drawable.ic_settings), stringResource(R.string.scope_project_settings))
-                    }
-                }
+                scopeMenu()
             }
             scope.active?.description?.takeIf { it.isNotBlank() }?.let { description ->
                 Text(description, Modifier.padding(top = 2.dp), style = type.bodySmall,
@@ -255,79 +325,26 @@ internal fun ScopeHeading(
         }
     } else {
         val narrow = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() < 340.dp || fontScale > 1.2f }
-        Row(modifier.heightIn(min = 48.dp).then(clickable),
-            verticalAlignment = Alignment.CenterVertically) {
-            Text(title, style = if (narrow) type.barTitle else type.heading,
-                maxLines = if (narrow) 2 else 1, overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f, fill = false).then(titleSemantics))
-            if (hasMenu) ScopeChevron(20.dp, scope.unreadElsewhere)
-        }
-    }
-    if (menuOpen) {
-        val height = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() }
-        val visible = scope.menu((height / 2 / 48.dp).toInt().coerceIn(2, 8))
-        val unread = stringResource(R.string.chat_row_unread)
-        AgentMenu(menuOpen, onDismissRequest = { menuOpen = false }) {
-            DropdownMenuItem(
-                text = { Text(allChats, style = type.body) },
-                modifier = Modifier.semantics {
-                    selected = scope.id == null
-                    if (scope.anyUnread) stateDescription = unread
-                },
-                trailingIcon = {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        if (scope.anyUnread) UnreadDot()
-                        ScopeCheck(scope.id == null)
-                    }
-                },
-                onClick = { menuOpen = false; onScope(null) },
-            )
-            for (project in visible) {
-                val count = counts?.getOrDefault(project.id, 0)
-                val mark = scope.mark(project)
-                val state = mark?.label()
-                DropdownMenuItem(
-                    text = { Text(project.name, style = type.body, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                    modifier = Modifier.semantics {
-                        selected = project.id == scope.id
-                        if (state != null) stateDescription = state
-                    },
-                    leadingIcon = { MarkedTile(project, mark, loadIcons) },
-                    trailingIcon = {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            if (count != null) ProjectCount(count)
-                            ScopeCheck(project.id == scope.id)
-                        }
-                    },
-                    onClick = { menuOpen = false; onScope(project.id) },
-                )
+        Box(modifier) {
+            Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).then(clickable),
+                verticalAlignment = Alignment.CenterVertically) {
+                Text(title, style = if (narrow) type.barTitle else type.heading,
+                    maxLines = if (narrow) 2 else 1, overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false).then(titleSemantics))
+                if (hasMenu) ScopeChevron(20.dp, scope.unreadElsewhere)
             }
-            if (projects.size > visible.size) DropdownMenuItem(
-                text = { Text(stringResource(R.string.toolbar_all_projects, projects.size), style = type.body) },
-                trailingIcon = if (scope.unreadOutside(visible)) ({ UnreadDot() }) else null,
-                onClick = { menuOpen = false; showAll = true },
-            )
-            if (canCreateProject) DropdownMenuItem(
-                text = { Text(stringResource(R.string.projects_new), style = type.body) },
-                leadingIcon = { Icon(painterResource(R.drawable.ic_plus), null) },
-                onClick = { menuOpen = false; onNewProject() },
-            )
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.scope_manage_projects), style = type.body) },
-                leadingIcon = { Icon(painterResource(R.drawable.ic_folder), null) },
-                onClick = { menuOpen = false; onManageProjects() },
-            )
+            scopeMenu()
         }
     }
     if (showAll) ProjectSheet(scope, counts, loadIcons, onScope) { showAll = false }
 }
 
-
 @Composable
 private fun ScopeChevron(size: Dp, unread: Boolean) {
     val colors = CoderTheme.colors
     Box(
-        Modifier.padding(start = 6.dp).size(size).background(colors.surfaceTertiary, CircleShape),
+        Modifier.padding(start = 6.dp).size(size).testTag("scope-chevron")
+            .background(colors.surfaceTertiary, CircleShape),
         contentAlignment = Alignment.Center,
     ) {
         Icon(painterResource(R.drawable.ic_conversation_chevron), null,

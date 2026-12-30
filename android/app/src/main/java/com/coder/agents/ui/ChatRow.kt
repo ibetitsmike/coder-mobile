@@ -119,25 +119,24 @@ internal fun ChatRow(row: ChatRowData, pane: Boolean, hasDisclosure: Boolean) {
                     if (row.costNote != null) Icon(painterResource(R.drawable.ic_error), null, Modifier.size(11.dp), colors.contentWarning)
                 }
             }
-            if (largeText) Trailing(row)
+            if (largeText) Trailing(row, Modifier.fillMaxWidth())
         }
         if (!largeText) Trailing(row)
     }
 }
 
 @Composable
-private fun Trailing(row: ChatRowData) {
+private fun Trailing(row: ChatRowData, modifier: Modifier = Modifier) {
     val colors = CoderTheme.colors
     val caption = CoderTheme.type.caption
     val badge = row.badge()
-    Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    Column(modifier, horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            if (badge != null) RowMarker(row)
+            if (badge != null || row.unread) RowMarker(row)
             Text(row.time, style = caption, color = colors.contentSecondary)
         }
-        // The shared icon sits beside the marker at the bottom of the right
-        // column (ChatTreeNode.tsx:386-391, docs/06 section 3.6).
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        if (row.shared || badge != null || !row.unread) Row(
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             if (row.shared) {
                 Icon(painterResource(R.drawable.ic_shared), stringResource(R.string.chat_row_shared),
                     Modifier.size(14.dp), tint = colors.contentSecondary)
@@ -148,7 +147,7 @@ private fun Trailing(row: ChatRowData) {
                     Text(badge, style = caption, color = colors.contentWarning,
                         modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp))
                 }
-            } else RowMarker(row)
+            } else if (!row.unread) RowMarker(row)
         }
     }
 }
