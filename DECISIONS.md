@@ -460,18 +460,19 @@ follow `forkNestedTools.ts` and `askUserQuestionState.ts` in ibetitsmike/coder
   works, when `fork_activity.waits_for_answer` turns true for a running chat or
   the chat first appears with it. The app then reads the chat once, and once
   more after 5 seconds, because the flag can come before the journal. While the
-  flag stays true, later events of the chat can mean another question. On iOS
-  they lead to one more such check at most every 30 seconds, because a chat with
-  many subagents gets many events. Without
-  the flag, or when no such question is found, it comes at the end of the first
-  turn in which the question is open and was not announced yet. The server also
-  starts turns by itself, so that is not always the turn that asked.
+  flag stays true, later events of the chat can mean another question. They
+  lead to one more such check at most every 30 seconds, because a chat with
+  many subagents gets many events. On Android this check reads the chat only
+  once. Without the flag, or when no such question is found, it comes at the end
+  of the first turn in which the question is open and was not announced yet. The
+  server also starts turns by itself, so that is not always the turn that asked.
 - **When that turn ends** and the question is still open, its alert stays without
   a sound and no finished alert takes its place, or the user would see only that
   the agent finished. If the user removed the alert, the finished alert comes. In
   the running app the alert also stays through later turns while its question is
   open, unless a finished alert takes its place. A turn that ends with an error
-  gives its error alert. Whether an alert is still there is what the system says.
+  gives its error alert. Whether an alert is still there is what the system says,
+  also for one that the app posted before its process ended.
 - **When the flag turns false** while the agent works, the question alert goes as
   soon as the running app learns it, on iOS also in the next background check. A
   missing `fork_activity` changes nothing: the server leaves it out when it could
