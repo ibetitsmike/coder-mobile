@@ -91,6 +91,15 @@ in ibetitsmike/coder (`4c3dc3a5c3`), and the rules are in `DECISIONS.md` O17.
   not send one.
 - `page-1.json` and `page-2.json`: two pages of one snapshot.
 
+## Hidden characters
+
+`hidden-characters/cases.json` is written by hand, not captured. It has the
+cases of the rule for hidden characters (`DECISIONS.md` P100): `text`, the
+UTF-16 offsets where a hidden character starts (`hidden`), what a diff, a code
+block or a path shows (`shown`, one replacement character for each UTF-16
+unit, so all offsets stay), and what is left of a text that came from another
+app or a link (`shared`).
+
 ## docs/12 "First thing to do" result
 
 | Check | Result |
