@@ -3070,10 +3070,11 @@ Both apps. Android leads the wording, iOS uses the same words.
   them, one variation selector after a character, the tags of a flag, and a byte
   order mark at the start of a line. Project instructions keep the list of the
   server, because it removes them there.
-- Diffs, code blocks, files that an agent read, and paths show a replacement
-  character for each UTF-16 unit, so marks and colors stay in their places. The
-  page of a file says "Contains hidden characters". Copying and "add to chat"
-  keep the real text.
+- Diffs, code blocks and inline code, files that an agent read, and paths show a
+  replacement character for each UTF-16 unit, so marks and colors stay in their
+  places. Ordinary prose stays as it is. The page of a file says "Contains hidden
+  characters". The copy buttons and "add to chat" keep the real text, a text
+  selected on the screen is copied as it is shown.
 - The composer counts by this rule. Text from a link, another app or an
   assistant loses hidden characters before it goes into the draft, and the
   composer says so once. What the user types or pastes stays.
