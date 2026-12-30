@@ -15,6 +15,7 @@ public final class VoiceModeModel {
     public private(set) var downloadProgress: Double?
     /// What is being read aloud.
     public private(set) var caption: String?
+    var isChatLoading: Bool { conversation.isReadingLastTurn }
 
     @ObservationIgnored public let composer: ComposerModel
     @ObservationIgnored private let conversation: ConversationModel
@@ -101,7 +102,7 @@ public final class VoiceModeModel {
 
     private func waitForNestedCalls() async {
         // A question inside a bash call arrives after its message.
-        for _ in 0..<50 where conversation.transcript == nil || conversation.isReadingNestedCalls { try? await Task.sleep(for: .milliseconds(100)) }
+        for _ in 0..<50 where conversation.isReadingLastTurn { try? await Task.sleep(for: .milliseconds(100)) }
     }
 
     /// Wakes the machine only when a pause or a send can time out.
@@ -170,7 +171,13 @@ public final class VoiceModeModel {
     private func perform(_ effect: VoiceModeMachine.Effect) {
         switch effect {
         case .send(let text, let tag):
-            submit(tag) { try await $0.sendSpoken(text) }
+            if isChatLoading {
+                handle(.sendFailed(tag))
+            } else if let reading = conversation.transcript.map({ voiceTurnReading($0.parsedMessages) }), reading.asksForSecret {
+                handle(.secretRefused(tag, reading.secretLines))
+            } else {
+                submit(tag) { try await $0.sendSpoken(text) }
+            }
         case .submitAnswer(let message, let tag):
             submit(tag) { try await $0.submitAnswer(message) }
         case .restartListening:
@@ -245,7 +252,8 @@ public final class VoiceModeModel {
         if transcript.liveStatus.isFailed {
             reading.utterances.append(L10n.string("voice.turn.failed"))
         }
-        handle(.turnEnded(answer: reading.utterances, question: reading.question, asksForSecret: reading.asksForSecret))
+        let question = reading.question.flatMap { composer.queuedAnswer(to: $0) == nil ? $0 : nil }
+        handle(.turnEnded(answer: reading.utterances, question: question, asksForSecret: reading.asksForSecret))
     }
 
     /// False when the synthesizer has not finished well after the text's

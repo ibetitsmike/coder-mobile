@@ -7250,6 +7250,17 @@
         }
       }
     },
+    "voice.mode.loading": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The chat is still loading. Your message did not send."
+          }
+        }
+      }
+    },
     "voice.mode.mute": {
       "extractionState": "manual",
       "localizations": {

@@ -43,6 +43,8 @@ public struct VoiceModeMachine: Hashable, Sendable {
         case sendTapped
         case sent(SendTag)
         case sendFailed(SendTag)
+        /// The last turn asks for a secret, so the message was not sent. It can be the secret, so there is no Retry.
+        case secretRefused(SendTag, [String])
         case agentBusyChanged(Bool)
         /// The turn ended: the answer to read and the card it asks, if any.
         case turnEnded(answer: [String], question: QuestionForm?, asksForSecret: Bool = false)
@@ -182,6 +184,12 @@ public struct VoiceModeMachine: Hashable, Sendable {
             if phase == .sending { phase = .listening }
             sendFailed = true
             return []
+
+        case .secretRefused(let tag, let lines):
+            inFlight.remove(tag.attempt)
+            lastSend = nil
+            sendFailed = false
+            return speak(lines)
 
         case .retryTapped:
             guard canRetry else { return [] }

@@ -158,7 +158,7 @@ struct NestedCallsFetchTests {
         try await nestedFetchUntil { model.transcript != nil }
         try await Task.sleep(for: .milliseconds(20))
         #expect(recorder.ids.isEmpty)
-        #expect(!model.isReadingNestedCalls)
+        #expect(!model.isReadingLastTurn)
     }
 
     @Test func aMatchingBashCallIsFetchedOnceAndBecomesAQuestion() async throws {
@@ -184,9 +184,9 @@ struct NestedCallsFetchTests {
         let run = Task { await model.run() }
         defer { run.cancel() }
         try await nestedFetchUntil { recorder.ids.count == 1 }
-        try await nestedFetchUntil { !model.isReadingNestedCalls }
+        try await nestedFetchUntil { !model.isReadingLastTurn }
         #expect(model.transcript?.pendingQuestion == nil)
-        #expect(!model.isReadingNestedCalls)
+        #expect(!model.isReadingLastTurn)
     }
 
     @Test func anErrorIsRetriedBeforeTheAnswerArrives() async throws {
@@ -219,7 +219,7 @@ struct NestedCallsFetchTests {
         let run = Task { await model.run() }
         defer { run.cancel() }
         try await nestedFetchUntil { recorder.ids.count == 2 }
-        try await nestedFetchUntil { !model.isReadingNestedCalls }
+        try await nestedFetchUntil { !model.isReadingLastTurn }
         #expect(recorder.ids == [4, 2])
     }
 

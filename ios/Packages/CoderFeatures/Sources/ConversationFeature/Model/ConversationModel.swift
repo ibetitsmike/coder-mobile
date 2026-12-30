@@ -479,7 +479,15 @@ public final class ConversationModel {
         return transcript.nestedInputCalls.first { !readNestedInputCalls.contains($0) }?.messageID
     }
 
-    var isReadingNestedCalls: Bool { nextNestedMessageID != nil }
+    /// Whether the last turn can still turn out to ask for a secret.
+    var isReadingLastTurn: Bool {
+        guard let transcript else { return true }
+        guard service.fetchNestedCalls != nil, hasNestedCalls else { return false }
+        let lastUserID = transcript.parsedMessages.last(where: { $0.message.role == .user })?.message.id ?? 0
+        return transcript.nestedInputCalls.contains {
+            !readNestedInputCalls.contains($0) && $0.messageID > lastUserID
+        }
+    }
 
     /// Everything `transcript(state:view:cachedErrorReason:)` reads besides
     /// the store, whose batches `revision` counts.
