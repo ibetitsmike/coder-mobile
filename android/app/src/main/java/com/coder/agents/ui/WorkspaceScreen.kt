@@ -30,12 +30,14 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import com.coder.agents.R
+import com.coder.agents.SignedIn
 import com.coder.agents.auth.HttpFailure
 import com.coder.agents.ui.theme.CoderTheme
 import com.coder.agents.workspaces.*
 import java.time.Instant
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -103,10 +105,14 @@ internal fun WorkspaceScreen(
     onDebug: ((String) -> Unit)? = null,
     creator: WorkspaceCreator? = null,
     selection: WorkspaceSelection = rememberSaveable(saver = WorkspaceSelection.saver) { WorkspaceSelection() },
+    signedIn: SignedIn? = null,
 ) {
     val icons = LocalProjectIcons.current
     val feed = controller.feed
     val online by detail.online.collectAsState()
+    LaunchedEffect(feed, signedIn) {
+        signedIn?.copiesReopened?.drop(1)?.collect { feed.refresh() }
+    }
     val page = feed.page
     val query = controller.query
     val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -299,6 +305,7 @@ internal fun WorkspaceScreen(
             }
         } else if (error != null) WorkspaceError(error, if (offlineList) null else host,
             if (offlineList) stringResource(R.string.offline_list) else queryValidationMessage(error), feed::refresh)
+        if (offline) signedIn?.let { LockedCopies(it, Modifier.padding(horizontal = 20.dp)) }
         PullToRefreshBox(feed.refreshing, onRefresh = feed::pull, modifier = Modifier.fillMaxWidth().weight(1f)) {
             LazyColumn(Modifier.fillMaxSize(), state = list,
                 contentPadding = PaddingValues(bottom = if (creates && !batch.selecting && !empty) 88.dp else 16.dp),

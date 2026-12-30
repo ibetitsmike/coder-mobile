@@ -65,6 +65,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 
 @Composable
@@ -149,7 +150,7 @@ internal fun AgentsHome(signedIn: SignedIn, home: Home, savedCount: Int, selecti
         },
         LocalPaneWidths provides remember(context, account) { PaneWidths(context.panePreferences(), account.windowKey) },
     ) {
-        AgentsScreen(host, signedIn.chats, selection, pins = signedIn.pins,
+        AgentsScreen(host, signedIn.chats, selection, signedIn = signedIn, pins = signedIn.pins,
             // Another window has its own project, which it does not keep.
             scopes = signedIn.projectScope.takeIf { home === signedIn.home },
             onSkillsChanged = signedIn.skills::invalidate,
@@ -164,7 +165,7 @@ internal fun AgentsHome(signedIn: SignedIn, home: Home, savedCount: Int, selecti
             workspaces = { list ->
                 WorkspaceScreen(home.workspaces, home.workspaceDetail, list, host, onChat = ::open, openDashboard = {
                     context.openWebLink(it)
-                }, creator = home.newWorkspace, requested = selection.workspaceId, onRequested = { selection.workspaceId = null },
+                }, creator = home.newWorkspace, signedIn = signedIn, requested = selection.workspaceId, onRequested = { selection.workspaceId = null },
                     onAttach = if (signedIn.createsChats != true) null else ({ row ->
                         selection.creatingProjectId = null
                         selection.debugBuild = null
@@ -364,6 +365,7 @@ internal fun AgentsScreen(
     workspacesHideTabs: Boolean = false,
     settings: (@Composable (ScrollState) -> Unit)? = null,
     detail: (@Composable (Dp, @Composable (Boolean) -> Unit) -> Unit)? = null,
+    signedIn: SignedIn? = null,
 ) {
     var input by retain(source) { mutableStateOf("") }
     var search by retain(source) { mutableStateOf(input) }
@@ -378,6 +380,9 @@ internal fun AgentsScreen(
     val feed = retain(query, source) { ChatFeed(query, { source.saved(query) }) { offset -> source.page(query, offset) } }
     val online by source.online.collectAsState()
     LaunchedEffect(feed, online) { if (!online) feed.refresh() }
+    LaunchedEffect(feed, signedIn) {
+        signedIn?.copiesReopened?.drop(1)?.collect { feed.refresh() }
+    }
     val expansion = retain(source) { SubagentExpansion() }
     val tree = feed.rows.takeIf { query.search.isBlank() }
     LaunchedEffect(expansion, selection.chatId, tree) { expansion.select(selection.chatId, tree) }
@@ -539,7 +544,7 @@ internal fun AgentsScreen(
                     selection.manageProjects()
                 }
             },
-            canCreateProject, { if (!preview) projectForm = FORM_CREATE })
+            canCreateProject, { if (!preview) projectForm = FORM_CREATE }, signedIn = signedIn)
     }
     @Composable
     fun emptySelection(width: Dp, preview: Boolean) {
@@ -690,6 +695,7 @@ private fun ChatList(
     onManageProjects: () -> Unit,
     canCreateProject: Boolean,
     onNewProject: () -> Unit,
+    signedIn: SignedIn? = null,
 ) {
     val scroll = if (preview) listState.previewCopy() else listState
     LaunchedEffect(scroll.isScrollInProgress) { if (scroll.isScrollInProgress) actions.swiped = null }
@@ -732,6 +738,7 @@ private fun ChatList(
                 }) { Text(stringResource(R.string.chat_retry)) }
             }
         }
+        if (offline) signedIn?.let { LockedCopies(it, Modifier.padding(horizontal = 20.dp)) }
         PullToRefreshBox(isRefreshing = feed.refreshing, onRefresh = {
             feed.refresh()
             refreshProjects()

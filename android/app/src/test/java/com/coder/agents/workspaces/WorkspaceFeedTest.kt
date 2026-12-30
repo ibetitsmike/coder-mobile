@@ -2,6 +2,7 @@ package com.coder.agents.workspaces
 
 import com.coder.agents.auth.SessionExpired
 import java.io.IOException
+import java.net.UnknownHostException
 import java.time.Instant
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -50,6 +51,23 @@ class WorkspaceFeedTest {
         assertEquals(savedPage.page, feed.page)
         assertTrue(feed.stale)
         assertTrue(feed.failure is IOException)
+        job.cancelAndJoin()
+    }
+
+    @Test fun `a failed first load reads the saved page after an empty initial read`() = runBlocking {
+        val savedPage = SavedWorkspacePage(WorkspacePage(listOf(row), 1), Instant.parse("2026-02-01T05:05:00Z"))
+        var reads = 0
+        val feed = WorkspaceFeed(saved = {
+            reads++
+            if (reads == 1) null else savedPage
+        }) { throw UnknownHostException() }
+        val job = launch { feed.run() }
+        yield()
+
+        assertEquals(2, reads)
+        assertEquals(savedPage.page, feed.page)
+        assertTrue(feed.stale)
+        assertTrue(feed.failure is UnknownHostException)
         job.cancelAndJoin()
     }
 

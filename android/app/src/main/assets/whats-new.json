@@ -1,5 +1,11 @@
 [
   {
+    "number": 21,
+    "date": "2026-12-30",
+    "text": "Saved chats now open after you unlock the phone with the app open. If they stay locked, the app says so and opens them with your PIN, pattern or password.",
+    "try": "Unlock the phone with the app open, then read a saved chat offline."
+  },
+  {
     "number": 20,
     "date": "2026-12-30",
     "text": "Questions and plans now also show when an agent sends them from its shell. Some questions no longer stop the agent, and you can answer them while it works.",
