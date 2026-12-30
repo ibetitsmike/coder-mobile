@@ -24,12 +24,14 @@ import com.coder.agents.workspaces.WorkspaceController
 import com.coder.agents.workspaces.actions
 import java.time.Instant
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -150,10 +152,13 @@ internal class AgentAlerts(
     private var saving: Job? = null
     private val turns = TurnAlerts(account.id)
     private val waitingFlags = WaitingFlags()
+    private val waitingReadTiming = WaitingReadTiming()
     private val builds = BuildAlerts(account.id)
     private val localLedger = AlertLedger()
     private val shown = linkedMapOf<String, Alert>()
     private val resolving = mutableMapOf<String, Job>()
+    private val resolveGenerations = mutableMapOf<String, Any>()
+    private val plannedReads = mutableMapOf<String, Job>()
     private val sending = mutableMapOf<String, String>()
     private val watchState = ChatWatchState()
     private var watchedUntil: Instant? = null
@@ -225,6 +230,7 @@ internal class AgentAlerts(
 
     fun close() {
         prefs.unregisterOnSharedPreferenceChangeListener(listener)
+        cancelPlannedReads()
         scope.cancel()
         background.save()
         if (AlertReceiver.active === this) {
@@ -236,6 +242,7 @@ internal class AgentAlerts(
     private fun enabled(kind: NotificationKind) = AlertReceiver.active === this && prefs.alertEnabled(kind) && notifications.allowed(kind)
 
     fun reconcile(redraw: Boolean = false) {
+        if (!enabled(NotificationKind.NeedsYou)) cancelPlannedReads()
         for (alert in shown.values.toList()) {
             if (!enabled(alert.kind)) remove(alert)
             else if (redraw) display(alert)
@@ -252,7 +259,15 @@ internal class AgentAlerts(
         }
     }
 
-    private fun <T> resolve(id: String, load: suspend () -> T, alert: (T?) -> Alert?) {
+    private fun <T> resolve(
+        id: String,
+        load: suspend () -> T,
+        cancelExisting: Boolean = true,
+        alert: (T?) -> Alert?,
+    ) {
+        if (cancelExisting) resolving.remove(id)?.cancel()
+        val generation = Any()
+        resolveGenerations[id] = generation
         resolving[id] = scope.launch {
             val result = try {
                 load()
@@ -261,7 +276,10 @@ internal class AgentAlerts(
             } catch (_: Exception) {
                 null
             }
+            // An overlapping repeated read must not let an older result replace a newer alert.
+            if (resolveGenerations[id] !== generation) return@launch
             resolving.remove(id)
+            resolveGenerations.remove(id)
             alert(result)?.let(::display)
         }
     }
@@ -276,25 +294,25 @@ internal class AgentAlerts(
     fun waiting(flags: Map<String, Boolean>, live: Boolean) {
         if (AlertReceiver.active !== this) return
         val changed = waitingFlags.update(flags) { turns[it] != null }
-        for ((chat, waiting) in changed) {
-            val turn = turns[chat] ?: continue
-            if (waiting) {
-                if (turn.status !in runningStatuses || !enabled(NotificationKind.NeedsYou)) continue
-                resolving.remove(chat)?.cancel()
-                resolve(chat, load = {
-                    waitingQuestion({ questionAnnounced(chat, it) }) {
-                        readPending(turn) { false }
-                    }
-                }) { question ->
-                    if (question == null) return@resolve null
-                    val newest = turns[chat] ?: return@resolve null
-                    if (newest.status !in runningStatuses || !enabled(NotificationKind.NeedsYou) ||
-                        questionAnnounced(chat, question.id)) return@resolve null
-                    shown[chat]?.let(::remove)
-                    tell(ChatAlert(newest, question), chimes = live && chat !in visible)
-                    null
+        for ((chat, waiting) in flags) {
+            val turn = turns[chat]
+            if (turn == null) {
+                cancelPlannedRead(chat)
+                continue
+            }
+            val running = turn.status in runningStatuses && enabled(NotificationKind.NeedsYou)
+            val decision = waitingReadTiming.update(
+                chat, waiting, live, running, changed = chat in changed,
+            )
+            when (decision.action) {
+                WaitingReadAction.Now -> {
+                    plannedReads.remove(chat)?.cancel()
+                    if (waiting) readWaitingQuestion(chat, turn, live, repeated = chat !in changed)
                 }
-            } else if (live && turn.status in runningStatuses) {
+                WaitingReadAction.Later -> scheduleWaitingRead(chat, requireNotNull(decision.at), live)
+                WaitingReadAction.Nothing -> if (!waiting || !running) cancelPlannedRead(chat)
+            }
+            if (!waiting && live && turn.status in runningStatuses) {
                 resolving.remove(chat)?.cancel()
                 val current = shown[chat] as? ChatAlert ?: continue
                 if (current.question?.async != true) continue
@@ -304,8 +322,59 @@ internal class AgentAlerts(
         }
     }
 
+    private fun readWaitingQuestion(chat: String, turn: Turn, live: Boolean, repeated: Boolean) {
+        if (!waitingReadTiming.readStarted(chat)) return
+        resolve(
+            chat,
+            load = {
+                waitingQuestion({ questionAnnounced(chat, it) }, retry = !repeated) {
+                    readPending(turn) { false }
+                }
+            },
+            cancelExisting = !repeated,
+        ) { question ->
+            if (question == null) return@resolve null
+            val newest = turns[chat] ?: return@resolve null
+            if (newest.status !in runningStatuses || !enabled(NotificationKind.NeedsYou) ||
+                questionAnnounced(chat, question.id)) return@resolve null
+            shown[chat]?.let(::remove)
+            tell(ChatAlert(newest, question), chimes = live && chat !in visible)
+            null
+        }
+    }
+
+    private fun scheduleWaitingRead(chat: String, at: Instant, live: Boolean) {
+        plannedReads.remove(chat)?.cancel()
+        val job = scope.launch(start = CoroutineStart.LAZY) {
+            delay((at.toEpochMilli() - System.currentTimeMillis()).coerceAtLeast(0L))
+            if (plannedReads[chat] !== currentCoroutineContext()[Job]) return@launch
+            plannedReads.remove(chat)
+            if (!waitingReadTiming.isPlanned(chat, at)) return@launch
+            val turn = turns[chat]
+            if (turn == null || turn.status !in runningStatuses || !enabled(NotificationKind.NeedsYou)) {
+                cancelPlannedRead(chat)
+                return@launch
+            }
+            readWaitingQuestion(chat, turn, live, repeated = true)
+        }
+        plannedReads[chat] = job
+        job.start()
+    }
+
+    private fun cancelPlannedRead(chat: String) {
+        plannedReads.remove(chat)?.cancel()
+        waitingReadTiming.cancel(chat)
+    }
+
+    private fun cancelPlannedReads() {
+        plannedReads.values.forEach { it.cancel() }
+        plannedReads.clear()
+        waitingReadTiming.clear()
+    }
+
     fun observe(chat: ChatSummary, event: String?) {
         if (event == "fork_change" || AlertReceiver.active !== this) return
+        if (event == "deleted" || chat.archived) cancelPlannedRead(chat.id)
         val previous = shown[chat.id] as? ChatAlert
         val ledger = background.ledger
         val hadMark = localLedger.hasRunningQuestion(chat.id) || ledger?.hasRunningQuestion(chat.id) == true
@@ -317,6 +386,7 @@ internal class AgentAlerts(
         val turn = turns.update(chat, event) ?: return
         val ended = event == "deleted" || chat.archived || turn.status !in runningStatuses &&
             ((last != null && last.status in runningStatuses) || hadMark)
+        if (ended || turn.status !in runningStatuses) cancelPlannedRead(turn.id)
         if (ended) {
             localLedger.endTurn(chat.id)
             ledger?.endTurn(chat.id)
