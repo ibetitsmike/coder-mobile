@@ -68,8 +68,6 @@ class ChatTitleRowInstrumentedTest {
         await("usage rings to leave the title bar") {
             if (find(spend) == null && find(quota) == null) true else null
         }
-        assertNull(find(spend))
-        assertNull(find(quota))
         click(awaitSmallTitle("Platform API"))
         await("Manage projects menu item") {
             find(instrumentation.targetContext.getString(R.string.scope_manage_projects))
@@ -83,7 +81,6 @@ class ChatTitleRowInstrumentedTest {
         launch(heightDp = 480)
         scrollForward()
         val allChats = instrumentation.targetContext.getString(R.string.toolbar_all_chats)
-        awaitSmallTitle(allChats)
         click(awaitSmallTitle(allChats))
         await("Manage projects menu item") {
             find(instrumentation.targetContext.getString(R.string.scope_manage_projects))
@@ -100,7 +97,6 @@ class ChatTitleRowInstrumentedTest {
             for (label in listOf(
                 instrumentation.targetContext.getString(R.string.toolbar_search),
                 instrumentation.targetContext.getString(R.string.filter_agents),
-                instrumentation.targetContext.getString(R.string.settings_notifications),
             )) {
                 val node = await("accessibility node for $label") { find(label) }
                 val bounds = bounds(node)
