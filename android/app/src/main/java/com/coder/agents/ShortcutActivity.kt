@@ -11,6 +11,9 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.coder.agents.ui.ChatSelection
 import com.coder.agents.ui.HomeSection
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 internal sealed interface AppEntry
@@ -70,7 +73,11 @@ class ShortcutActivity : Activity() {
     }
 }
 
-internal class AppEntries : ViewModel() {
+internal class AppEntries(
+    private val scope: CoroutineScope? = null,
+) : ViewModel() {
+    private var lookup: Job? = null
+
     var pending by mutableStateOf<AppEntry?>(null)
         private set
     var normalStart by mutableStateOf(true)
@@ -89,20 +96,37 @@ internal class AppEntries : ViewModel() {
 
     fun dispatch(intent: Intent, find: suspend (String?) -> HomeChat?) {
         if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
+        cancelLookup()
         if (intent.hasExtra(shortcutExtra)) {
-            val shortcut = intent.getStringExtra(shortcutExtra)
-            clear()
-            viewModelScope.launch { receive(find(shortcut)) }
+            dispatch(intent.getStringExtra(shortcutExtra), find)
             return
         }
         dispatchWithoutShortcut(intent)
     }
 
+    internal fun dispatch(shortcut: String?, find: suspend (String?) -> HomeChat?) {
+        clear()
+        lookup = (scope ?: viewModelScope).launch {
+            val entry = find(shortcut)
+            if (isActive) receive(entry)
+        }
+    }
+
+    internal fun dispatch(entry: AppEntry?) {
+        cancelLookup()
+        receive(entry)
+    }
+
+    private fun cancelLookup() {
+        lookup?.cancel()
+        lookup = null
+    }
+
     private fun dispatchWithoutShortcut(intent: Intent) {
-        receive(intent.action)
-        receive(intent.sharedContent())
-        if (intent.action == Intent.ACTION_VIEW) receive(AppLink.from(intent.dataString))
-        receive(NamedChat.from(intent.action, intent.getStringExtra(Intent.EXTRA_TEXT)))
+        dispatch(Shortcut.from(intent.action) ?: ChatRoute.from(intent.action) ?: AlertRoute.from(intent.action))
+        dispatch(intent.sharedContent())
+        if (intent.action == Intent.ACTION_VIEW) dispatch(AppLink.from(intent.dataString))
+        dispatch(NamedChat.from(intent.action, intent.getStringExtra(Intent.EXTRA_TEXT)))
     }
 
     fun open(selection: ChatSelection, resolved: String? = null) {
@@ -126,5 +150,8 @@ internal class AppEntries : ViewModel() {
         clear()
     }
 
-    fun clear() { pending = null }
+    fun clear() {
+        cancelLookup()
+        pending = null
+    }
 }
