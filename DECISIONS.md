@@ -2934,7 +2934,8 @@ All four now delete the same things of that account on the phone:
 
 Files that the user attached to a draft go when the open account ends, and at each
 start as before. At a start the app also deletes what older versions left behind for
-accounts that are gone. A shared log or file has a new address each time, so an app
+accounts that are gone. Files whose account it cannot tell go after a week, so a
+sign-in that was broken off keeps its registration for the next try. A shared log or file has a new address each time, so an app
 that got an earlier one cannot open the next.
 
 ### P99 Android: saved chats whose key is locked (2026-12-30)
