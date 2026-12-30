@@ -17,7 +17,9 @@ import kotlin.time.Duration.Companion.minutes
 import kotlin.time.TimeMark
 import kotlin.time.TimeSource
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import okhttp3.HttpUrl
@@ -239,27 +241,31 @@ internal class UsageFeed(private val session: Session) {
         }
     }
 
-    suspend fun load() {
-        loadSpend()
-        loadQuota()
+    suspend fun load() = coroutineScope {
+        launch { loadSpend() }
+        launch { loadQuota() }
     }
 
     // A failed refresh keeps the last spend beside the error.
-    private suspend fun loadSpend() {
+    private suspend fun loadSpend() = coroutineScope {
         val visible = fetch("/api/v2/entitlements") { featureVisible(it, "aibridge") }.getOrElse {
             siteError = usageError(it)
             orgError = siteError
-            return
+            return@coroutineScope
         }
         if (!visible) {
             siteSpend = null
             orgSpend = null
-            return
+            return@coroutineScope
         }
-        fetch("/api/v2/users/me/ai/spend", ::decodeAISpend)
-            .onSuccess { siteSpend = it; siteError = null }.onFailure { siteError = usageError(it) }
-        fetch("/api/v2/users/me/ai/spend/organizations", ::decodeOrganizationsAISpend)
-            .onSuccess { orgSpend = it; orgError = null }.onFailure { orgError = usageError(it) }
+        launch {
+            fetch("/api/v2/users/me/ai/spend", ::decodeAISpend)
+                .onSuccess { siteSpend = it; siteError = null }.onFailure { siteError = usageError(it) }
+        }
+        launch {
+            fetch("/api/v2/users/me/ai/spend/organizations", ::decodeOrganizationsAISpend)
+                .onSuccess { orgSpend = it; orgError = null }.onFailure { orgError = usageError(it) }
+        }
     }
 
     // The default organization's quota (UsageIndicator.tsx:61-74). The web and
