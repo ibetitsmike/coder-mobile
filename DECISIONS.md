@@ -1628,6 +1628,9 @@ iOS follows with the same wording. The web has no such offer.
   Send skips the file while the workspace is stopped and waits while it starts.
 - New chat works the same for its selected workspace. The file still goes up when
   the chat is created.
+- Files over 10 MiB that are not images stay refused in both apps, as in
+  coder/coder (product owner, 2026-12-30). Images are made smaller, and a type
+  that goes to the workspace, such as a zip, does not have this limit.
 
 ### P54 iOS: large files upload to the workspace (2026-12-24)
 
