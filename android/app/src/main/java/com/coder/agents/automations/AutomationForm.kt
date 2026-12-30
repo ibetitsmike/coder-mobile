@@ -124,13 +124,13 @@ internal enum class FormProblem {
 private fun normalizedCron(value: String?): String = value.orEmpty().trim()
     .split(Regex("\\s+")).joinToString(" ")
 
-private fun JSONObject.value(key: String): String? = when (val value = opt(key)) {
+internal fun JSONObject.value(key: String): String? = when (val value = opt(key)) {
     is String -> value
     JSONObject.NULL -> null
     else -> value?.toString()
 }
 
-private fun JSONObject.putValue(key: String, value: String?) {
+internal fun JSONObject.putValue(key: String, value: String?) {
     put(key, value ?: JSONObject.NULL)
 }
 
@@ -174,20 +174,22 @@ internal fun AutomationForm.problems(kind: AutomationKind): Map<FormField, FormP
     return result
 }
 
+private fun AutomationForm.putTarget(body: JSONObject) {
+    body.put("target_mode", mode.wire)
+    when (mode) {
+        TargetMode.NewChat -> {
+            body.putValue("new_chat_model_config_id", model)
+            body.putValue("project_id", project)
+        }
+        TargetMode.ExistingChat -> body.putValue("target_chat_id", chat)
+    }
+}
+
 internal fun AutomationForm.createBody(): JSONObject {
     val body = JSONObject()
         .put("name", name.trim())
         .put("prompt", prompt)
-    if (targetKnown) {
-        body.put("target_mode", mode.wire)
-        when (mode) {
-            TargetMode.NewChat -> {
-                body.putValue("new_chat_model_config_id", model)
-                body.putValue("project_id", project)
-            }
-            TargetMode.ExistingChat -> body.putValue("target_chat_id", chat)
-        }
-    }
+    if (targetKnown) putTarget(body)
     return body
         .put("schedule_cron", schedule.cron)
         .put("schedule_time_zone", zone)
@@ -207,16 +209,7 @@ internal fun AutomationForm.changes(original: AutomationForm, kind: AutomationKi
             TargetMode.NewChat -> model != original.model || project != original.project
             TargetMode.ExistingChat -> chat != original.chat
         }
-        if (targetChanged) {
-            body.put("target_mode", mode.wire)
-            when (mode) {
-                TargetMode.NewChat -> {
-                    body.putValue("new_chat_model_config_id", model)
-                    body.putValue("project_id", project)
-                }
-                TargetMode.ExistingChat -> body.putValue("target_chat_id", chat)
-            }
-        }
+        if (targetChanged) putTarget(body)
     }
     return body
 }
