@@ -87,6 +87,14 @@ enum ScreenHarness {
         Route(ids: ["Agents-Chats", "DuoClosed-Chats"]) { _ in
             AnyView(HarnessAgents())
         },
+        Route(ids: ["Debug-Agents-UsageBoth"]) { _ in
+            AnyView(HarnessAgents(usage: UsageHarness.model(
+                spendMicros: 18_420_000, quota: WorkspaceQuota(creditsConsumed: 24, budget: 120)
+            )))
+        },
+        Route(ids: ["Debug-Agents-UsageSpend"]) { _ in
+            AnyView(HarnessAgents(usage: UsageHarness.model(spendMicros: 18_420_000)))
+        },
         Route(ids: ["Debug-AgentsPaging"]) { _ in
             AnyView(HarnessAgents(paging: true))
         },

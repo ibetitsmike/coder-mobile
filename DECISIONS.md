@@ -313,10 +313,12 @@ back buttons.
   the query, Settings shows the host, both as before. On the closed Duo, where
   the status bar shares the bar's row, Search and Filter stay out of the
   overflow menu.
-- Regular (Duo opened, iPad): the top bar's leading corner on every tab,
-  with the list shown or hidden. With the Agents list hidden the unread
-  count sits beside it. The usage rings stand beside the account button while
-  the Agents list shows (P1).
+- Regular (Duo opened, iPad): the top bar's trailing corner on every tab, after
+  search and the bell, with the list shown or hidden. The usage rings stand
+  before it on every tab (P1), and with the list hidden the unread count is on the
+  sidebar button. A tap opens the switcher at once. Only while there is usage to
+  show and no rings, as offline, it opens a menu with "Switch account" and the
+  usage.
 
 Every control in a top bar is `CoderMetrics.topBarControl` (44 pt) tall, and
 44 pt across when round: the sidebar toggle, the account button, each usage
@@ -457,16 +459,20 @@ follow `forkNestedTools.ts` and `askUserQuestionState.ts` in ibetitsmike/coder
 - **An alert for an async question** comes once. It comes while the agent still
   works, when `fork_activity.waits_for_answer` turns true for a running chat or
   the chat first appears with it. The app then reads the chat once, and once
-  more after 5 seconds, because the flag can come before the journal. Without
-  the flag, or when no such question is found, it comes at the end of the first
-  turn in which the question is open and was not announced yet. The server also
-  starts turns by itself, so that is not always the turn that asked.
+  more after 5 seconds, because the flag can come before the journal. While the
+  flag stays true, later events of the chat can mean another question. They
+  lead to one more such check at most every 30 seconds, because a chat with
+  many subagents gets many events. On Android this check reads the chat only
+  once. Without the flag, or when no such question is found, it comes at the end
+  of the first turn in which the question is open and was not announced yet. The
+  server also starts turns by itself, so that is not always the turn that asked.
 - **When that turn ends** and the question is still open, its alert stays without
   a sound and no finished alert takes its place, or the user would see only that
   the agent finished. If the user removed the alert, the finished alert comes. In
   the running app the alert also stays through later turns while its question is
   open, unless a finished alert takes its place. A turn that ends with an error
-  gives its error alert. Whether an alert is still there is what the system says.
+  gives its error alert. Whether an alert is still there is what the system says,
+  also for one that the app posted before its process ended.
 - **When the flag turns false** while the agent works, the question alert goes as
   soon as the running app learns it, on iOS also in the next background check. A
   missing `fork_activity` changes nothing: the server leaves it out when it could
@@ -521,22 +527,28 @@ else. They stand until the product owner changes them.
 
 The web shows the usage rings (`UsageIndicator.tsx`: AI spend and workspace
 quota) only in the sidebar footer, which is hidden below the `sm` breakpoint
-(`UserSidebarFooter.tsx` `hidden sm:block`). The apps showed them only on wide
-layouts at first. The product owner wants them on the phone too (2026-12-30), in
-place of the deployment's host.
+(`UserSidebarFooter.tsx` `hidden sm:block`). At first Android showed them
+only on wide layouts, and iOS had the usage there in the account button's menu.
+The product owner wants them on the phone too (2026-12-30), in place of the
+deployment's host, and on iOS also in the wide bar.
 
 - They are the same rings with the same numbers and the same menu on every
   layout. Each shows only when it has something to show, so without a limit and
   a quota the avatar stands alone.
 - On compact layouts they are in the bar while the list's title row is in view.
   When the title moves into the bar, they give way to it.
-- When the bar has no room, as on the closed Duo or at a large text size, the
-  rings give way before Search and Filter: on iOS first the quota, then the
-  spend, on Android both together, because they are one button there.
+- On wide layouts they stay on every tab, with the list shown or hidden, or the
+  iOS tabs beside them would move with each switch.
+- When the bar has no room, as on the closed Duo or on Android at a large text
+  size, the rings give way before Search and Filter: on iOS first the quota, then
+  the spend, on Android both together, because they are one button there. The
+  closed Duo has room for one; its menu still has both numbers. In the wide iOS
+  bar the titles of the tabs give way first, and then both rings fit.
 - The demo has no rings in the compact bar.
-- The bar does not jump when the numbers arrive. Nothing is read while the list
-  is not visible, and without a connection there are no rings, because old
-  numbers would look current.
+- The compact bar does not jump when the numbers arrive. The wide iOS bar makes
+  room for them once. Nothing is read while the bar with the rings is not visible.
+- Offline there are no rings, because old numbers would look current. A short drop
+  of the connection changes nothing (P82).
 - Settings > Account has the read-only Usage row on every layout, as before.
 
 The Settings row shows only while there is AI spend or a workspace quota to show,

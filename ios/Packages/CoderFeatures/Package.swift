@@ -60,6 +60,7 @@ let package = Package(
                 .product(name: "QueryCache", package: "CoderCore"),
                 .product(name: "CoderRealtime", package: "CoderCore"),
                 .product(name: "CoderAuth", package: "CoderCore"),
+                .product(name: "UsageKit", package: "CoderUI"),
             ],
             resources: [.process("Resources/Localizable.xcstrings")]
         ),

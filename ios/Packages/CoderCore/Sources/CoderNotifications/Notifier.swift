@@ -154,6 +154,7 @@ public final class Notifier {
     /// and go out as one.
     private let saveDelay: Duration
     private let questionRetry: Duration
+    private let questionPause: Duration
     private var memory: AlertMemory
     public private(set) var revision = 0
     private var stopped = false
@@ -161,6 +162,8 @@ public final class Notifier {
     private var labelWaits: [String: LabelWait] = [:]
     private var deliveries: [UUID: Task<Void, Never>] = [:]
     private var questionChecks: [String: Task<Void, Never>] = [:]
+    /// The newest event of a chat that came while its check or the pause after it still ran.
+    private var questionsAgain: [String: Chat] = [:]
 
     /// `scope` is `NotificationSettings.scope` of the account.
     public init(
@@ -170,7 +173,8 @@ public final class Notifier {
         defaults: UserDefaults = .standard,
         labelWait: Duration = .seconds(8),
         saveDelay: Duration = .seconds(1.5),
-        questionRetry: Duration = .seconds(5)
+        questionRetry: Duration = .seconds(5),
+        questionPause: Duration = .seconds(30)
     ) {
         self.userID = userID
         self.dependencies = dependencies
@@ -178,6 +182,7 @@ public final class Notifier {
         self.labelWait = labelWait
         self.saveDelay = saveDelay
         self.questionRetry = questionRetry
+        self.questionPause = questionPause
         memoryKey = "notifications.\(scope).memory"
         memory = defaults.data(forKey: memoryKey).flatMap { try? JSONDecoder().decode(AlertMemory.self, from: $0) } ?? AlertMemory()
     }
@@ -254,6 +259,7 @@ public final class Notifier {
             let waitingChanged = memory.waitingChats?.remove(chat.id) != nil
             questionChecks[chat.id]?.cancel()
             questionChecks.removeValue(forKey: chat.id)
+            questionsAgain.removeValue(forKey: chat.id)
             let turnQuestionChanged = memory.turnQuestions?.removeValue(forKey: chat.id) != nil
             let shownQuestionChanged = memory.shownQuestions?.remove(chat.id) != nil
             if shownQuestionChanged { dependencies.withdraw(Self.identifier(chat)) }
@@ -265,12 +271,28 @@ public final class Notifier {
         memory.waitingChats = (memory.waitingChats ?? []).union([chat.id])
         if !wasWaiting { scheduleSave() }
         if (!wasWaiting || memory.announcedQuestions?[chat.id] != nil) && dependencies.settings().questions && !dependencies.isOnScreen(chat.id) {
-            questionChecks[chat.id]?.cancel()
-            questionChecks[chat.id] = Task { [weak self] in await self?.checkQuestion(chat) }
+            if questionChecks[chat.id] != nil {
+                questionsAgain[chat.id] = chat
+            } else {
+                questionChecks[chat.id] = Task { [weak self] in await self?.checkQuestions(chat) }
+            }
         }
     }
 
     private static func runs(_ status: ChatStatus) -> Bool { status == .running || status == .interrupting }
+
+    private func checkQuestions(_ chat: Chat) async {
+        var chat = chat
+        while true {
+            await checkQuestion(chat)
+            guard !Task.isCancelled, !stopped else { return }
+            try? await Task.sleep(for: questionPause)
+            guard !Task.isCancelled, !stopped else { return }
+            guard let next = questionsAgain.removeValue(forKey: chat.id) else { break }
+            chat = next
+        }
+        questionChecks[chat.id] = nil
+    }
 
     private func checkQuestion(_ chat: Chat) async {
         for attempt in 0..<2 {
@@ -286,7 +308,6 @@ public final class Notifier {
                 break
             }
         }
-        questionChecks[chat.id] = nil
     }
 
     private func alertWhileWorking(_ chat: Chat, _ question: PendingAlert) {
@@ -529,6 +550,7 @@ public final class Notifier {
         memory.turnQuestions?.removeValue(forKey: chat.id)
         questionChecks[chat.id]?.cancel()
         questionChecks.removeValue(forKey: chat.id)
+        questionsAgain.removeValue(forKey: chat.id)
         let settings = dependencies.settings()
         if outcome == .finished, settings.questions, let turnQuestion, question?.questionID == turnQuestion, isShown {
             save()

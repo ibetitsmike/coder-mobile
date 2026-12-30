@@ -6,6 +6,7 @@ import DesignKit
 import Foundation
 import QueryCache
 import SwiftUI
+import UsageKit
 
 /// Screen 07 with the design's sample chats (`handoff/design/html/Agents-Chats.html`).
 @MainActor
@@ -288,6 +289,7 @@ struct HarnessAgents: View {
     var presentsSearch = false
     var presentsFilter = false
     var presentsAllProjects = false
+    var usage: UsageIndicatorModel? = nil
     /// The row whose menu opens, counted in the chat sections (Pinned is
     /// section 0). By default "Add workspace quota endpoint", the second
     /// row of Today.
@@ -301,13 +303,15 @@ struct HarnessAgents: View {
         presentsMenu: Bool = false, presentsSearch: Bool = false, presentsFilter: Bool = false,
         presentsAllProjects: Bool = false, connected: Bool = true,
         loads: Bool = true, searchLoads: Bool = true, paging: Bool = false, unreadFiled: Bool = false, scoped: Bool = false,
-        pinsThree: Bool = false, menuRow: IndexPath = IndexPath(item: 1, section: 1)
+        pinsThree: Bool = false, menuRow: IndexPath = IndexPath(item: 1, section: 1),
+        usage: UsageIndicatorModel? = nil
     ) {
         self.presentsMenu = presentsMenu
         self.menuRow = menuRow
         self.presentsSearch = presentsSearch
         self.presentsFilter = presentsFilter
         self.presentsAllProjects = presentsAllProjects
+        self.usage = usage
         _model = State(initialValue: AgentsHarness.model(
             connected: connected, loads: loads, searchLoads: searchLoads, paging: paging, unreadFiled: unreadFiled,
             scoped: scoped, pinsThree: pinsThree
@@ -322,7 +326,8 @@ struct HarnessAgents: View {
                     if let actions {
                         AgentsListView(
                             model: model, actions: actions,
-                            onNewChat: {}, onOpenChat: { _ in }, onOpenProject: { _ in }
+                            onNewChat: {}, onOpenChat: { _ in }, onOpenProject: { _ in },
+                            usage: usage, username: UsageHarness.username
                         )
                     }
                 }

@@ -3,6 +3,7 @@ import CoderModels
 import DesignKit
 import QueryCache
 import SwiftUI
+import UsageKit
 
 /// Screen 07, the Agents tab root (docs/10, docs/06 sections 2 and 3).
 public struct AgentsListView: View {
@@ -13,6 +14,8 @@ public struct AgentsListView: View {
     let onOpenProject: (ChatProject) -> Void
     let onNewProject: () -> Void
     let onManageProjects: () -> Void
+    let usage: UsageIndicatorModel?
+    let username: String
 
     @State private var search: ChatSearchModel
     @State private var cursor: String?
@@ -45,7 +48,9 @@ public struct AgentsListView: View {
         onOpenChat: @escaping (Chat) -> Void,
         onOpenProject: @escaping (ChatProject) -> Void,
         onNewProject: @escaping () -> Void = {},
-        onManageProjects: @escaping () -> Void = {}
+        onManageProjects: @escaping () -> Void = {},
+        usage: UsageIndicatorModel? = nil,
+        username: String = ""
     ) {
         self.model = model
         _search = State(initialValue: ChatSearchModel(list: model))
@@ -55,6 +60,8 @@ public struct AgentsListView: View {
         self.onOpenProject = onOpenProject
         self.onNewProject = onNewProject
         self.onManageProjects = onManageProjects
+        self.usage = usage
+        self.username = username
     }
 
     public var body: some View {
@@ -113,6 +120,11 @@ public struct AgentsListView: View {
             model.start()
             checkShareAuthorization()
         }
+        .task(id: layout) {
+            if layout == .compact, let usage {
+                await usage.observe(username: username)
+            }
+        }
         .onChange(of: model.projects?.map(\.id), initial: true) {
             if let lost = model.reconcileScope() {
                 actions.toast = CoderToast(style: .info, text: L10n.format("scope.lost", lost))
@@ -144,6 +156,12 @@ public struct AgentsListView: View {
     /// has scrolled its title row away.
     private var showsInlineTitle: Bool {
         layout == .compact && !sharesBarRowWithStatusBar && (usesInlineTitle || isTitleCollapsed)
+    }
+
+    // Old numbers would look current, and the title takes the place of the rings.
+    static func ringLimit(showsTitle: Bool, isOffline: Bool, sharesBarRow: Bool) -> Int {
+        if showsTitle || isOffline { return 0 }
+        return sharesBarRow ? 1 : 2
     }
 
     private var menuActions: ScopeMenuActions {
@@ -198,13 +216,24 @@ public struct AgentsListView: View {
 
     @ToolbarContentBuilder
     private var listToolbar: some ToolbarContent {
+        let ringLimit = Self.ringLimit(
+            showsTitle: showsInlineTitle,
+            isOffline: model.isOffline,
+            sharesBarRow: sharesBarRowWithStatusBar
+        )
         ToolbarItem(placement: .topBarLeading) {
             // Where the status bar shares this row (Duo closed), search and
             // filter fit only beside the avatar; beside more they fall into
             // the system overflow button, whose menu opens empty.
-            AccountButton(detail: isShortCompact ? .avatar : showsInlineTitle ? .badge : .host)
+            AccountButton(detail: isShortCompact ? .avatar : .badge)
         }
         .sharedBackgroundVisibility(.visible)
+        if ringLimit > 0, let usage, !usage.sections.isEmpty {
+            ToolbarItem(placement: .topBarLeading) {
+                UsageIndicatorButton(model: usage, limit: ringLimit)
+            }
+            .sharedBackgroundVisibility(.hidden)
+        }
         // Titled, so an overflow menu would list them.
         ToolbarItem(placement: .topBarTrailing) {
             Button(L10n.string("agents.search"), systemImage: "magnifyingglass") { model.isSearchPresented = true }

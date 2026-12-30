@@ -458,6 +458,12 @@ struct SignedInShell: View {
         }
     }
 
+    // Keep the rings on every tab so the tabs beside them do not move with each switch.
+    private var showsUsageRings: Bool {
+        !session.agentsList.isOffline
+            && !session.usageIndicator.sections.isEmpty
+    }
+
     @ViewBuilder
     private var regularTrailingControls: some View {
         JumpButton { showsJump = true }
@@ -467,7 +473,8 @@ struct SignedInShell: View {
                     .frame(idealWidth: 420, idealHeight: 620)
                     .presentationCompactAdaptation(.sheet)
             }
-        AccountMenu(usage: session.usageIndicator)
+        if showsUsageRings { UsageIndicatorButton(model: session.usageIndicator) }
+        AccountMenu(usage: session.usageIndicator, showsRings: showsUsageRings)
             .task(id: session.account.username) { await session.usageIndicator.observe(username: session.account.username) }
     }
 
@@ -605,7 +612,9 @@ struct SignedInShell: View {
             onOpenChat: { chat in agentsPath = [.chat(chat.id)] },
             onOpenProject: { project in agentsPath = [.project(project.id)] },
             onNewProject: { newProjectForm = session.projectsList.makeCreateForm() },
-            onManageProjects: { agentsPath = [.projects] }
+            onManageProjects: { agentsPath = [.projects] },
+            usage: session.isDemo ? nil : session.usageIndicator,
+            username: session.account.username
         )
     }
 
