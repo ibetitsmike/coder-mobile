@@ -31,6 +31,7 @@ import java.io.OutputStream
 import java.time.Instant
 import java.time.format.DateTimeParseException
 import java.util.concurrent.ConcurrentHashMap
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -55,7 +56,9 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.WebSocket
@@ -579,6 +582,60 @@ internal class ConversationFeed(
             sendingDraft = null, stopRequested = false,
             editing = composer.editing?.let { it.copy(previous = it.previous.withoutUploadedBytes()) }))
 
+    private suspend fun readNestedCalls() = coroutineScope {
+        val started = mutableSetOf<Long>()
+        val slots = Semaphore(2)
+        val reads = Job(coroutineContext[Job])
+        val scope = CoroutineScope(coroutineContext + reads)
+        val collector = scope.launch {
+            state.map { view -> view.history }
+                .distinctUntilChanged { a, b ->
+                    a?.messages === b?.messages && a?.nested === b?.nested
+                }
+                .map { history -> history?.nestedReads().orEmpty() }
+                .distinctUntilChanged()
+                .collect { wanted ->
+                    for (messageId in wanted) {
+                        if (messageId in started) continue
+                        if (started.size >= 50) return@collect
+                        started += messageId
+                        scope.launch(start = CoroutineStart.UNDISPATCHED) {
+                            var failures = 0
+                            while (true) {
+                                try {
+                                    val calls = slots.withPermit {
+                                        requests.readNestedCalls(messageId, session::get)
+                                    }
+                                    if (!reads.isActive) return@launch
+                                    state.update { view ->
+                                        val history = view.history ?: return@update view
+                                        view.copy(history = history.withNested(messageId, calls))
+                                    }
+                                    return@launch
+                                } catch (e: Exception) {
+                                    if (e is CancellationException) throw e
+                                    if (e !is IOException && e !is JSONException) throw e
+                                    if (e is HttpFailure && (e.status == 403 || e.status == 404)) {
+                                        reads.cancel()
+                                        return@launch
+                                    }
+                                    val wait = nestedRetryDelays.getOrNull(failures) ?: return@launch
+                                    failures++
+                                    delay(wait)
+                                }
+                            }
+                        }
+                    }
+                }
+        }
+        try {
+            collector.join()
+        } finally {
+            reads.cancel()
+            reads.join()
+        }
+    }
+
     private suspend fun observe() = coroutineScope {
         refreshes.tryReceive()
         // Completes once the record is current.
@@ -649,54 +706,7 @@ internal class ConversationFeed(
         launch { fetchPages() }
         launch {
             fresh.await()
-            val abandoned = mutableSetOf<Long>()
-            var reads = 0
-            var ended = false
-            state.map { view -> view.history?.nestedReads().orEmpty() }
-                .distinctUntilChanged()
-                .collect { wanted ->
-                    if (ended) return@collect
-                    for (messageId in wanted) {
-                        if (messageId in abandoned) continue
-                        if (reads >= 50) {
-                            ended = true
-                            return@collect
-                        }
-                        reads++
-                        var failures = 0
-                        while (true) {
-                            try {
-                                val calls = requests.readNestedCalls(messageId, session::get)
-                                state.update { view ->
-                                    val history = view.history ?: return@update view
-                                    view.copy(history = history.withNested(messageId, calls))
-                                }
-                                break
-                            } catch (e: HttpFailure) {
-                                if (e.status == 403 || e.status == 404) {
-                                    ended = true
-                                    return@collect
-                                }
-                                if (failures == nestedRetryDelays.size) {
-                                    abandoned += messageId
-                                    break
-                                }
-                            } catch (_: IOException) {
-                                if (failures == nestedRetryDelays.size) {
-                                    abandoned += messageId
-                                    break
-                                }
-                            } catch (_: JSONException) {
-                                if (failures == nestedRetryDelays.size) {
-                                    abandoned += messageId
-                                    break
-                                }
-                            }
-                            delay(nestedRetryDelays[failures])
-                            failures++
-                        }
-                    }
-                }
+            readNestedCalls()
         }
         launch { refreshRecord(fresh) }
         launch { state.watchWorkspace(session, requests, sockets, workspaceRetries, ::refresh) }
@@ -739,8 +749,9 @@ internal class ConversationFeed(
                 try {
                     val replacement = newestHistory()
                     state.update { view ->
-                        val history = replacement.copy(promptRevision = view.history!!.promptRevision + 1,
-                            historyGeneration = view.history!!.historyGeneration + 1)
+                        val current = view.history!!
+                        val history = replacement.copy(promptRevision = current.promptRevision + 1,
+                            historyGeneration = current.historyGeneration + 1, nested = current.nested).mergeNested()
                         view.copy(history = history, composer = view.composer.copy(connected = false)).followQueue()
                     }
                     reloadAfterReject = true

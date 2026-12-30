@@ -63,9 +63,9 @@ private fun JSONObject.nestedArgs(): Payload? {
 }
 
 private fun JSONObject.nestedResult(): Payload? {
-    val result = optJSONObject("result") ?: return null
-    val user = result.opt("user_result")
+    val user = opt("user_result")
     if (user != null && user != JSONObject.NULL) return nestedPayload(user)
+    val result = optJSONObject("result") ?: return null
     val content = result.optJSONArray("content") ?: return null
     if (content.length() == 0) return null
     val first = content.optJSONObject(0) ?: return null
@@ -148,6 +148,8 @@ private fun bashCalls(messages: List<ChatMessage>): List<BashCall> {
 }
 
 private fun MessageBlock.Tool.hasNestedCommand(): Boolean {
+    val raw = args?.raw ?: return false
+    if ("ask_user_question" !in raw && "propose_plan" !in raw) return false
     val command = args.fields()?.opt("command") as? String ?: return false
     return "ask_user_question" in command || "propose_plan" in command
 }

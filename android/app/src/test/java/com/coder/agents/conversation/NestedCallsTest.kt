@@ -128,4 +128,15 @@ class NestedCallsTest {
         assertEquals(1, page.calls.size)
         assertEquals(valid.getJSONObject("key").getString("request_id"), page.calls.single().id)
     }
+
+    @Test fun `call user result takes precedence over result content`() {
+        val original = case("async_question").getJSONArray("nested_calls").getJSONObject(0)
+        val user = JSONObject().put("questions", JSONArray().put(
+            JSONObject().put("question", "From the call")))
+        val call = JSONObject(original.toString()).put("user_result", user)
+        val page = decodeNestedCalls(chatId, JSONObject().put("calls", JSONArray().put(call)).toString())
+        val result = requireNotNull(page.calls.single().result)
+        assertEquals("From the call", JSONObject(result.raw).getJSONArray("questions")
+            .getJSONObject(0).getString("question"))
+    }
 }

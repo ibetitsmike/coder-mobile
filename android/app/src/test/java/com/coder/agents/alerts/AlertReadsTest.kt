@@ -170,8 +170,8 @@ class AlertReadsTest {
             "request_id":"00000000-0000-4000-8000-000000000001"},
         "tool_id":"builtin:ask_user_question","state":"completed","seq":1,
         "input":{"questions":[{"question":"Nested question?","options":[{"label":"Yes"}]}]},
-        "result":{"status":"completed","user_result":{
-            "questions":[{"question":"Nested question?","options":[{"label":"Yes"}]}],"async":true}}}]}"""
+        "user_result":{"questions":[{"question":"Nested question?","options":[{"label":"Yes"}]}],"async":true},
+        "result":{"status":"completed"}}]}"""
 
     @Test fun `pending resolves a question inside bash`() = runBlocking {
         val (reads, requested) = reads { url ->

@@ -356,8 +356,8 @@ class TurnAlertsTest {
             "request_id":"00000000-0000-4000-8000-000000000001"},
         "tool_id":"builtin:ask_user_question","state":"completed","seq":1,
         "input":{"questions":[{"question":"Nested question?","options":[{"label":"Yes"}]}]},
-        "result":{"status":"completed","user_result":{
-            "questions":[{"question":"Nested question?","options":[{"label":"Yes"}]}],"async":true}}}]}"""
+        "user_result":{"questions":[{"question":"Nested question?","options":[{"label":"Yes"}]}],"async":true},
+        "result":{"status":"completed"}}]}"""
 
     @Test fun `an alert answer to a nested async question uses its call line`() = runBlocking {
         val sent = mutableListOf<Request>()

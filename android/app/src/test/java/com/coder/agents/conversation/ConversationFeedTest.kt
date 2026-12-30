@@ -1472,13 +1472,18 @@ class ConversationFeedTest {
         {"id":3,"role":"tool","content":[{"type":"tool-result","tool_call_id":"call-bash",
             "tool_name":"bash","result":{}}]}]}"""
 
-    private fun nestedJournal() = """{"calls":[{
-        "key":{"chat_id":"c","assistant_message_id":2,"provider_call_id":"call-bash",
-            "request_id":"00000000-0000-4000-8000-000000000001"},
+    private fun nestedJournal(
+        messageId: Long = 2,
+        bashId: String = "call-bash",
+        requestId: String = "00000000-0000-4000-8000-000000000001",
+        question: String = "Nested question?",
+    ) = """{"calls":[{
+        "key":{"chat_id":"c","assistant_message_id":$messageId,"provider_call_id":"$bashId",
+            "request_id":"$requestId"},
         "tool_id":"builtin:ask_user_question","state":"completed","seq":1,
-        "input":{"questions":[{"question":"Nested question?","options":[{"label":"Yes"}]}]},
-        "result":{"status":"completed","user_result":{
-            "questions":[{"question":"Nested question?","options":[{"label":"Yes"}]}]}}}]}"""
+        "input":{"questions":[{"question":"$question","options":[{"label":"Yes"}]}]},
+        "user_result":{"questions":[{"question":"$question","options":[{"label":"Yes"}]}]},
+        "result":{"status":"completed"}}]}"""
 
     @Test fun `a chat without a bash question sends no nested request`() = runBlocking {
         val requested = AtomicInteger()
@@ -1531,6 +1536,73 @@ class ConversationFeedTest {
             feed.view.first { it.history?.openQuestions() != null }
             assertTrue(requested.get() >= 2)
             assertEquals("Nested question?", feed.view.value.history?.openQuestions()?.questions?.single()?.question)
+            job.cancelAndJoin()
+        }
+    }
+
+    @Test fun `a newer question is read while an older read waits for retry`() = runBlocking {
+        val olderRequested = AtomicInteger()
+        val olderFailed = CountDownLatch(1)
+        val feed = feed(history = { url ->
+            if (url.encodedPath.endsWith("/nested-calls")) {
+                when (url.queryParameter("min_message_id")) {
+                    "2" -> {
+                        if (olderRequested.incrementAndGet() == 1) {
+                            olderFailed.countDown()
+                            503 to ""
+                        } else 200 to nestedJournal()
+                    }
+                    "4" -> 200 to nestedJournal(4, "call-new", "00000000-0000-4000-8000-000000000002",
+                        "Newer question?")
+                    else -> 404 to ""
+                }
+            } else 200 to nestedHistory()
+        })
+        withTimeout(6000) {
+            val job = launch { feed.run() }
+            val socket = opened.receive()
+            olderFailed.await()
+            delay(100)
+            socket.listener.onMessage(socket, """[
+                {"type":"message","snapshot_version":2,"message":{"id":4,"role":"assistant","content":[
+                    {"type":"tool-call","tool_call_id":"call-new","tool_name":"bash",
+                        "args":{"command":"coder tool ask_user_question"}}]}},
+                {"type":"message","snapshot_version":2,"message":{"id":5,"role":"tool","content":[
+                    {"type":"tool-result","tool_call_id":"call-new","tool_name":"bash","result":{}}]}}
+            ]""")
+            withTimeout(1000) {
+                feed.view.first { view ->
+                    view.history?.openQuestions()?.questions?.singleOrNull()?.question == "Newer question?"
+                }
+            }
+            assertEquals("Newer question?", feed.view.value.history?.openQuestions()?.questions?.single()?.question)
+            job.cancelAndJoin()
+        }
+    }
+
+    @Test fun `a rejected snapshot keeps reads that were already merged`() = runBlocking {
+        val pages = AtomicInteger()
+        val streams = AtomicInteger()
+        val replacement = nestedHistory().replace("\"snapshot_version\":1", "\"snapshot_version\":2")
+        val feed = feed(streamStatus = {
+            if (streams.incrementAndGet() == 2) 400 else null
+        }) { url ->
+            when {
+                url.encodedPath.endsWith("/nested-calls") -> 200 to nestedJournal()
+                url.encodedPath == "/api/v2/chats/c/messages" && pages.incrementAndGet() == 1 ->
+                    200 to nestedHistory()
+                url.encodedPath == "/api/v2/chats/c/messages" -> 200 to replacement
+                else -> 404 to ""
+            }
+        }
+        withTimeout(8000) {
+            val job = launch { feed.run() }
+            val socket = opened.receive()
+            feed.view.first { it.history?.openQuestions() != null }
+            socket.listener.onFailure(socket, IOException(), null)
+            val view = feed.view.first { it.history?.version == 2L }
+            assertEquals("Nested question?", view.history?.openQuestions()?.questions?.single()?.question)
+            assertEquals(1, view.history?.nested?.size)
             job.cancelAndJoin()
         }
     }

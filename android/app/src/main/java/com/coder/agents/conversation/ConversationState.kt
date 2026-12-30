@@ -65,7 +65,7 @@ internal data class ConversationState(
     fun withNested(messageId: Long, calls: List<NestedCall>): ConversationState =
         copy(nested = nested + (messageId to calls)).mergeNested()
 
-    private fun mergeNested(): ConversationState = copy(messages = mergeNestedMessages(messages, nested))
+    internal fun mergeNested(): ConversationState = copy(messages = mergeNestedMessages(messages, nested))
 
     fun older(page: JSONObject, requested: ConversationState): ConversationState {
         if (requested.resetVersion != resetVersion || requested.historyGeneration != historyGeneration) return this
