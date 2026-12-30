@@ -56,6 +56,8 @@ After sign-in, choose notification categories and an optional app lock.
 Android handles authentication on return to the app. **Settings > Notifications**
 controls device alerts and links to the deployment's notification settings.
 In **Settings**, change the app lock, theme or active account, or sign out.
+However a session ends, the app deletes what it kept for that account except its
+settings (`DECISIONS.md` P98).
 Blocked notification categories open Android settings. Foreground alerts do not require background checks.
 
 **Keep chats on this phone** is on by default for each account. The chats you

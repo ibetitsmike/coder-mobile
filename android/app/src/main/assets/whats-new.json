@@ -1,5 +1,10 @@
 [
   {
+    "number": 24,
+    "date": "2026-12-30",
+    "text": "When you sign out, the app now also deletes what it kept for that account, such as open tabs and suggested chats. Your settings stay for the next time."
+  },
+  {
     "number": 23,
     "date": "2026-12-30",
     "text": "A question from an agent can now alert you while the agent still works. In the list, the chat stays under Working and has a small question icon.",
