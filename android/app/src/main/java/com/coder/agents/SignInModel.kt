@@ -625,8 +625,11 @@ internal class SignInModel(application: Application) : AndroidViewModel(applicat
     }
 
     fun select(account: Account, onFailure: () -> Unit = {}) {
-        if (selectionDecision(busy, session?.account, account, choices) == SelectionDecision.NothingToDo) return
-        if (busy || account !in choices.others) return onFailure()
+        when (selectionDecision(busy, session?.account, account, choices)) {
+            SelectionDecision.NothingToDo -> return
+            SelectionDecision.Refused -> return onFailure()
+            SelectionDecision.Switch -> Unit
+        }
         busy = true
         viewModelScope.launch {
             try {
