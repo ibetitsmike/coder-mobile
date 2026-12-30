@@ -234,6 +234,7 @@ class NestedCallsTest {
         val question: String = "Question?",
         val async: Boolean = true,
         val error: Boolean = false,
+        val direct: Boolean = false,
     )
 
     private fun searchId(messageId: Long) = "00000000-0000-4000-8000-%012d".format(messageId)
@@ -247,6 +248,17 @@ class NestedCallsTest {
             ChatMessage(call.messageId, "assistant", MessageContent(listOf(bash))),
             ChatMessage(call.messageId + 1, "tool", MessageContent(results = mapOf(call.bashId to result))),
         )
+    }
+
+    private fun searchDirect(call: SearchCall): List<ChatMessage> {
+        val id = searchId(call.messageId)
+        val questions = JSONArray().put(JSONObject().put("question", call.question))
+        val args = JSONObject().put("questions", questions)
+        val result = JSONObject().put("questions", questions).put("async", call.async)
+        val tool = MessageBlock.Tool(id, "ask_user_question", Payload(args.toString(), false), false)
+        val toolResult = ToolResult(Payload(result.toString(), false), failed = false, streaming = false, reasoning = "")
+        return listOf(ChatMessage(call.messageId, "assistant", MessageContent(
+            listOf(tool), mapOf(id to toolResult))))
     }
 
     private fun searchJournal(call: SearchCall): String {
@@ -274,7 +286,7 @@ class NestedCallsTest {
     private fun searchState(calls: List<SearchCall>, answered: Long? = null): ConversationState {
         val messages = buildList {
             add(ChatMessage(1, "user", MessageContent()))
-            for (call in calls) addAll(searchBash(call))
+            for (call in calls) addAll(if (call.direct) searchDirect(call) else searchBash(call))
             if (answered != null) add(ChatMessage(100, "user", MessageContent(), answerTo = searchId(answered)))
         }
         return ConversationState(chatId, messages, emptyList(), false, 1)
@@ -297,7 +309,8 @@ class NestedCallsTest {
         vararg calls: SearchCall,
         answered: Long? = null,
     ): Pair<ConversationState, List<Long>> =
-        search(searchState(calls.toList(), answered), calls.associate { it.messageId to searchJournal(it) })
+        search(searchState(calls.toList(), answered), calls.filterNot { it.direct }
+            .associate { it.messageId to searchJournal(it) })
 
     @Test fun `a question behind three later plans is found`() = runBlocking {
         val (merged, requested) = searchCalls(
@@ -339,6 +352,46 @@ class NestedCallsTest {
         assertEquals(listOf(4L), requested)
         assertNull(merged.openQuestions())
         assertTrue(QuestionHistory(merged.shownMessages).answered(searchId(4)))
+    }
+
+    @Test fun `a direct async question does not hide a newer bash question`() = runBlocking {
+        val (merged, requested) = searchCalls(
+            SearchCall(2, "direct-a", question = "A?", direct = true),
+            SearchCall(4, "bash-b", question = "B?"),
+            SearchCall(6, "bash-plan", name = "propose_plan"),
+        )
+        assertEquals(listOf(6L, 4L), requested)
+        assertEquals("B?", merged.openQuestions()?.questions?.single()?.question)
+    }
+
+    @Test fun `a newer direct async question prevents older reads`() = runBlocking {
+        val (merged, requested) = searchCalls(
+            SearchCall(2, "bash-old", question = "Older?"),
+            SearchCall(4, "bash-new", question = "Newer bash?"),
+            SearchCall(8, "direct-new", question = "Direct?", direct = true),
+        )
+        assertEquals(emptyList<Long>(), requested)
+        assertEquals("Direct?", merged.openQuestions()?.questions?.single()?.question)
+    }
+
+    @Test fun `blocking bash questions in the last turn are gathered`() = runBlocking {
+        val (merged, requested) = searchCalls(
+            SearchCall(2, "bash-first", question = "First?", async = false),
+            SearchCall(4, "bash-second", question = "Second?", async = false),
+        )
+        assertEquals(listOf(4L, 2L), requested)
+        assertEquals(listOf("First?", "Second?"), merged.openQuestions()?.questions?.map { it.question })
+    }
+
+    @Test fun `an answered direct question does not hide a newer async bash question`() = runBlocking {
+        val (merged, requested) = searchCalls(
+            SearchCall(2, "direct-a", question = "Answered?", async = false, direct = true),
+            SearchCall(4, "bash-b", question = "B?"),
+            SearchCall(6, "bash-plan", name = "propose_plan"),
+            answered = 2,
+        )
+        assertEquals(listOf(6L, 4L), requested)
+        assertEquals("B?", merged.openQuestions()?.questions?.single()?.question)
     }
 
     @Test fun `older turns stop after five reads`() = runBlocking {

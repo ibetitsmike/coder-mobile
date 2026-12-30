@@ -104,7 +104,7 @@ internal suspend fun ConversationState.withNestedCalls(
     get: suspend (HttpUrl) -> String,
 ): ConversationState {
     val reads = nestedReads()
-    if (reads.isEmpty()) return this
+    if (reads.isEmpty() || nestedSearchStopped(null, false)) return this
     var next = this
     var olderReads = 0
     for (read in reads) {
@@ -117,12 +117,30 @@ internal suspend fun ConversationState.withNestedCalls(
             throw e
         }
         next = next.withNested(read, calls)
-        if (next.openQuestions() != null) break
-        val history = QuestionHistory(next.shownMessages)
-        if (next.nested.values.flatten().any { history.answered(it.id) }) break
+        if (next.nestedSearchStopped(read, lastTurn)) break
         if (!lastTurn) olderReads++
     }
     return next
+}
+
+private fun ConversationState.nestedSearchStopped(read: NestedRead?, lastTurn: Boolean): Boolean {
+    val history = QuestionHistory(shownMessages)
+    val open = openQuestions(history.pending)
+    val openMessage = open?.let { question ->
+        messages.firstOrNull { message ->
+            message.content.blocks.any { it is MessageBlock.Tool && it.id == question.id }
+        }
+    }
+    if (open?.async == true && openMessage != null) {
+        if (read == null) return nestedReads().all { openMessage.id > it.messageId }
+        if (openMessage.id >= read.messageId) return true
+    } else if (open != null && !open.async && read != null && !lastTurn) {
+        return true
+    }
+    if (read == null) return false
+    return nested.values.flatten().any { call ->
+        call.messageId >= read.messageId && history.answered(call.id)
+    }
 }
 
 private data class BashCall(
