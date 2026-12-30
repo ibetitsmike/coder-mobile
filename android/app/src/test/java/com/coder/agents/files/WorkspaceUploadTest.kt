@@ -81,9 +81,10 @@ class WorkspaceUploadTest {
         server: FileServer,
         transfer: FileTransfer = FileTransfer("file.txt", download = false),
         bytes: ByteArray = "abc".encodeToByteArray(),
+        entries: List<FileEntry> = emptyList(),
         onOpen: () -> Unit = {},
     ): FileTransfer {
-        assertTrue(transfers.upload(transfer, FileChanges(server::open), folder, name, open = {
+        assertTrue(transfers.upload(transfer, FileChanges(server::open), folder, name, entries = entries, open = {
             onOpen()
             bytes.inputStream()
         }))
@@ -155,6 +156,75 @@ class WorkspaceUploadTest {
             }
             transfers.dismiss()
         }
+    }
+
+    @Test fun `listed name asks before upload and replace saves once`() = runBlocking {
+        val server = uploadServer(this)
+        val transfers = FileTransfers(this)
+        var opens = 0
+        val transfer = startUpload(transfers, server, entries = listOf(entry("file.txt"))) { opens++ }
+        awaitAsking(transfer, FileEnd.Exists)
+        assertEquals(0, opens)
+        assertTrue(server.sockets.isEmpty())
+        transfers.replace()
+        awaitFinished(transfer)
+        assertEquals(FileTransfer.State.Finished, transfer.state)
+        assertEquals(1, opens)
+        assertEquals(1, saves(server).size)
+        assertEquals("replace", fields(saves(server).single())[4])
+    }
+
+    @Test fun `listed keep both starts after the taken numbered names`() = runBlocking {
+        val server = uploadServer(this)
+        val transfers = FileTransfers(this)
+        val transfer = startUpload(transfers, server,
+            entries = listOf(entry("file.txt"), entry("file (1).txt")))
+        awaitAsking(transfer, FileEnd.Exists)
+        assertTrue(server.sockets.isEmpty())
+        transfers.keepBoth()
+        awaitFinished(transfer)
+        assertEquals(FileTransfer.State.Finished, transfer.state)
+        assertEquals("file (2).txt", transfer.name)
+        assertEquals(listOf("file (2).txt"), saves(server).map { fields(it)[3].decodeBase64()!!.utf8() })
+        assertEquals("new", fields(saves(server).single())[4])
+    }
+
+    @Test fun `listed link asks before upload and keeps both`() = runBlocking {
+        val server = uploadServer(this)
+        val transfers = FileTransfers(this)
+        val transfer = startUpload(transfers, server, entries = listOf(entry("file.txt", link = true)))
+        awaitAsking(transfer, FileEnd.Link)
+        assertTrue(server.sockets.isEmpty())
+        transfers.keepBoth()
+        awaitFinished(transfer)
+        assertEquals(FileTransfer.State.Finished, transfer.state)
+        assertEquals("file (1).txt", transfer.name)
+        assertEquals("new", fields(saves(server).single())[4])
+    }
+
+    @Test fun `cancelling a listed name opens no upload`() = runBlocking {
+        val server = uploadServer(this)
+        val transfers = FileTransfers(this)
+        var opens = 0
+        val transfer = startUpload(transfers, server, entries = listOf(entry("file.txt"))) { opens++ }
+        awaitAsking(transfer, FileEnd.Exists)
+        transfers.cancel()
+        awaitCurrentNull(transfers)
+        assertEquals(0, opens)
+        assertTrue(server.sockets.isEmpty())
+        assertTrue(transfer.state is FileTransfer.State.Failed)
+        assertTrue((transfer.state as FileTransfer.State.Failed).error is CancellationException)
+    }
+
+    @Test fun `unlisted name still asks after upload when save exists`() = runBlocking {
+        val server = uploadServer(this, saveEnds = mutableListOf(FileEnd.Exists))
+        val transfers = FileTransfers(this)
+        val transfer = startUpload(transfers, server)
+        awaitAsking(transfer, FileEnd.Exists)
+        assertEquals(1, saves(server).size)
+        assertEquals(listOf("new", "part", "check", "save"), requests(server).map { fields(it)[1] })
+        transfers.cancel()
+        awaitCurrentNull(transfers)
     }
 
     @Test fun `link allows keep both but not replace`() = runBlocking {

@@ -273,7 +273,8 @@ private fun startWorkspaceUpload(
         agentId = host.agentId,
     )
     transfer.progress(0, metadata.size)
-    return host.fileTransfers.upload(transfer, host.changes, folder, rawName, open = {
+    val entries = host.listing?.takeIf { it.folder == folder }?.entries.orEmpty()
+    return host.fileTransfers.upload(transfer, host.changes, folder, rawName, entries = entries, open = {
         metadata.failure?.let { throw it }
         context.contentResolver.openInputStream(uri) ?: throw IOException("Could not open document")
     })

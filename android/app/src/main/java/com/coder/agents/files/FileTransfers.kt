@@ -177,6 +177,7 @@ internal class FileTransfers(internal val scope: CoroutineScope) {
         changes: FileChanges,
         folder: ByteString,
         name: ByteString,
+        entries: List<FileEntry> = emptyList(),
         open: () -> InputStream,
     ): Boolean {
         if (busy(current)) return false
@@ -187,14 +188,22 @@ internal class FileTransfers(internal val scope: CoroutineScope) {
             var failure: Exception? = null
             var saved = false
             var saving = false
+            var number = 0
+            var replace = false
             try {
+                val existing = entries.firstOrNull { it.name == name }
+                if (existing != null) {
+                    val reason = if (existing.link) FileEnd.Link else FileEnd.Exists
+                    when (waitForAnswer(transfer, null, reason)) {
+                        UploadAnswer.Replace -> replace = true
+                        UploadAnswer.KeepBoth -> number = firstFreeNumber(name, entries)
+                    }
+                }
                 val upload = RunningUploads.track(transfer) {
                     openUpload(transfer, changes, folder, name, open)
                 }
                 pending = upload
                 // Above 0 the person chose Keep both, and a numbered name is never replaced.
-                var number = 0
-                var replace = false
                 while (!saved) {
                     val target = if (number == 0) name else keepBothName(name, number)
                     transfer.rename(target)
@@ -275,16 +284,26 @@ internal class FileTransfers(internal val scope: CoroutineScope) {
 
     private suspend fun waitForAnswer(
         transfer: FileTransfer,
-        pending: FileChanges.PendingUpload,
+        pending: FileChanges.PendingUpload?,
         reason: FileEnd,
     ): UploadAnswer {
         val asking = transfer.ask(reason)
-        val answer = select {
-            asking.answer.onAwait { it }
-            pending.ended.onJoin { throw IOException("File session is closed") }
+        val answer = if (pending == null) {
+            asking.answer.await()
+        } else {
+            select {
+                asking.answer.onAwait { it }
+                pending.ended.onJoin { throw IOException("File session is closed") }
+            }
         }
         transfer.running()
         return answer
+    }
+
+    private fun firstFreeNumber(name: ByteString, entries: List<FileEntry>): Int {
+        val names = entries.mapTo(mutableSetOf()) { it.name }
+        return (1..99).firstOrNull { keepBothName(name, it) !in names }
+            ?: throw FileFailure(FileEnd.Exists, "")
     }
 
     private fun notifyChanged(transfer: FileTransfer) {

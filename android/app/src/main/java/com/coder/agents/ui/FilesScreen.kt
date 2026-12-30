@@ -270,6 +270,11 @@ private fun FilesBrowser(host: FilesHost, listing: Listing, modifier: Modifier) 
     val listState = rememberSaveable(listing.folder, host.searched, saver = LazyListState.Saver) { LazyListState() }
     val folder = listing.folder
     val focusManager = LocalFocusManager.current
+    val search = stringResource(R.string.files_search_placeholder)
+    val go = {
+        host.search()
+        focusManager.clearFocus()
+    }
     Column(modifier) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = host::up, enabled = folder.parent() != null) {
@@ -281,10 +286,11 @@ private fun FilesBrowser(host: FilesHost, listing: Listing, modifier: Modifier) 
         SearchField(host.query, { value ->
             host.query = value
             if (value.isEmpty()) host.cancelSearch()
-        }, stringResource(R.string.files_search_placeholder),
-            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), onGo = {
-                host.search()
-                focusManager.clearFocus()
+        }, search,
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), onGo = go, trailing = {
+                if (host.canStartSearch) IconButton(onClick = go) {
+                    Icon(painterResource(R.drawable.ic_search), search)
+                }
             })
         host.failure?.let { FilesError(it, host::retry, Modifier.fillMaxWidth()) }
         host.searchFailure?.let { FilesError(it, host::search, Modifier.fillMaxWidth()) }
