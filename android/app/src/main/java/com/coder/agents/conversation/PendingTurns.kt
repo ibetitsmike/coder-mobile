@@ -1,5 +1,7 @@
 package com.coder.agents.conversation
 
+import org.json.JSONArray
+
 internal data class PendingTurn(
     val token: Long,
     val message: ChatMessage? = null,
@@ -45,17 +47,21 @@ internal data class PendingTurns(
 
     fun send(input: TurnInput, afterTurn: Boolean, active: Boolean, stored: List<QueuedMessage>,
         attachments: List<DraftFile> = emptyList()): PendingTurns {
-        val row = QueuedMessage(nextId, if (afterTurn) "queue" else "steer", input.pendingParts(attachments).content(), false, input.model)
+        val parts = input.pendingParts(attachments)
+        val (content, answerTo) = parts.pendingContent()
+        val row = QueuedMessage(nextId, if (afterTurn) "queue" else "steer", content, false, input.model,
+            answerTo = answerTo)
         val rows = queue(stored).append(row)
         val batch = rows.filter { it.behavior == "steer" }.ifEmpty { rows.take(1) }
         val queued = active || entries.any { it.message != null } || row !in batch || batch.any { it.editing }
         val entry = if (queued) PendingTurn(nextId, row = row)
-            else PendingTurn(nextId, message = ChatMessage(nextId, "user", row.content))
+            else PendingTurn(nextId, message = ChatMessage(nextId, "user", row.content, answerTo = answerTo))
         return copy(entries = entries + entry, nextId = nextId - 1)
     }
 
     fun edit(id: Long, input: TurnInput, attachments: List<DraftFile> = emptyList()): PendingTurns {
-        val message = ChatMessage(nextId, "user", input.pendingParts(attachments).content())
+        val (content, answerTo) = input.pendingParts(attachments).pendingContent()
+        val message = ChatMessage(nextId, "user", content, answerTo = answerTo)
         val entry = PendingTurn(nextId, message = message, editedId = id)
         return copy(entries = entries.filter { it.change != null } + entry, nextId = nextId - 1)
     }
@@ -67,7 +73,8 @@ internal data class PendingTurns(
             is QueueChange.Promote -> target.copy(behavior = "steer", editing = false)
             is QueueChange.Edit -> {
                 val parts = action.input?.pendingParts(attachments)
-                target.copy(editing = action.editing, content = parts?.content() ?: target.content,
+                val shown = parts?.pendingContent()
+                target.copy(editing = action.editing, content = shown?.first ?: target.content,
                     draft = if (parts == null) target.draft else parts.editableDraft())
             }
         }
@@ -128,6 +135,11 @@ internal data class PendingTurns(
             return PendingTurns(messages.maxOfOrNull { it.id } ?: 0, delivered + queue.map { it.id }, delivered)
         }
     }
+}
+
+private fun JSONArray.pendingContent(): Pair<MessageContent, String?> {
+    val answer = answerParts(this)
+    return (answer?.second ?: this).content() to answer?.first
 }
 
 private fun TurnInput.pendingParts(attachments: List<DraftFile>) = content().apply {

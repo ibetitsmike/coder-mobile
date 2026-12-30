@@ -102,16 +102,54 @@ class VoiceModeTest {
         runCurrent()
     }
 
-    private fun TestScope.ask(questions: String) {
+    private fun TestScope.ask(questions: String, result: String = "{}") {
         work()
         runCurrent()
-        question(questions)
+        question(questions, result)
         pass(501)
     }
 
-    private fun question(questions: String) =
+    private fun question(questions: String, result: String = "{}") =
         answer(MessageBlock.Tool("q", "ask_user_question", Payload("""{"questions":$questions}""", false), false),
-            results = mapOf("q" to ToolResult(Payload("{}", false), failed = false, streaming = false, reasoning = "")))
+            results = mapOf("q" to ToolResult(Payload(result, false), failed = false, streaming = false, reasoning = "")))
+
+    private fun oldAsyncQuestion(questions: String) {
+        question(questions, """{"questions":$questions,"async":true}""")
+        view.update { current ->
+            val state = checkNotNull(current.history)
+            val later = ChatMessage(3, "user", MessageContent(listOf(text("Later"))))
+            current.copy(history = state.copy(messages = state.messages + later))
+        }
+    }
+
+    private fun nestedTurn(status: ChatStatus): ConversationState {
+        val bash = MessageBlock.Tool("call-bash", "bash",
+            Payload("""{"command":"coder tool ask_user_question"}""", false), false)
+        val result = ToolResult(Payload("{}", false), failed = false, streaming = false, reasoning = "")
+        return ConversationState("c", listOf(
+            ChatMessage(1, "user", MessageContent(listOf(text("Hi")))),
+            ChatMessage(2, "assistant", MessageContent(listOf(bash))),
+            ChatMessage(3, "tool", MessageContent(results = mapOf("call-bash" to result)))),
+            emptyList(), false, 1, status = status)
+    }
+
+    private fun withNestedQuestion(state: ConversationState, secret: Boolean = false): ConversationState {
+        val read = state.nestedReads().single()
+        val questions = if (secret)
+            """{"questions":[{"question":"Token","secret":true,"options":[]}]}"""
+        else """{"questions":[{"question":"Which database?","options":[{"label":"Postgres"}]}]}"""
+        val call = NestedCall("00000000-0000-4000-8000-000000000001", 2, "call-bash", 1,
+            "ask_user_question", true, Payload(questions, false), Payload(questions, false), false)
+        return state.withNested(read, listOf(call))
+    }
+
+    private fun finishNested(state: ConversationState): ConversationState =
+        state.withNested(state.nestedReads().single(), emptyList())
+
+    private fun laterTurn(state: ConversationState) = state.copy(
+        messages = state.messages + ChatMessage(4, "user", MessageContent(listOf(text("Later")))) +
+            ChatMessage(5, "assistant", MessageContent(listOf(text("Done.")))),
+        status = ChatStatus.Waiting)
 
     private val twoFixes = """[{"header":"Fix","question":"Which fix?","options":[{"label":"Wait"},{"label":"Retry"}]}]"""
 
@@ -335,6 +373,40 @@ class VoiceModeTest {
         assertNull(mode.state.question)
     }
 
+    @Test fun `an async question is read and its answer starts with the call line`() = runTest {
+        val (mode) = start()
+        ask(twoFixes, """{"questions":$twoFixes,"async":true}""")
+        assertEquals("Which fix?", speech.lines.first())
+        mode.choose(0)
+        runCurrent()
+        assertEquals(listOf<Submission>(ToolReply("q", "Answer to ask_user_question call q:\nWait")),
+            sent.map { it.first })
+    }
+
+    @Test fun `a secret question is read with its note and takes no answer`() = runTest {
+        question("""[{"question":"Token","secret":true,"options":[{"label":"Yes"}]}]""")
+        val (mode) = start()
+        assertNull(mode.state.question)
+        assertEquals("Token", speech.lines.single())
+        finishLine()
+        assertEquals(listOf("Token", "This asks for a secret. Answer it in Coder on the web."), speech.lines)
+        mode.stopSpeaking()
+        runCurrent()
+        mic.say("Yes")
+        pass(1501)
+        assertTrue(sent.isEmpty())
+        assertEquals("This asks for a secret. Answer it in Coder on the web.", speech.lines.last())
+        assertNull(mode.state.question)
+    }
+
+    @Test fun `an old async question is not read again`() = runTest {
+        oldAsyncQuestion(twoFixes)
+        val (mode) = start()
+        runCurrent()
+        assertNull(mode.state.question)
+        assertTrue(speech.lines.isEmpty())
+    }
+
     @Test fun `a question that already waits is read and answered`() = runTest {
         question(twoFixes)
         val (mode) = start()
@@ -409,6 +481,73 @@ class VoiceModeTest {
         assertNull(mode.state.caption)
     }
 
+    @Test fun `voice mode waits for a question from an inner call`() = runTest {
+        view.update { it.copy(history = nestedTurn(ChatStatus.Running)) }
+        val (mode) = start()
+        view.update { it.copy(history = nestedTurn(ChatStatus.Waiting)) }
+        runCurrent()
+        pass(501)
+        assertNull(mode.state.question)
+        pass(2000)
+        view.update { current ->
+            current.copy(history = withNestedQuestion(checkNotNull(current.history)))
+        }
+        runCurrent()
+        assertNotNull(mode.state.question)
+        while (mode.state.phase == VoicePhase.Speaking) finishLine()
+        assertEquals(1, speech.lines.count { it == "Which database?" })
+    }
+
+    @Test fun `voice mode reads the turn when an inner call read never finishes`() = runTest {
+        view.update { it.copy(history = nestedTurn(ChatStatus.Running)) }
+        start()
+        view.update { it.copy(history = nestedTurn(ChatStatus.Waiting)) }
+        runCurrent()
+        pass(501)
+        pass(5000)
+        assertEquals(listOf("Ran 1 step."), speech.lines)
+        finishLine()
+    }
+
+    @Test fun `an old inner call read does not delay the next turn`() = runTest {
+        view.update { it.copy(history = nestedTurn(ChatStatus.Running)) }
+        start()
+        view.update { current ->
+            current.copy(history = laterTurn(checkNotNull(current.history)))
+        }
+        runCurrent()
+        pass(501)
+        assertEquals(listOf("Done."), speech.lines)
+    }
+
+    @Test fun `voice mode opens while an inner call read is open`() = runTest {
+        view.update { it.copy(history = nestedTurn(ChatStatus.Waiting)) }
+        val (mode) = start()
+        pass(1000)
+        view.update { current ->
+            current.copy(history = withNestedQuestion(checkNotNull(current.history)))
+        }
+        runCurrent()
+        assertNotNull(mode.state.question)
+        while (mode.state.phase == VoicePhase.Speaking) finishLine()
+        assertEquals(1, speech.lines.count { it == "Which database?" })
+    }
+
+    @Test fun `voice mode reads a question after history is replaced without a new turn`() = runTest {
+        view.update { it.copy(history = nestedTurn(ChatStatus.Waiting)) }
+        val (mode) = start()
+        pass(1000)
+        view.update { current ->
+            val history = checkNotNull(current.history)
+            val replaced = history.copy(messages = history.messages, promptRevision = history.promptRevision + 1)
+            current.copy(history = withNestedQuestion(replaced))
+        }
+        runCurrent()
+        assertNotNull(mode.state.question)
+        while (mode.state.phase == VoicePhase.Speaking) finishLine()
+        assertEquals(1, speech.lines.count { it == "Which database?" })
+    }
+
     @Test fun `a new turn drops the question`() = runTest {
         val (mode) = start()
         ask(twoFixes)
@@ -435,5 +574,155 @@ class VoiceModeTest {
         mode.step("Running go test")
         runCurrent()
         assertEquals(listOf("Running go test"), speech.lines)
+    }
+
+    @Test fun `an old secret question does not refuse ordinary words`() = runTest {
+        oldAsyncQuestion("""[{"question":"Token","secret":true,"options":[{"label":"Yes"}]}]""")
+        start()
+        runCurrent()
+        mic.say("Yes")
+        pass(1501)
+        assertEquals(listOf<Submission>(Spoken("Yes")), sent.map { it.first })
+    }
+
+    @Test fun `words wait for history and a secret question takes them`() = runTest {
+        view.update { it.copy(history = null) }
+        val (mode) = start()
+        mic.say("Token")
+        pass(1501)
+        assertTrue(sent.isEmpty())
+        assertEquals("Token", mode.state.transcript)
+        question("""[{"question":"Token","secret":true,"options":[]}]""")
+        runCurrent()
+        pass(5000)
+        assertTrue(sent.isEmpty())
+        assertTrue(speech.lines.contains("This asks for a secret. Answer it in Coder on the web."))
+    }
+
+    @Test fun `words wait for history and then send once`() = runTest {
+        view.update { it.copy(history = null) }
+        start()
+        mic.say("Hello")
+        pass(1501)
+        assertTrue(sent.isEmpty())
+        answer(text("Done."))
+        runCurrent()
+        assertEquals(listOf<Submission>(Spoken("Hello")), sent.map { it.first })
+        pass(5000)
+        assertEquals(1, sent.size)
+    }
+
+    @Test fun `words wait for an inner read and then send once`() = runTest {
+        view.update { it.copy(history = nestedTurn(ChatStatus.Waiting)) }
+        start()
+        mic.say("Hello")
+        pass(1501)
+        assertTrue(sent.isEmpty())
+        view.update { current -> current.copy(history = finishNested(checkNotNull(current.history))) }
+        runCurrent()
+        assertEquals(listOf<Submission>(Spoken("Hello")), sent.map { it.first })
+        pass(5000)
+        assertEquals(1, sent.size)
+    }
+
+    @Test fun `words added during the wait belong to one message`() = runTest {
+        view.update { it.copy(history = nestedTurn(ChatStatus.Waiting)) }
+        start()
+        mic.say("Hello")
+        pass(1501)
+        mic.say("Hello world")
+        pass(100)
+        assertTrue(sent.isEmpty())
+        view.update { current -> current.copy(history = finishNested(checkNotNull(current.history))) }
+        runCurrent()
+        assertEquals(listOf<Submission>(Spoken("Hello world")), sent.map { it.first })
+        pass(5000)
+        assertEquals(1, sent.size)
+    }
+
+    @Test fun `an unfinished inner read keeps words for retry`() = runTest {
+        val (mode) = start()
+        view.update { it.copy(history = nestedTurn(ChatStatus.Waiting)) }
+        mic.say("Hello")
+        pass(1501)
+        pass(5000)
+        assertTrue(sent.isEmpty())
+        assertTrue(mode.state.stillLoading)
+        view.update { current -> current.copy(history = finishNested(checkNotNull(current.history))) }
+        runCurrent()
+        mode.retry()
+        runCurrent()
+        assertEquals(listOf<Submission>(Spoken("Hello")), sent.map { it.first })
+        assertFalse(mode.state.stillLoading)
+    }
+
+    @Test fun `retry refuses words when a secret question arrived`() = runTest {
+        val (mode) = start()
+        view.update { it.copy(history = nestedTurn(ChatStatus.Waiting)) }
+        mic.say("Token")
+        pass(1501)
+        pass(5000)
+        assertTrue(sent.isEmpty())
+        view.update { current ->
+            current.copy(history = withNestedQuestion(checkNotNull(current.history), secret = true))
+        }
+        runCurrent()
+        mode.retry()
+        runCurrent()
+        assertTrue(sent.isEmpty())
+        assertFalse(mode.state.stillLoading)
+        assertTrue(speech.lines.contains("This asks for a secret. Answer it in Coder on the web."))
+    }
+
+    @Test fun `retry checks a secret question that arrived after a failed send`() = runTest {
+        accepts = false
+        val (mode) = start()
+        mic.say("Hello")
+        pass(1501)
+        runCurrent()
+        assertTrue(mode.state.sendFailed)
+        question("""[{"question":"Token","secret":true,"options":[]}]""")
+        runCurrent()
+        mode.retry()
+        runCurrent()
+        assertTrue(sent.isEmpty())
+        assertFalse(mode.state.sendFailed)
+        assertTrue(speech.lines.contains("This asks for a secret. Answer it in Coder on the web."))
+    }
+
+    @Test fun `an unavailable journal does not add a wait`() = runTest {
+        view.update { current ->
+            current.copy(history = nestedTurn(ChatStatus.Waiting).copy(nestedUnavailable = true))
+        }
+        start()
+        mic.say("Hello")
+        pass(1501)
+        assertEquals(listOf<Submission>(Spoken("Hello")), sent.map { it.first })
+        pass(5000)
+        assertEquals(1, sent.size)
+    }
+
+    @Test fun `muting during the wait cancels the send`() = runTest {
+        val (mode) = start()
+        view.update { it.copy(history = nestedTurn(ChatStatus.Waiting)) }
+        mic.say("Hello")
+        pass(1501)
+        mode.toggleMute()
+        runCurrent()
+        pass(6000)
+        assertTrue(sent.isEmpty())
+        assertFalse(mode.state.stillLoading)
+    }
+
+    @Test fun `a recording restart during the wait cancels the send`() = runTest {
+        val (mode) = start()
+        view.update { it.copy(history = nestedTurn(ChatStatus.Waiting)) }
+        mic.say("Hello")
+        pass(1501)
+        mode.interrupt()
+        runCurrent()
+        pass(6000)
+        assertTrue(sent.isEmpty())
+        assertFalse(mode.state.stillLoading)
     }
 }

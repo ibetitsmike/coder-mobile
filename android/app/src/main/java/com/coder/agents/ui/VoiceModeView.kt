@@ -257,7 +257,8 @@ private fun VoiceDetails(mode: VoiceMode) {
             }
         }
     }
-    if (state.sendFailed) VoiceNotice(R.string.voice_mode_send_failed, R.string.chat_retry, mode::retry)
+    if (state.stillLoading) VoiceNotice(R.string.voice_mode_still_loading, R.string.chat_retry, mode::retry)
+    else if (state.sendFailed) VoiceNotice(R.string.voice_mode_send_failed, R.string.chat_retry, mode::retry)
     when (state.micFailure) {
         MicFailure.Denied -> VoiceNotice(R.string.voice_denied, R.string.voice_mode_app_settings) { context.openAppSettings() }
         MicFailure.Failed -> VoiceNotice(R.string.voice_failed)

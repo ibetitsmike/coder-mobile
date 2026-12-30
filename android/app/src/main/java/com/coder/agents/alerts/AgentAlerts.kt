@@ -15,6 +15,7 @@ import com.coder.agents.chats.ChatSummary
 import com.coder.agents.conversation.ConversationFeed
 import com.coder.agents.conversation.ConversationRequests
 import com.coder.agents.conversation.ConversationState
+import com.coder.agents.conversation.withNestedCalls
 import com.coder.agents.startedWindows
 import com.coder.agents.workspaces.BuildStatus
 import com.coder.agents.workspaces.Workspace
@@ -41,6 +42,12 @@ internal fun foregroundUnread(chat: ChatSummary, event: String?, visible: List<S
         event == "status_change" -> chat.id !in visible
         else -> markedUnread
     }
+
+private val questionAlertStatuses = setOf(
+    ChatStatus.Running, ChatStatus.Interrupting, ChatStatus.Waiting, ChatStatus.Paused,
+)
+
+private data class QuestionRead(val pending: Pending?)
 
 class AlertReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
@@ -145,7 +152,7 @@ internal class AgentAlerts(
     private var saving: Job? = null
     private val turns = TurnAlerts(account.id)
     private val builds = BuildAlerts(account.id)
-    private val messageLedger = AlertLedger()
+    private val localLedger = AlertLedger()
     private val shown = linkedMapOf<String, Alert>()
     private val resolving = mutableMapOf<String, Job>()
     private val sending = mutableMapOf<String, String>()
@@ -160,7 +167,7 @@ internal class AgentAlerts(
     private val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
         if (key == backgroundMinutesKey) background.schedule()
         if (key == NotificationKind.NeedsYou.key) {
-            messageLedger.forgetMessages()
+            localLedger.forgetMessages()
             background.ledger?.forgetMessages()
             saveLedger()
         }
@@ -268,7 +275,7 @@ internal class AgentAlerts(
     }
 
     fun observe(chat: ChatSummary, event: String?) {
-        if (AlertReceiver.active !== this) return
+        if (event == "fork_change" || AlertReceiver.active !== this) return
         val ledger = background.ledger
         if (event == null && ledger?.refresh(chat) == true) saveLedger()
         val last = turns[chat.id]
@@ -283,24 +290,74 @@ internal class AgentAlerts(
             return
         }
         resolving.remove(turn.id)?.cancel()
+        // A turn that finished while the app was away is no news, and one on screen is seen.
+        val chimes = event != null && turn.kind == NotificationKind.Finishes && chat.id !in visible
+        if (previous != null && observeQuestion(turn, previous, announce, chimes)) return
         if (previous != null) remove(previous)
         if (!announce) return
         val kind = turn.kind ?: return
-        // A turn that finished while the app was away is no news, and one on screen is seen.
-        val chimes = event != null && kind == NotificationKind.Finishes && chat.id !in visible
         if (kind != NotificationKind.Finishes || !enabled(NotificationKind.NeedsYou)) {
             tell(ChatAlert(turn), chimes)
             return
         }
-        resolve(turn.id, load = {
-            withContext(Dispatchers.Default) {
-                val page = ConversationRequests(account.origin, turn.id).page(fetch = session::get)
-                ConversationState.seed(turn.id, page).pending()
-            }
-        }) { pending ->
+        resolve(turn.id, load = { readPending(turn) { question -> questionAnnounced(turn.id, question) } }) { pending ->
             turns[turn.id]?.let { tell(ChatAlert(it, pending?.question, plan = pending?.plan == true), chimes) }
             null
         }
+    }
+
+    private fun observeQuestion(turn: Turn, previous: ChatAlert, announce: Boolean, chimes: Boolean): Boolean {
+        val question = previous.question?.takeIf { it.async } ?: return false
+        if (turn.status !in questionAlertStatuses) return false
+        resolve(turn.id, load = { QuestionRead(readPending(turn) { false }) }) { read ->
+            val newestTurn = turns[turn.id] ?: turn
+            val current = shown[turn.id]
+            val currentChat = current as? ChatAlert
+            val decision = asyncQuestionAlertDecision(
+                newestTurn.status,
+                question,
+                read?.pending,
+                read == null,
+                enabled(NotificationKind.Finishes) && newestTurn.kind == NotificationKind.Finishes,
+                currentChat?.question?.id == question.id,
+            )
+            when (decision.action) {
+                QuestionAlertAction.Keep -> currentChat?.let { display(it.refreshed(newestTurn)) }
+                QuestionAlertAction.Remove -> current?.let(::remove)
+                QuestionAlertAction.Replace -> {
+                    current?.let(::remove)
+                    if (announce) {
+                        val replacement = decision.pending
+                        if (replacement != null) {
+                            tell(ChatAlert(newestTurn, replacement.question, plan = replacement.plan), chimes)
+                        } else if (newestTurn.kind != null) {
+                            tell(ChatAlert(newestTurn), chimes)
+                        }
+                    }
+                }
+            }
+            null
+        }
+        return true
+    }
+
+    private suspend fun readPending(turn: Turn, announced: (String) -> Boolean): Pending? =
+        withContext(Dispatchers.Default) {
+            val requests = ConversationRequests(account.origin, turn.id)
+            ConversationState.seed(turn.id, requests.page(fetch = session::get))
+                .withNestedCalls(requests, session::get).pending(announced)
+        }
+
+    private fun questionAnnounced(chat: String, question: String): Boolean {
+        val local = localLedger.announced(chat, question)
+        return local || background.ledger?.announced(chat, question) == true
+    }
+
+    private fun announceQuestion(alert: ChatAlert) {
+        val question = alert.question?.takeIf { it.async } ?: return
+        val local = localLedger.announce(alert.id, question.id)
+        val background = background.ledger?.announce(alert.id, question.id) == true
+        if (local || background) saveLedger()
     }
 
     fun inboxShown(on: Boolean) {
@@ -310,7 +367,7 @@ internal class AgentAlerts(
     fun messages(items: List<InboxItem>, live: Boolean) {
         if (AlertReceiver.active !== this) return
         fun fresh(ledger: AlertLedger) = if (live) items.filter(ledger::message) else ledger.messages(items)
-        val localFresh = fresh(messageLedger)
+        val localFresh = fresh(localLedger)
         val fresh = background.ledger?.let { fresh(it) } ?: localFresh
         saveLedger()
         if (!inboxOpen) fresh.forEach { display(MessageAlert(it)) }
@@ -337,7 +394,7 @@ internal class AgentAlerts(
     private suspend fun showSteps(feed: ConversationFeed) {
         feed.view.collect { view ->
             val alert = shown[feed.id] as? ChatAlert ?: return@collect
-            if (alert.turn.status != ChatStatus.Running || locked) return@collect
+            if (alert.kind != NotificationKind.Working || alert.turn.status != ChatStatus.Running || locked) return@collect
             val step = view.workingStep()
             if (step != alert.step) {
                 display(alert.copy(step = step))
@@ -352,6 +409,7 @@ internal class AgentAlerts(
         shown[alert.id] = alert
         try {
             notifications.update(shown.values, locked, alert, watchedUntil.takeIf { watchState.stale })
+            if (alert is ChatAlert) announceQuestion(alert)
         } catch (_: SecurityException) {
             remove(alert)
         }

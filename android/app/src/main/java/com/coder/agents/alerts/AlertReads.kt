@@ -7,6 +7,9 @@ import com.coder.agents.chats.eligibleForAttention
 import com.coder.agents.chats.ownedChats
 import com.coder.agents.conversation.ConversationRequests
 import com.coder.agents.conversation.ConversationState
+import com.coder.agents.conversation.openPlan
+import com.coder.agents.conversation.openQuestions
+import com.coder.agents.conversation.withNestedCalls
 import com.coder.agents.workspaces.Workspace
 import com.coder.agents.workspaces.WorkspaceQuery
 import com.coder.agents.workspaces.WorkspaceRequests
@@ -28,11 +31,18 @@ internal class AlertReads(private val account: Account, private val get: suspend
         return api.page(get(api.messages)).items
     }
 
-    suspend fun pending(id: String): Pending? = history(id).pending()
+    suspend fun pending(id: String, announced: (String) -> Boolean = { false }): Pending? =
+        history(id).pending(announced)
 
     /** Whether the chat waits for an answer to a question or a plan. */
-    suspend fun waits(id: String): Boolean = pending(id) != null
+    suspend fun waits(id: String): Boolean {
+        val state = history(id)
+        return state.openQuestions() != null || state.openPlan()
+    }
 
-    private suspend fun history(id: String) =
-        ConversationState.seed(id, JSONObject(get(ConversationRequests(account.origin, id).messages(null, null, 50))))
+    private suspend fun history(id: String): ConversationState {
+        val requests = ConversationRequests(account.origin, id)
+        val state = ConversationState.seed(id, JSONObject(get(requests.messages(null, null, 50))))
+        return state.withNestedCalls(requests, get)
+    }
 }

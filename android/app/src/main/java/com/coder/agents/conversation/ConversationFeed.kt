@@ -31,6 +31,7 @@ import java.io.OutputStream
 import java.time.Instant
 import java.time.format.DateTimeParseException
 import java.util.concurrent.ConcurrentHashMap
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -55,7 +56,9 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.WebSocket
@@ -64,6 +67,7 @@ import org.json.JSONException
 import org.json.JSONObject
 
 private const val chatCopyBytes = 2 * 1024 * 1024
+private val nestedRetryDelays = listOf(2_000L, 5_000L, 15_000L)
 
 internal data class DisplayPreferences(
     val thinking: String = Auto,
@@ -484,7 +488,7 @@ internal class ConversationFeed(
     }
 
     fun update(event: ChatWatch) {
-        if (event.chat.id != id) return
+        if (event.kind == "fork_change" || event.chat.id != id) return
         val current = state.value.record
         if (current?.summary != null && (event.kind == "diff_status_change" || event.kind == "summary_change") &&
             event.buildId == current.buildId && event.agentId == current.agent &&
@@ -578,6 +582,68 @@ internal class ConversationFeed(
             sendingDraft = null, stopRequested = false,
             editing = composer.editing?.let { it.copy(previous = it.previous.withoutUploadedBytes()) }))
 
+    private suspend fun readNestedCalls() = coroutineScope {
+        val started = mutableSetOf<NestedRead>()
+        var olderStarted = 0
+        val slots = Semaphore(2)
+        val reads = Job(coroutineContext[Job])
+        val scope = CoroutineScope(coroutineContext + reads)
+        val collector = scope.launch {
+            state.map { view -> view.history }
+                .distinctUntilChanged { a, b ->
+                    a?.messages === b?.messages && a?.nested === b?.nested
+                }
+                .map { history -> history?.let { current ->
+                    current.nestedReads().map { read -> read to current.isLastTurn(read.messageId) }
+                }.orEmpty() }
+                .distinctUntilChanged()
+                .collect { wanted ->
+                    for ((read, lastTurn) in wanted) {
+                        if (read in started) continue
+                        if (!lastTurn && olderStarted >= 50) continue
+                        started += read
+                        if (!lastTurn) olderStarted++
+                        scope.launch(start = CoroutineStart.UNDISPATCHED) {
+                            var failures = 0
+                            while (true) {
+                                try {
+                                    val calls = slots.withPermit {
+                                        requests.readNestedCalls(read.messageId, session::get)
+                                    }
+                                    if (!reads.isActive) return@launch
+                                    state.update { view ->
+                                        val history = view.history ?: return@update view
+                                        view.copy(history = history.withNested(read, calls))
+                                    }
+                                    return@launch
+                                } catch (e: Exception) {
+                                    if (e is CancellationException) throw e
+                                    if (e !is IOException && e !is JSONException) throw e
+                                    if (e is HttpFailure && (e.status == 403 || e.status == 404)) {
+                                        state.update { view ->
+                                            val history = view.history ?: return@update view
+                                            view.copy(history = history.copy(nestedUnavailable = true))
+                                        }
+                                        reads.cancel()
+                                        return@launch
+                                    }
+                                    val wait = nestedRetryDelays.getOrNull(failures) ?: return@launch
+                                    failures++
+                                    delay(wait)
+                                }
+                            }
+                        }
+                    }
+                }
+        }
+        try {
+            collector.join()
+        } finally {
+            reads.cancel()
+            reads.join()
+        }
+    }
+
     private suspend fun observe() = coroutineScope {
         refreshes.tryReceive()
         // Completes once the record is current.
@@ -646,6 +712,10 @@ internal class ConversationFeed(
             }
         }
         launch { fetchPages() }
+        launch {
+            fresh.await()
+            readNestedCalls()
+        }
         launch { refreshRecord(fresh) }
         launch { state.watchWorkspace(session, requests, sockets, workspaceRetries, ::refresh) }
         // Each of these asks once, so without a network they would replace what the last visit loaded.
@@ -687,8 +757,9 @@ internal class ConversationFeed(
                 try {
                     val replacement = newestHistory()
                     state.update { view ->
-                        val history = replacement.copy(promptRevision = view.history!!.promptRevision + 1,
-                            historyGeneration = view.history!!.historyGeneration + 1)
+                        val current = view.history!!
+                        val history = replacement.copy(promptRevision = current.promptRevision + 1,
+                            historyGeneration = current.historyGeneration + 1).retainNested(current).mergeNested()
                         view.copy(history = history, composer = view.composer.copy(connected = false)).followQueue()
                     }
                     reloadAfterReject = true

@@ -38,18 +38,21 @@ private fun ChatSummary.recent(now: Instant) = unread || Duration.between(update
 
 internal suspend fun loadAgentsDigest(account: Account, now: Instant = Instant.now(), get: suspend (HttpUrl) -> String): AgentsDigest =
     coroutineScope {
-        val active = async { loadAttention(account.origin, account.id, get) }
+        val activeRows = loadAttention(account.origin, account.id, get)
+        val activeIds = activeRows.mapTo(mutableSetOf()) { it.id }
         val idle = decodeChatPage(get(account.origin.ownedChats(0, "status:waiting").build())).rows
-            .filter { it.eligibleForAttention(account.id) && it.status == ChatStatus.Waiting }
+            .filter { it.eligibleForAttention(account.id) && it.status == ChatStatus.Waiting && it.id !in activeIds }
+        val (needsAnswer, readable) = idle.partition { it.waitsForAnswer }
         // A chat that asked a question or proposed a plan is idle for the server. Only its messages tell.
-        val (recent, older) = idle.partition { it.recent(now) }
+        val (recent, older) = readable.partition { it.recent(now) }
         val checked = (recent + older).take(checkedChats)
         val reads = AlertReads(account, get)
         val slots = Semaphore(checksAtOnce)
         val asks = checked.map { chat -> async { slots.withPermit { reads.asks(chat.id) ?: reads.asks(chat.id) } } }.awaitAll()
-        val byStatus = active.await().groupBy { it.status }
+        val byStatus = activeRows.groupBy { it.shownStatus }
         AgentsDigest(
-            needsYou = byStatus[ChatStatus.RequiresAction].orEmpty() + checked.filterIndexed { index, _ -> asks[index] == true },
+            needsYou = byStatus[ChatStatus.RequiresAction].orEmpty() + needsAnswer +
+                checked.filterIndexed { index, _ -> asks[index] == true },
             failed = byStatus[ChatStatus.Error].orEmpty().filter { it.recent(now) },
             working = byStatus[ChatStatus.Running].orEmpty() + byStatus[ChatStatus.Interrupting].orEmpty(),
             unchecked = checked.indices.count { asks[it] == null && it < recent.size } + (recent.size - checkedChats).coerceAtLeast(0),

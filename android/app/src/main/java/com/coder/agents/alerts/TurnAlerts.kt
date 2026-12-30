@@ -15,6 +15,7 @@ import com.coder.agents.conversation.interrupt
 import com.coder.agents.conversation.openQuestions
 import com.coder.agents.conversation.openPlan
 import com.coder.agents.conversation.send
+import com.coder.agents.conversation.withNestedCalls
 import java.time.Instant
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.withTimeoutOrNull
@@ -88,8 +89,40 @@ internal fun ConversationState.question(): PendingQuestion? =
 
 internal data class Pending(val question: PendingQuestion?, val plan: Boolean)
 
-internal fun ConversationState.pending(): Pending? {
-    val question = question()
+internal enum class QuestionAlertAction { Keep, Remove, Replace }
+
+internal data class QuestionAlertDecision(
+    val action: QuestionAlertAction,
+    val pending: Pending? = null,
+)
+
+internal fun asyncQuestionAlertDecision(
+    status: ChatStatus,
+    question: PendingQuestion,
+    read: Pending?,
+    readFailed: Boolean,
+    finishesEnabled: Boolean,
+    alertShown: Boolean = true,
+): QuestionAlertDecision {
+    val sameQuestion = read?.question?.id == question.id
+    val newPending = read?.plan == true || read?.question?.let { it.id != question.id } == true
+    return when (status) {
+        ChatStatus.Running, ChatStatus.Interrupting -> if (alertShown && (readFailed || sameQuestion)) {
+            QuestionAlertDecision(QuestionAlertAction.Keep)
+        } else QuestionAlertDecision(QuestionAlertAction.Replace)
+        ChatStatus.Waiting, ChatStatus.Paused -> when {
+            alertShown && readFailed -> QuestionAlertDecision(QuestionAlertAction.Keep)
+            newPending -> QuestionAlertDecision(QuestionAlertAction.Replace, read)
+            finishesEnabled -> QuestionAlertDecision(QuestionAlertAction.Replace)
+            alertShown && sameQuestion -> QuestionAlertDecision(QuestionAlertAction.Keep)
+            else -> QuestionAlertDecision(QuestionAlertAction.Remove)
+        }
+        else -> QuestionAlertDecision(QuestionAlertAction.Replace)
+    }
+}
+
+internal fun ConversationState.pending(announced: (String) -> Boolean = { false }): Pending? {
+    val question = question()?.takeIf { asked -> !asked.async || !announced(asked.id) }
     return when {
         question != null -> Pending(question, false)
         openPlan() -> Pending(null, true)
@@ -129,15 +162,17 @@ internal suspend fun perform(
             }
             is ChatAction.Answer -> {
                 if (action.text.isBlank()) return@withTimeoutOrNull ActionResult.Failed
-                if (chat.status == ChatStatus.Running || chat.status == ChatStatus.Interrupting ||
-                    chat.status == ChatStatus.RequiresAction
-                ) return@withTimeoutOrNull ActionResult.Outdated
-                val question = ConversationState.seed(action.chat, requests.page(fetch = get)).question()
-                if (question == null || question.id != action.question || question.questions.size != 1) {
+                val question = ConversationState.seed(action.chat, requests.page(fetch = get))
+                    .withNestedCalls(requests, get).question()
+                if (question == null || question.id != action.question || question.questions.size != 1 || question.secret) {
                     return@withTimeoutOrNull ActionResult.Outdated
                 }
+                if (chat.status == ChatStatus.RequiresAction ||
+                    (chat.status == ChatStatus.Running || chat.status == ChatStatus.Interrupting) && !question.async
+                ) return@withTimeoutOrNull ActionResult.Outdated
                 val settings = ChatSettings.decode(raw)
-                send(requests.send(TurnInput(action.text, settings.model, settings.effort), settings.mcp.orEmpty()))
+                send(requests.send(TurnInput(question.reply(action.text).text, settings.model, settings.effort),
+                    settings.mcp.orEmpty()))
                 ActionResult.Sent
             }
         }

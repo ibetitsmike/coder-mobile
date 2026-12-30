@@ -502,4 +502,34 @@ class AlertLedgerTest {
             legacy.chats(listOf(chat(status = ChatStatus.RequiresAction, seconds = 3))))
         assertTrue(legacy.messages(listOf(message("old", 4))).isEmpty())
     }
+
+    @Test fun `announced questions survive encoding and legacy ledgers`() {
+        val ledger = AlertLedger()
+        assertFalse(ledger.announced("chat", "q"))
+        assertTrue(ledger.announce("chat", "q"))
+        assertFalse(ledger.announce("chat", "q"))
+        assertTrue(ledger.announced("chat", "q"))
+        assertFalse(ledger.announced("other", "q"))
+
+        val encoded = ledger.encode()
+        assertTrue(AlertLedger(encoded).announced("chat", "q"))
+        assertFalse(encoded.contains("chat/q"))
+        val state = JSONObject(encoded)
+        state.remove("questions")
+        assertFalse(AlertLedger(state.toString()).announced("chat", "q"))
+    }
+
+    @Test fun `announced question ledger keeps only the last hundred hashes`() {
+        val ledger = AlertLedger()
+        for (index in 0 until 100) assertTrue(ledger.announce("chat", "q$index"))
+        assertFalse(ledger.announce("chat", "q0"))
+        assertEquals(100, JSONObject(ledger.encode()).getJSONArray("questions").length())
+        assertTrue(ledger.announced("chat", "q0"))
+        assertTrue(ledger.announce("chat", "q100"))
+        val questions = JSONObject(ledger.encode()).getJSONArray("questions")
+        assertEquals(100, questions.length())
+        for (index in 0 until questions.length()) assertEquals(64, questions.getString(index).length)
+        assertFalse(ledger.announced("chat", "q0"))
+        assertTrue(ledger.announced("chat", "q100"))
+    }
 }

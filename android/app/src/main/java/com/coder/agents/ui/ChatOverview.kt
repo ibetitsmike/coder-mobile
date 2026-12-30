@@ -508,11 +508,11 @@ private fun branchSummary(states: List<OverviewBranchState>): String {
 private fun ColumnScope.Subagents(overview: ChatOverview, onOpen: (String) -> Unit) {
     overview.subagents.forEachIndexed { index, child ->
         if (index > 0) HorizontalDivider(color = CoderTheme.colors.borderDefault)
-        val status = chatStatus(child.status)
+        val status = chatStatus(child.shownStatus)
         Row(Modifier.fillMaxWidth().clickable(role = Role.Button) { onOpen(child.id) }.heightIn(min = 48.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(20.dp).clearAndSetSemantics { if (status != null) contentDescription = status },
-                contentAlignment = Alignment.Center) { ChatStatusSlot(child.status) }
+                contentAlignment = Alignment.Center) { ChatStatusSlot(child.shownStatus) }
             Text(child.title.ifBlank { stringResource(R.string.overview_untitled_subagent) }, Modifier.weight(1f),
                 style = CoderTheme.type.listTitle, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }

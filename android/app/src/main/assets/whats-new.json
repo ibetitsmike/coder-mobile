@@ -1,5 +1,11 @@
 [
   {
+    "number": 20,
+    "date": "2026-12-30",
+    "text": "Questions and plans now also show when an agent sends them from its shell. Some questions no longer stop the agent, and you can answer them while it works.",
+    "try": "Open a chat that needs you and answer the question at the bottom."
+  },
+  {
     "number": 19,
     "date": "2026-12-29",
     "text": "New accounts start with background checks every 15 minutes. Accounts you already have keep their setting.",

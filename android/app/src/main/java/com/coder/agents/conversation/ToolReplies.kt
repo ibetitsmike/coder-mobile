@@ -1,31 +1,49 @@
 package com.coder.agents.conversation
 
+import org.json.JSONArray
 import org.json.JSONObject
 
-internal data class ToolQuestion(val header: String, val question: String, val options: List<AnswerOption>)
+internal data class ToolQuestion(
+    val header: String,
+    val question: String,
+    val options: List<AnswerOption>,
+    val secret: Boolean = false,
+)
 internal data class AnswerOption(val label: String, val description: String)
 
 private fun JSONObject.text(field: String) = (opt(field) as? String).orEmpty().trim()
+private fun JSONObject.isSecret() = opt("secret") == true || opt("secret") as? String == "[REDACTED]"
+
+private fun resultQuestionObject(result: JSONObject?): JSONObject? {
+    if (result?.optJSONArray("questions") != null) return result
+    return sequenceOf("output", "content", "text").mapNotNull { key ->
+        when (val value = result?.opt(key)) {
+            is JSONObject -> value
+            is String -> Payload(value, false).fields()
+            else -> null
+        }
+    }.firstOrNull { it.optJSONArray("questions") != null }
+}
+
+private fun questionObject(args: JSONObject?, result: JSONObject?): JSONObject? {
+    if (args.objects("questions").isNotEmpty()) return args
+    return resultQuestionObject(result)
+}
+
+private fun hasSecretQuestion(source: JSONObject?) = source.objects("questions").any { it.isSecret() }
 
 internal fun toolQuestions(args: JSONObject?, result: JSONObject?): List<ToolQuestion> {
-    val questions = args.objects("questions").ifEmpty {
-        val source = if (result?.optJSONArray("questions") != null) result else {
-            sequenceOf("output", "content", "text").mapNotNull { key ->
-                when (val value = result?.opt(key)) {
-                    is JSONObject -> value
-                    is String -> Payload(value, false).fields()
-                    else -> null
-                }
-            }.firstOrNull { it.optJSONArray("questions") != null }
-        }
-        source.objects("questions")
-    }
+    val questions = questionObject(args, result).objects("questions")
+    val secret = hasSecretQuestion(args) || hasSecretQuestion(resultQuestionObject(result))
     return questions.map { question ->
         val options = question.objects("options").map { AnswerOption(it.text("label"), it.text("description")) }
             .filterNot { it.label.equals("other", ignoreCase = true) }
-        ToolQuestion(question.text("header"), question.text("question"), options)
+        ToolQuestion(question.text("header"), question.text("question"), options, secret)
     }
 }
+
+internal fun toolQuestionAsync(result: JSONObject?): Boolean =
+    resultQuestionObject(result)?.opt("async") == true
 
 internal data class QuestionAnswer(val option: Int?, val other: String = "") {
     val valid get() = option != null || other.isNotBlank()
@@ -37,44 +55,145 @@ internal fun formatAnswers(headers: List<String>, answers: List<String>): String
     return answers.indices.joinToString("\n") { i -> "${i + 1}. ${headers[i]}: ${answers[i]}" }
 }
 
+private const val answerPrefix = "Answer to ask_user_question call "
+private val answerLineRegex = Regex("^Answer to ask_user_question call ([^\\n]+):(?:\\n|$)")
+
+internal data class AnswerLine(val id: String, val end: Int)
+
+internal fun parseAnswerLine(text: String): AnswerLine? {
+    val match = answerLineRegex.find(text) ?: return null
+    val id = match.groupValues[1].takeIf { it.isNotBlank() } ?: return null
+    return AnswerLine(id, match.range.last + 1)
+}
+
+/** The call named by the first text part and a copy without its answer line. */
+internal fun answerParts(parts: JSONArray): Pair<String, JSONArray>? {
+    for (index in 0 until parts.length()) {
+        val origin = parts.optJSONObject(index)?.opt("origin")
+        if (origin != null && origin != JSONObject.NULL && origin != "user") return null
+    }
+    val first = parts.optJSONObject(0) ?: return null
+    if (first.opt("type") != "text") return null
+    val text = first.opt("text") as? String ?: return null
+    val line = parseAnswerLine(text) ?: return null
+    val replacement = JSONObject(first.toString()).put("text", text.substring(line.end))
+    val copy = JSONArray()
+    for (index in 0 until parts.length()) {
+        copy.put(if (index == 0) replacement else parts.opt(index) ?: JSONObject.NULL)
+    }
+    return line.id to copy
+}
+
+private data class OpenQuestion(val id: String, val async: Boolean)
+
 internal class QuestionHistory(messages: List<ChatMessage>) {
     private val answered = mutableSetOf<String>()
+    private val allResults = buildMap { messages.forEach { putAll(it.content.results) } }
 
-    /** Every call since the last user message. One message answers them all. */
     val pending: List<String>
     val latest get() = pending.lastOrNull()
 
     init {
-        val open = mutableListOf<String>()
+        val open = mutableListOf<OpenQuestion>()
         for (message in messages) {
             for (block in message.content.blocks) {
-                if (block is MessageBlock.Tool && block.name == "ask_user_question") open.add(block.id)
+                if (block !is MessageBlock.Tool) continue
+                when (block.name) {
+                    "ask_user_question" -> {
+                        val result = allResults[block.id]
+                        if (result?.failed == true) continue
+                        if (result == null || result.streaming) {
+                            open.add(OpenQuestion(block.id, false))
+                            continue
+                        }
+                        val async = toolQuestionAsync(result.value.fields())
+                        if (async) {
+                            open.clear()
+                            open.add(OpenQuestion(block.id, true))
+                        } else {
+                            open.removeAll { it.async || it.id == block.id }
+                            open.add(OpenQuestion(block.id, false))
+                        }
+                    }
+                    "chat_cleared", "chat_summarized" -> {
+                        val result = allResults[block.id] ?: continue
+                        if (result.streaming || result.failed) continue
+                        if (block.name == "chat_cleared") {
+                            answered.addAll(open.map { it.id })
+                            open.clear()
+                        } else {
+                            answered.addAll(open.filterNot { it.async }.map { it.id })
+                            open.removeAll { !it.async }
+                        }
+                    }
+                }
             }
             if (message.role == "user") {
-                answered.addAll(open)
-                open.clear()
+                val answerTo = message.answerTo
+                if (answerTo != null) {
+                    answered.add(answerTo)
+                    open.removeAll { it.id == answerTo }
+                } else {
+                    answered.addAll(open.filterNot { it.async }.map { it.id })
+                    open.removeAll { !it.async }
+                }
             }
         }
-        pending = open
+        pending = open.map { it.id }
     }
 
     fun answered(id: String) = id in answered
 }
 
 /** The questions of several calls, answered together. [id] is the newest call. */
-internal data class PendingQuestion(val id: String, val questions: List<ToolQuestion>) {
-    val choices = questions.singleOrNull()?.options.orEmpty().map { it.label }.filter { it.isNotBlank() }.distinct()
+internal data class PendingQuestion(
+    val id: String,
+    val questions: List<ToolQuestion>,
+    val async: Boolean = false,
+) {
+    val secret get() = questions.any { it.secret }
+    val choices get() = if (secret) emptyList() else questions.singleOrNull()?.options.orEmpty()
+        .map { it.label }.filter { it.isNotBlank() }.distinct()
+
+    fun reply(text: String): ToolReply = ToolReply(id,
+        if (async) "$answerPrefix$id:\n$text" else text)
 }
+
+internal fun questionHiddenByQueue(question: PendingQuestion, submitted: Boolean, failed: Boolean,
+    queue: List<QueuedMessage>): Boolean {
+    return if (question.async) queue.any { it.answerTo == question.id }
+    else submitted && !failed && queue.isNotEmpty()
+}
+
+private data class FoundQuestion(val id: String, val questions: List<ToolQuestion>, val async: Boolean)
 
 internal fun ConversationState.openQuestions(
     pending: List<String> = QuestionHistory(shownMessages).pending,
 ): PendingQuestion? {
-    var newest: String? = null
-    val questions = pending.flatMap { id ->
-        val (call, result) = completedTool(id, "ask_user_question") ?: return@flatMap emptyList()
-        toolQuestions(call.args.fields(), result.value.fields()).also { if (it.isNotEmpty()) newest = id }
-    }.distinct()
-    return newest?.let { PendingQuestion(it, questions) }
+    val found = pending.mapNotNull { id ->
+        val (call, result) = completedTool(id, "ask_user_question") ?: return@mapNotNull null
+        val args = call.args.fields()
+        val fields = result.value.fields()
+        val questions = toolQuestions(args, fields)
+        if (questions.isEmpty()) null else FoundQuestion(id, questions, toolQuestionAsync(fields))
+    }
+    val newest = found.lastOrNull() ?: return null
+    // Only confirmed server rows count; an optimistic answer can still fail.
+    if (newest.async && queue.any { it.answerTo == newest.id }) return null
+    val selected = if (newest.async) listOf(newest) else found
+    return PendingQuestion(newest.id, selected.flatMap { it.questions }.distinct(), newest.async)
+}
+
+/** An async question is announced only in the turn that asked it. */
+internal fun ConversationState.freshQuestion(): PendingQuestion? {
+    val asked = openQuestions() ?: return null
+    if (!asked.async) return asked
+    val rows = shownMessages
+    val lastTurn = rows.indexOfLast { it.startsTurn }
+    val questionRow = rows.indexOfLast { row ->
+        row.content.blocks.any { it is MessageBlock.Tool && it.name == "ask_user_question" && it.id == asked.id }
+    }
+    return asked.takeIf { questionRow > lastTurn }
 }
 
 /** A plan the user has not answered yet. */
@@ -87,8 +206,10 @@ internal data class ToolReply(val toolId: String, val text: String, val implemen
 internal fun ConversationView.accepts(reply: ToolReply): Boolean {
     if (!editable || !composer.connected || composer.pending != null || reply.text.isBlank()) return false
     val history = history ?: return false
-    if (!reply.implement && (history.live.blocks.isNotEmpty() || reply.toolId !in QuestionHistory(history.shownMessages).pending)) return false
-    return history.completedTool(reply.toolId, if (reply.implement) "propose_plan" else "ask_user_question") != null
+    if (reply.implement) return history.completedTool(reply.toolId, "propose_plan") != null
+    val asked = history.openQuestions()?.takeIf { it.id == reply.toolId } ?: return false
+    if (asked.secret) return false
+    return asked.async || history.live.blocks.isEmpty()
 }
 
 internal fun ConversationState.completedTool(id: String, name: String): Pair<MessageBlock.Tool, ToolResult>? {

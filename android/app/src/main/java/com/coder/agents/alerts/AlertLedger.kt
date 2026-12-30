@@ -11,12 +11,14 @@ import org.json.JSONObject
 
 internal fun chatAlertKey(id: String) = "chat/$id".encodeUtf8().sha256().hex()
 internal fun messageAlertKey(id: String) = "message/$id".encodeUtf8().sha256().hex()
+internal fun questionAlertKey(chat: String, question: String) = "question/$chat/$question".encodeUtf8().sha256().hex()
 
-// Only transition markers and hashed message IDs survive process death, not content.
+// Only transition markers and hashed message and question IDs survive process death, not content.
 internal class AlertLedger(encoded: String? = null) {
     private data class Mark(val status: String, val time: Instant, val announced: Boolean, val unread: Boolean)
     private val seen = linkedMapOf<String, Mark>()
     private val messageIds = linkedSetOf<String>()
+    private val questionIds = linkedSetOf<String>()
     private var messagesSince: Instant? = null
     private var chatsReady = false
     private var buildsReady = false
@@ -41,9 +43,13 @@ internal class AlertLedger(encoded: String? = null) {
                 require(ids == null || ids.length() <= 100)
                 if (ids != null) for (index in 0 until ids.length()) messageIds.add(ids.getString(index))
             }
+            val questions = state.optJSONArray("questions")
+            require(questions == null || questions.length() <= 100)
+            if (questions != null) for (index in 0 until questions.length()) questionIds.add(questions.getString(index))
         }.onFailure {
             seen.clear(); chatsReady = false; buildsReady = false
             messageIds.clear(); messagesSince = null
+            questionIds.clear()
         }
     }
 
@@ -54,8 +60,10 @@ internal class AlertLedger(encoded: String? = null) {
         val ids = JSONArray()
         messageIds.forEach(ids::put)
         val messages = JSONObject().put("since", messagesSince?.toString() ?: JSONObject.NULL).put("ids", ids)
+        val questions = JSONArray()
+        questionIds.forEach(questions::put)
         return JSONObject().put("chats", chatsReady).put("builds", buildsReady).put("rows", rows)
-            .put("messages", messages).toString()
+            .put("messages", messages).put("questions", questions).toString()
     }
 
     private fun rememberMessage(id: String): Boolean {
@@ -91,6 +99,14 @@ internal class AlertLedger(encoded: String? = null) {
 
     fun forgetMessages() {
         messagesSince = null
+    }
+
+    fun announced(chat: String, question: String): Boolean = questionAlertKey(chat, question) in questionIds
+
+    fun announce(chat: String, question: String): Boolean {
+        val added = questionIds.add(questionAlertKey(chat, question))
+        if (added && questionIds.size > 100) questionIds.remove(questionIds.first())
+        return added
     }
 
     private fun record(key: String, mark: Mark) {

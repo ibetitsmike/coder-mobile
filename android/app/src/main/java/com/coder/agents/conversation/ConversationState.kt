@@ -11,13 +11,14 @@ import org.json.JSONObject
 internal data class ChatMessage(val id: Long, val role: String, val content: MessageContent, val queuedId: Long? = null,
     val usage: TokenUsage? = null, val model: String? = null, val draft: ComposerDraft? = null,
     val fileIds: List<String> = emptyList(), private val hiddenPrompt: Boolean = false,
-    val createdAt: Instant? = null, val server: ServerRow? = null) {
+    val createdAt: Instant? = null, val server: ServerRow? = null, val answerTo: String? = null) {
     // Empty prompts separate turns, but hidden metadata can also decode to zero blocks.
     val startsTurn get() = role == "user" && !hiddenPrompt
     val createdBy get() = server?.json?.optional("created_by")
 }
 internal data class QueuedMessage(val id: Long, val behavior: String, val content: MessageContent, val editing: Boolean,
-    val model: String? = null, val draft: ComposerDraft? = null, val server: ServerRow? = null)
+    val model: String? = null, val draft: ComposerDraft? = null, val server: ServerRow? = null,
+    val answerTo: String? = null)
 internal data class TurnError(val message: String?)
 internal data class TurnRetry(val attempt: Int, val error: String, val retryingAt: String?)
 
@@ -48,6 +49,9 @@ internal data class ConversationState(
     private val catchUpDone: Boolean = false,
     /** The last frame's messages that are new since the stream caught up. */
     val arrived: List<ChatMessage> = emptyList(),
+    val nested: Map<Long, List<NestedCall>> = emptyMap(),
+    private val nestedCovered: Map<Long, Set<String>> = emptyMap(),
+    val nestedUnavailable: Boolean = false,
 ) {
     val shownLive get() = if (pending.editedId == null) live else MessageContent()
     val shownMessages get() = pending.messages(messages)
@@ -55,16 +59,51 @@ internal data class ConversationState(
 
     // The live part stays until the stream is open again and repeats it.
     fun nextVisit() = copy(status = null, error = null, subagentStatus = emptyMap(), turnCompleted = false,
-        catchUpDone = false)
+        catchUpDone = false, nestedUnavailable = false)
 
     fun reopened() = copy(live = MessageContent(), retry = null, catchUpDone = false)
+
+    fun nestedReads(): List<NestedRead> = findNestedReads(messages) { messageId, bashId ->
+        nestedCovered[messageId]?.contains(bashId) == true
+    }
+
+    fun isLastTurn(messageId: Long): Boolean {
+        val lastTurn = messages.lastOrNull { it.startsTurn }?.id ?: return true
+        return messageId > lastTurn
+    }
+
+    fun hasOpenNestedReadForLastTurn(): Boolean {
+        if (nestedUnavailable) return false
+        return nestedReads().any { isLastTurn(it.messageId) }
+    }
+
+    fun withNested(read: NestedRead, calls: List<NestedCall>): ConversationState {
+        val latest = linkedMapOf<String, NestedCall>()
+        for (call in nested[read.messageId].orEmpty() + calls) {
+            val old = latest[call.id]
+            if (old == null || call.seq > old.seq) latest[call.id] = call
+        }
+        val covered = nestedCovered[read.messageId].orEmpty() + read.bashIds
+        return copy(
+            nested = nested + (read.messageId to latest.values.toList()),
+            nestedCovered = nestedCovered + (read.messageId to covered),
+        ).mergeNested()
+    }
+
+    internal fun retainNested(other: ConversationState): ConversationState = copy(
+        nested = other.nested,
+        nestedCovered = other.nestedCovered,
+        nestedUnavailable = other.nestedUnavailable,
+    )
+
+    internal fun mergeNested(): ConversationState = copy(messages = mergeNestedMessages(messages, nested))
 
     fun older(page: JSONObject, requested: ConversationState): ConversationState {
         if (requested.resetVersion != resetVersion || requested.historyGeneration != historyGeneration) return this
         val before = messages.firstOrNull()?.id ?: return this
         val earlier = page.messages().filter { it.id < before }
         return copy(messages = earlier + messages, hasMore = earlier.isNotEmpty() && page.optBoolean("has_more"),
-            turnStartId = page.turnStartId()?.takeIf { earlier.isNotEmpty() } ?: turnStartId)
+            turnStartId = page.turnStartId()?.takeIf { earlier.isNotEmpty() } ?: turnStartId).mergeNested()
     }
 
     fun frame(text: String): ConversationState {
@@ -132,7 +171,7 @@ internal data class ConversationState(
             }
         }
         if (changed == null && fresh == null) return state
-        return state.copy(messages = changed ?: messages, arrived = fresh ?: emptyList())
+        return state.copy(messages = changed ?: messages, arrived = fresh ?: emptyList()).mergeNested()
     }
 
     companion object {
@@ -145,10 +184,12 @@ private fun JSONObject.message(): ChatMessage {
     val id = getLong("id")
     val role = getString("role")
     val parts = optJSONArray("content")
+    val answer = if (role == "user") parts?.let(::answerParts) else null
+    val shownParts = answer?.second ?: parts
     val draft = if (role == "user" && id > 0 && !id.isPendingId()) parts?.editableDraft(history = true) else null
-    return ChatMessage(id, role, parts.content(), if (isNull("queued_message_id")) null else getLong("queued_message_id"),
+    return ChatMessage(id, role, shownParts.content(), if (isNull("queued_message_id")) null else getLong("queued_message_id"),
         contextUsage(), optional("model_config_id"), draft, parts.referencedChatFiles(),
-        role == "user" && parts.hidesTurn(), partTime("created_at"), ServerRow(this))
+        role == "user" && parts.hidesTurn(), partTime("created_at"), ServerRow(this), answer?.first)
 }
 
 private fun JSONArray?.hidesTurn(): Boolean {
@@ -179,9 +220,10 @@ private fun JSONObject.queue(): List<QueuedMessage> {
     return List(rows.length()) { index ->
         val row = rows.getJSONObject(index)
         val parts = row.optJSONArray("content")
-        QueuedMessage(row.getLong("id"), row.getString("busy_behavior"), parts.content(),
+        val answer = parts?.let(::answerParts)
+        QueuedMessage(row.getLong("id"), row.getString("busy_behavior"), (answer?.second ?: parts).content(),
             !row.isNull("editing_since"), row.optional("model_config_id"),
-            parts?.editableDraft(), ServerRow(row))
+            parts?.editableDraft(), ServerRow(row), answer?.first)
     }
 }
 

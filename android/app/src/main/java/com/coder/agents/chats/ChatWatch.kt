@@ -1,7 +1,15 @@
 package com.coder.agents.chats
 
 import com.coder.agents.wire.optional
+import java.time.Instant
+import org.json.JSONArray
 import org.json.JSONObject
+
+private const val maxForkActivity = 1_000
+
+private val emptyWatchChat = ChatSummary(
+    id = "", title = "", status = ChatStatus.Unknown(""), updatedAt = Instant.EPOCH,
+)
 
 internal data class ChatWatch(
     val kind: String,
@@ -11,6 +19,8 @@ internal data class ChatWatch(
     val model: String?,
     val buildId: String? = null,
     val agentId: String? = null,
+    val waitsForAnswer: Boolean? = null,
+    val activity: Map<String, Boolean>? = null,
 ) {
     val parentId = chat.parentId
 
@@ -24,11 +34,20 @@ internal data class ChatWatch(
         }
 
     fun applyTo(rows: List<ChatSummary>, allowInsert: Boolean = true, activeChat: String? = null): List<ChatSummary> {
+        if (kind == "fork_change") {
+            val changes = activity ?: return rows
+            return rows.map { it.withForkActivity(changes) }
+        }
         if (parentId == null) return patch(rows, allowInsert, activeChat)
         return rows.map { parent ->
             if (parent.id != parentId) parent else parent.copy(children = patch(parent.children, true, activeChat))
         }
     }
+
+    private fun ChatSummary.withForkActivity(changes: Map<String, Boolean>): ChatSummary = copy(
+        waitsForAnswer = changes[id] ?: waitsForAnswer,
+        children = children.map { it.withForkActivity(changes) },
+    )
 
     private fun patch(rows: List<ChatSummary>, allowInsert: Boolean, activeChat: String?): List<ChatSummary> = when (kind) {
         "deleted" -> rows.filterNot { it.id == chat.id }
@@ -37,9 +56,13 @@ internal data class ChatWatch(
     }
 
     fun merge(old: ChatSummary, activeChat: String?): ChatSummary {
+        if (kind == "fork_change") return old
+        val waits = waitsForAnswer ?: old.waitsForAnswer
         if (kind == "title_change") {
-            if (old.titleUpdatedAt != null && chat.titleUpdatedAt != null && chat.titleUpdatedAt <= old.titleUpdatedAt) return old
-            return old.copy(title = chat.title, titleUpdatedAt = chat.titleUpdatedAt)
+            if (old.titleUpdatedAt != null && chat.titleUpdatedAt != null && chat.titleUpdatedAt <= old.titleUpdatedAt) {
+                return old.copy(waitsForAnswer = waits)
+            }
+            return old.copy(title = chat.title, titleUpdatedAt = chat.titleUpdatedAt, waitsForAnswer = waits)
         }
         val fresh = chat.updatedAt >= old.updatedAt
         val statusChange = kind == "status_change" && fresh
@@ -55,6 +78,7 @@ internal data class ChatWatch(
             workspaceId = if (fresh) chat.workspaceId else old.workspaceId,
             primary = if (diffChange) diffs.find { it.ref == chat.primary?.ref } else old.primary,
             diffs = diffs,
+            waitsForAnswer = waits,
         )
     }
 
@@ -69,19 +93,40 @@ internal data class ChatWatch(
 
 internal fun decodeWatch(text: String): ChatWatch? = try {
     val event = JSONObject(text)
-    val chat = event.getJSONObject("chat")
-    val diff = event.optJSONObject("changed_diff_status")
-    val status = diff?.optJSONObject("status")
-    val change = status?.toDiff()
-    val tombstone = change != null && change.ref == DiffRef("", "") && change.state.isEmpty() && change.url == null &&
-        status.optInt("pr_number") == 0 && status.optional("pull_request_title").isNullOrEmpty()
-    ChatWatch(
-        event.getString("kind"), chat.toChatSummary(), change.takeUnless { tombstone },
-        if (tombstone) diff.getJSONObject("ref").toRef() else null, chat.optional("last_model_config_id"),
-        chat.optional("build_id"), chat.optional("agent_id"),
-    )
+    val kind = event.getString("kind")
+    if (kind == "fork_change") {
+        val change = event.optJSONObject("fork_change")
+        val activity = change?.optJSONArray("activity")?.let(::decodeForkActivity)
+        ChatWatch(kind, emptyWatchChat, null, null, null, activity = activity)
+    } else {
+        val chat = event.getJSONObject("chat")
+        val diff = event.optJSONObject("changed_diff_status")
+        val status = diff?.optJSONObject("status")
+        val change = status?.toDiff()
+        val tombstone = change != null && change.ref == DiffRef("", "") && change.state.isEmpty() && change.url == null &&
+            status.optInt("pr_number") == 0 && status.optional("pull_request_title").isNullOrEmpty()
+        val forkActivity = chat.optJSONObject("fork_activity")
+        ChatWatch(
+            kind, chat.toChatSummary(), change.takeUnless { tombstone },
+            if (tombstone) diff.getJSONObject("ref").toRef() else null, chat.optional("last_model_config_id"),
+            chat.optional("build_id"), chat.optional("agent_id"),
+            waitsForAnswer = if (forkActivity == null) null else forkActivity.opt("waits_for_answer") == true,
+        )
+    }
 } catch (_: org.json.JSONException) {
     null
 } catch (_: java.time.format.DateTimeParseException) {
     null
+}
+
+private fun decodeForkActivity(rows: JSONArray): Map<String, Boolean> {
+    val result = linkedMapOf<String, Boolean>()
+    for (index in 0 until minOf(rows.length(), maxForkActivity)) {
+        val entry = rows.optJSONObject(index) ?: continue
+        val id = entry.opt("chat_id") as? String ?: continue
+        if (id.isBlank()) continue
+        val activity = entry.optJSONObject("activity") ?: continue
+        result[id] = activity.opt("waits_for_answer") == true
+    }
+    return result
 }
