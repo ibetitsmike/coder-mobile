@@ -162,6 +162,16 @@ class ChatSummaryTest {
         assertEquals(ChatStatus.Waiting, row("waiting", archived = true).shownStatus)
     }
 
+    @Test fun `question indicator requires a working status and an open answer`() {
+        val statuses = listOf(ChatStatus.RequiresAction, ChatStatus.Error, ChatStatus.Running,
+            ChatStatus.Interrupting, ChatStatus.Waiting, ChatStatus.Paused, ChatStatus.Unknown("future"))
+        for (status in statuses) for (waitsForAnswer in listOf(false, true)) {
+            val row = ChatSummary(id = "c", title = "T", status = status, updatedAt = Instant.EPOCH,
+                waitsForAnswer = waitsForAnswer)
+            assertEquals(status.working && waitsForAnswer, row.hasOpenQuestion)
+        }
+    }
+
     @Test fun `rejects the capture envelope`() {
         assertThrows(JSONException::class.java) { decodeChatPage(fixture("chats-sidebar-default")) }
     }

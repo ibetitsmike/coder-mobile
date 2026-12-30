@@ -85,7 +85,8 @@ and Android may delay or skip them.
 With network access and notifications allowed, the app compares recent
 owned chats and workspace builds against a quiet first snapshot. A turn that
 began and ended since the last check alerts when its chat was read before and is
-unread now. A check also finds new messages from an agent. Live progress is a
+unread now. A check also finds new messages from an agent, and a question that a
+working agent asked without stopping. Live progress is a
 foreground feature: two seconds after the app leaves the screen, the
 notification of a working agent changes to **Was working at 14:32**. The app
 does not use a push relay or hold a background socket open.
@@ -217,8 +218,9 @@ to a Live Update. On earlier versions, look for progress in the notification
 shade. When a provider labels live commentary in the open conversation,
 the notification shows that step instead of generic progress. You can stop
 a running turn or answer a single agent question with a choice or a text
-reply. These actions require the same signed-in session and
-a fresh check of the turn. With app lock enabled, notifications hide chat
+reply. A question that does not stop the agent alerts
+while it still works, and its alert stays when the turn ends. These actions
+require the same signed-in session and a fresh check of the turn. With app lock enabled, notifications hide chat
 details and require opening the app to act.
 
 In Agents, use the search and filter icons at the top of the list.

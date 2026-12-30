@@ -532,4 +532,46 @@ class AlertLedgerTest {
         assertFalse(ledger.announced("chat", "q0"))
         assertTrue(ledger.announced("chat", "q100"))
     }
+
+    @Test fun `running question marks survive encoding and legacy ledgers`() {
+        val ledger = AlertLedger()
+        assertTrue(ledger.announceWhileRunning("chat", "q"))
+        assertTrue(ledger.announcedWhileRunning("chat", "q"))
+        assertTrue(ledger.hasRunningQuestion("chat"))
+        assertFalse(ledger.announcedWhileRunning("chat", "other"))
+        val restored = AlertLedger(ledger.encode())
+        assertTrue(restored.announcedWhileRunning("chat", "q"))
+        val state = JSONObject(ledger.encode())
+        state.remove("turn_questions")
+        assertFalse(AlertLedger(state.toString()).hasRunningQuestion("chat"))
+        assertTrue(ledger.endTurn("chat"))
+        assertFalse(ledger.hasRunningQuestion("chat"))
+        assertFalse(ledger.endTurn("chat"))
+    }
+
+    @Test fun `running question marks keep one question per chat and stay bounded`() {
+        val ledger = AlertLedger()
+        for (index in 0..100) assertTrue(ledger.announceWhileRunning("chat$index", "q"))
+        assertEquals(100, JSONObject(ledger.encode()).getJSONArray("turn_questions").length())
+        assertFalse(ledger.hasRunningQuestion("chat0"))
+        assertTrue(ledger.announceWhileRunning("chat100", "new"))
+        assertFalse(ledger.announcedWhileRunning("chat100", "q"))
+        assertTrue(ledger.announcedWhileRunning("chat100", "new"))
+        assertEquals(100, JSONObject(ledger.encode()).getJSONArray("turn_questions").length())
+        assertFalse(ledger.encode().contains("chat100"))
+    }
+
+    @Test fun `a second running question takes the mark and keeps the first announced`() {
+        val ledger = AlertLedger()
+        assertTrue(ledger.announce("chat", "first"))
+        assertTrue(ledger.announceWhileRunning("chat", "first"))
+        assertTrue(ledger.announce("chat", "second"))
+        assertTrue(ledger.announceWhileRunning("chat", "second"))
+
+        assertTrue(ledger.announced("chat", "first"))
+        assertTrue(ledger.announced("chat", "second"))
+        assertFalse(ledger.announcedWhileRunning("chat", "first"))
+        assertTrue(ledger.announcedWhileRunning("chat", "second"))
+        assertTrue(ledger.hasRunningQuestion("chat"))
+    }
 }

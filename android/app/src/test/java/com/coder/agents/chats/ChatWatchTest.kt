@@ -171,19 +171,28 @@ class ChatWatchTest {
         assertFalse(cleared.merge(old.copy(waitsForAnswer = true), null).waitsForAnswer)
     }
 
-    @Test fun `fork change updates a row and its child without changing other fields`() {
+    @Test fun `fork change toggles the question indicator on a row and its child`() {
         val child = frame("created").chat.copy(id = "child", parentId = "root", waitsForAnswer = false)
         val root = frame("created").chat.copy(id = "root", waitsForAnswer = false, children = listOf(child))
-        val activity = JSONArray()
-            .put(JSONObject().put("chat_id", "root").put("activity", JSONObject().put("waits_for_answer", true)))
-            .put(JSONObject().put("chat_id", "child").put("activity", JSONObject().put("waits_for_answer", true)))
-        val updated = forkChange(activity).applyTo(listOf(root)).single()
+        fun activity(waitsForAnswer: Boolean) = JSONArray()
+            .put(JSONObject().put("chat_id", "root")
+                .put("activity", JSONObject().put("waits_for_answer", waitsForAnswer)))
+            .put(JSONObject().put("chat_id", "child")
+                .put("activity", JSONObject().put("waits_for_answer", waitsForAnswer)))
+        assertFalse(root.hasOpenQuestion)
+        assertFalse(child.hasOpenQuestion)
+        val updated = forkChange(activity(true)).applyTo(listOf(root)).single()
         assertTrue(updated.waitsForAnswer)
         assertTrue(updated.children.single().waitsForAnswer)
+        assertTrue(updated.hasOpenQuestion)
+        assertTrue(updated.children.single().hasOpenQuestion)
         assertEquals(root.status, updated.status)
         assertEquals(root.updatedAt, updated.updatedAt)
         assertEquals(root.unread, updated.unread)
         assertEquals(root.title, updated.title)
+        val cleared = forkChange(activity(false)).applyTo(listOf(updated)).single()
+        assertFalse(cleared.hasOpenQuestion)
+        assertFalse(cleared.children.single().hasOpenQuestion)
     }
 
     @Test fun `fork change ignores unknown and broken entries and missing activity`() {

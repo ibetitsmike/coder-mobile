@@ -873,7 +873,8 @@ internal fun ChatItem(row: ChatSummary, now: Instant, onChat: (String) -> Unit, 
     }
     val content = ChatRowData(row.title, status, label, activity, relativeTime(row.updatedAt, now), row.unread,
         if (!row.unread && (row.additions > 0 || row.deletions > 0)) lineCountsText(row.additions, row.deletions) else null,
-        row.openPr, cost = cost, costNote = costNote, shared = row.shared)
+        row.openPr, cost = cost, costNote = costNote, shared = row.shared,
+        hasOpenQuestion = row.hasOpenQuestion && !wasWorking)
     val description = content.description()
     val modifier = Modifier.combinedClickable(
         onClick = { if (actions.swiped == null) onChat(row.id) else actions.swiped = null },

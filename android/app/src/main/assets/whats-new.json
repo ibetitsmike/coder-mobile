@@ -1,5 +1,11 @@
 [
   {
+    "number": 23,
+    "date": "2026-12-30",
+    "text": "A question from an agent can now alert you while the agent still works. In the list, the chat stays under Working and has a small question icon.",
+    "try": "Open Notifications in Settings and turn on \"An agent needs you\"."
+  },
+  {
     "number": 22,
     "date": "2026-12-30",
     "text": "The Files page now has a Search button, and it asks about a taken name before the upload. Automations also work with older servers.",

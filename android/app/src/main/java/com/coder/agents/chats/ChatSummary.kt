@@ -33,6 +33,7 @@ internal data class ChatSummary(
     val automationId: String? = null,
     val waitsForAnswer: Boolean = false,
 ) {
+    val hasOpenQuestion get() = status.working && waitsForAnswer
     val shownStatus: ChatStatus get() =
         if (waitsForAnswer && status == ChatStatus.Waiting && !archived) ChatStatus.RequiresAction else status
     val headBranch get() = primary?.headBranch
