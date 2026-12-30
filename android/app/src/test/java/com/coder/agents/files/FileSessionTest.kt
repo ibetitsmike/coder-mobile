@@ -327,7 +327,10 @@ class FileSessionTest {
         }
         runCurrent()
         val frame = ByteArray(64 * 1024) { 'x'.code.toByte() }.toByteString()
-        repeat(65) { socket.bytes(frame) }
+        repeat(65) {
+            socket.bytes(frame)
+            runCurrent()
+        }
         runCurrent()
         assertTrue(socket.cancellations > 0)
         assertTrue(asking.await() is IOException)
@@ -349,7 +352,10 @@ class FileSessionTest {
         socket.open()
         runCurrent()
         val frame = ByteArray(64 * 1024) { 'x'.code.toByte() }.toByteString()
-        repeat(65) { socket.bytes(frame) }
+        repeat(65) {
+            socket.bytes(frame)
+            runCurrent()
+        }
         runCurrent()
         assertTrue(socket.cancellations > 0)
         assertTrue(starting.await() is IOException)
