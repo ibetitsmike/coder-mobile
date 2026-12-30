@@ -451,21 +451,40 @@ follow `forkNestedTools.ts` and `askUserQuestionState.ts` in ibetitsmike/coder
   not. An answer in the queue hides the question, and it is open again if the
   queue drops the answer. This also applies to questions that did not come
   through `bash`.
-- **An alert for an async question** comes once, at the end of the first turn in
-  which it is open and was not announced yet. The server also starts turns by
-  itself, so that is not always the turn that asked. In the running app the alert
-  stays through later turns while its question is open, unless a finished alert
-  takes its place.
+- **An alert for an async question** comes once. It comes while the agent still
+  works, when `fork_activity.waits_for_answer` turns true for a running chat or
+  the chat first appears with it. The app then reads the chat once, and once
+  more after 5 seconds, because the flag can come before the journal. Without
+  the flag, or when no such question is found, it comes at the end of the first
+  turn in which the question is open and was not announced yet. The server also
+  starts turns by itself, so that is not always the turn that asked.
+- **When that turn ends** and the question is still open, its alert stays without
+  a sound and no finished alert takes its place, or the user would see only that
+  the agent finished. If the user removed the alert, the finished alert comes. In
+  the running app the alert also stays through later turns while its question is
+  open, unless a finished alert takes its place. A turn that ends with an error
+  gives its error alert. Whether an alert is still there is what the system says.
+- **When the flag turns false** while the agent works, the question alert goes as
+  soon as the running app learns it, on iOS also in the next background check. A
+  missing `fork_activity` changes nothing: the server leaves it out when it could
+  not read it.
+- **Checks in the background** read running chats with the flag only after the
+  chats that finished, inside the same limit of reads for each check.
 - **Secret questions:** with `secret` set, or with `[REDACTED]` in its place, the
   apps show the question and say to answer it on the web. They send no answer
   from the card, an alert or voice mode, because it would be a chat message.
   Voice mode refuses spoken words only in the turn that asked. An async one can
   stay open for long, and the user must be able to go on.
-- **`fork_activity.waits_for_answer`** on an idle chat means "Needs you" in the
-  list, the widget and the launcher, without reading its messages. Widget and
-  launcher look only at the newest idle chats, 50 on Android and 12 on the
-  iPhone, as they did before. An alert still comes when the turn ends, because it
-  shows the question.
+- **`fork_activity.waits_for_answer`** on an idle chat means "Needs you", without
+  reading its messages: in the row of the list in both apps (product owner,
+  2026-12-30), in the widget and in the launcher. Widget and launcher look only
+  at the newest idle chats, 50 on Android and 12 on the iPhone, as they did
+  before.
+- **A running chat with the flag** stays "Working" in the list, in its group and
+  its place, and gets the question card's icon in the quiet color of the row
+  (product owner, 2026-12-30). Screen readers say "Working, has a question for
+  you". The server also sets the flag when the agent asks to use a workspace, and
+  the icon is right there too. Widget, launcher and Siri do not change.
 - **A saved copy** of a chat has the `bash` calls but not the journal, so offline
   the question or plan shows as the command that sent it. It cannot be answered
   offline anyway, and the card is back with the connection.
@@ -1609,6 +1628,9 @@ iOS follows with the same wording. The web has no such offer.
   Send skips the file while the workspace is stopped and waits while it starts.
 - New chat works the same for its selected workspace. The file still goes up when
   the chat is created.
+- Files over 10 MiB that are not images stay refused in both apps, as in
+  coder/coder (product owner, 2026-12-30). Images are made smaller, and a type
+  that goes to the workspace, such as a zip, does not have this limit.
 
 ### P54 iOS: large files upload to the workspace (2026-12-24)
 
