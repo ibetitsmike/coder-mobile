@@ -213,7 +213,7 @@ struct WorkspaceBuildLogStoreTests {
         let finished = ToolBuildLog(buildID: "b1", isRunning: false, showsAgentLogs: true)
         let running = ToolBuildLog(buildID: nil, isRunning: true, showsAgentLogs: true)
         let latest = try workspace(latestBuildID: "b1", status: .running)
-        let agent = try #require(latest.latestBuild.resources.flatMap { $0.agents ?? [] }.first)
+        let agent = try #require(latest.latestBuild.agents.first)
 
         let bound = store(chat: try chat(buildID: "b1", agentID: Self.agentID), workspace: .success(latest), calls: calls)
         await bound.follow(finished)

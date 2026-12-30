@@ -853,3 +853,8 @@ public struct WorkspaceSecretInput: Codable, Hashable, Sendable {
         case ephemeral
     }
 }
+
+extension WorkspaceBuild {
+    /// `getWorkspaceAgents` (`site/src/utils/workspace.tsx:268-274`).
+    public var agents: [WorkspaceAgent] { resources.flatMap { $0.agents ?? [] } }
+}

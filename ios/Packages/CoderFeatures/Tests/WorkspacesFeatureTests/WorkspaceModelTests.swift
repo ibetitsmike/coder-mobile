@@ -176,7 +176,7 @@ struct WorkspaceDisplayTests {
 
     @Test("The captured agent with finished scripts reads Ready")
     func agentReady() throws {
-        let agent = try #require(workspaceAgents(try Fixture.workspace()).first)
+        let agent = try #require(Fixture.workspace().latestBuild.agents.first)
         #expect(AgentStatusDisplay(agent) == AgentStatusDisplay(label: "Ready", tone: .ready))
     }
 }
@@ -315,7 +315,7 @@ struct WorkspaceAppLinkTests {
 
     func link(_ app: WorkspaceApp, region: Region? = nil) throws -> WorkspaceAppLink {
         let workspace = try Fixture.workspace()
-        let agent = try #require(workspaceAgents(workspace).first)
+        let agent = try #require(workspace.latestBuild.agents.first)
         return WorkspaceAppLink(app: app, workspace: workspace, agent: agent, deployment: deployment, region: region)
     }
 
@@ -342,7 +342,7 @@ struct WorkspaceAppLinkTests {
     @Test("Command apps open the terminal and hidden or unhealthy apps are not offered")
     func commandAndVisibility() throws {
         #expect(try link(try app(["command": "htop"])) == .terminal)
-        var agent = try #require(workspaceAgents(try Fixture.workspace()).first)
+        var agent = try #require(Fixture.workspace().latestBuild.agents.first)
         agent.apps = [try app([:]), try app(["id": "h", "hidden": true]), try app(["id": "u", "health": "unhealthy"])]
         #expect(WorkspaceAppLink.visibleApps(agent).map(\.id) == ["app-1"])
     }

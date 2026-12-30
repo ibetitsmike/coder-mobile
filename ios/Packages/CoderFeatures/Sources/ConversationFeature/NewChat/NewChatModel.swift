@@ -129,13 +129,6 @@ public final class NewChatModel {
     @ObservationIgnored public var isServerUnreachable: @MainActor () -> Bool = { false }
     public var isOffline: Bool { isServerUnreachable() }
 
-    /// The notice above the composer (`AgentCreateForm.tsx:644-655`).
-    public var setupNotice: AgentSetupNotice? {
-        guard !isOffline else { return nil }
-        let catalog = modelCatalog
-        return setup.notice(catalog: catalog, modelCount: catalog == nil ? nil : modelOptions.count)
-    }
-
     public init(
         service: NewChatService,
         cache: QueryCache,
@@ -466,7 +459,7 @@ public final class NewChatModel {
     /// `canUploadWorkspaceFiles`: the workspace has a connected root agent.
     var canUploadWorkspaceFiles: Bool {
         guard let selectedWorkspace else { return false }
-        return selectedWorkspace.latestBuild.resources.flatMap { $0.agents ?? [] }.contains { $0.parentID == nil && $0.status == .connected }
+        return selectedWorkspace.latestBuild.agents.contains { $0.parentID == nil && $0.status == .connected }
     }
 
     // MARK: Models (06 section 8.5)
@@ -615,8 +608,6 @@ public final class NewChatModel {
     public var disconnectedMCPServerCount: Int { (mcpServers ?? []).filter(mcpServerNeedsSignIn).count }
 
     // MARK: Attachments
-
-    public var imageBudgetBytes: Int { imageBudgetForProvider(selectedModel?.provider) }
 
     public var hasActiveUploads: Bool { attachments.contains { $0.isInProgress } }
     /// A file drag is over the composer.
@@ -931,14 +922,6 @@ public final class NewChatModel {
 
     // MARK: Hardware keyboard
 
-    /// `agent_chat_send_shortcut`, `modifier_enter` until it loads.
-    public var sendShortcut: AgentChatSendShortcut {
-        effectiveSendShortcut(
-            stored: cache.data(.preferenceSettings, as: UserPreferenceSettings.self)?.agentChatSendShortcut,
-            isLoading: cache.state(.preferenceSettings).status == .pending
-        )
-    }
-
     /// A hardware Return while the "/" menu is closed (`EnterKeyPlugin`,
     /// `ChatMessageInput.tsx:374-424`). The page never streams, so there is
     /// no send after turn. False leaves the key to the text view, which
@@ -997,20 +980,7 @@ public final class NewChatModel {
             notice = CoderToast(style: .error, text: L10n.string("newChat.workspaceFile.unavailable"))
             return nil
         }
-        let failed = attachments.filter { $0.route == .chatFile && $0.isFailed }.count
-        if failed > 0 {
-            notice = CoderToast(
-                style: .warning,
-                text: L10n.format(failed == 1 ? "composer.attachmentsSkipped.one" : "composer.attachmentsSkipped.other", failed)
-            )
-        }
-        let skipped = attachments.filter { $0.route == .workspace && $0.isFailed }.count
-        if skipped > 0 {
-            notice = CoderToast(
-                style: .warning,
-                text: L10n.format(skipped == 1 ? "composer.workspaceFilesSkipped.one" : "composer.workspaceFilesSkipped.other", skipped)
-            )
-        }
+        warnAboutSkippedUploads(attachments)
         let message = text.trimmingCharacters(in: .whitespacesAndNewlines)
         let chatFiles = attachments.filter { $0.route == .chatFile && $0.isUploaded }
         var content = buildChatInputContent(ComposerTurn(message: message, chips: chips, attachments: chatFiles))
@@ -1079,13 +1049,9 @@ public final class NewChatModel {
         // The web refetches the chat it opens; the create response is the
         // same record, so the top bar shows at once (DECISIONS P10).
         cache.setData(.chatEntity(chatID: chat.id), as: Chat.self) { _ in chat }
-        let mediaTypes = Dictionary(
-            chatFiles.compactMap { attachment in attachment.fileID.map { ($0, attachment.mediaType) } },
-            uniquingKeysWith: { first, _ in first }
-        )
         createdFirstMessage = CreatedFirstMessage(
             chatID: chat.id,
-            content: buildPendingContent(content, original: nil, mediaTypes: mediaTypes),
+            content: buildPendingContent(content, original: nil, mediaTypes: mediaTypes(of: chatFiles)),
             modelConfigID: request.modelConfigID
         )
         // The page keeps its prompt and its sending look while the cover
@@ -1165,24 +1131,9 @@ public final class NewChatModel {
     }
 }
 
-/// The create error as the page shows it (`AgentCreateForm.tsx:952-980`).
-func chatDetailError(_ error: any Error) -> ChatDetailError {
-    let response: APIErrorResponse? = if let apiError = error as? APIError, case .http(_, let response, _) = apiError { response } else { nil }
-    let kind: ChatErrorKind = switch response?.kind {
-    case "hook_denied": .hookDenied
-    case "hook_dispatch_failed": .hookDispatchFailed
-    default: .generic
-    }
-    return ChatDetailError(
-        message: errorMessage(error, fallback: L10n.string("composer.error.unexpected")),
-        detail: nonEmpty(response?.detail?.trimmingCharacters(in: .whitespacesAndNewlines)),
-        kind: kind
-    )
-}
-
 // MARK: - "/" menu
 
-extension NewChatModel: SlashMenuHost {
+extension NewChatModel: ComposerHost {
     var slashService: ComposerSlashService { service.skills }
     var organizationID: String? { effectiveOrganization?.id }
     var skillProjectID: String? { selectedProject?.id }

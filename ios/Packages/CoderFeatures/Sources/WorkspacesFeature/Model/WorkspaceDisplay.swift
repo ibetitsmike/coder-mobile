@@ -92,11 +92,6 @@ public enum DormancyBadge: Equatable, Sendable {
     }
 }
 
-/// `getWorkspaceAgents` (`site/src/utils/workspace.tsx:268-274`).
-public func workspaceAgents(_ workspace: Workspace) -> [WorkspaceAgent] {
-    workspace.latestBuild.resources.flatMap { $0.agents ?? [] }
-}
-
 /// `AgentStatus` (`site/src/modules/resources/AgentStatus.tsx:179-261`): the
 /// label and tone of an agent's connection and lifecycle state (docs/08 section 4.5).
 public struct AgentStatusDisplay: Equatable, Sendable {

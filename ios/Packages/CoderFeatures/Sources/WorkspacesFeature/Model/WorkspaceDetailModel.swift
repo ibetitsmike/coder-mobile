@@ -326,8 +326,7 @@ public final class WorkspaceDetailModel {
                 Task { await self.refresh() }
             case .frame(let frame):
                 do {
-                    let message = try WireJSON.decoder.decode(WatchMessage.self, from: frame.data)
-                    if message.type == "data", let next = message.data { apply(next) }
+                    if let next = try WireJSON.decoder.decode(ServerSentEvent<Workspace>.self, from: frame.data).data { apply(next) }
                 } catch {
                     actions.show(
                         .error,
@@ -351,19 +350,6 @@ public final class WorkspaceDetailModel {
             cache.invalidateWorkspaceListQueries()
         }
         changed()
-    }
-
-    private struct WatchMessage: Decodable {
-        var type: String
-        var data: Workspace?
-
-        enum CodingKeys: CodingKey { case type, data }
-
-        init(from decoder: any Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
-            type = try container.decode(String.self, forKey: .type)
-            data = type == "data" ? try container.decodeIfPresent(Workspace.self, forKey: .data) : nil
-        }
     }
 
     // MARK: Following the workspace
@@ -453,7 +439,7 @@ public final class WorkspaceDetailModel {
     /// One metadata socket per agent, and the listening ports polled every
     /// 5 seconds while the agent is connected (docs/08 sections 4.6 and 4.8).
     private func syncAgents(_ workspace: Workspace) {
-        let agents = workspaceAgents(workspace)
+        let agents = workspace.latestBuild.agents
         let connected = Set(agents.filter { $0.status == .connected }.map(\.id))
         for (id, running) in agentTasks where !connected.contains(id) {
             running.forEach { $0.cancel() }
@@ -471,22 +457,8 @@ public final class WorkspaceDetailModel {
     private func watchMetadata(_ agentID: String) async {
         for await event in service.watchAgentMetadata(agentID) {
             guard case .frame(let frame) = event,
-                  let message = try? WireJSON.decoder.decode(MetadataMessage.self, from: frame.data),
-                  message.type == "data", let items = message.data else { continue }
+                  let items = try? WireJSON.decoder.decode(ServerSentEvent<[WorkspaceAgentMetadata]>.self, from: frame.data).data else { continue }
             metadata[agentID] = items.map(AgentMetadataItem.init)
-        }
-    }
-
-    private struct MetadataMessage: Decodable {
-        var type: String
-        var data: [WorkspaceAgentMetadata]?
-
-        enum CodingKeys: CodingKey { case type, data }
-
-        init(from decoder: any Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
-            type = try container.decode(String.self, forKey: .type)
-            data = type == "data" ? try container.decodeIfPresent([WorkspaceAgentMetadata].self, forKey: .data) : nil
         }
     }
 
@@ -540,7 +512,7 @@ public final class WorkspaceDetailModel {
 
     /// The open startup logs' agent as the workspace has it now.
     public func agent(_ agentID: String) -> WorkspaceAgent? {
-        workspace.flatMap { workspaceAgents($0).first { $0.id == agentID } }
+        workspace.flatMap { $0.latestBuild.agents.first { $0.id == agentID } }
     }
 
     /// Opening the build log of a running workspace reads it once.

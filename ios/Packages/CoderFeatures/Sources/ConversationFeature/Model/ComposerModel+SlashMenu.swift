@@ -159,7 +159,7 @@ protocol SlashMenuHost: AnyObject {
     func requestFocus()
 }
 
-extension ComposerModel: SlashMenuHost {
+extension ComposerModel: ComposerHost {
     var slashService: ComposerSlashService { service.slash }
     var skillProjectID: String? { chat?.projectID }
     var hasSkillWorkspace: Bool { chat?.workspaceID != nil }

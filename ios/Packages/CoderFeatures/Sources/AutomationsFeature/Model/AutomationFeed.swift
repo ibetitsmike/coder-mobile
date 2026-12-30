@@ -3,12 +3,6 @@ import CoderModels
 import Foundation
 import Observation
 
-func isAutomationCancellation(_ error: any Error) -> Bool {
-    if error is CancellationError { return true }
-    if case APIError.transport(let code, _) = error { return code == NSURLErrorCancelled }
-    return (error as? URLError)?.code == .cancelled
-}
-
 public enum AutomationChange: Hashable, Sendable {
     case replaced(Automation), removed
 }
@@ -118,7 +112,7 @@ public final class AutomationFeed {
             accessFailed = false
         } catch {
             guard !Task.isCancelled else { return }
-            if isAutomationCancellation(error) { return }
+            if isCancellation(error) { return }
             accessFailed = true
         }
     }
@@ -173,7 +167,7 @@ public final class AutomationFeed {
             }
         } catch {
             guard generation == start, !Task.isCancelled else { return }
-            if isAutomationCancellation(error) { return }
+            if isCancellation(error) { return }
             if !hasReadOrganizations {
                 organizationsFailed = true
                 return
@@ -203,7 +197,7 @@ public final class AutomationFeed {
                         filter: requestedFilter, rows: rows.filter(requestedFilter.matches), failed: false, isMissing: false, number: number
                     )
                 case .failure(let error):
-                    if isAutomationCancellation(error) { continue }
+                    if isCancellation(error) { continue }
                     if (error as? APIError)?.status == 404 {
                         results[id] = Result(
                             filter: requestedFilter, rows: [], failed: false, isMissing: true, number: number
@@ -238,7 +232,7 @@ public final class AutomationFeed {
             accessFailed = false
         } catch {
             guard generation == start, !Task.isCancelled else { return }
-            if isAutomationCancellation(error) { return }
+            if isCancellation(error) { return }
             accessFailed = true
         }
     }
