@@ -116,8 +116,9 @@ internal object Launcher {
     }
 
     suspend fun accountEnded(context: Context) {
+        if (SavedSessions.get(context).load().active != null) return
         publication.withLock {
-            snapshot.value = null
+            apply(context, null)
             // An empty snapshot with a nonzero revision would make the next bind skip loading.
             revision = 0L
         }

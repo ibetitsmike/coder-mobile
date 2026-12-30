@@ -65,12 +65,14 @@ private suspend fun cleanupStep(step: suspend () -> Unit) {
 
 private val accountFileName = Regex("""[0-9a-f]{64}""")
 private val credentialFileNamePattern = Regex("""^([0-9a-f]{64})(?:\.(?:new|bak))?$""")
+private const val credentialFileRetentionMillis = 7L * 24 * 60 * 60 * 1000
 
-/** The hashed credential files that no saved or recent account needs. */
+/** Hashed credential files that no saved or recent account needs and are old enough to remove. */
 internal fun credentialFilesToDelete(
     fileNames: Collection<String>,
     accounts: List<Account>,
     recentOrigins: List<HttpUrl>,
+    fileAges: Map<String, Long>,
 ): Set<String> {
     val kept = mutableSetOf(credentialFileName(sessionKey))
     accounts.forEach { account ->
@@ -80,7 +82,7 @@ internal fun credentialFilesToDelete(
     recentOrigins.forEach { origin -> kept += credentialFileName(registrationKey(origin)) }
     return fileNames.filterTo(mutableSetOf()) { name ->
         val match = credentialFileNamePattern.matchEntire(name) ?: return@filterTo false
-        match.groupValues[1] !in kept
+        match.groupValues[1] !in kept && fileAges.getValue(name) >= credentialFileRetentionMillis
     }
 }
 
@@ -104,7 +106,9 @@ internal suspend fun cleanupOldAccountFiles(
 
         val directory = context.noBackupFilesDir
         val files = directory.listFiles().orEmpty()
-        val remove = credentialFilesToDelete(files.map { it.name }, saved, recentOrigins)
+        val now = System.currentTimeMillis()
+        val fileAges = files.associate { it.name to now - it.lastModified() }
+        val remove = credentialFilesToDelete(files.map { it.name }, saved, recentOrigins, fileAges)
         files.filter { it.isFile && it.name in remove }.forEach { runCatching { it.delete() } }
     }
 }

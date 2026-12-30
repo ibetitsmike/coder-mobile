@@ -52,9 +52,27 @@ class AccountCleanupTest {
             "$session.new",
         )
 
-        val deleted = credentialFilesToDelete(names, listOf(saved), listOf(recent.origin))
+        val fileAges = names.associateWith { 8 * 24 * 60 * 60 * 1000L }
+        val deleted = credentialFilesToDelete(names, listOf(saved), listOf(recent.origin), fileAges)
 
         assertEquals(setOf(removedDraft, "$removedDraft.new", "$removedDraft.bak", unknownRegistration), deleted)
         assertTrue(kept.all { it !in deleted })
+    }
+
+    @Test fun `unknown credential files are removed only after a week`() {
+        val saved = testAccount(origin = "https://saved.example.com/".toHttpUrl())
+        val sixDays = credentialFileName(registrationKey("https://six.example.com/".toHttpUrl()))
+        val eightDays = credentialFileName(registrationKey("https://eight.example.com/".toHttpUrl()))
+        val knownOld = credentialFileName(registrationKey(saved.origin))
+        val names = listOf(sixDays, eightDays, knownOld)
+        val fileAges = mapOf(
+            sixDays to 6 * 24 * 60 * 60 * 1000L,
+            eightDays to 8 * 24 * 60 * 60 * 1000L,
+            knownOld to 8 * 24 * 60 * 60 * 1000L,
+        )
+
+        val deleted = credentialFilesToDelete(names, listOf(saved), emptyList(), fileAges)
+
+        assertEquals(setOf(eightDays), deleted)
     }
 }
