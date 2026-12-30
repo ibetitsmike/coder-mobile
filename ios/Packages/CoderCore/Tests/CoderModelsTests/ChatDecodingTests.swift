@@ -86,6 +86,29 @@ struct ChatDecodingTests {
         #expect(chat.shownStatus == .waiting)
     }
 
+    @Test("Asks while working only for an unarchived running or interrupting chat")
+    func asksWhileWorking() throws {
+        var chat = try Fixture.decode(Chat.self, "chat", "no-children")
+        chat.archived = false
+        chat.forkActivity = Chat.ForkChatActivity(waitsForAnswer: true)
+
+        chat.status = .running
+        #expect(chat.asksWhileWorking)
+        chat.status = .interrupting
+        #expect(chat.asksWhileWorking)
+        chat.status = .running
+        chat.forkActivity?.waitsForAnswer = false
+        #expect(!chat.asksWhileWorking)
+        chat.forkActivity = nil
+        #expect(!chat.asksWhileWorking)
+        chat.status = .waiting
+        chat.forkActivity = Chat.ForkChatActivity(waitsForAnswer: true)
+        #expect(!chat.asksWhileWorking)
+        chat.status = .running
+        chat.archived = true
+        #expect(!chat.asksWhileWorking)
+    }
+
     @Test("Unknown enum values and extra fields decode")
     func forwardCompatible() throws {
         var object = try JSONDecoder().decode([String: JSONValue].self, from: Fixture.data("chat", "no-children"))

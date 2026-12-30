@@ -231,6 +231,16 @@ struct ChatListContentTests {
         #expect(!result.sections.contains { $0.kind == .status(.waiting) })
     }
 
+    @Test("Status grouping keeps a working chat with an open question in Running")
+    func statusGroupingAsksWhileWorking() {
+        let chat = makeChat(id: "r", status: "running", updatedAt: ago(100), extra: [
+            "fork_activity": ["waits_for_answer": true],
+        ])
+        let result = content([chat], groupBy: .chatStatus)
+        #expect(result.sections.map(\.kind) == [.status(.running)])
+        #expect(result.sections.flatMap(\.chats).map(\.id) == ["r"])
+    }
+
     @Test("ChatTree nests embedded children and a flat chat naming its parent")
     func treeNesting() {
         let root = makeChat(id: "root", updatedAt: ago(100), extra: ["children": [

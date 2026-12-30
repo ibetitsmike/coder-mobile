@@ -106,6 +106,9 @@ extension Chat {
     public var shownStatus: ChatStatus {
         status == .waiting && !archived && forkActivity?.waitsForAnswer == true ? .requiresAction : status
     }
+
+    /// The agent goes on working while its question is open.
+    public var asksWhileWorking: Bool { (status == .running || status == .interrupting) && !archived && forkActivity?.waitsForAnswer == true }
 }
 
 /// `ChatError`: a terminal chat error in persisted chat state or the live stream.

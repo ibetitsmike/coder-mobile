@@ -7,6 +7,7 @@ import Foundation
 public struct ChatRowContent: Equatable, Sendable {
     public var title: String
     public var status: ChatStatus
+    public var showsQuestion: Bool
     public var subtitle: String?
     /// An error subtitle clamps to one line instead of truncating.
     public var subtitleIsError: Bool
@@ -37,6 +38,7 @@ public struct ChatRowContent: Equatable, Sendable {
     ) {
         title = chat.title
         status = isStale && chat.status == .running ? .waiting : chat.shownStatus
+        showsQuestion = !isStale && chat.asksWhileWorking
         let errorReason = chat.status == .error ? chat.lastError?.message.nilIfEmpty : nil
         let streamingSubtitle = chat.status == .running
             ? modelName.map { L10n.format("row.subtitle.streaming", $0) }
