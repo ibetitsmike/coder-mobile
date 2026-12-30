@@ -3,18 +3,14 @@ package com.coder.agents.workspaces
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import com.coder.agents.chats.ChatAcl
-import com.coder.agents.chats.ShareDirectory
 import com.coder.agents.chats.ShareMember
 import com.coder.agents.chats.ShareOption
 import com.coder.agents.chats.SharePicker
+import com.coder.agents.chats.aclChange
 import com.coder.agents.chats.rows
-import com.coder.agents.chats.shareOptions
 import com.coder.agents.chats.toShareGroup
-import com.coder.agents.wire.jsonBody
 import com.coder.agents.wire.optional
 import com.coder.agents.wire.organization
-import com.coder.agents.wire.validResourceId
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
@@ -54,12 +50,8 @@ internal class WorkspaceSharingRequests(private val origin: HttpUrl) {
     }
 
     // The empty role removes access.
-    fun change(workspaceId: String, target: ShareOption, role: String): Request {
-        require(validResourceId(target.id))
-        val key = if (target is ShareOption.Group) "group_roles" else "user_roles"
-        return Request.Builder().url(acl(workspaceId))
-            .patch(JSONObject().put(key, JSONObject().put(target.id, role)).jsonBody()).build()
-    }
+    fun change(workspaceId: String, target: ShareOption, role: String): Request =
+        Request.Builder().url(acl(workspaceId)).patch(aclChange(target.id, target is ShareOption.Group, role)).build()
 }
 
 // "Workspace sharing" (ShareButton.tsx, WorkspaceSharingForm.tsx,
@@ -69,7 +61,7 @@ internal class WorkspaceSharingModel(
     private val workspaceId: String,
     private val organization: String,
     val canManage: Boolean,
-) : SharePicker {
+) : SharePicker() {
     // A saved change. An empty role is a removal.
     class Change(val target: ShareOption, val role: String, val added: Boolean)
 
@@ -92,12 +84,7 @@ internal class WorkspaceSharingModel(
     // Any later add clears this (DECISIONS P23).
     var needsRestart by mutableStateOf(false)
         private set
-    override var selection by mutableStateOf<ShareOption?>(null)
     var newRole by mutableStateOf(WORKSPACE_ROLE_USE)
-    override var directory by mutableStateOf<ShareDirectory?>(null)
-        private set
-    override var directoryFailure by mutableStateOf<Exception?>(null)
-        private set
     private var loads = 0
 
     val canAdd get() = canManage && selection != null && pending == null && shares != null
@@ -117,24 +104,11 @@ internal class WorkspaceSharingModel(
         }
     }
 
-    override suspend fun loadOptions() {
-        if (directory != null) return
-        directoryFailure = null
-        try {
-            directory = builds.shareDirectory(organization)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            directoryFailure = e
-        }
-    }
+    override suspend fun fetchDirectory() = builds.shareDirectory(organization)
 
     // Unlike a chat's picker, this one offers the current user
     // (AddWorkspaceUserOrGroup.tsx:35-37).
-    override fun options(query: String): List<ShareOption> {
-        val listed = shares.orEmpty().map { it.target.id }.toSet()
-        return directory?.let { shareOptions(it, ChatAcl(), "", query) }.orEmpty().filter { it.id !in listed }
-    }
+    override fun excluded() = shares.orEmpty().map { it.target.id }.toSet()
 
     suspend fun add() {
         val target = selection ?: return

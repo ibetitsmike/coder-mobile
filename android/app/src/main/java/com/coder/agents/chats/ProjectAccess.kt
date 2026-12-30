@@ -4,9 +4,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.coder.agents.auth.HttpFailure
-import com.coder.agents.wire.jsonBody
 import com.coder.agents.wire.optional
-import com.coder.agents.wire.validResourceId
 import java.text.Collator
 import java.util.Locale
 import kotlinx.coroutines.CancellationException
@@ -60,11 +58,8 @@ internal fun decodeProjectAccess(body: String): List<ProjectAccessEntry> {
 internal class ProjectAccessRequests(origin: HttpUrl, project: ChatProject) {
     val url = origin.projectUrl(project).newBuilder().addPathSegment("acl").build()
 
-    fun change(id: String, group: Boolean, role: String): Request {
-        require(validResourceId(id))
-        val roles = JSONObject().put(if (group) "group_roles" else "user_roles", JSONObject().put(id, role))
-        return Request.Builder().url(url).patch(roles.jsonBody()).build()
-    }
+    fun change(id: String, group: Boolean, role: String): Request =
+        Request.Builder().url(url).patch(aclChange(id, group, role)).build()
 }
 
 internal interface ProjectAccessSource : ShareDirectorySource {
@@ -80,7 +75,7 @@ internal class ProjectAccessModel(
     // Refreshes the project list: a change moves its member counts and can
     // revoke the viewer's own permissions.
     private val onChanged: () -> Unit = {},
-) : SharePicker {
+) : SharePicker() {
     // Null while nothing loaded yet; a failed refresh keeps the last list.
     var entries by mutableStateOf<List<ProjectAccessEntry>?>(null)
         private set
@@ -91,12 +86,7 @@ internal class ProjectAccessModel(
     // The user or group whose change is saving, including one being added.
     var pending by mutableStateOf<String?>(null)
         private set
-    override var selection by mutableStateOf<ShareOption?>(null)
     var newRole by mutableStateOf(PROJECT_ROLE_USE)
-    override var directory by mutableStateOf<ShareDirectory?>(null)
-        private set
-    override var directoryFailure by mutableStateOf<Exception?>(null)
-        private set
     private var loads = 0
 
     val canManage get() = project.share
@@ -127,23 +117,9 @@ internal class ProjectAccessModel(
         }
     }
 
-    override suspend fun loadOptions() {
-        val organization = project.organization ?: return
-        if (directory != null) return
-        directoryFailure = null
-        try {
-            directory = source.shareDirectory(organization)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            directoryFailure = e
-        }
-    }
+    override suspend fun fetchDirectory() = project.organization?.let { source.shareDirectory(it) }
 
-    override fun options(query: String): List<ShareOption> {
-        val listed = entries.orEmpty().map { it.id }.toSet()
-        return directory?.let { shareOptions(it, ChatAcl(), source.userId, query) }.orEmpty().filter { it.id !in listed }
-    }
+    override fun excluded() = entries.orEmpty().map { it.id }.toSet() + source.userId
 
     suspend fun add() {
         val target = selection ?: return
