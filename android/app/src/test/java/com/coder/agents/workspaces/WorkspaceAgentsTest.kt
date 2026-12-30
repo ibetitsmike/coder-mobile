@@ -97,6 +97,15 @@ class WorkspaceAgentsTest {
         assertEquals("ssh dev.coder", sshCommand(single.copy(ownerName = "bad owner"), agent, "me", null, "coder"))
     }
 
+    @Test fun `agent names allow mixed separators but not repeated hyphens`() {
+        val row = workspace()
+        val agent = row.agents.first()
+        for (name in listOf("my_agent-1", "_agent")) {
+            assertEquals("coder ssh demo/dev.$name", sshCommand(row, agent.copy(name = name), "me", null, null))
+        }
+        assertNull(sshCommand(row, agent.copy(name = "a--b"), "me", null, null))
+    }
+
     @Test fun `host suffixes and legacy agent names follow command rules`() {
         val row = workspace()
         val agent = row.agents.first()

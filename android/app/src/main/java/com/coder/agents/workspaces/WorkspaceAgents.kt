@@ -214,12 +214,12 @@ private val epochStart = Instant.parse("1971-01-01T00:00:00Z")
 
 // Lookaheads express the segment rules without nested repetition on bad input.
 private val hyphenatedNamePattern = Regex("(?!.*--)(?!.*-$)[a-zA-Z0-9][a-zA-Z0-9-]*")
-private val underscoredNamePattern = Regex("(?!.*__)(?!.*_$)[a-zA-Z0-9][a-zA-Z0-9_]*")
+private val agentNamePattern = Regex("(?!.*--)[a-zA-Z0-9_][a-zA-Z0-9_-]*")
 private val hostSuffixPattern = Regex("[a-zA-Z0-9][a-zA-Z0-9._-]*")
 
 internal fun validWorkspaceName(name: String) = name.length in 1..32 && hyphenatedNamePattern.matches(name)
 
-internal fun validAgentName(name: String) = hyphenatedNamePattern.matches(name) || underscoredNamePattern.matches(name)
+internal fun validAgentName(name: String) = agentNamePattern.matches(name)
 
 internal fun validHostSuffix(suffix: String) = suffix.length in 1..253 && hostSuffixPattern.matches(suffix)
 
