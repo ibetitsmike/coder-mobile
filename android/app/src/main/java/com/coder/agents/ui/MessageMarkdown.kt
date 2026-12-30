@@ -49,6 +49,7 @@ import kotlinx.coroutines.withContext
 import okhttp3.HttpUrl
 
 internal val LocalPortForwardHost = compositionLocalOf<PortForwardHost?> { null }
+internal val LocalKnownDeploymentHosts = compositionLocalOf<Set<String>> { emptySet() }
 
 // Longer messages parse in the background.
 private const val immediateLimit = 16 * 1024
@@ -66,21 +67,22 @@ internal fun MessageMarkdown(
     val colors = CoderTheme.colors
     val type = CoderTheme.type
     val host = LocalPortForwardHost.current
+    val known = LocalKnownDeploymentHosts.current
     val question = LocalLinkQuestion.current
     val ask = remember(question) { { url: HttpUrl -> question.url = url } }
     val engine = if (streaming) LocalMarkdownEngine.current else null
     val code = SpanStyle(fontFamily = type.mono.fontFamily, background = colors.surfaceSecondary, fontSize = 0.9.em)
     // Raw text first and the layout later would change the height while the list scrolls.
-    val rendered = if (!streaming && text.length <= immediateLimit) remember(text, code, colors, host, preserveBreaks, ask) {
-        formatMarkdown(text, code, colors.contentLink, host, preserveBreaks = preserveBreaks, ask = ask)
+    val rendered = if (!streaming && text.length <= immediateLimit) remember(text, code, colors, host, preserveBreaks, ask, known) {
+        formatMarkdown(text, code, colors.contentLink, host, preserveBreaks = preserveBreaks, ask = ask, known = known)
     } else key(host) {
         val initial = if (streaming) emptyList() else listOf(MarkdownBlock.Section(AnnotatedString(text)))
-        val stream = if (streaming) remember(code, colors, preserveBreaks, engine, ask) {
-            MarkdownStream(code, colors.contentLink, host, preserveBreaks, ask)
+        val stream = if (streaming) remember(code, colors, preserveBreaks, engine, ask, known) {
+            MarkdownStream(code, colors.contentLink, host, preserveBreaks, ask, known)
         } else null
-        rememberRenderedText(text, streaming, initial, colors, engine, preserveBreaks, ask, smooth = smooth) { source ->
+        rememberRenderedText(text, streaming, initial, colors, engine, preserveBreaks, ask, known, smooth = smooth) { source ->
             stream?.render(source) { part, finished -> engine?.repair(part, finished) ?: part } ?: withContext(Dispatchers.Default) {
-                formatMarkdown(source, code, colors.contentLink, host, preserveBreaks = preserveBreaks, ask = ask)
+                formatMarkdown(source, code, colors.contentLink, host, preserveBreaks = preserveBreaks, ask = ask, known = known)
             }
         }.value
     }

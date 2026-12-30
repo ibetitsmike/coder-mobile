@@ -6,9 +6,11 @@ import android.net.Uri
 import android.os.Bundle
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.key
 import androidx.compose.runtime.retain.RetainedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.retain.retain
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
@@ -16,6 +18,7 @@ import com.coder.agents.auth.Account
 import com.coder.agents.ui.ChatSelection
 import com.coder.agents.ui.CoderSpinner
 import com.coder.agents.ui.HomeSection
+import com.coder.agents.ui.LocalKnownDeploymentHosts
 import com.coder.agents.wire.validResourceId
 import okio.ByteString.Companion.encodeUtf8
 
@@ -61,6 +64,15 @@ class WindowActivity : AppWindow() {
 
     @Composable
     override fun Content() {
+        val deployments = model.deployments
+        val known = remember(deployments) {
+            deployments.accounts.mapTo(mutableSetOf()) { it.origin.host }
+        }
+        CompositionLocalProvider(LocalKnownDeploymentHosts provides known) { WindowContent() }
+    }
+
+    @Composable
+    private fun WindowContent() {
         if (model.loading) return Box(contentAlignment = Alignment.Center) { CoderSpinner() }
         val target = target
         val signedIn = (model.demo ?: model.signedIn)?.takeIf { it.session.account.windowKey == target?.account }

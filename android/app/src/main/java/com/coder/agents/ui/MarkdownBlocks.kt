@@ -60,15 +60,15 @@ internal data class MarkdownLimits(val images: Int = maxImages, val diagrams: In
 
 internal fun formatMarkdown(text: String, code: SpanStyle, link: Color, host: PortForwardHost? = null,
     streaming: Boolean = false, preserveBreaks: Boolean = false, limits: MarkdownLimits = MarkdownLimits(),
-    ask: (HttpUrl) -> Unit = {}): List<MarkdownBlock> =
-    MarkdownFormatter(if (streaming) text.withoutOpenRow() else text, code, link, host, streaming, preserveBreaks, limits, ask).format()
+    ask: (HttpUrl) -> Unit = {}, known: Set<String> = emptySet()): List<MarkdownBlock> =
+    MarkdownFormatter(if (streaming) text.withoutOpenRow() else text, code, link, host, streaming, preserveBreaks, limits, ask, known).format()
 
 /** The first pipe of a row that is still arriving would end the table and show as a paragraph for a moment. */
 private fun String.withoutOpenRow() = if (substringAfterLast('\n').trim() == "|") substringBeforeLast('\n', "") else this
 
 internal class MarkdownFormatter(private val source: String, private val code: SpanStyle, private val link: Color,
     private val host: PortForwardHost?, private val streaming: Boolean, private val preserveBreaks: Boolean, limits: MarkdownLimits,
-    private val ask: (HttpUrl) -> Unit = {}) {
+    private val ask: (HttpUrl) -> Unit = {}, private val known: Set<String> = emptySet()) {
     private class ImageSpan(val start: Int, val end: Int, val url: String)
 
     private var remainingImages = limits.images
@@ -182,10 +182,9 @@ internal class MarkdownFormatter(private val source: String, private val code: S
 
     /** Images record their span, or are null inside alt text, where nested images are plain text. */
     private fun AnnotatedString.Builder.write(node: Node, depth: Int, autoLink: Boolean, images: MutableList<ImageSpan>?) {
-        fun children(nested: MutableList<ImageSpan>? = images, builder: AnnotatedString.Builder? = null) {
-            val target = builder ?: this
+        fun children(nested: MutableList<ImageSpan>? = images) {
             if (depth < maxDepth) node.children().forEach {
-                target.write(it, depth + 1, autoLink && node !is Link && node !is Image, nested)
+                write(it, depth + 1, autoLink && node !is Link && node !is Image, nested)
             }
         }
         when (node) {
@@ -207,9 +206,10 @@ internal class MarkdownFormatter(private val source: String, private val code: S
             }
             is Link -> {
                 val labelBuilder = AnnotatedString.Builder()
-                val start = labelBuilder.length
-                children(null, labelBuilder)
-                val label = labelBuilder.toAnnotatedString().text.substring(start, labelBuilder.length)
+                if (depth < maxDepth) node.children().forEach {
+                    labelBuilder.write(it, depth + 1, false, null)
+                }
+                val label = labelBuilder.toAnnotatedString().text
                 web(node.destination.webLink(), label) { children() }
             }
             else -> children()
@@ -229,7 +229,7 @@ internal class MarkdownFormatter(private val source: String, private val code: S
             return
         }
         val styles = TextLinkStyles(SpanStyle(color = link))
-        val annotation = if (label != null && misleadingLabel(label, url)) {
+        val annotation = if (label != null && misleadingLabel(label, url, known)) {
             LinkAnnotation.Clickable(label, styles) { ask(destination) }
         } else LinkAnnotation.Url(destination.toString(), styles)
         withLink(annotation) { content() }

@@ -132,4 +132,17 @@ class BareLinksTest {
         for (label in labels) assertTrue(label, misleadingLabel(label, destination))
         assertTrue(misleadingLabel("the \u202Edocs", destination))
     }
+
+    @Test fun `saved deployment hosts make their bare domains ask first`() {
+        val destination = "https://example.org/x".toHttpUrl()
+        val known = setOf("coder.internal")
+        assertTrue(misleadingLabel("coder.internal", destination, known))
+        assertFalse(misleadingLabel("coder.internal", destination))
+        assertFalse(misleadingLabel("coder.internal", "https://coder.internal/x".toHttpUrl(), known))
+        assertFalse(misleadingLabel("coder.internal", "https://www.coder.internal/x".toHttpUrl(), known))
+        assertTrue(misleadingLabel("Coder.Internal", destination, known))
+        assertTrue(misleadingLabel("coder.internal", destination, setOf("WWW.CODER.INTERNAL")))
+        assertFalse(misleadingLabel("coder", destination, setOf("coder")))
+        assertFalse(misleadingLabel("README.md", destination, known))
+    }
 }

@@ -15,6 +15,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -43,6 +44,7 @@ import com.coder.agents.ui.ChatSelection
 import com.coder.agents.ui.CoderSpinner
 import com.coder.agents.ui.DeploymentScreen
 import com.coder.agents.ui.HomeSection
+import com.coder.agents.ui.LocalKnownDeploymentHosts
 import com.coder.agents.ui.SessionEndedScreen
 import com.coder.agents.ui.SharedFile
 import com.coder.agents.ui.StartHeldScreen
@@ -68,6 +70,15 @@ class MainActivity : AppWindow() {
 
     @Composable
     override fun Content() {
+        val deployments = model.deployments
+        val known = remember(deployments) {
+            deployments.accounts.mapTo(mutableSetOf()) { it.origin.host }
+        }
+        CompositionLocalProvider(LocalKnownDeploymentHosts provides known) { ContentContent() }
+    }
+
+    @Composable
+    private fun ContentContent() {
         val signedIn = model.signedIn
         val context = LocalContext.current.applicationContext
         LaunchedEffect(model.loading) {

@@ -15,7 +15,7 @@ import org.commonmark.node.Document
  * The result is the full parse of the text.
  */
 internal class MarkdownStream(private val code: SpanStyle, private val link: Color, private val host: PortForwardHost?,
-    private val preserveBreaks: Boolean, private val ask: (HttpUrl) -> Unit = {}) {
+    private val preserveBreaks: Boolean, private val ask: (HttpUrl) -> Unit = {}, private val known: Set<String> = emptySet()) {
     // Immutable, because a cancelled render can still run while the next one starts.
     private class State(val source: String = "", val finishedLength: Int = 0, val finished: List<MarkdownBlock> = emptyList(),
         val limits: MarkdownLimits = MarkdownLimits())
@@ -28,7 +28,7 @@ internal class MarkdownStream(private val code: SpanStyle, private val link: Col
         state = current
         val tail = repair(source.substring(current.finishedLength), false)
         return withContext(Dispatchers.Default) {
-            current.finished + formatMarkdown(tail, code, link, host, streaming = true, preserveBreaks, current.limits, ask)
+            current.finished + formatMarkdown(tail, code, link, host, streaming = true, preserveBreaks, current.limits, ask, known)
         }
     }
 
@@ -47,7 +47,7 @@ internal class MarkdownStream(private val code: SpanStyle, private val link: Col
         val open = starts.indexOfLast { it < lastLine }
         if (open <= 0) return State(source, last.finishedLength, last.finished, last.limits)
         val length = tail.lastIndexOf('\n', starts[open] - 1) + 1
-        val formatter = MarkdownFormatter(repair(tail.substring(0, length), true), code, link, host, streaming = true, preserveBreaks, last.limits, ask)
+        val formatter = MarkdownFormatter(repair(tail.substring(0, length), true), code, link, host, streaming = true, preserveBreaks, last.limits, ask, known)
         val finished = formatter.format()
         return State(source, last.finishedLength + length, last.finished + finished, formatter.limits)
     }

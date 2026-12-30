@@ -41,9 +41,12 @@ private val usualTopLevelDomains = setOf(
     "it", "se", "dk", "fi", "cz", "pt", "jp", "cn", "kr", "au", "nz", "br", "ru", "ie", "ly", "fm", "gg",
 )
 
-private fun sameHost(left: String, right: String) = left.removePrefix("www.") == right.removePrefix("www.")
+private fun sameHost(left: String, right: String): Boolean {
+    fun withoutWww(value: String) = if (value.startsWith("www.", ignoreCase = true)) value.substring(4) else value
+    return withoutWww(left).equals(withoutWww(right), ignoreCase = true)
+}
 
-private fun bareDomainUrl(label: String): HttpUrl? {
+private fun bareDomainUrl(label: String, known: Set<String>): HttpUrl? {
     val end = label.indexOfFirst { it in "/?#:" }.let { if (it < 0) label.length else it }
     val host = label.substring(0, end)
     val labels = host.split('.')
@@ -51,15 +54,17 @@ private fun bareDomainUrl(label: String): HttpUrl? {
             part.isEmpty() || part.any { !it.isLetterOrDigit() && it != '-' }
         }
     ) return null
+    val url = "https://$label".webLink() ?: return null
+    if (known.any { sameHost(url.host, it) }) return url
     val ending = labels.last()
     if (ending != ending.lowercase() || ending !in usualTopLevelDomains) return null
-    return "https://$label".webLink()
+    return url
 }
 
-internal fun misleadingLabel(label: String, destination: HttpUrl): Boolean {
+internal fun misleadingLabel(label: String, destination: HttpUrl, known: Set<String> = emptySet()): Boolean {
     if (label.any(Char::isInvisible)) return true
     if (bareLinks(label).any { !sameHost(it.url.host, destination.host) }) return true
-    val bare = bareDomainUrl(label.trim()) ?: return false
+    val bare = bareDomainUrl(label.trim(), known) ?: return false
     return !sameHost(bare.host, destination.host)
 }
 
