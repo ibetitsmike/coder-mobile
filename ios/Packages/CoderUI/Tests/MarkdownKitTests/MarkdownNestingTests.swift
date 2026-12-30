@@ -141,4 +141,41 @@ import Testing
         let source = String(repeating: "*", count: 5_000) + "x" + String(repeating: "*", count: 5_000)
         #expect(thinkingDisclosureDisplay(source, isStreaming: false).title == "Thinking")
     }
+
+    @Test func excessiveDelimitersAfterFinishedBlocksKeepSourceText() {
+        let tail = String(repeating: ">", count: 60_000)
+        let prefix = "First paragraph\n\nSecond paragraph\n\n"
+        let source = "[a]: https://x.y\n\n" + prefix
+        let parser = MarkdownStreamParser(repair: { text, _ in text })
+        _ = parser.parse(source, options: MarkdownParseOptions())
+        let whole = source + tail
+        #expect(parser.parse(whole, options: MarkdownParseOptions()).blocks == [.paragraph([.text(whole)])])
+
+        let plainParser = MarkdownStreamParser(repair: { text, _ in text })
+        #expect(plainParser.parse(prefix, options: MarkdownParseOptions()).blocks == [
+            .paragraph([.text("First paragraph")]),
+            .paragraph([.text("Second paragraph")]),
+        ])
+        let blocks = plainParser.parse(prefix + tail, options: MarkdownParseOptions()).blocks
+        #expect(text(blocks).contains("First paragraph"))
+        #expect(text(blocks).contains("Second paragraph"))
+        #expect(text(blocks).contains(tail))
+    }
+
+    @Test func deepQuotesKeepHTMLBlocks() {
+        let source = String(repeating: ">", count: 9) + " <div>important text</div>"
+        #expect(text(parseMarkdown(source)).contains("<div>important text</div>"))
+    }
+
+    @Test func deepQuotesKeepInlineFragments() {
+        let source = String(repeating: ">", count: 9) + " don\\'t *stop* a<b>c</b>"
+        #expect(text(parseMarkdown(source)) == "don't stop a<b>c</b>")
+    }
+
+    @Test func deepListsKeepEveryRemainingLevel() {
+        let source = (1...11).map { level in
+            String(repeating: "  ", count: level - 1) + "- Level \(level)"
+        }.joined(separator: "\n")
+        #expect(text(parseMarkdown(source)).hasSuffix("Level 9 Level 10 Level 11"))
+    }
 }

@@ -267,7 +267,7 @@ struct MarkdownConverter {
         case let link as Link:
             return .link(destination: link.destination ?? "", children: inlineContent(link, inLink: true, depth: depth + 1))
         case let image as Image:
-            let alt = hasDeepChildren(image) ? plainText(image, separator: "") : image.plainText
+            let alt = hasDeepChildren(image) ? plainText(image) : image.plainText
             return .image(alt: alt, source: image.source ?? "")
         case is SoftBreak, is LineBreak:
             return .lineBreak
@@ -342,15 +342,22 @@ final class MarkdownSourceText {
     }
 }
 
-private func plainText(_ root: any Markup, separator: String = " ") -> String {
-    var stack: [any Markup] = [root], parts: [String] = []
+private func plainText(_ root: any Markup) -> String {
+    var stack: [any Markup] = [root], result = ""
     while let node = stack.popLast() {
-        if let text = node as? Text { parts.append(text.string) }
-        else if let code = node as? InlineCode { parts.append(code.code) }
-        else if let code = node as? CodeBlock { parts.append(code.code) }
+        if node is BlockMarkup, !result.isEmpty, result.last?.isWhitespace == false {
+            result += " "
+        }
+        if let text = node as? Text { result += text.string }
+        else if let code = node as? InlineCode { result += code.code }
+        else if let code = node as? CodeBlock { result += code.code }
+        else if let html = node as? HTMLBlock { result += html.rawHTML }
+        else if let html = node as? InlineHTML { result += html.rawHTML }
+        else if node is SoftBreak || node is LineBreak { result += " " }
         stack.append(contentsOf: node.children.reversed())
     }
-    return parts.joined(separator: separator)
+    while result.last?.isWhitespace == true { result.removeLast() }
+    return result
 }
 
 private func hasDeepChildren(_ root: any Markup) -> Bool {

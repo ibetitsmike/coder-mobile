@@ -64,7 +64,10 @@ final class MarkdownStreamParser {
 
         let tail = text(source, from: finishedLength)
         let delimiters = MarkdownNesting.delimiters(tail)
-        if delimiters > MarkdownNesting.maxDelimiters { return (finished + [.paragraph([.text(tail)])], false) }
+        if delimiters > MarkdownNesting.maxDelimiters {
+            if parsesWholeText { return ([.paragraph([.text(source)])], false) }
+            return (finished + [.paragraph([.text(tail)])], false)
+        }
         let parsed = delimiters <= MarkdownNesting.shallowDelimiters
             ? ParsedTail(tail, options: options)
             : MarkdownNesting.onDeepStack { ParsedTail(tail, options: options) }
