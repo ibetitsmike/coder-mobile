@@ -566,6 +566,46 @@ class NewChatTest {
         assertEquals("saved\nshared", form.state.draft.text)
     }
 
+    @Test fun `shared hidden characters are removed and the note clears on edit`() = runBlocking {
+        val form = form()
+        form.load()
+        form.share("\uDB40\uDC78shared\u202E", emptyList())
+        assertEquals("shared", form.state.draft.text)
+        assertTrue(form.state.draft.sharedTextRemoved)
+        form.edit { it.changed(it.text + "!") }
+        assertEquals("shared!", form.state.draft.text)
+        assertFalse(form.state.draft.sharedTextRemoved)
+    }
+
+    @Test fun `shared hidden characters join a filled draft and clearing drops the note`() = runBlocking {
+        val form = form()
+        form.load()
+        form.edit { it.changed("saved") }
+        form.share("\uDB40\uDC78shared\u202E", emptyList())
+        assertEquals("saved\nshared", form.state.draft.text)
+        assertTrue(form.state.draft.sharedTextRemoved)
+        form.clear()
+        assertFalse(form.state.draft.sharedTextRemoved)
+        form.load()
+        assertEquals("saved\nshared", form.state.draft.text)
+        assertFalse(form.state.draft.sharedTextRemoved)
+    }
+
+    @Test fun `clean and Persian shares stay unchanged without a removal note`() = runBlocking {
+        val clean = form()
+        clean.load()
+        clean.share("plain text", emptyList())
+        assertEquals("plain text", clean.state.draft.text)
+        assertFalse(clean.state.draft.sharedTextRemoved)
+
+        val persian = form()
+        persian.load()
+        val text = "سلام\u200cجهان"
+        persian.share(text, emptyList())
+        assertEquals(text, persian.state.draft.text)
+        assertFalse(persian.state.draft.sharedTextRemoved)
+    }
+
     @Test fun `closing the form before its draft is read keeps the saved one`() = runBlocking {
         store().save("new-chat", ComposerDraft("saved"), "a")
         form(drafts = store()).clear()

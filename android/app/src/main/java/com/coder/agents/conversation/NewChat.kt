@@ -406,8 +406,10 @@ internal class NewChat(
     }
     fun plan() { if (state.enabled) state = state.copy(planning = !state.planning) }
     fun edit(change: (ComposerDraft) -> ComposerDraft) {
-        if (state.canDraft) state = state.copy(draft = change(state.draft))
-        else if (state.canWrite) state = state.copy(draft = state.draft.changed(change(state.draft).text))
+        if (state.canDraft) {
+            val next = change(state.draft)
+            state = state.copy(draft = if (next.text != state.draft.text) next.copy(sharedTextRemoved = false) else next)
+        } else if (state.canWrite) state = state.copy(draft = state.draft.changed(change(state.draft).text))
     }
 
     /** A file for the workspace waits for one, as a picked file does. */
@@ -459,7 +461,7 @@ internal class NewChat(
         }
         val model = current.model ?: return
         val deferred = draft.files.filter { it.deferred && it.workspace }
-        state = current.copy(submitting = true, failed = false, error = null)
+        state = current.copy(draft = current.draft.copy(sharedTextRemoved = false), submitting = true, failed = false, error = null)
         withContext(NonCancellable) {
             RunningUploads.track(draft.files.filter { it.deferred }) {
                 try {

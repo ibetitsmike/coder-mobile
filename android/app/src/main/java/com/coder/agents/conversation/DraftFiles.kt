@@ -56,7 +56,7 @@ internal data class DraftFile(
 // For a draft no screen shows.
 internal fun ComposerDraft.withoutUploadedBytes() = copy(files = files.map { if (it.result != null) it.copy(source = null) else it })
 
-internal fun ComposerDraft.parked() = interruptedUploads().withoutUploadedBytes()
+internal fun ComposerDraft.parked() = interruptedUploads().withoutUploadedBytes().copy(sharedTextRemoved = false)
 
 internal fun ComposerDraft.interruptedUploads() = copy(files = files.map {
     if (it.uploading) it.copy(issue = UploadIssue.Failed()) else it
