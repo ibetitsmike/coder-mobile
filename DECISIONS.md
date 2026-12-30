@@ -448,7 +448,9 @@ follow `forkNestedTools.ts` and `askUserQuestionState.ts` in ibetitsmike/coder
   the line `Answer to ask_user_question call <id>:`, with the ID of the inner
   call, and the chat does not show that line. Another message leaves the question
   open; a newer question or clearing the context closes it, a compaction does
-  not. This also applies to questions that did not come through `bash`.
+  not. An answer in the queue hides the question, and it is open again if the
+  queue drops the answer. This also applies to questions that did not come
+  through `bash`.
 - **An alert for an async question** comes once, at the end of the first turn in
   which it is open and was not announced yet. The server also starts turns by
   itself, so that is not always the turn that asked. In the running app the alert
