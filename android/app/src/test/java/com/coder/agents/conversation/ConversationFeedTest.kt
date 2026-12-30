@@ -1589,6 +1589,50 @@ class ConversationFeedTest {
         }
     }
 
+    @Test fun `retry ends a nested read backoff without starting it twice`() = runBlocking {
+        val requested = AtomicInteger()
+        val feed = feed(history = { url ->
+            if (url.encodedPath.endsWith("/nested-calls")) {
+                if (requested.incrementAndGet() == 1) 503 to "" else 200 to nestedJournal()
+            } else 200 to nestedHistory()
+        })
+        withTimeout(6000) {
+            val job = launch { feed.run() }
+            opened.receive()
+            while (requested.get() == 0) delay(10)
+            delay(100)
+            feed.retryNestedCalls()
+            withTimeout(1000) {
+                feed.view.first { it.history?.openQuestions() != null }
+            }
+            assertEquals(2, requested.get())
+            job.cancelAndJoin()
+        }
+    }
+
+    @Test fun `retry restarts an exhausted last turn read with fresh retries`() = runBlocking {
+        val requested = AtomicInteger()
+        val feed = feed(history = { url ->
+            if (url.encodedPath.endsWith("/nested-calls")) {
+                val attempt = requested.incrementAndGet()
+                if (attempt <= 5) 503 to "" else 200 to nestedJournal()
+            } else 200 to nestedHistory()
+        })
+        withTimeout(40_000) {
+            val job = launch { feed.run() }
+            opened.receive()
+            while (requested.get() < 4) delay(10)
+            while (requested.get() < 5) {
+                feed.retryNestedCalls()
+                delay(10)
+            }
+            feed.view.first { it.history?.openQuestions() != null }
+            assertEquals(6, requested.get())
+            assertEquals("Nested question?", feed.view.value.history?.openQuestions()?.questions?.single()?.question)
+            job.cancelAndJoin()
+        }
+    }
+
     @Test fun `a newer question is read while an older read waits for retry`() = runBlocking {
         val olderRequested = AtomicInteger()
         val olderFailed = CountDownLatch(1)
