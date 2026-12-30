@@ -705,6 +705,21 @@ The installed app ID is `com.coder.mobile`. The Kotlin namespace remains
 and do not share sessions or drafts. The OAuth redirect URI is
 `com.coder.mobile://oauth2/callback`.
 
+### Dependency verification
+
+When a dependency changes, regenerate `gradle/verification-metadata.xml` from
+this directory:
+
+```sh
+./gradlew --write-verification-metadata sha256 \
+  :app:test :app:assembleDebug :app:assembleDebugAndroidTest \
+  :app:assembleRelease :app:bundleRelease :app:lintDebug :app:lintRelease
+```
+
+Look at the new hashes with `git diff -- gradle/verification-metadata.xml`.
+Include Linux artifacts for platform-specific dependencies, then run the same
+tasks with `--offline` to check the metadata.
+
 ## What's new
 
 A pull request that changes something for users adds an entry with the next
