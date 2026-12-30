@@ -241,4 +241,58 @@ final class RecordingAudio {
         #expect(speech.stops > 0)
         #expect(model.machine.phase != .speaking)
     }
+
+    @Test(arguments: [true, false])
+    func openingOnAFreshSecretQuestion(_ secret: Bool) async throws {
+        let fixture = try ComposerFixture(chat: ["status": "waiting"])
+        try await fixture.start()
+        defer { fixture.stop() }
+        let chatID = try #require(fixture.conversation.chat?.id)
+        let rows = #"""
+        [
+            {"id":1,"chat_id":"\#(chatID)","created_at":"2026-11-20T10:00:01Z","role":"user","content":[{"type":"text","text":"Ask"}]},
+            {"id":2,"chat_id":"\#(chatID)","created_at":"2026-11-20T10:00:02Z","role":"assistant","content":[
+                {"type":"tool-call","tool_call_id":"q","tool_name":"ask_user_question","args":{"questions":[{"header":"Store","question":"Which database?","secret":\#(secret),"options":[{"label":"Postgres","description":""}]}]}},
+                {"type":"text","text":"Choose one."}
+            ]},
+            {"id":3,"chat_id":"\#(chatID)","created_at":"2026-11-20T10:00:03Z","role":"tool","content":[
+                {"type":"tool-result","tool_call_id":"q","tool_name":"ask_user_question","result":{}}
+            ]}
+        ]
+        """#
+        let messages = try WireJSON.decoder.decode([ChatMessage].self, from: Data(rows.utf8))
+        let store = try #require(fixture.conversation.store)
+        store.batch {
+            $0.replaceHistory(with: ChatMessagesResponse(messages: messages, queuedMessages: [], hasMore: false, turnStartID: 1))
+        }
+        #expect(!fixture.composer.isBusy)
+        let speech = RecordingSpeech(), audio = RecordingAudio()
+        let model = voiceMode(fixture, hears: "Postgres", speech: speech, audio: audio)
+        let run = Task { await model.run() }
+        defer { run.cancel() }
+        let transcript = try #require(fixture.conversation.transcript)
+        let reading = voiceTurnReading(transcript.parsedMessages)
+        #expect(reading.asksForSecret == secret)
+        let secretLine = L10n.string("voice.question.secret")
+        if secret {
+            #expect(reading.secretLines == ["Which database?", secretLine])
+            #expect(reading.utterances == ["Choose one.", "Which database?", secretLine])
+        } else {
+            #expect(reading.secretLines.isEmpty)
+            #expect(reading.question?.isSecret == false)
+        }
+        try await fixture.until { model.machine.transcript == "Postgres" }
+        if secret {
+            try await fixture.until { !speech.spoken.isEmpty }
+            #expect(speech.spoken.first == reading.secretLines)
+            try await Task.sleep(for: .milliseconds(1100))
+            #expect(fixture.server.calls.isEmpty)
+        } else {
+            #expect(speech.spoken.isEmpty)
+            for _ in 0..<300 where fixture.server.calls.isEmpty {
+                try await Task.sleep(for: .milliseconds(10))
+            }
+            #expect(fixture.server.calls == [.send(textBody("Postgres"))])
+        }
+    }
 }

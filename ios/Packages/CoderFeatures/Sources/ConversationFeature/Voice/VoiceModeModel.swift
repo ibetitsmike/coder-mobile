@@ -71,6 +71,10 @@ public final class VoiceModeModel {
             if activeRuns == 0 { end() }
         }
         spokenToolIDs = Set(conversation.streamTools.map(\.id))
+        if !composer.isBusy, activeRuns == 1, let reading = conversation.transcript.map({ voiceTurnReading($0.parsedMessages) }), reading.asksForSecret {
+            // It can open after the turn that asked.
+            handle(.turnEnded(answer: reading.secretLines, question: nil, asksForSecret: true))
+        }
         if !machine.isMuted { startListening() }
         await withDiscardingTaskGroup { group in
             group.addTask { await self.followAgent() }
