@@ -109,6 +109,15 @@ struct ChatsRequestTests {
         )
     }
 
+    @Test("getChatNestedCalls sends the message bounds and limit")
+    func chatNestedCalls() {
+        expectGolden(
+            API.getChatNestedCalls(chatID: "chat a/b", messageID: 40),
+            method: "GET",
+            url: "https://coder.example.com/api/v2/chats/fork/chat%20a%2Fb/nested-calls?min_message_id=40&before_message_id=41&limit=200"
+        )
+    }
+
     @Test("getChatMessages with no params has no query")
     func chatMessagesNoParams() {
         expectGolden(

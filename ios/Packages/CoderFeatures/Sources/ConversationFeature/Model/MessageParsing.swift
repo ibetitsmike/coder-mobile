@@ -218,7 +218,7 @@ public func parseMessageContent(_ content: [ChatMessagePart]?) -> ParsedMessageC
 
 /// Parses every message and merges each call with its result, wherever in
 /// the transcript the result is stored (`messageParsing.ts:429-500`).
-func parseMessagesWithMergedTools(_ messages: [ChatMessage], options: MergeToolsOptions = .init()) -> [ParsedMessageEntry] {
+func parseMessagesWithMergedTools(_ messages: [ChatMessage], options: MergeToolsOptions = .init(), nestedCalls: [ChatNestedCall] = []) -> [ParsedMessageEntry] {
     var entries = messages.map { ParsedMessageEntry(message: $0, parsed: parseMessageContent($0.content)) }
 
     var globalResults: [String: ParsedToolResult] = [:]
@@ -279,5 +279,6 @@ func parseMessagesWithMergedTools(_ messages: [ChatMessage], options: MergeTools
             }
         }
     }
+    addNestedInputs(nestedCalls, to: &entries)
     return entries
 }

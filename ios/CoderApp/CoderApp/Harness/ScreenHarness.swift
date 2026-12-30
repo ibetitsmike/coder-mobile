@@ -957,6 +957,9 @@ enum ScreenHarness {
         Route(ids: AutolinkHarness.screenIDs) { id in
             AutolinkHarness.screen(id)
         },
+        Route(ids: NestedQuestionsHarness.screenIDs) { id in
+            NestedQuestionsHarness.screen(id)
+        },
         Route(ids: LocalhostLinksHarness.screenIDs) { id in
             LocalhostLinksHarness.screen(id)
         },

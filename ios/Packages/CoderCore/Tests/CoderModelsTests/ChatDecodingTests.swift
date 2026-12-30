@@ -53,6 +53,18 @@ struct ChatDecodingTests {
         #expect(try decode().automationID == nil)
     }
 
+    @Test("Fork activity decodes when present and is nil when absent")
+    func forkActivity() throws {
+        var object = try JSONDecoder().decode([String: JSONValue].self, from: Fixture.data("chat", "no-children"))
+        func decode() throws -> Chat {
+            try WireJSON.decoder.decode(Chat.self, from: JSONEncoder().encode(object))
+        }
+
+        #expect(try decode().forkActivity == nil)
+        object["fork_activity"] = .object(["waits_for_answer": .bool(true)])
+        #expect(try decode().forkActivity?.waitsForAnswer == true)
+    }
+
     @Test("Unknown enum values and extra fields decode")
     func forwardCompatible() throws {
         var object = try JSONDecoder().decode([String: JSONValue].self, from: Fixture.data("chat", "no-children"))

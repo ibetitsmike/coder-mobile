@@ -181,7 +181,7 @@ public struct VoiceModeView: View {
         }
         if machine.sendFailed {
             StackingRow(spacing: 8) {
-                Text(L10n.string("voice.mode.sendFailed"))
+                Text(L10n.string(model.isChatLoading ? "voice.mode.loading" : "voice.mode.sendFailed"))
                     .coderTextStyle(.caption)
                     .foregroundStyle(CoderColor.destructive)
             } trailing: {

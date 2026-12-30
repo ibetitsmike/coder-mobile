@@ -16,7 +16,8 @@ extension PendingAlert {
             let choices = asked.single?.options.map(\.label).filter { !$0.isEmpty }
             self.init(
                 body: asked.text.isEmpty ? String(localized: "notifications.question.fallback") : asked.text,
-                action: choices.flatMap { $0.count > Self.maxChoices ? nil : .answer(chatID: chatID, toolID: asked.toolID, choices: $0) }
+                action: choices.flatMap { $0.count > Self.maxChoices ? nil : .answer(chatID: chatID, toolID: asked.toolID, choices: $0) },
+                questionID: asked.toolID
             )
         case .plan: self.init(body: String(localized: "notifications.plan.ready"))
         case nil: return nil
@@ -125,10 +126,10 @@ enum NotificationActions {
             guard answer.isValid else { throw Failure.failed }
             let chat = try await client.send(API.getChat(chatID: chatID))
             guard chat.ownerID == userID, !chat.archived,
-                  case .question(let asked)? = try await fetchPendingInput(ConversationService.live(client: client, chatID: chatID).fetchMessages),
+                  case .question(let asked)? = try await ConversationService.live(client: client, chatID: chatID).fetchPendingInput(),
                   asked.toolID == toolID, let question = asked.single else { throw Failure.outdated }
             _ = try await client.send(API.createChatMessage(chatID: chatID, request: CreateChatMessageRequest(
-                content: [.text(formatAnswerMessage([question], [answer]))],
+                content: [.text(answerMessage(formatAnswerMessage([question], [answer]), toolID: toolID, isAsync: asked.isAsync))],
                 modelConfigID: chat.lastModelConfigID.isEmpty ? nil : chat.lastModelConfigID,
                 mcpServerIDs: chat.mcpServerIDs, reasoningEffort: chat.lastReasoningEffort
             )))

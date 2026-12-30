@@ -1,4 +1,5 @@
 import CoderModels
+import CoderTestSupport
 import Foundation
 import Testing
 @testable import ConversationFeature
@@ -22,6 +23,8 @@ private func result(_ id: String, _ name: String, _ value: String = "{}", error:
 }
 
 private let question = #"{"questions":[{"header":"Store","question":"Which database?","options":[{"label":"Postgres","description":""}]}]}"#
+
+private let asyncQuestion = #"{"questions":[{"header":"Store","question":"Which database?","options":[{"label":"Postgres","description":""}]}],"async":true}"#
 
 private let asked = PendingInput.question(AskedQuestion(
     toolID: "q", text: "Which database?",
@@ -144,16 +147,71 @@ private let asked = PendingInput.question(AskedQuestion(
         #expect(voiceTurnReading(entries).question == form)
     }
 
+    @Test func anAsyncQuestionOutlivesAnOrdinaryUserMessage() throws {
+        let rows = try messages([
+            message(1, "user", text("Ask me")),
+            message(2, "assistant", call("q", "ask_user_question", asyncQuestion)),
+            message(3, "tool", result("q", "ask_user_question", asyncQuestion)),
+            message(4, "user", text("Also add a health check.")),
+            message(5, "assistant", text("Done.")),
+        ])
+        guard case .question(let pending)? = pendingInput(rows) else {
+            Issue.record("no question")
+            return
+        }
+        #expect(pending.toolID == "q")
+        #expect(pending.isAsync)
+    }
+
+    @Test func anAnswerNamingAnAsyncQuestionClosesIt() throws {
+        let rows = try messages([
+            message(1, "user", text("Ask me")),
+            message(2, "assistant", call("q", "ask_user_question", asyncQuestion)),
+            message(3, "tool", result("q", "ask_user_question", asyncQuestion)),
+            message(4, "user", text("Answer to ask_user_question call q:")),
+            message(5, "assistant", text("Done.")),
+        ])
+        #expect(pendingInput(rows) == nil)
+    }
+
+    @Test func aBlockingQuestionEndsWithAUserMessage() throws {
+        let rows = try messages([
+            message(1, "user", text("Ask me")),
+            message(2, "assistant", call("q", "ask_user_question", question)),
+            message(3, "tool", result("q", "ask_user_question")),
+            message(4, "user", text("Continue")),
+        ])
+        #expect(pendingInput(rows) == nil)
+    }
+
+    @Test func aPlanAfterAnAsyncQuestionWins() throws {
+        let rows = try messages([
+            message(1, "user", text("Ask me")),
+            message(2, "assistant", call("q", "ask_user_question", asyncQuestion)),
+            message(3, "tool", result("q", "ask_user_question", asyncQuestion)),
+            message(4, "user", text("Continue")),
+            message(5, "assistant", call("p", "propose_plan", #"{"path":"PLAN.md"}"#)),
+            message(6, "tool", result("p", "propose_plan", ##"{"content":"# Plan"}"##)),
+        ])
+        #expect(pendingInput(rows) == .plan)
+    }
+
     @Test func fetchesTheNewestPageWithoutTheStream() async throws {
         let newestFirst = try messages([
             message(3, "tool", result("q", "ask_user_question")),
             message(2, "assistant", call("q", "ask_user_question", question)),
             message(1, "user", text("Add storage")),
         ])
-        let pending = try await fetchPendingInput { beforeID, afterID, limit in
-            #expect(beforeID == nil && afterID == nil && limit == 50)
-            return ChatMessagesResponse(messages: newestFirst, queuedMessages: [], hasMore: false)
-        }
+        let chat = try WireJSON.decoder.decode(Chat.self, from: Fixture.data("chat", "no-children"))
+        let service = ConversationService(
+            getChat: { chat },
+            fetchMessages: { beforeID, afterID, limit in
+                #expect(beforeID == nil && afterID == nil && limit == 50)
+                return ChatMessagesResponse(messages: newestFirst, queuedMessages: [], hasMore: false)
+            },
+            streamEvents: { _, _ in AsyncStream { _ in } }
+        )
+        let pending = try await service.fetchPendingInput()
         #expect(pending == asked)
     }
 }

@@ -140,7 +140,10 @@ final class NotificationRefresh {
                 guard valid(), notifier.revision == revision else { break }
                 // Unlike conversation history, never fill a partial turn with older pages.
                 guard let page = try? await client.send(API.getChatMessages(chatID: chat.id, limit: 50)) else { continue }
-                questions[chat.id] = PendingAlert(pendingInput(page.messages.reversed()), chatID: chat.id)
+                do {
+                    let input = try await ConversationService.live(client: client, chatID: chat.id).pendingInput(in: page)
+                    questions[chat.id] = PendingAlert(input, chatID: chat.id)
+                } catch { continue }
                 deferred.remove(chat.id)
             }
         }

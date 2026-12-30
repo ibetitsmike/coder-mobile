@@ -56,6 +56,26 @@ struct NotificationActionsTests {
         #expect((alert.action != nil) == hasAction)
     }
 
+    @Test func anOlderAsyncQuestionMakesAnAlert() throws {
+        let args = JSONValue.object([
+            "questions": .array([.object([
+                "question": .string("Which?"), "options": .array([.object(["label": .string("Postgres")])]),
+            ])]),
+            "async": .bool(true),
+        ])
+        let call = try JSONSerialization.jsonObject(with: JSONEncoder().encode(args))
+        let rows: [[String: Any]] = [
+            ["id": 1, "chat_id": "same", "created_at": "2026-11-20T10:00:01Z", "role": "user", "content": [["type": "text", "text": "Ask"]]],
+            ["id": 2, "chat_id": "same", "created_at": "2026-11-20T10:00:02Z", "role": "assistant", "content": [["type": "tool-call", "tool_call_id": "q", "tool_name": "ask_user_question", "args": call]]],
+            ["id": 3, "chat_id": "same", "created_at": "2026-11-20T10:00:03Z", "role": "tool", "content": [["type": "tool-result", "tool_call_id": "q", "tool_name": "ask_user_question", "result": call, "is_error": false]]],
+            ["id": 4, "chat_id": "same", "created_at": "2026-11-20T10:00:04Z", "role": "user", "content": [["type": "text", "text": "Continue"]]],
+            ["id": 5, "chat_id": "same", "created_at": "2026-11-20T10:00:05Z", "role": "assistant", "content": [["type": "text", "text": "Done."]]],
+        ]
+        let messages = try WireJSON.decoder.decode([ChatMessage].self, from: JSONSerialization.data(withJSONObject: rows))
+        let alert = try #require(PendingAlert(pendingInput(messages), chatID: "same"))
+        #expect(alert.questionID == "q")
+    }
+
     @Test(arguments: [(NotificationActions.Choice.option(0), "Postgres"), (.reply(" MySQL "), "Other: MySQL")])
     func anAnswerContinuesTheChatWithItsSettings(choice: NotificationActions.Choice, text: String) async throws {
         let h = try await RefreshHarness()

@@ -12,6 +12,8 @@ import QueryCache
 public struct ConversationService: Sendable {
     public var getChat: @Sendable () async throws -> Chat
     public var fetchMessages: ChatMessagesFetch
+    /// Nil reads no calls inside bash commands.
+    public var fetchNestedCalls: ChatNestedCallsFetch?
     /// Opens the chat stream. `snapshotVersion` is read before every attempt
     /// so a reconnect resumes from the last applied version.
     public var streamEvents: @Sendable (
@@ -53,8 +55,10 @@ public struct ConversationService: Sendable {
         deploymentURL: URL? = nil,
         fetchImage: (@Sendable (MarkdownImageFetch) async throws -> Data)? = nil,
         getChatModel: (@Sendable (String, String) async throws -> ChatModel)? = nil,
-        getChatByID: (@Sendable (String) async throws -> Chat)? = nil
+        getChatByID: (@Sendable (String) async throws -> Chat)? = nil,
+        fetchNestedCalls: ChatNestedCallsFetch? = nil
     ) {
+        self.fetchNestedCalls = fetchNestedCalls
         self.getChatByID = getChatByID
         self.fetchImage = fetchImage
         self.getChatModel = getChatModel
@@ -103,7 +107,8 @@ public struct ConversationService: Sendable {
                 }
             },
             getChatModel: { try await client.send(API.getChatModel(organizationID: $0, modelID: $1)) },
-            getChatByID: { try await client.send(API.getChat(chatID: $0)) }
+            getChatByID: { try await client.send(API.getChat(chatID: $0)) },
+            fetchNestedCalls: { try await client.send(API.getChatNestedCalls(chatID: chatID, messageID: $0)) }
         )
     }
 }
@@ -262,6 +267,9 @@ public final class ConversationModel {
     /// page's message count or end IDs change; a 2,000 message scan takes
     /// about 1.5 ms in a debug build and the waiter rechecks on every chunk.
     @ObservationIgnored private var persistedSpawnModelIDs: (key: [Int64], ids: Set<String>)?
+    private var nestedCalls: [ChatNestedCall] = []
+    private var readNestedInputCalls: Set<NestedInputCall> = []
+    private var hasNestedCalls = true
 
     /// The workspace tool cards' build logs.
     @ObservationIgnored public private(set) lazy var buildLogs = WorkspaceBuildLogStore(service: service.buildLogs) { [weak self] in
@@ -446,6 +454,7 @@ public final class ConversationModel {
             chat: chat,
             displayPreferences: displayPreferences,
             spawnModels: spawnModels,
+            nestedCalls: nestedCalls,
             keptBlockKeys: keptBlockKeys,
             expandedBlocks: expandedBlocks,
             expandsByDefault: expandsBlocksByDefault
@@ -465,6 +474,21 @@ public final class ConversationModel {
         return transcript
     }
 
+    private var nextNestedMessageID: Int64? {
+        guard service.fetchNestedCalls != nil, hasNestedCalls, let transcript else { return nil }
+        return transcript.nestedInputCalls.first { !readNestedInputCalls.contains($0) }?.messageID
+    }
+
+    /// Whether the last turn can still turn out to ask for a secret.
+    var isReadingLastTurn: Bool {
+        guard let transcript else { return true }
+        guard service.fetchNestedCalls != nil, hasNestedCalls else { return false }
+        let lastUserID = transcript.parsedMessages.last(where: { $0.message.role == .user })?.message.id ?? 0
+        return transcript.nestedInputCalls.contains {
+            !readNestedInputCalls.contains($0) && $0.messageID > lastUserID
+        }
+    }
+
     /// Everything `transcript(state:view:cachedErrorReason:)` reads besides
     /// the store, whose batches `revision` counts.
     private struct TranscriptInputs: Equatable {
@@ -474,6 +498,7 @@ public final class ConversationModel {
         var chat: Chat?
         var displayPreferences: UserPreferenceSettings?
         var spawnModels: [String: ChatModel]
+        var nestedCalls: [ChatNestedCall]
         var keptBlockKeys: Set<String>
         var expandedBlocks: [String: Bool]
         var expandsByDefault: Bool
@@ -491,7 +516,7 @@ public final class ConversationModel {
     /// Parsing every durable message takes most of a derivation, and a
     /// streaming flush changes none of them.
     private func durableParse(state: ChatStoreState, view: ChatView, chat: Chat?) -> DurableTranscriptParse {
-        let key = DurableTranscriptParse.Key(state: state, view: view, chat: chat)
+        let key = DurableTranscriptParse.Key(state: state, view: view, chat: chat, nestedCalls: nestedCalls)
         if let durableTranscriptParse, durableTranscriptParse.key == key { return durableTranscriptParse.parse }
         let parse = DurableTranscriptParse(key)
         durableTranscriptParse = (key, parse)
@@ -603,6 +628,31 @@ public final class ConversationModel {
         }
     }
 
+    private func observeNestedCalls() async {
+        guard let fetch = service.fetchNestedCalls else { return }
+        var delay = 1.0
+        while !Task.isCancelled {
+            if let messageID = nextNestedMessageID {
+                let asked = (transcript?.nestedInputCalls ?? []).filter { $0.messageID == messageID }
+                do {
+                    guard let calls = try await fetchNestedCalls(messageID, fetch) else {
+                        hasNestedCalls = false
+                        return
+                    }
+                    nestedCalls.removeAll { $0.key.assistantMessageID == messageID }
+                    nestedCalls.append(contentsOf: calls)
+                    readNestedInputCalls.formUnion(asked)
+                    delay = 1
+                } catch {
+                    try? await Task.sleep(for: .seconds(delay))
+                    delay = min(delay * 2, 30)
+                }
+            } else {
+                await waitUntil { self.nextNestedMessageID != nil }
+            }
+        }
+    }
+
     private func observeParentChat() async {
         guard let fetch = service.getChatByID else { return }
         var observed: String?
@@ -647,6 +697,7 @@ public final class ConversationModel {
         async let poll: Void = pollChatRecord()
         async let licensePermission: Void = checkLicensePermissionOnceQueued()
         async let spawnModelQueries: Void = observeSpawnModels()
+        async let nestedCallQueries: Void = observeNestedCalls()
         async let parentChatQuery: Void = observeParentChat()
         await loadNewestPage()
         // After a failed load the stream opens once Try again loads the page.
@@ -662,6 +713,7 @@ public final class ConversationModel {
         _ = await poll
         _ = await licensePermission
         _ = await spawnModelQueries
+        _ = await nestedCallQueries
         _ = await parentChatQuery
         if holdsStore, let store {
             registry.release(store)

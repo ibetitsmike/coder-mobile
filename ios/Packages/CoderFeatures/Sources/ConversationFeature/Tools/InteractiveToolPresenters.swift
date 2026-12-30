@@ -37,21 +37,41 @@ func parseAskUserQuestions(_ value: JSONValue?) -> [QuestionPrompt]? {
     return questions
 }
 
-/// `parseAskUserQuestionResult` (`Tool.tsx:211-246`): the questions may sit
-/// on the result record itself, or inside its `output`, `content` or `text`.
-private func parseAskUserQuestionResult(_ result: JSONValue?) -> [QuestionPrompt]? {
+private func questionRecord(_ result: JSONValue?) -> [String: JSONValue]? {
     if let record = result?.objectValue {
-        if let questions = parseAskUserQuestions(record["questions"]) {
-            return questions
+        if record["questions"]?.arrayValue != nil {
+            return record
         }
         for key in ["output", "content", "text"] {
-            if let questions = parseAskUserQuestions(parseArgs(record[key])?["questions"]) {
-                return questions
+            if let nested = parseArgs(record[key]), nested["questions"]?.arrayValue != nil {
+                return nested
             }
         }
         return nil
     }
-    return parseAskUserQuestions(parseArgs(result)?["questions"])
+    guard let record = parseArgs(result), record["questions"]?.arrayValue != nil else { return nil }
+    return record
+}
+
+func isAsyncQuestion(_ result: JSONValue?) -> Bool {
+    questionRecord(result)?["async"] == .bool(true)
+}
+
+/// `parseAskUserQuestionResult` (`Tool.tsx:211-246`): the questions may sit
+/// on the result record itself, or inside its `output`, `content` or `text`.
+private func parseAskUserQuestionResult(_ result: JSONValue?) -> [QuestionPrompt]? {
+    parseAskUserQuestions(questionRecord(result)?["questions"])
+}
+
+private func asksForSecret(_ questions: JSONValue?) -> Bool {
+    for question in questions?.arrayValue ?? [] {
+        guard let record = question.objectValue else { continue }
+        // The server can store the marker in place of the flag.
+        if record["secret"] == .bool(true) || record["secret"] == .string("[REDACTED]") {
+            return true
+        }
+    }
+    return false
 }
 
 /// `filterQuestionOptions` (`AskUserQuestionTool.tsx:53-58`): an option the
@@ -66,7 +86,9 @@ func filterOtherOptions(_ question: QuestionPrompt) -> QuestionPrompt {
 /// by the question card from `interaction`.
 @Sendable
 func presentAskUserQuestion(_ tool: MergedTool, _ context: ToolPresentationContext) -> ToolPresentation? {
-    let fromArgs = parseAskUserQuestions(parseArgs(tool.args)?["questions"])
+    let args = parseArgs(tool.args)
+    let resultRecord = questionRecord(tool.result)
+    let fromArgs = parseAskUserQuestions(args?["questions"])
     let fromResult = parseAskUserQuestionResult(tool.result)
     let questions: [QuestionPrompt]
     if let fromArgs, !fromArgs.isEmpty {
@@ -110,13 +132,15 @@ func presentAskUserQuestion(_ tool: MergedTool, _ context: ToolPresentationConte
         )
     }
 
-    let form = QuestionForm(
+    var form = QuestionForm(
         toolID: tool.id,
         questions: questions.map(filterOtherOptions),
         status: tool.status,
         isOpen: context.askUserQuestions.openToolIDs.contains(tool.id),
         previousResponseText: context.askUserQuestions.responseTextByToolID[tool.id]
     )
+    form.isSecret = asksForSecret(args?["questions"]) || asksForSecret(resultRecord?["questions"])
+    form.isAsync = isAsyncQuestion(tool.result)
     return ToolPresentation(
         icon: icon,
         label: L10n.string("tool.askUserQuestion.asking"),

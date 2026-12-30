@@ -40,11 +40,21 @@ public struct Chat: Codable, Hashable, Sendable, Identifiable {
     public var files: [ChatFileMetadata]?
     public var hasUnread: Bool
     public var context: ChatContext?
+    /// The chat waits for an answer to its question or to its request to use a workspace. Not in coder/coder.
+    public var forkActivity: ForkChatActivity?
     public var queuedForCapacity: Bool?
     public var warnings: [String]?
     public var clientType: ChatClientType
     public var inlineMCPServers: [InlineMCPServer]?
     public var children: [Chat]
+
+    public struct ForkChatActivity: Codable, Hashable, Sendable {
+        public var waitsForAnswer: Bool?
+
+        enum CodingKeys: String, CodingKey {
+            case waitsForAnswer = "waits_for_answer"
+        }
+    }
 
     enum CodingKeys: String, CodingKey {
         case id
@@ -81,6 +91,7 @@ public struct Chat: Codable, Hashable, Sendable, Identifiable {
         case files
         case hasUnread = "has_unread"
         case context
+        case forkActivity = "fork_activity"
         case queuedForCapacity = "queued_for_capacity"
         case warnings
         case clientType = "client_type"

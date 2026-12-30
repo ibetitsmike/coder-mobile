@@ -49,10 +49,13 @@ public enum AlertAction: Codable, Hashable, Sendable {
 public struct PendingAlert: Hashable, Sendable {
     public var body: String
     public var action: AlertAction?
+    /// The call that asks. Nil for a plan.
+    public var questionID: String?
 
-    public init(body: String, action: AlertAction? = nil) {
+    public init(body: String, action: AlertAction? = nil, questionID: String? = nil) {
         self.body = body
         self.action = action
+        self.questionID = questionID
     }
 }
 
@@ -72,6 +75,8 @@ public enum AlertLink {
 /// What the notifier remembers for one account between launches.
 struct AlertMemory: Codable, Hashable {
     var chats: [String: SeenChat] = [:]
+    /// The question last announced for each chat. An async question stays open over later turns.
+    var announcedQuestions: [String: String]?
     /// The newest `updated_at` of the last list snapshot, in server time.
     var since: Timestamp?
     var inboxBaselines: [String: Timestamp]?
@@ -88,8 +93,7 @@ public final class Notifier {
         public var settings: @MainActor () -> NotificationSettings
         /// True while the app is active and the chat is open on screen.
         public var isOnScreen: @MainActor (String) -> Bool
-        /// Set when the chat's last turn ended with an open question or
-        /// plan.
+        /// Set when the chat has an open question or plan.
         public var pendingInput: @Sendable (Chat) async -> PendingAlert?
         public var post: @MainActor (LocalAlert) -> Void
         /// Plays the completion sound in the app.
@@ -267,6 +271,7 @@ public final class Notifier {
         if memory.chats.count > AlertMemory.maxChats {
             let kept = Set(chats.map(\.id))
             memory.chats = memory.chats.filter { kept.contains($0.key) }
+            memory.announcedQuestions = memory.announcedQuestions?.filter { kept.contains($0.key) }
         }
         save()
     }
@@ -417,6 +422,10 @@ public final class Notifier {
     private func present(_ chat: Chat, _ outcome: TurnOutcome, previousSummary: String?, live: Bool, question: PendingAlert?) {
         guard !stopped else { return }
         let settings = dependencies.settings()
+        var question = question
+        if let questionID = question?.questionID, questionID == memory.announcedQuestions?[chat.id] {
+            question = nil
+        }
         var alert: LocalAlert?
         if settings.questions, let question {
             alert = LocalAlert(
@@ -436,6 +445,12 @@ public final class Notifier {
         if var alert {
             alert.playsSound = settings.completionSound
             dependencies.post(alert)
+            if alert.kind == .question, let questionID = question?.questionID {
+                var announcedQuestions = memory.announcedQuestions ?? [:]
+                announcedQuestions[chat.id] = questionID
+                memory.announcedQuestions = announcedQuestions
+                save()
+            }
         } else if live, outcome == .finished, settings.completionSound {
             // The web's chime: a finished turn, while the app is open
             // (docs/07 section 9.1). A posted alert carries the sound itself.

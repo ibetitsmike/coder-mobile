@@ -77,8 +77,9 @@ struct UserBubble: View {
     var body: some View {
         let segments = userInlineSegments(entry.parsed.blocks)
         let hasChips = segments.contains { if case .chips = $0 { true } else { false } }
-        let text = hasChips ? userInlineCopyText(segments) : entry.parsed.markdown
-        let bubble = content(text: entry.parsed.markdown, segments: hasChips ? segments : nil)
+        let answer = hasChips ? nil : parseAsyncAnswer(entry.parsed.markdown)
+        let text = hasChips ? userInlineCopyText(segments) : answer?.body ?? entry.parsed.markdown
+        let bubble = content(text: answer?.body ?? entry.parsed.markdown, segments: hasChips ? segments : nil)
             .padding(.horizontal, 14)
             .padding(.vertical, 10)
             .background(Self.shape.fill(CoderColor.surfaceTertiary))
