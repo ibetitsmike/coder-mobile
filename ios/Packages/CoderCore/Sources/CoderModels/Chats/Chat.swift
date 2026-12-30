@@ -100,6 +100,14 @@ public struct Chat: Codable, Hashable, Sendable, Identifiable {
     }
 }
 
+extension Chat {
+    /// The status for the user: an idle chat that waits for an answer needs them.
+    /// The server's status stays `status`.
+    public var shownStatus: ChatStatus {
+        status == .waiting && !archived && forkActivity?.waitsForAnswer == true ? .requiresAction : status
+    }
+}
+
 /// `ChatError`: a terminal chat error in persisted chat state or the live stream.
 public struct ChatError: Codable, Hashable, Sendable {
     public var message: String

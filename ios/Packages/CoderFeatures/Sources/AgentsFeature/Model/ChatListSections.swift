@@ -155,7 +155,7 @@ public struct ChatListContent: Sendable {
         switch groupBy {
         case .chatStatus:
             sections = ChatStatus.groupOrder.map { status in
-                ChatListSection(kind: .status(status), chats: unpinned.filter { $0.status == status })
+                ChatListSection(kind: .status(status), chats: unpinned.filter { $0.shownStatus == status })
             }
         case .date:
             let boundaries = ChatTimeGroup.Boundaries(now: now, calendar: calendar)

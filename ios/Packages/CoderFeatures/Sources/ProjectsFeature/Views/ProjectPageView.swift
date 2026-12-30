@@ -583,13 +583,13 @@ struct ProjectChatRow: View {
     var body: some View {
         ViewThatFits(in: .horizontal) {
             HStack(spacing: CoderMetrics.space12) {
-                ChatStatusGlyph(chat.status)
+                ChatStatusGlyph(chat.shownStatus)
                 title.fixedSize(horizontal: true, vertical: false)
                 Spacer(minLength: 0)
                 metadata(avatarSize: 26)
             }
             HStack(spacing: CoderMetrics.space12) {
-                ChatStatusGlyph(chat.status)
+                ChatStatusGlyph(chat.shownStatus)
                 VStack(alignment: .leading, spacing: CoderMetrics.space4) {
                     title
                     HStack(spacing: CoderMetrics.space8) { metadata(avatarSize: 20) }

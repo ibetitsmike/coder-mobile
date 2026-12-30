@@ -36,7 +36,7 @@ public struct ChatRowContent: Equatable, Sendable {
         missingText: String? = nil
     ) {
         title = chat.title
-        status = isStale && chat.status == .running ? .waiting : chat.status
+        status = isStale && chat.status == .running ? .waiting : chat.shownStatus
         let errorReason = chat.status == .error ? chat.lastError?.message.nilIfEmpty : nil
         let streamingSubtitle = chat.status == .running
             ? modelName.map { L10n.format("row.subtitle.streaming", $0) }

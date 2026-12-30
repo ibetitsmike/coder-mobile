@@ -73,7 +73,7 @@ struct JumpSearchView: View {
             for (chat, titleMatch) in chats.prefix(query.isEmpty ? 6 : chats.count) {
                 let result = Result(
                     id: "chat:\(chat.id)", icon: "message", title: chat.title,
-                    subtitle: chat.lastTurnSummary ?? ChatStatusAppearance(chat.status).label,
+                    subtitle: chat.lastTurnSummary ?? ChatStatusAppearance(chat.shownStatus).label,
                     open: { openChat(chat.id) }
                 )
                 if titleMatch { matches.append(result) } else { secondary.append(result) }

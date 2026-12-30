@@ -239,6 +239,22 @@ struct ChatRowContentTests {
         #expect(row.subtitle == "Opened PR #18")
     }
 
+    @Test("An idle chat waiting for an answer needs the user without changing its subtitle")
+    func waitingForAnswerNeedsUser() {
+        let summary = "Answer my question"
+        let plain = makeChat(id: "plain", status: "waiting", updatedAt: updated, extra: ["last_turn_summary": summary])
+        let waiting = makeChat(id: "waiting", status: "waiting", updatedAt: updated, extra: [
+            "last_turn_summary": summary, "fork_activity": ["waits_for_answer": true],
+        ])
+        func row(_ chat: Chat, isStale: Bool) -> ChatRowContent {
+            ChatRowContent(chat: chat, isActive: false, displayedTurnSummary: summary, modelName: nil, isStale: isStale)
+        }
+        for isStale in [false, true] {
+            #expect(row(waiting, isStale: isStale).status == .requiresAction)
+            #expect(row(waiting, isStale: isStale).subtitle == row(plain, isStale: isStale).subtitle)
+        }
+    }
+
     @Test("A stale error chat keeps its message")
     func staleErrorChat() {
         let chat = makeChat(id: "c1", status: "error", updatedAt: updated, extra: [

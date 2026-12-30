@@ -220,6 +220,17 @@ struct ChatListContentTests {
         #expect(result.sections.map(\.kind) == [.status(.requiresAction), .status(.interrupting)])
     }
 
+    @Test("Status grouping puts an idle chat waiting for an answer in Requires action")
+    func statusGroupingWaitingForAnswer() {
+        let chat = makeChat(id: "w", status: "waiting", updatedAt: ago(100), extra: [
+            "fork_activity": ["waits_for_answer": true],
+        ])
+        let result = content([chat], groupBy: .chatStatus)
+        #expect(result.sections.map(\.kind) == [.status(.requiresAction)])
+        #expect(result.sections.flatMap(\.chats).map(\.id) == ["w"])
+        #expect(!result.sections.contains { $0.kind == .status(.waiting) })
+    }
+
     @Test("ChatTree nests embedded children and a flat chat naming its parent")
     func treeNesting() {
         let root = makeChat(id: "root", updatedAt: ago(100), extra: ["children": [
