@@ -567,6 +567,51 @@ class AutomationFeedTest {
         assertEquals(before, requests.size)
     }
 
+    @Test fun `client filters rows from an answer that ignores the filter`() = runTest {
+        val send: suspend (Request) -> String = { request ->
+            when (request.url.encodedPath) {
+                "/api/v2/authcheck" -> accessAnswer(request)
+                path(first.id) -> rows(
+                    row("deploy", first.id).put("enabled", true)
+                        .put("owner", JSONObject().put("username", "deploy")),
+                    row("backup", first.id).put("enabled", false)
+                        .put("owner", JSONObject().put("username", "backup")),
+                )
+                else -> error(request.url.toString())
+            }
+        }
+        val feed = feed(listOf(first), send)
+        feed.filter = AutomationFilter(search = " DEP ")
+        feed.refresh()
+        assertEquals(listOf("deploy"), feed.rows.map { it.id })
+
+        feed.filter = AutomationFilter(search = "dep", enabled = false)
+        feed.refresh()
+        assertTrue(feed.rows.isEmpty())
+
+        feed.filter = AutomationFilter()
+        feed.refresh()
+        assertEquals(listOf("deploy", "backup"), feed.rows.map { it.id })
+    }
+
+    @Test fun `replace removes a row that no longer matches the search`() = runTest {
+        val send: suspend (Request) -> String = { request ->
+            when (request.url.encodedPath) {
+                "/api/v2/authcheck" -> accessAnswer(request)
+                path(first.id) -> rows(
+                    row("deploy", first.id)
+                        .put("owner", JSONObject().put("username", "owner")),
+                )
+                else -> error(request.url.toString())
+            }
+        }
+        val feed = feed(listOf(first), send)
+        feed.filter = AutomationFilter(search = "deploy")
+        feed.refresh()
+        feed.replace(feed.rows.single().copy(name = "Backup"))
+        assertTrue(feed.rows.isEmpty())
+    }
+
     @Test fun `replace removes a row that no longer fits the enabled filter`() = runTest {
         val requests = mutableListOf<Request>()
         val send: suspend (Request) -> String = { request ->

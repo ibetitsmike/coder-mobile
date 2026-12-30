@@ -60,6 +60,8 @@ class AutomationFormScreenTest {
         assertEquals(listOf("Old name"), gone?.args)
         assertEquals(R.string.automations_unavailable,
             automationFormResultText(SaveResult.Unavailable, creating = false, name = "Name")?.resource)
+        assertEquals(R.string.automations_form_cannot_edit,
+            automationFormResultText(SaveResult.CannotEdit, creating = false, name = "Name")?.resource)
     }
 
     @Test fun `first problem follows the page order and event fields`() {
@@ -164,6 +166,7 @@ class AutomationFormScreenTest {
         assertEquals(R.drawable.ic_warning, automationFormReportIcon(SaveResult.MayExist))
         assertEquals(R.drawable.ic_warning, automationFormReportIcon(SaveResult.Lost))
         assertEquals(R.drawable.ic_cross, automationFormReportIcon(SaveResult.NotSaved()))
+        assertEquals(R.drawable.ic_cross, automationFormReportIcon(SaveResult.CannotEdit))
         assertEquals(R.drawable.ic_cross, automationFormReportIcon(SaveResult.Gone))
         assertEquals(R.drawable.ic_cross, automationFormReportIcon(SaveResult.Unavailable))
         assertEquals(R.drawable.ic_cross, automationFormReportIcon(SaveResult.Saved(automation())))

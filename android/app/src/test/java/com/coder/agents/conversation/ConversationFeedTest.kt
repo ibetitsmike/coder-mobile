@@ -1589,6 +1589,104 @@ class ConversationFeedTest {
         }
     }
 
+    @Test fun `retry ends a nested read backoff without starting it twice`() = runBlocking {
+        val requested = AtomicInteger()
+        val feed = feed(history = { url ->
+            if (url.encodedPath.endsWith("/nested-calls")) {
+                if (requested.incrementAndGet() == 1) 503 to "" else 200 to nestedJournal()
+            } else 200 to nestedHistory()
+        })
+        withTimeout(6000) {
+            val job = launch { feed.run() }
+            opened.receive()
+            while (requested.get() == 0) delay(10)
+            delay(100)
+            feed.retryNestedCalls()
+            withTimeout(1000) {
+                feed.view.first { it.history?.openQuestions() != null }
+            }
+            assertEquals(2, requested.get())
+            job.cancelAndJoin()
+        }
+    }
+
+    @Test fun `retry restarts an exhausted last turn read with fresh retries`() = runBlocking {
+        val requested = AtomicInteger()
+        val feed = feed(history = { url ->
+            if (url.encodedPath.endsWith("/nested-calls")) {
+                val attempt = requested.incrementAndGet()
+                if (attempt <= 5) 503 to "" else 200 to nestedJournal()
+            } else 200 to nestedHistory()
+        })
+        withTimeout(40_000) {
+            val job = launch { feed.run() }
+            opened.receive()
+            while (requested.get() < 4) delay(10)
+            while (requested.get() < 5) {
+                feed.retryNestedCalls()
+                delay(10)
+            }
+            feed.retryNestedCalls()
+            feed.view.first { it.history?.openQuestions() != null }
+            assertEquals(6, requested.get())
+            assertEquals("Nested question?", feed.view.value.history?.openQuestions()?.questions?.single()?.question)
+            job.cancelAndJoin()
+        }
+    }
+
+    @Test fun `retry during a failed request starts the next request without a delay`() = runBlocking {
+        val requested = AtomicInteger()
+        val firstStarted = CountDownLatch(1)
+        val finishFirst = CountDownLatch(1)
+        val feed = feed(history = { url ->
+            if (url.encodedPath.endsWith("/nested-calls")) {
+                if (requested.incrementAndGet() == 1) {
+                    firstStarted.countDown()
+                    check(finishFirst.await(4, TimeUnit.SECONDS))
+                    503 to ""
+                } else 200 to nestedJournal()
+            } else 200 to nestedHistory()
+        })
+        withTimeout(6000) {
+            val job = launch { feed.run() }
+            opened.receive()
+            try {
+                assertTrue(firstStarted.await(4, TimeUnit.SECONDS))
+                feed.retryNestedCalls()
+            } finally {
+                finishFirst.countDown()
+            }
+            withTimeout(1000) {
+                feed.view.first { it.history?.openQuestions() != null }
+            }
+            assertEquals(2, requested.get())
+            job.cancelAndJoin()
+        }
+    }
+
+    @Test fun `retry does not restart an older nested read after its delays`() = runBlocking {
+        val requested = AtomicInteger()
+        val fourthFailed = CountDownLatch(1)
+        val history = JSONObject(nestedHistory())
+        history.getJSONArray("messages").put(JSONObject().put("id", 4).put("role", "user"))
+        val feed = feed(history = { url ->
+            if (url.encodedPath.endsWith("/nested-calls")) {
+                if (requested.incrementAndGet() == 4) fourthFailed.countDown()
+                503 to ""
+            } else 200 to history.toString()
+        })
+        withTimeout(30_000) {
+            val job = launch { feed.run() }
+            opened.receive()
+            assertTrue(fourthFailed.await(25, TimeUnit.SECONDS))
+            delay(100)
+            feed.retryNestedCalls()
+            delay(100)
+            assertEquals(4, requested.get())
+            job.cancelAndJoin()
+        }
+    }
+
     @Test fun `a newer question is read while an older read waits for retry`() = runBlocking {
         val olderRequested = AtomicInteger()
         val olderFailed = CountDownLatch(1)

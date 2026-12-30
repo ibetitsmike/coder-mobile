@@ -137,6 +137,7 @@ internal fun automationFormResultText(
         if (server.isNotEmpty()) AutomationReportText(R.string.automations_report_server_message, listOf(server))
         else AutomationReportText(if (creating) R.string.automations_form_create_failed else R.string.automations_form_save_failed)
     }
+    SaveResult.CannotEdit -> AutomationReportText(R.string.automations_form_cannot_edit)
     SaveResult.NotYet -> AutomationReportText(R.string.automations_form_not_yet)
     SaveResult.MayExist -> AutomationReportText(R.string.automations_form_may_exist)
     SaveResult.Lost -> AutomationReportText(R.string.automations_form_lost)
@@ -834,7 +835,8 @@ internal fun automationFormReportIcon(result: SaveResult): Int = when (result) {
 @Composable
 private fun AutomationFormReport(result: SaveResult, message: AutomationReportText) {
     val tone = when (result) {
-        is SaveResult.NotSaved, SaveResult.Gone, SaveResult.Unavailable -> CoderTheme.colors.contentDestructive
+        is SaveResult.NotSaved, SaveResult.CannotEdit, SaveResult.Gone, SaveResult.Unavailable ->
+            CoderTheme.colors.contentDestructive
         SaveResult.NotYet, SaveResult.MayExist, SaveResult.Lost -> CoderTheme.colors.contentWarning
         else -> CoderTheme.colors.contentSecondary
     }

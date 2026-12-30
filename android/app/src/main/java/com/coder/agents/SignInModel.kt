@@ -315,6 +315,11 @@ internal class SignedIn(
 
     init {
         home.workspaces.resume()
+        scope.launch {
+            copies?.attemptRefused?.collect { refused ->
+                if (refused) retryCopies()
+            }
+        }
     }
 
     internal suspend fun loadExperiments() {

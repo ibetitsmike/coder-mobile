@@ -752,6 +752,68 @@ class SavedCopiesTest {
         assertArrayEquals("payload".toByteArray(), copies.read("chat:one")!!.bytes)
     }
 
+    @Test fun `a phone refusal retries without showing a locked key`() = runBlocking {
+        val lines = mutableListOf<String>()
+        val copies = store(log = { lines += it })
+        copies.open()
+        assertTrue(copies.write("chat:one", "payload".toByteArray()))
+        copies.close()
+        locked = true
+        copies.open()
+        assertNull(copies.read("chat:one"))
+        assertTrue(copies.attemptRefused.value)
+        assertFalse(copies.keyLocked.value)
+
+        val retry = launch(Dispatchers.IO) { copies.retry() }
+        delay(100)
+        locked = false
+        retry.join()
+
+        assertArrayEquals("payload".toByteArray(), copies.read("chat:one")!!.bytes)
+        assertEquals(1, copies.reopened.value)
+        assertFalse(copies.keyLocked.value)
+        assertTrue(lines.isEmpty())
+    }
+
+    @Test fun `retry without a refused attempt does not call the key store`() = runBlocking {
+        val copies = store()
+        copies.open()
+        assertTrue(copies.write("chat:one", "payload".toByteArray()))
+        copies.close()
+        copies.open()
+        val wrapCalls = keys.wrapCalls
+
+        copies.retry()
+
+        assertEquals(0, keys.unwrapCalls)
+        assertEquals(wrapCalls, keys.wrapCalls)
+    }
+
+    @Test fun `open close and deleteAll forget a phone refusal`() = runBlocking {
+        val copies = store()
+        copies.open()
+        assertTrue(copies.write("chat:one", "payload".toByteArray()))
+        copies.close()
+        locked = true
+        copies.open()
+        assertNull(copies.read("chat:one"))
+        assertTrue(copies.attemptRefused.value)
+
+        copies.open()
+        assertFalse(copies.attemptRefused.value)
+        assertNull(copies.read("chat:one"))
+        assertTrue(copies.attemptRefused.value)
+
+        copies.close()
+        assertFalse(copies.attemptRefused.value)
+        copies.open()
+        assertNull(copies.read("chat:one"))
+        assertTrue(copies.attemptRefused.value)
+
+        copies.deleteAll()
+        assertFalse(copies.attemptRefused.value)
+    }
+
     @Test fun `retry waits for the phone to unlock`() = runBlocking {
         val copies = lockedKeyStore()
         locked = true
@@ -853,6 +915,7 @@ internal class JvmCopyKeyStore : CopyKeyStore {
     var failDelete = false
     var keyLocked = false
     var wrapCalls = 0
+    var unwrapCalls = 0
     var onDelete: (() -> Unit)? = null
 
     override fun wrap(dataKey: ByteArray, alias: String): ByteArray {
@@ -871,6 +934,7 @@ internal class JvmCopyKeyStore : CopyKeyStore {
     }
 
     override fun unwrap(wrapped: ByteArray, alias: String): ByteArray {
+        unwrapCalls++
         if (keyLocked) throw CopyKeyLockedException()
         if (busy) throw IOException()
         if (lost) throw CopyKeyLostException()

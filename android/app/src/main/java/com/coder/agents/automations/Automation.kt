@@ -52,6 +52,7 @@ internal data class Automation(
     val organizationId: String,
     val ownerId: String,
     val ownerName: String?,
+    val ownerUsername: String? = null,
     val ownerAvatar: String?,
     val name: String,
     val prompt: String,
@@ -126,6 +127,7 @@ internal fun decodeAutomation(row: JSONObject): Automation? {
     val organizationId = row.string("organization_id")?.takeIf(::validResourceId) ?: return null
     val ownerId = row.string("owner_id")?.takeIf(::validResourceId) ?: return null
     val owner = row.optJSONObject("owner")
+    val ownerUsername = owner?.string("username")?.ifEmpty { null }
     val ownerName = owner?.string("name")?.ifEmpty { null }
         ?: owner?.string("username")?.ifEmpty { null }
     val event = row.optJSONObject("event")
@@ -139,6 +141,7 @@ internal fun decodeAutomation(row: JSONObject): Automation? {
         organizationId = organizationId,
         ownerId = ownerId,
         ownerName = ownerName,
+        ownerUsername = ownerUsername,
         ownerAvatar = owner?.string("avatar_url"),
         name = row.stringOrEmpty("name"),
         prompt = row.stringOrEmpty("prompt"),
