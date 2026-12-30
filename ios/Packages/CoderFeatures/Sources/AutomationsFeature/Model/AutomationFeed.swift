@@ -200,7 +200,7 @@ public final class AutomationFeed {
                 switch result {
                 case .success(let rows):
                     results[id] = Result(
-                        filter: requestedFilter, rows: rows, failed: false, isMissing: false, number: number
+                        filter: requestedFilter, rows: rows.filter(requestedFilter.matches), failed: false, isMissing: false, number: number
                     )
                 case .failure(let error):
                     if isAutomationCancellation(error) { continue }

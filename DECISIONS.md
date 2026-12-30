@@ -2457,6 +2457,15 @@ commit. Android leads. The shared cases are in
 - The server searches names, prompts, owners and events. Filters: enabled or
   paused, mine or everyone's, and the organization. The web also picks one owner
   from all users; the search finds an owner's name.
+- Servers before coder/coder#33810 know only the owner and return the whole list.
+  So the apps also filter the answer themselves, by state and by the same fields
+  as the server: name, prompt, the owner's name and username, and for an event
+  automation "MCP event" and the event's name (2026-12-30). A field that the
+  answer lacks never hides a row.
+- Servers before coder/coder#33811 can only pause and resume. When one refuses an
+  edit, the apps say so and that deleting and creating again works. They do not
+  send `enabled` along, because such a server would then drop the other changes
+  without a word (2026-12-30).
 - **Accepted** means that the chat took the prompt, not that the work is done.
   `refused` shows as **Failed**, as on the web. The reason shows in words, and an
   unknown one with spaces for its underscores.
