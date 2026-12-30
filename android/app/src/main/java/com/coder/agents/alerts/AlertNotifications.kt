@@ -199,6 +199,13 @@ internal class AlertNotifications(
         return PendingIntent.getBroadcast(context, 0, intent, flags)
     }
 
+    private fun Alert.notificationBody(): String? = when (this) {
+        is ChatAlert -> body?.let { text ->
+            text + if (question?.secret == true) "\n${context.getString(R.string.question_secret)}" else ""
+        }
+        else -> body
+    }
+
     private fun builder(alert: Alert) = NotificationCompat.Builder(context, alert.kind.key)
         .setSmallIcon(R.drawable.ic_notification)
         .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
@@ -237,7 +244,7 @@ internal class AlertNotifications(
                 .setContentTitle(context.getString(R.string.app_name))
                 .setContentText(workingText ?: context.getString(alert.kind.title))
         } else {
-            val text = alert.error?.let(context::getString) ?: workingText ?: alert.body
+            val text = alert.error?.let(context::getString) ?: workingText ?: alert.notificationBody()
                 ?: context.getString(if (alert is ChatAlert && alert.plan) R.string.notify_plan_ready else when (alert.kind) {
                     NotificationKind.NeedsYou -> R.string.chat_row_requires_action
                     NotificationKind.Working -> if (alert is ChatAlert && alert.turn.status == ChatStatus.Interrupting) R.string.composer_interrupting else R.string.working
@@ -266,7 +273,8 @@ internal class AlertNotifications(
                 notification.addAction(action(alert, "stop", context.getString(R.string.composer_stop)).build())
             }
             notification.addAction(0, context.getString(R.string.notify_open), open)
-        } else if (!locked && alert is ChatAlert && !alert.closed && alert.question?.questions?.size == 1) {
+        } else if (!locked && alert is ChatAlert && !alert.closed && alert.question?.questions?.size == 1 &&
+            !alert.question.secret) {
             val choices = alert.question.choices
             if (choices.size <= 2) choices.forEachIndexed { index, label ->
                 notification.addAction(action(alert, index.toString(), label, background).build())

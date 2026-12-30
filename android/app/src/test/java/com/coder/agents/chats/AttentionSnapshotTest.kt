@@ -20,9 +20,15 @@ class AttentionSnapshotTest {
         val rows = loadAttention(origin, "me") { url ->
             assertEquals("/api/v2/chats", url.encodedPath)
             assertEquals("50", url.queryParameter("limit"))
-            assertEquals("archived:false status:requires_action,running,interrupting,error source:created_by_me", url.queryParameter("q"))
-            offsets.add(url.queryParameter("offset")!!.toInt())
-            if (offsets.size == 1) page(1..50) else page(50..54)
+            val query = url.queryParameter("q").orEmpty()
+            if ("status:waiting" in query) {
+                assertEquals("archived:false status:waiting source:created_by_me", query)
+                "[]"
+            } else {
+                assertEquals("archived:false status:requires_action,running,interrupting,error source:created_by_me", query)
+                offsets.add(url.queryParameter("offset")!!.toInt())
+                if (offsets.size == 1) page(1..50) else page(50..54)
+            }
         }
         assertEquals(listOf(0, 50), offsets)
         val snapshot = AttentionSnapshot.create("scope", origin.host, rows)
@@ -41,15 +47,45 @@ class AttentionSnapshotTest {
     }
 
     @Test fun `attention loading stops after twenty full pages`() = runBlocking {
-        var calls = 0
-        val rows = loadAttention(origin, "me") {
-            calls++
-            page((calls - 1) * 50 + 1..calls * 50)
+        var activeCalls = 0
+        var waitingCalls = 0
+        val rows = loadAttention(origin, "me") { url ->
+            if ("status:waiting" in url.queryParameter("q").orEmpty()) {
+                waitingCalls++
+                "[]"
+            } else {
+                activeCalls++
+                page((activeCalls - 1) * 50 + 1..activeCalls * 50)
+            }
         }
-        assertEquals(20, calls)
+        assertEquals(20, activeCalls)
+        assertEquals(1, waitingCalls)
         assertEquals(1_000, rows.size)
         assertEquals("chat-1", rows.first().id)
         assertEquals("chat-1000", rows.last().id)
+    }
+
+    @Test fun `answer waits are counted and a failed waiting read keeps active rows`() = runBlocking {
+        val active = page(1..1)
+        val waiting = JSONArray().apply {
+            put(JSONObject().put("id", "chat-2").put("title", "Title 2").put("status", "waiting")
+                .put("owner_id", "me").put("updated_at", "2026-06-01T00:00:00Z")
+                .put("fork_activity", JSONObject().put("waits_for_answer", true)))
+            put(JSONObject().put("id", "chat-3").put("title", "Title 3").put("status", "waiting")
+                .put("owner_id", "me").put("updated_at", "2026-06-01T00:00:00Z"))
+        }.toString()
+        val rows = loadAttention(origin, "me") { url ->
+            if ("status:waiting" in url.queryParameter("q").orEmpty()) waiting else active
+        }
+        val snapshot = AttentionSnapshot.create("scope", origin.host, rows)
+        assertEquals(2, snapshot.needsYou)
+        assertEquals(listOf("chat-1", "chat-2"), snapshot.items.map { it.id })
+        assertTrue(snapshot.items.all { it.status == ChatStatus.RequiresAction })
+
+        val withoutWaiting = loadAttention(origin, "me") { url ->
+            if ("status:waiting" in url.queryParameter("q").orEmpty()) throw IOException() else active
+        }
+        assertEquals(1, AttentionSnapshot.create("scope", origin.host, withoutWaiting).needsYou)
     }
 
     @Test fun `a snapshot is fresh from its update moment until exactly thirty minutes pass`() {

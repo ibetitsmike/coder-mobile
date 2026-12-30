@@ -55,6 +55,42 @@ class AgentsDigestTest {
         assertEquals(0, digest.unchecked)
     }
 
+    @Test fun `answer waits are counted once without reading their messages`() {
+        val waiting = chat("parked", "waiting", extra = ""","fork_activity":{"waits_for_answer":true}""")
+        val digest = digest(
+            active = listOf(chat("active", "requires_action")),
+            idle = listOf(waiting, chat("ask", "waiting")),
+        ) { id ->
+            if (id == "ask") asked("ask_user_question") else error("$id is not idle")
+        }
+        assertEquals(listOf("active", "parked", "ask"), digest.needsYou.map { it.id })
+        assertEquals(1, reads["ask"])
+        assertEquals(null, reads["parked"])
+    }
+
+    @Test fun `an answer wait still counts when the attention waiting read fails`() {
+        val waiting = chat("parked", "waiting", extra = ""","fork_activity":{"waits_for_answer":true}""")
+        var waitingReads = 0
+        val digest = runBlocking {
+            loadAgentsDigest(testAccount(), now) { url: HttpUrl ->
+                val id = url.pathSegments.getOrNull(3)
+                when {
+                    id != null -> {
+                        reads.merge(id, 1, Int::plus)
+                        """{"messages":[]}"""
+                    }
+                    "status:waiting" in url.queryParameter("q").orEmpty() -> {
+                        waitingReads++
+                        if (waitingReads == 1) throw IOException() else listOf(waiting).toString()
+                    }
+                    else -> "[]"
+                }
+            }
+        }
+        assertEquals(listOf("parked"), digest.needsYou.map { it.id })
+        assertTrue(reads.isEmpty())
+    }
+
     @Test fun `old failures, archived chats, subagents and other people's chats do not count`() {
         val digest = digest(active = listOf(chat("old", "error", hoursAgo = 30), chat("unread", "error", hoursAgo = 30, unread = true),
             chat("archived", "error", extra = ""","archived":true"""), chat("child", "running", extra = ""","parent_chat_id":"x""""),

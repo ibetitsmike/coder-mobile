@@ -8,8 +8,9 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class AttentionTest {
-    private fun row(id: String, status: ChatStatus, owner: String? = "me", parent: String? = null, archived: Boolean = false) =
-        ChatSummary(id, "Title $id", status, Instant.EPOCH, ownerId = owner, parentId = parent, archived = archived)
+    private fun row(id: String, status: ChatStatus, owner: String? = "me", parent: String? = null, archived: Boolean = false,
+        waits: Boolean = false) = ChatSummary(id, "Title $id", status, Instant.EPOCH, ownerId = owner, parentId = parent,
+        archived = archived, waitsForAnswer = waits)
 
     @Test fun `orders requires action then working then error and ignores other statuses`() {
         val rows = listOf(
@@ -61,6 +62,20 @@ class AttentionTest {
         assertEquals("r0", selected.first().id)
         assertEquals("r1999", selected[1999].id)
         assertEquals("w1499", selected.last().id)
+    }
+
+    @Test fun `answer waits join requires action without changing the server status`() {
+        val rows = listOf(
+            row("idle", ChatStatus.Waiting),
+            row("answer", ChatStatus.Waiting, waits = true),
+            row("running", ChatStatus.Running, waits = true),
+            row("archived", ChatStatus.Waiting, archived = true, waits = true),
+        )
+        val selected = attentionRows(rows, "me")
+        assertEquals(listOf("answer", "running"), selected.map { it.id })
+        assertEquals(ChatStatus.Waiting, selected.first().status)
+        assertEquals(ChatStatus.RequiresAction, selected.first().shownStatus)
+        assertEquals(ChatStatus.Running, selected.last().shownStatus)
     }
 
     @Test fun `extreme server times cannot overflow an attention snapshot`() {

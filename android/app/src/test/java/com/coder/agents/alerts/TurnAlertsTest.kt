@@ -11,6 +11,7 @@ import kotlinx.coroutines.runBlocking
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.Request
 import okio.Buffer
+import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
@@ -168,6 +169,62 @@ class TurnAlertsTest {
         assertNull(alert.body)
     }
 
+    private fun asyncQuestionPage(async: Boolean = true): JSONObject {
+        val result = JSONObject(page.toString())
+        val messages = result.getJSONArray("messages")
+        val questions = messages.getJSONObject(1).getJSONArray("content").getJSONObject(0)
+            .getJSONObject("args").getJSONArray("questions")
+        messages.getJSONObject(0).getJSONArray("content").getJSONObject(0).getJSONObject("result")
+            .put("questions", questions).put("async", async)
+        return result
+    }
+
+    private fun userMessage(id: Int, text: String) = JSONObject().put("id", id).put("role", "user")
+        .put("content", JSONArray().put(JSONObject().put("type", "text").put("text", text)))
+
+    @Test fun `pending keeps an open async question after an automatic message`() {
+        val asyncPage = asyncQuestionPage()
+        val messages = asyncPage.getJSONArray("messages")
+        messages.put(userMessage(3, "Automatic"))
+        messages.put(JSONObject("""{"id":4,"role":"assistant","content":[{"type":"text","text":"Working"}]}"""))
+        val state = ConversationState.seed("chat", asyncPage)
+        assertEquals("q", state.pending()?.question?.id)
+        assertNull(state.pending { it == "q" })
+    }
+
+    @Test fun `pending ignores answered and replaced questions`() {
+        val answeredPage = asyncQuestionPage()
+        answeredPage.getJSONArray("messages").put(
+            userMessage(3, "Answer to ask_user_question call q:\nYes"))
+        assertNull(ConversationState.seed("chat", answeredPage).pending())
+
+        val replacedPage = asyncQuestionPage()
+        val messages = replacedPage.getJSONArray("messages")
+        val questions = messages.getJSONObject(1).getJSONArray("content").getJSONObject(0)
+            .getJSONObject("args").getJSONArray("questions")
+        messages.put(JSONObject().put("id", 4).put("role", "tool")
+            .put("content", JSONArray().put(JSONObject().put("type", "tool-result")
+                .put("tool_call_id", "new").put("result", JSONObject().put("questions", questions).put("async", true)))))
+        messages.put(JSONObject().put("id", 3).put("role", "assistant")
+            .put("content", JSONArray().put(JSONObject().put("type", "tool-call")
+                .put("tool_name", "ask_user_question").put("tool_call_id", "new")
+                .put("args", JSONObject().put("questions", questions)))))
+        assertEquals("new", ConversationState.seed("chat", replacedPage).pending()?.question?.id)
+    }
+
+    @Test fun `pending ignores announced for a blocking question`() {
+        assertEquals("q", ConversationState.seed("chat", page).pending { true }?.question?.id)
+    }
+
+    @Test fun `pending has no question when its answer is queued`() {
+        val queuedPage = asyncQuestionPage()
+        val content = JSONArray().put(JSONObject().put("type", "text")
+            .put("text", "Answer to ask_user_question call q:\nYes"))
+        val row = JSONObject().put("id", 3).put("busy_behavior", "queue").put("content", content)
+        queuedPage.put("queued_messages", JSONArray().put(row))
+        assertNull(ConversationState.seed("chat", queuedPage).pending())
+    }
+
     @Test fun `failed incomplete and already answered questions have no quick actions`() {
         fun question() = ConversationState.seed("chat", page).question()
         assertEquals(listOf("Yes", "No"), question()?.choices)
@@ -297,5 +354,68 @@ class TurnAlertsTest {
             assertTrue(!body.has("busy_behavior"))
         }
         assertEquals(2, sent.size)
+    }
+
+    @Test fun `answers use async protocol and reject secret or blocking work`() = runBlocking {
+        val sent = mutableListOf<Request>()
+        val asyncPage = JSONObject(page.toString())
+        val asyncMessages = asyncPage.getJSONArray("messages")
+        val argsQuestions = asyncMessages.getJSONObject(1).getJSONArray("content").getJSONObject(0)
+            .getJSONObject("args").getJSONArray("questions")
+        val asyncResult = asyncMessages.getJSONObject(0).getJSONArray("content").getJSONObject(0)
+            .getJSONObject("result")
+        asyncResult.put("questions", argsQuestions).put("async", true)
+        raw.put("status", "running")
+        suspend fun answer(current: JSONObject) = perform(ChatAction.Answer("chat", "q", "Yes"), "me", origin, {
+            if (it.encodedPath.endsWith("messages")) current.toString() else raw.toString()
+        }) { sent += it }
+
+        assertEquals(ActionResult.Sent, answer(asyncPage))
+        assertEquals(1, sent.size)
+        val body = JSONObject(Buffer().also { sent.single().body!!.writeTo(it) }.readUtf8())
+        assertEquals("Answer to ask_user_question call q:\nYes",
+            body.getJSONArray("content").getJSONObject(0).getString("text"))
+        assertEquals(ActionResult.Outdated, answer(page))
+        assertEquals(1, sent.size)
+
+        val secretPage = JSONObject(page.toString())
+        val secretResult = secretPage.getJSONArray("messages").getJSONObject(0).getJSONArray("content")
+            .getJSONObject(0).getJSONObject("result")
+        secretResult.put("questions", JSONArray().put(JSONObject().put("question", "Token").put("secret", true)))
+        raw.put("status", "waiting")
+        assertEquals(ActionResult.Outdated, answer(secretPage))
+        assertEquals(1, sent.size)
+    }
+
+    private fun nestedPage() = """{"messages":[
+        {"id":1,"role":"user","content":[{"type":"text","text":"Set up"}]},
+        {"id":2,"role":"assistant","content":[{"type":"tool-call","tool_call_id":"call-bash",
+            "tool_name":"bash","args":{"command":"coder tool ask_user_question"}}]},
+        {"id":3,"role":"tool","content":[{"type":"tool-result","tool_call_id":"call-bash",
+            "tool_name":"bash","result":{}}]}]}"""
+
+    private fun nestedJournal() = """{"calls":[{
+        "key":{"chat_id":"chat","assistant_message_id":2,"provider_call_id":"call-bash",
+            "request_id":"00000000-0000-4000-8000-000000000001"},
+        "tool_id":"builtin:ask_user_question","state":"completed","seq":1,
+        "input":{"questions":[{"question":"Nested question?","options":[{"label":"Yes"}]}]},
+        "user_result":{"questions":[{"question":"Nested question?","options":[{"label":"Yes"}]}],"async":true},
+        "result":{"status":"completed"}}]}"""
+
+    @Test fun `an alert answer to a nested async question uses its call line`() = runBlocking {
+        val sent = mutableListOf<Request>()
+        raw.put("status", "running")
+        val result = perform(ChatAction.Answer("chat", "00000000-0000-4000-8000-000000000001", "Yes"),
+            "me", origin, { url ->
+                when {
+                    url.encodedPath.endsWith("/nested-calls") -> nestedJournal()
+                    url.encodedPath.endsWith("/messages") -> nestedPage()
+                    else -> raw.toString()
+                }
+            }) { sent += it }
+        assertEquals(ActionResult.Sent, result)
+        val body = JSONObject(Buffer().also { sent.single().body!!.writeTo(it) }.readUtf8())
+        assertEquals("Answer to ask_user_question call 00000000-0000-4000-8000-000000000001:\nYes",
+            body.getJSONArray("content").getJSONObject(0).getString("text"))
     }
 }

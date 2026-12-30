@@ -142,6 +142,7 @@ internal class ChatFeed(
     }
 
     private fun patch(data: List<ChatSummary>, event: ChatWatch, active: String?): List<ChatSummary> {
+        if (event.kind == "fork_change") return event.applyTo(data)
         val updated = event.applyTo(data, allowInsert = query.search.isBlank() && query.accepts(event.chat), activeChat = active)
         if (query.search.isNotBlank() && event.parentId != null) {
             val flat = event.copy(chat = event.chat.copy(parentId = null))

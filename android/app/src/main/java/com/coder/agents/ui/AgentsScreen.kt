@@ -864,8 +864,8 @@ internal fun ChatItem(row: ChatSummary, now: Instant, onChat: (String) -> Unit, 
         .then(if (current) Modifier.background(CoderTheme.colors.surfaceSelected) else Modifier)
     val wasWorking = stale && row.status.working
     val missing = kept != null && row.id !in kept
-    val status = if (wasWorking) ChatStatus.Waiting else row.status
-    val label = if (wasWorking) stringResource(R.string.conversation_was_working) else chatStatus(row.status) ?: row.status.wire
+    val status = if (wasWorking) ChatStatus.Waiting else row.shownStatus
+    val label = if (wasWorking) stringResource(R.string.conversation_was_working) else chatStatus(row.shownStatus) ?: row.shownStatus.wire
     val activity = when {
         missing -> stringResource(R.string.offline_missing)
         wasWorking -> null
