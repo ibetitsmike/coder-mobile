@@ -283,13 +283,18 @@ extension QueryCache {
             chat.forkActivity = value
             return chat
         }
-        writeListsOverRefetches { cache, _ in cache.updateInfiniteChatsCache { chats in chats.map { chat in
+        func mergeFamily(_ chat: Chat) -> Chat {
             var chat = merge(chat)
             chat.children = chat.children.map(merge)
             return chat
-        } } }
-        for (id, value) in activity {
-            setData(.chatEntity(chatID: id), as: Chat.self) { cached in cached.map { var chat = $0; chat.forkActivity = value; return chat } }
+        }
+        writeListsOverRefetches { cache, _ in cache.updateInfiniteChatsCache { chats in chats.map(mergeFamily) } }
+        for key in keys(matching: QueryFilter {
+            if case .chatEntity = $0 { true } else { false }
+        }) {
+            guard let cached = data(key, as: Chat.self),
+                  activity[cached.id] != nil || cached.children.contains(where: { activity[$0.id] != nil }) else { continue }
+            setData(key, as: Chat.self) { cached in cached.map(mergeFamily) }
         }
     }
 }

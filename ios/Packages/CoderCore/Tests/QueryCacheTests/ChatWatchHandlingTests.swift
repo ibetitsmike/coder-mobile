@@ -69,6 +69,32 @@ struct ChatWatchHandlingTests {
         #expect(try #require(cache.data(.chatEntity(chatID: root.id), as: Chat.self)).forkActivity?.waitsForAnswer == false)
     }
 
+    @Test("Fork activity updates a cached parent entity only")
+    func forkActivityUpdatesCachedParent() throws {
+        var root = try Fixture.chat()
+        var child = try Fixture.chat()
+        root.id = "root"
+        child.id = "child"
+        root.children = [child]
+        var other = try Fixture.chat()
+        other.id = "other"
+        other.children = []
+        let cache = seededCache([root])
+        cache.setData(.chatEntity(chatID: root.id), as: Chat.self) { _ in root }
+        cache.setData(.chatEntity(chatID: other.id), as: Chat.self) { _ in other }
+
+        for waitsForAnswer in [true, false] {
+            cache.applyChatWatchEvent(
+                try forkEvent(child.id, waitsForAnswer: waitsForAnswer),
+                activeChatID: nil,
+                hasPRStatusFilter: false
+            )
+            let merged = try #require(cache.data(.chatEntity(chatID: root.id), as: Chat.self))
+            #expect(merged.children.first?.forkActivity?.waitsForAnswer == waitsForAnswer)
+            #expect(try #require(cache.data(.chatEntity(chatID: other.id), as: Chat.self)) == other)
+        }
+    }
+
     @Test("The captured created event prepends a new root chat once")
     func createdPrepends() throws {
         let chats = try Fixture.chats()
