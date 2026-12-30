@@ -42,7 +42,10 @@ public func voiceTurnReading(_ entries: [ParsedMessageEntry]) -> VoiceTurnReadin
         utterances.append(L10n.string("voice.plan.ready"))
     }
     let question = openQuestions(entries, timeline: buildAskUserQuestionTimeline(entries))?.form
-    return VoiceTurnReading(utterances: utterances, question: question)
+    if question?.isSecret == true {
+        utterances.append(L10n.string("voice.question.secret"))
+    }
+    return VoiceTurnReading(utterances: utterances, question: question?.isSecret == true ? nil : question)
 }
 
 /// The step line for a tool that just started, as its card names it. A

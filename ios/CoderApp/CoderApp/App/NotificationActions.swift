@@ -128,7 +128,7 @@ enum NotificationActions {
                   case .question(let asked)? = try await ConversationService.live(client: client, chatID: chatID).fetchPendingInput(),
                   asked.toolID == toolID, let question = asked.single else { throw Failure.outdated }
             _ = try await client.send(API.createChatMessage(chatID: chatID, request: CreateChatMessageRequest(
-                content: [.text(formatAnswerMessage([question], [answer]))],
+                content: [.text(answerMessage(formatAnswerMessage([question], [answer]), toolID: toolID, isAsync: asked.isAsync))],
                 modelConfigID: chat.lastModelConfigID.isEmpty ? nil : chat.lastModelConfigID,
                 mcpServerIDs: chat.mcpServerIDs, reasoningEffort: chat.lastReasoningEffort
             )))

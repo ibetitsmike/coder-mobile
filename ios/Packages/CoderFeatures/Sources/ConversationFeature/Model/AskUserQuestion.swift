@@ -81,15 +81,46 @@ public struct AskUserQuestionTimeline: Hashable, Sendable {
 /// `ConversationTimeline.tsx:552-582`, for every open call.
 public func buildAskUserQuestionTimeline(_ entries: [ParsedMessageEntry]) -> AskUserQuestionTimeline {
     var timeline = AskUserQuestionTimeline()
+    var asyncToolID: String?
     for entry in entries {
-        for tool in entry.parsed.tools where tool.name == "ask_user_question" && !timeline.openToolIDs.contains(tool.id) {
-            timeline.openToolIDs.append(tool.id)
+        for tool in entry.parsed.tools {
+            if tool.name == "ask_user_question" {
+                let isAsync = tool.status == .completed && !tool.isError && tool.result != nil && isAsyncQuestion(tool.result)
+                if isAsync {
+                    timeline.openToolIDs = [tool.id]
+                    asyncToolID = tool.id
+                } else {
+                    if tool.status == .completed && !tool.isError, let openAsyncID = asyncToolID {
+                        timeline.openToolIDs.removeAll { $0 == openAsyncID }
+                        asyncToolID = nil
+                    }
+                    if !timeline.openToolIDs.contains(tool.id) { timeline.openToolIDs.append(tool.id) }
+                }
+            } else if tool.name == "chat_cleared", tool.status == .completed {
+                timeline.openToolIDs = []
+                asyncToolID = nil
+            } else if tool.name == "chat_summarized", tool.status == .completed, asyncToolID == nil {
+                timeline.openToolIDs = []
+            }
         }
         if entry.message.role == .user {
-            if let text = messageTextContent(entry.message.content) {
-                for id in timeline.openToolIDs { timeline.responseTextByToolID[id] = text }
+            let firstText = entry.message.content?.first.flatMap { part -> ChatTextPart? in
+                if case .text(let text) = part { return text }
+                return nil
             }
-            timeline.openToolIDs = []
+            if let openAsyncID = asyncToolID, timeline.openToolIDs.contains(openAsyncID),
+               let firstText, (firstText.origin == nil || firstText.origin == "user"),
+               let answer = parseAsyncAnswer(firstText.text), answer.toolID == openAsyncID {
+                timeline.responseTextByToolID[openAsyncID] = answer.body
+                timeline.openToolIDs = []
+                asyncToolID = nil
+            } else {
+                let blockingIDs = timeline.openToolIDs.filter { $0 != asyncToolID }
+                if let text = messageTextContent(entry.message.content) {
+                    for id in blockingIDs { timeline.responseTextByToolID[id] = text }
+                }
+                timeline.openToolIDs = asyncToolID.map { [$0] } ?? []
+            }
         }
     }
     return timeline
@@ -109,6 +140,7 @@ func openQuestions(_ entries: [ParsedMessageEntry], timeline: AskUserQuestionTim
         var seen: Set<QuestionPrompt> = []
         form.questions = ((card?.form.questions ?? []) + form.questions).filter { seen.insert($0).inserted }
         form.cardID = card?.form.cardID ?? form.cardID
+        form.isSecret = form.isSecret || card?.form.isSecret == true
         if card?.presentation.hookRewritten == true { presentation.hookRewritten = true }
         presentation.interaction = .question(form)
         card = (presentation, form)

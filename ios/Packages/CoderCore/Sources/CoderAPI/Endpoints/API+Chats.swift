@@ -63,7 +63,7 @@ extension API {
         return APIRequest(method: .get, path: "/api/v2/chats/\(encodeURIComponent(chatID))/attachments", query: params.items)
     }
 
-    /// the calls that bash commands of one assistant message made
+    /// The calls that `bash` commands of one assistant message made. A page is large enough for one message.
     public static func getChatNestedCalls(chatID: String, messageID: Int64) -> APIRequest<ChatNestedCallSnapshot> {
         var params = SearchParams()
         params.add("min_message_id", String(messageID))

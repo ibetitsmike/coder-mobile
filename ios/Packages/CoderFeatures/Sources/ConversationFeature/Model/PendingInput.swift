@@ -16,6 +16,7 @@ public struct AskedQuestion: Hashable, Sendable {
     public var text: String
     /// Set when one answer is the whole reply: one question is open.
     public var single: QuestionPrompt?
+    public var isAsync = false
 }
 
 /// `messages` are oldest first. Only the turn after the last user message
@@ -32,7 +33,7 @@ public func pendingInput(_ messages: [ChatMessage], nestedCalls: [ChatNestedCall
     if tool.name == "propose_plan" { return tool.isError ? nil : .plan }
     guard let form = openQuestions(entries, timeline: buildAskUserQuestionTimeline(entries))?.form else { return nil }
     let text = form.questions.first?.question ?? ""
-    return .question(AskedQuestion(toolID: form.toolID, text: text, single: form.questions.count == 1 && !text.isEmpty ? form.questions[0] : nil))
+    return .question(AskedQuestion(toolID: form.toolID, text: text, single: !form.isSecret && form.questions.count == 1 && !text.isEmpty ? form.questions[0] : nil, isAsync: form.isAsync))
 }
 
 extension ConversationService {

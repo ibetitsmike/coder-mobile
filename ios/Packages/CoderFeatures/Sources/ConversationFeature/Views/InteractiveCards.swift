@@ -101,10 +101,26 @@ struct AskUserQuestionCard: View {
             }
             if showsAnswered {
                 answered
+            } else if form.isSecret, form.isOpen {
+                secretCard
             } else {
                 formCard
             }
         }
+    }
+
+    private var secretCard: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            ForEach(form.questions.indices, id: \.self) { index in
+                questionHeading(index)
+            }
+            Text(L10n.string("tool.askUserQuestion.secret"))
+                .coderTextStyle(.caption)
+                .foregroundStyle(CoderColor.contentSecondary)
+                .padding(EdgeInsets(top: 4, leading: 14, bottom: 14, trailing: 14))
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .questionChrome()
     }
 
     private var answered: some View {
@@ -225,7 +241,7 @@ struct AskUserQuestionCard: View {
     }
 
     @ViewBuilder
-    private func questionStep(_ index: Int) -> some View {
+    private func questionHeading(_ index: Int) -> some View {
         let question = form.questions[index]
         let lines = questionText(question).split(separator: "\n", maxSplits: 1, omittingEmptySubsequences: false)
         let detail = lines.count > 1 ? lines[1].trimmingCharacters(in: .whitespacesAndNewlines) : ""
@@ -248,7 +264,13 @@ struct AskUserQuestionCard: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isHeader)
+    }
 
+    @ViewBuilder
+    private func questionStep(_ index: Int) -> some View {
+        let question = form.questions[index]
+
+        questionHeading(index)
         VStack(spacing: 0) {
             ForEach(question.options.indices, id: \.self) { optionIndex in
                 let option = question.options[optionIndex]
@@ -395,11 +417,12 @@ struct AskUserQuestionCard: View {
         guard let composer, canSubmit else { return }
         focusedOtherIndex = nil
         let message = formatAnswerMessage(form.questions, answers.compactMap { $0 })
+        let outgoing = answerMessage(message, toolID: form.toolID, isAsync: form.isAsync)
         submitError = nil
         isSubmitting = true
         Task {
             do {
-                try await composer.submitAnswer(message)
+                try await composer.submitAnswer(outgoing)
                 submittedText = message
             } catch {
                 submitError = errorMessage(error, fallback: L10n.string("tool.askUserQuestion.submitFailed"))

@@ -69,4 +69,35 @@ private func result(_ id: String, _ name: String, _ value: String) -> String {
         )
         #expect(voiceStepLine(tool, context: ToolPresentationContext()) == "Running go test")
     }
+
+    @Test func secretQuestionsAreNotPassedToVoice() throws {
+        let plain = #"{"questions":[{"header":"Store","question":"Which database?","options":[{"label":"Postgres","description":""}]}]}"#
+        let secret = #"{"questions":[{"header":"Store","question":"Which database?","secret":true,"options":[{"label":"Postgres","description":""}]}]}"#
+        let redacted = #"{"questions":[{"header":"Store","question":"Which database?","secret":"[REDACTED]","options":[{"label":"Postgres","description":""}]}]}"#
+        let falseSecret = #"{"questions":[{"header":"Store","question":"Which database?","secret":false,"options":[{"label":"Postgres","description":""}]}]}"#
+        let resultSecret = #"{"output":{"questions":[{"header":"Store","question":"Which database?","secret":true,"options":[{"label":"Postgres","description":""}]}]}}"#
+        let cases = [
+            (secret, "{}", true),
+            (redacted, "{}", true),
+            (plain, resultSecret, true),
+            (falseSecret, "{}", false),
+            (plain, "{}", false),
+        ]
+        for (args, resultValue, isSecret) in cases {
+            let turn = try entries("[" + [
+                message(1, "user", text("Ask")),
+                message(2, "assistant", call("q", "ask_user_question", args)),
+                message(3, "tool", result("q", "ask_user_question", resultValue)),
+            ].joined(separator: ",") + "]")
+            let reading = voiceTurnReading(turn)
+            let secretLine = L10n.string("voice.question.secret")
+            if isSecret {
+                #expect(reading.question == nil)
+                #expect(reading.utterances.last == secretLine)
+            } else {
+                #expect(reading.question?.isSecret == false)
+                #expect(!reading.utterances.contains(secretLine))
+            }
+        }
+    }
 }

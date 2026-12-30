@@ -4995,6 +4995,17 @@
         }
       }
     },
+    "tool.askUserQuestion.secret": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This question asks for a secret. Answer it in Coder on the web."
+          }
+        }
+      }
+    },
     "tool.askUserQuestion.submit": {
       "extractionState": "manual",
       "localizations": {
@@ -7488,6 +7499,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Say a number or a name."
+          }
+        }
+      }
+    },
+    "voice.question.secret": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The agent asks for a secret. Answer it in Coder on the web."
           }
         }
       }
