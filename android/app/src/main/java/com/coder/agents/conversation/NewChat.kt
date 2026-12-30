@@ -509,6 +509,9 @@ internal class NewChat(
         }
     }
 
+    /** Back to the general form and its draft, after one opened for a project or a failed build. */
+    fun leave() { if (entry != null || debugged != null) clear() }
+
     fun clear() {
         if (state.submitting) return
         speak(false)
