@@ -8,8 +8,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
 import com.coder.agents.ui.ChatSelection
 import com.coder.agents.ui.HomeSection
+import kotlinx.coroutines.launch
 
 internal sealed interface AppEntry
 
@@ -37,6 +39,25 @@ internal class NamedChat(val name: String) : AppEntry {
             name?.trim()?.takeIf { action == this.action && it.isNotEmpty() }?.let(::NamedChat)
     }
 }
+
+internal class HomeChat private constructor(
+    val shortcut: String,
+    val account: String,
+    val chat: String,
+) : AppEntry {
+    companion object {
+        fun from(shortcut: String?): HomeChat? {
+            val id = shortcut ?: return null
+            val target = parseShortcutChat(id) ?: return null
+            return HomeChat(id, target.account, target.chat)
+        }
+    }
+
+    fun forAccount(account: String): HomeChat? = takeIf { this.account == account }
+}
+
+internal fun homeChatFrom(shortcut: String?, known: (String) -> Boolean): HomeChat? =
+    HomeChat.from(shortcut)?.takeIf { known(it.shortcut) }
 
 internal enum class Shortcut(val action: String) : AppEntry {
     NewChat("com.coder.agents.NEW_CHAT"),
@@ -76,8 +97,32 @@ internal class AppEntries : ViewModel() {
         }
     }
 
-    fun dispatch(intent: Intent) {
+    fun dispatch(intent: Intent) = dispatch(intent) { false }
+
+    fun dispatch(intent: Intent, known: (String) -> Boolean) {
         if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
+        if (intent.hasExtra(shortcutExtra)) {
+            receive(homeChatFrom(intent.getStringExtra(shortcutExtra), known))
+            return
+        }
+        dispatchWithoutShortcut(intent)
+    }
+
+    fun dispatch(intent: Intent, context: Context) {
+        if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
+        if (intent.hasExtra(shortcutExtra)) {
+            val shortcut = intent.getStringExtra(shortcutExtra)
+            clear()
+            viewModelScope.launch {
+                val target = ShareTargets(context.applicationContext).destination(shortcut)
+                if (target != null) receive(target)
+            }
+            return
+        }
+        dispatchWithoutShortcut(intent)
+    }
+
+    private fun dispatchWithoutShortcut(intent: Intent) {
         receive(intent.action)
         receive(intent.sharedContent())
         if (intent.action == Intent.ACTION_VIEW) receive(AppLink.from(intent.dataString))
@@ -91,6 +136,7 @@ internal class AppEntries : ViewModel() {
                 selection.creating = true
             }
             is AlertRoute, is ChatRoute -> resolved?.let(selection::open)
+            is HomeChat -> selection.open(target.chat)
             is AppLink.Chat -> selection.open(target.id)
             is AppLink.Workspace -> {
                 selection.workspaceId = target.id

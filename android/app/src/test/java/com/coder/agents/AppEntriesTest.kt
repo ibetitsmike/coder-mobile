@@ -110,6 +110,32 @@ class AppEntriesTest {
         assertNull(entries.pending)
     }
 
+    @Test fun `home chat ids keep their own account and chat`() {
+        val target = HomeChat.from("chat:account:chat:part")!!
+        assertEquals("account", target.account)
+        assertEquals("chat:part", target.chat)
+        assertEquals(target, target.forAccount("account"))
+        assertNull(target.forAccount("another"))
+        for (bad in listOf(null, "", "chat:account", "chat::chat", "chat:account:", "other:account:chat")) {
+            assertNull(HomeChat.from(bad))
+        }
+    }
+
+    @Test fun `only known home chat shortcuts become entries`() {
+        val known = setOf("chat:account:chat")
+        assertEquals("chat", homeChatFrom("chat:account:chat") { it in known }?.chat)
+        assertNull(homeChatFrom("chat:another:chat") { it in known })
+        assertNull(homeChatFrom("chat:unknown:chat") { false })
+        assertNull(homeChatFrom(null) { true })
+    }
+
+    @Test fun `a home chat entry opens the chat in its shortcut id`() {
+        entries.receive(HomeChat.from("chat:account:c1"))
+        entries.open(selection, "resolved-chat")
+        assertEquals("c1", selection.chatId)
+        assertNull(entries.pending)
+    }
+
     @Test fun `a share opens the chat it was sent to, or a new one`() {
         val share = IncomingShare("text", emptyList(), "chat:account:c1")
         entries.receive(share)

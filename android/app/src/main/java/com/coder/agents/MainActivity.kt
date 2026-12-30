@@ -58,12 +58,12 @@ class MainActivity : AppWindow() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        entries.dispatch(intent)
+        entries.dispatch(intent, this)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        if (savedInstanceState == null) entries.dispatch(intent)
+        if (savedInstanceState == null) entries.dispatch(intent, this)
     }
 
     @Composable
@@ -78,17 +78,28 @@ class MainActivity : AppWindow() {
             val selection = rememberSaveable(demo, saver = ChatSelection.saver) { ChatSelection() }
             return AccountHome(model, demo, demo.home, selection, onLeave = {})
         }
-        val alert = entries.pending as? AlertRoute
-        val owner = remember(alert, model.deployments) {
-            alert?.let { model.deployments.alertOwner(this, it.key) }
+        val route = entries.pending
+        val unlocked = signedIn?.let { !it.lockEnabled || it.unlockedWindows > 0 } ?: true
+        val owner = remember(route, model.deployments) {
+            when (route) {
+                is AlertRoute -> model.deployments.alertOwner(this, route.key)
+                is HomeChat -> model.deployments.accounts.singleOrNull { it.windowKey == route.account }
+                else -> null
+            }
+        }
+        LaunchedEffect(route, owner, model.loading, unlocked) {
+            if (route !is HomeChat || owner != null || model.loading || !unlocked) return@LaunchedEffect
+            entries.clear()
+            model.error = R.string.chat_deployment_not_signed_in
         }
         when {
             model.loading -> Box(contentAlignment = Alignment.Center) { CoderSpinner() }
-            owner != null && signedIn?.session?.account !== owner -> {
+            owner != null && signedIn?.session?.account !== owner &&
+                (signedIn != null || owner in model.choices.others) && unlocked -> {
                 Box(contentAlignment = Alignment.Center) { CoderSpinner() }
-                LaunchedEffect(alert, model.busy) {
+                LaunchedEffect(route, model.busy) {
                     if (!model.busy) model.select(owner) {
-                        if (entries.pending === alert) entries.clear()
+                        if (entries.pending === route) entries.clear()
                     }
                 }
             }
@@ -114,7 +125,11 @@ class MainActivity : AppWindow() {
                     ChatSelection().apply { projectId = signedIn.projectScope.id }
                 }
                 AccountHome(model, signedIn, signedIn.home, selection, onLeave = entries::clear,
-                    entry = entries.pending?.let { { OpenEntry(it, entries, signedIn, selection) } },
+                    entry = entries.pending?.let { pending ->
+                        if (pending is HomeChat && (owner == null ||
+                            pending.forAccount(signedIn.session.account.windowKey) == null)) null
+                        else { { OpenEntry(pending, entries, signedIn, selection) } }
+                    },
                     news = news.news?.takeIf { entries.normalStart })
             }
         }
@@ -153,6 +168,10 @@ private fun OpenEntry(target: AppEntry, entries: AppEntries, signedIn: SignedIn,
     }
     LaunchedEffect(target, waiting) {
         if (waiting || entries.pending !== target) return@LaunchedEffect
+        if (target is HomeChat && target.forAccount(signedIn.session.account.windowKey) == null) {
+            entries.clear()
+            return@LaunchedEffect
+        }
         if (target is ChatRoute || target is AlertRoute || target is NamedChat) {
             val id = try {
                 if (target is ChatRoute) Launcher.resolve(signedIn, target.key)
@@ -204,6 +223,11 @@ private fun OpenEntry(target: AppEntry, entries: AppEntries, signedIn: SignedIn,
             if (entries.pending !== target) return@LaunchedEffect
             leaveChat(id)
             entries.open(selection, id)
+            return@LaunchedEffect
+        }
+        if (target is HomeChat) {
+            leaveChat(target.chat)
+            entries.open(selection)
             return@LaunchedEffect
         }
         if (target is AppLink.Chat) leaveChat(target.id)
