@@ -766,6 +766,20 @@ class SavedCopiesTest {
         assertEquals(1, copies.reopened.value)
     }
 
+    @Test fun `a locked retry wait leaves a later read able to reopen`() = runBlocking {
+        val copies = lockedKeyStore()
+        copies.open()
+        locked = true
+        copies.retry()
+
+        keys.keyLocked = false
+        locked = false
+
+        assertArrayEquals("payload".toByteArray(), copies.read("chat:one")!!.bytes)
+        assertFalse(copies.keyLocked.value)
+        assertEquals(1, copies.reopened.value)
+    }
+
     @Test fun `close stops a retry waiting for the phone`() = runBlocking {
         val copies = lockedKeyStore()
         locked = true

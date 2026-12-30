@@ -116,7 +116,7 @@ internal class SavedCopies(
         }
         if (!unlocked || dataKey != null) return@withContext
         lock.withLock {
-            if (!unlocked || dataKey != null || !keyLockFailed.value) return@withLock
+            if (!unlocked || dataKey != null || !keyLockFailed.value || locked()) return@withLock
             tried = true
             openLocked()
         }
