@@ -34,16 +34,22 @@ final class NotificationRefresh {
     private let defaults: UserDefaults
     private let authorized: @MainActor () async -> Bool
     private let post: @MainActor (LocalAlert, String) -> Void
+    private let isShown: @Sendable (String, String) async -> Bool
+    private let withdraw: @MainActor (String, String) -> Void
     private var running: [String: Task<Bool, Never>] = [:]
 
     init(
         defaults: UserDefaults = .standard,
         authorized: @escaping @MainActor () async -> Bool,
-        post: @escaping @MainActor (LocalAlert, String) -> Void
+        post: @escaping @MainActor (LocalAlert, String) -> Void,
+        isShown: @escaping @Sendable (String, String) async -> Bool,
+        withdraw: @escaping @MainActor (String, String) -> Void
     ) {
         self.defaults = defaults
         self.authorized = authorized
         self.post = post
+        self.isShown = isShown
+        self.withdraw = withdraw
     }
 
     private func visible(_ account: SavedAccount, in app: AppModel) -> SignedInSession? {
@@ -110,9 +116,13 @@ final class NotificationRefresh {
         let session = visible(account, in: app)
         let scope = account.notificationScope
         let id = schedule.deliveryID()
+        let isShown = self.isShown
+        let withdraw = self.withdraw
         let notifier = session?.notifier ?? Notifier(userID: account.userID, scope: scope, dependencies: .init(
             settings: { plan.settings }, isOnScreen: { _ in false }, pendingInput: { _ in nil },
-            post: { [post] in post($0, id) }
+            post: { [post] in post($0, id) },
+            isShown: { identifier in await isShown(identifier, id) },
+            withdraw: { identifier in withdraw(identifier, id) }
         ), defaults: defaults)
         let revision = notifier.revision
         let transport = RefreshTransport(base: app.auth.apiClient(for: credentials).transport)
@@ -127,6 +137,7 @@ final class NotificationRefresh {
         var inbox: [InboxNotification]?
         var questions: [String: PendingAlert] = [:]
         var deferred: Set<String> = []
+        var shown: Set<String> = []
         if plan.chats {
             chats = try? await client.send(Self.chatList)
         }
@@ -135,8 +146,11 @@ final class NotificationRefresh {
         }
         if let chats, valid(), notifier.revision == revision {
             let candidates = notifier.questionCandidates(in: chats)
+            let running = notifier.runningQuestionCandidates(in: chats)
             deferred = Set(candidates.map(\.id))
-            for chat in candidates.prefix(3) {
+            let finished = candidates.prefix(3)
+            let reads = Array(finished) + Array(running.prefix(3 - finished.count))
+            for chat in reads {
                 guard valid(), notifier.revision == revision else { break }
                 // Unlike conversation history, never fill a partial turn with older pages.
                 guard let page = try? await client.send(API.getChatMessages(chatID: chat.id, limit: 50)) else { continue }
@@ -146,11 +160,14 @@ final class NotificationRefresh {
                 } catch { continue }
                 deferred.remove(chat.id)
             }
+            for chat in candidates where await isShown("chat.\(chat.id)", id) {
+                shown.insert(chat.id)
+            }
         }
         if let retry = await transport.retry, schedule.identifier == id { schedule.deferUntil(retry) }
         guard await authorized(), valid() else { return false }
         if let chats, notifier.revision == revision {
-            notifier.receiveSnapshot(chats, announce: true, readAt: readAt, questions: questions, deferred: deferred)
+            notifier.receiveSnapshot(chats, announce: true, readAt: readAt, questions: questions, deferred: deferred, shown: shown)
         }
         if let inbox { notifier.receiveInboxPage(inbox, readAt: readAt) }
         return (!plan.chats || chats != nil) && (plan.templates.isEmpty || inbox != nil) && deferred.isEmpty
