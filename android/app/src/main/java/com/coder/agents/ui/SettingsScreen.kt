@@ -225,12 +225,21 @@ internal fun SettingsScreen(account: SignedIn, savedCount: Int, scroll: ScrollSt
     val host = if (demo) stringResource(R.string.demo_deployment) else account.session.account.host
     val exit = if (demo) R.string.demo_exit else R.string.sign_out
     var confirm by remember(account) { mutableStateOf(false) }
-    if (confirm) AlertDialog(
-        onDismissRequest = { confirm = false },
-        title = { Text(if (demo) stringResource(exit) else stringResource(R.string.settings_confirm_sign_out, host)) },
-        confirmButton = { TextButton(onClick = { confirm = false; onSignOut() }) { Text(stringResource(exit)) } },
-        dismissButton = { TextButton(onClick = { confirm = false }) { Text(stringResource(android.R.string.cancel)) } },
-    )
+    if (confirm) {
+        if (demo) AlertDialog(
+            onDismissRequest = { confirm = false },
+            title = { Text(stringResource(exit)) },
+            confirmButton = {
+                TextButton(onClick = { confirm = false; onSignOut() }) { Text(stringResource(exit)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirm = false }) { Text(stringResource(android.R.string.cancel)) }
+            },
+        ) else SignOutDialog(host, onSignOut = {
+            confirm = false
+            onSignOut()
+        }, onDismiss = { confirm = false })
+    }
     val context = LocalContext.current
     var secure by remember { mutableStateOf(false) }
     fun enabledNotifications() = context.getSystemService(NotificationManager::class.java).let { manager ->
@@ -356,6 +365,18 @@ internal fun SettingsScreen(account: SignedIn, savedCount: Int, scroll: ScrollSt
             SettingsLink(exit, destructive = true) { confirm = true }
         }
     }
+}
+
+@Composable
+internal fun SignOutDialog(host: String, onSignOut: () -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.settings_confirm_sign_out, host)) },
+        confirmButton = { TextButton(onClick = onSignOut) { Text(stringResource(R.string.sign_out)) } },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(android.R.string.cancel)) }
+        },
+    )
 }
 
 @Composable

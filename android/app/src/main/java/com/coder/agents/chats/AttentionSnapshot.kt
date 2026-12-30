@@ -7,12 +7,15 @@ import okhttp3.HttpUrl
 import okio.ByteString.Companion.encodeUtf8
 
 private const val attentionFilter = "status:requires_action,running,interrupting,error"
+private const val attentionPages = 20
 
 internal suspend fun loadAttention(origin: HttpUrl, userId: String, get: suspend (HttpUrl) -> String): List<ChatSummary> {
     val rows = linkedMapOf<String, ChatSummary>()
     var offset = 0
-    while (true) {
+    var pages = 0
+    while (pages < attentionPages) {
         val page = decodeChatPage(get(origin.ownedChats(offset, attentionFilter).build()))
+        pages++
         val previous = rows.size
         for (row in page.rows) rows.putIfAbsent(row.id, row)
         if (page.rawCount < pageLimit) break
