@@ -27,7 +27,9 @@ final class LocalNotifications: NSObject, UNUserNotificationCenterDelegate {
             default: false
             }
         },
-        post: { [weak self] in self?.post($0, accountID: $1) }
+        post: { [weak self] in self?.post($0, accountID: $1) },
+        isShown: { [weak self] identifier, accountID in await self?.isShown(identifier, accountID: accountID) ?? false },
+        withdraw: { [weak self] identifier, accountID in self?.withdraw(identifier, accountID: accountID) }
     )
     nonisolated static let linkKey = "link"
     nonisolated private static let log = Logger(subsystem: "com.coder.ios", category: "Notifications")
@@ -79,6 +81,21 @@ final class LocalNotifications: NSObject, UNUserNotificationCenterDelegate {
 
     func post(_ alert: LocalAlert, accountID: String) {
         add(AlertContent.make(alert, accountID: accountID, locked: AppModel.shared.requireBiometry), identifier: accountID + "." + alert.identifier)
+    }
+
+    func isShown(_ identifier: String, accountID: String) async -> Bool {
+        await finishPosting()
+        let delivered = await center.deliveredNotifications()
+        return delivered.contains { $0.request.identifier == accountID + "." + identifier }
+    }
+
+    func withdraw(_ identifier: String, accountID: String) {
+        let identifier = accountID + "." + identifier
+        posting = Task { [posting] in
+            await posting?.value
+            center.removePendingNotificationRequests(withIdentifiers: [identifier])
+            center.removeDeliveredNotifications(withIdentifiers: [identifier])
+        }
     }
 
     /// One at a time: registering a category replaces the whole set.
@@ -321,7 +338,9 @@ extension SignedInSession {
                 return PendingAlert(try? await service.fetchPendingInput(), chatID: chat.id)
             },
             post: { LocalNotifications.shared.post($0, accountID: notificationID) },
-            chime: { LocalNotifications.shared.chime() }
+            chime: { LocalNotifications.shared.chime() },
+            isShown: { identifier in await LocalNotifications.shared.isShown(identifier, accountID: notificationID) },
+            withdraw: { identifier in LocalNotifications.shared.withdraw(identifier, accountID: notificationID) }
         ), defaults: defaults)
     }
 
