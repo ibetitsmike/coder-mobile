@@ -123,7 +123,7 @@ private struct NestedCallFixture: Decodable {
         #expect(answer.body == "first\nsecond\n")
     }
 
-    @Test func queuedAnswerFindsOnlyConfirmedUserAnswers() {
+    @Test func queuedAnswerFindsOnlyUserAnswers() {
         let answer = asyncAnswerPrefix("q") + "Use Postgres"
         for origin in [nil, "user"] {
             let row = asyncTestQueued(1, content: [.text(ChatTextPart(text: answer, origin: origin))])
@@ -134,7 +134,7 @@ private struct NestedCallFixture: Decodable {
         let agent = asyncTestQueued(3, content: [.text(ChatTextPart(text: answer, origin: "agent"))])
         #expect(queuedAnswer(to: "q", in: [agent]) == nil)
         let pending = asyncTestQueued(maxSafeInteger, content: [.text(ChatTextPart(text: answer))])
-        #expect(queuedAnswer(to: "q", in: [pending]) == nil)
+        #expect(queuedAnswer(to: "q", in: [pending]) == "Use Postgres")
         let noTextFirst = asyncTestQueued(4, content: [
             .reasoning(ChatReasoningPart(text: "thinking")), .text(ChatTextPart(text: answer)),
         ])
@@ -194,6 +194,23 @@ private struct NestedCallFixture: Decodable {
         let answered = buildAskUserQuestionTimeline(entries + [asyncTestEntry(3, role: .user, text: "Both")])
         #expect(answered.openToolIDs.isEmpty)
         #expect(answered.responseTextByToolID == ["first": "Both", "second": "Both"])
+    }
+
+    @Test func aToolResultDoesNotReplaceANewerAsyncQuestion() {
+        let timeline = buildAskUserQuestionTimeline([
+            asyncTestEntry(1, tools: [asyncTestQuestion("a", isAsync: true), asyncTestQuestion("b", isAsync: true)]),
+            asyncTestEntry(2, role: .tool, tools: [asyncTestQuestion("b", isAsync: true)]),
+            asyncTestEntry(3, role: .tool, tools: [asyncTestQuestion("a", isAsync: true)]),
+        ])
+        #expect(timeline.openToolIDs == ["b"])
+    }
+
+    @Test func aToolResultDoesNotCloseANewerAsyncQuestion() {
+        let timeline = buildAskUserQuestionTimeline([
+            asyncTestEntry(1, tools: [asyncTestQuestion("x", isAsync: false), asyncTestQuestion("a", isAsync: true)]),
+            asyncTestEntry(2, role: .tool, tools: [asyncTestQuestion("x", isAsync: false)]),
+        ])
+        #expect(timeline.openToolIDs == ["a"])
     }
 
     @Test func contextToolsCloseOnlyBlockingQuestions() {

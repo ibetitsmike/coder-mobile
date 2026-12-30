@@ -72,14 +72,6 @@ struct AskUserQuestionCard: View {
     }
 
     var body: some View {
-        Group { askUserQuestionBody }
-        .onChange(of: composer?.queuedAnswer(to: form)) { old, new in
-            if old != nil, new == nil { submittedText = nil }
-        }
-    }
-
-    @ViewBuilder
-    private var askUserQuestionBody: some View {
         if let pinnedLimit {
             if isInteractive {
                 pinnedForm(limit: pinnedLimit)
@@ -434,7 +426,8 @@ struct AskUserQuestionCard: View {
         Task {
             do {
                 try await composer.submitAnswer(outgoing)
-                submittedText = message
+                // The store has the answer to an async question, and drops it if the queue does.
+                if !form.isAsync { submittedText = message }
             } catch {
                 submitError = errorMessage(error, fallback: L10n.string("tool.askUserQuestion.submitFailed"))
             }

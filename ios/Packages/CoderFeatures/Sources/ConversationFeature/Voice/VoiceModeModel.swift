@@ -27,6 +27,7 @@ public final class VoiceModeModel {
     @ObservationIgnored private var recordingID = 0
     @ObservationIgnored private var speechID = 0
     @ObservationIgnored private var activeRuns = 0
+    @ObservationIgnored private var hasCheckedForSecret = false
     @ObservationIgnored private var spokenToolIDs: Set<String> = []
     @ObservationIgnored private var turnRead: Task<Void, Never>?
     private static let log = Logger(subsystem: "com.coder.ios", category: "voice")
@@ -71,9 +72,14 @@ public final class VoiceModeModel {
             if activeRuns == 0 { end() }
         }
         spokenToolIDs = Set(conversation.streamTools.map(\.id))
-        if !composer.isBusy, activeRuns == 1, let reading = conversation.transcript.map({ voiceTurnReading($0.parsedMessages) }), reading.asksForSecret {
-            // It can open after the turn that asked.
-            handle(.turnEnded(answer: reading.secretLines, question: nil, asksForSecret: true))
+        if !composer.isBusy { await waitForNestedCalls() }
+        guard !Task.isCancelled else { return }
+        if !composer.isBusy, !hasCheckedForSecret {
+            hasCheckedForSecret = true
+            if let reading = conversation.transcript.map({ voiceTurnReading($0.parsedMessages) }), reading.asksForSecret {
+                // It can open after the turn that asked.
+                handle(.turnEnded(answer: reading.secretLines, question: nil, asksForSecret: true))
+            }
         }
         if !machine.isMuted { startListening() }
         await withDiscardingTaskGroup { group in
@@ -91,6 +97,11 @@ public final class VoiceModeModel {
         for await (busy, tools) in activity {
             observeAgent(busy: busy, tools: tools)
         }
+    }
+
+    private func waitForNestedCalls() async {
+        // A question inside a bash call arrives after its message.
+        for _ in 0..<50 where conversation.transcript == nil || conversation.isReadingNestedCalls { try? await Task.sleep(for: .milliseconds(100)) }
     }
 
     /// Wakes the machine only when a pause or a send can time out.
@@ -212,8 +223,7 @@ public final class VoiceModeModel {
                 // The final message lands as the stream settles.
                 turnRead = Task {
                     try? await Task.sleep(for: .milliseconds(500))
-                    // A question inside a bash call arrives after its message.
-                    for _ in 0..<50 where conversation.isReadingNestedCalls { try? await Task.sleep(for: .milliseconds(100)) }
+                    await waitForNestedCalls()
                     guard !Task.isCancelled, !machine.isAgentBusy else { return }
                     readTurn()
                 }

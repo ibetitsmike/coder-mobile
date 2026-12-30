@@ -38,6 +38,31 @@ final class RecordingAudio {
     }
 }
 
+final class NestedCallGate: @unchecked Sendable {
+    private let lock = NSLock()
+    private var continuation: CheckedContinuation<ChatNestedCallSnapshot, Never>?
+    private var started = false
+
+    var hasStarted: Bool { lock.withLock { started } }
+
+    func wait() async -> ChatNestedCallSnapshot {
+        await withCheckedContinuation { continuation in
+            lock.withLock {
+                started = true
+                self.continuation = continuation
+            }
+        }
+    }
+
+    func release(_ snapshot: ChatNestedCallSnapshot) {
+        let continuation = lock.withLock {
+            defer { self.continuation = nil }
+            return self.continuation
+        }
+        continuation?.resume(returning: snapshot)
+    }
+}
+
 @MainActor
 @Suite struct VoiceModeModelTests {
     func voiceMode(_ fixture: ComposerFixture, hears script: String, speech: RecordingSpeech, audio: RecordingAudio) -> VoiceModeModel {
@@ -294,5 +319,48 @@ final class RecordingAudio {
             }
             #expect(fixture.server.calls == [.send(textBody("Postgres"))])
         }
+    }
+
+    @Test func openingOnANestedSecretQuestionWaitsForTheCall() async throws {
+        let gate = NestedCallGate()
+        let secretResult = #"{"questions":[{"header":"Store","question":"Which database?","secret":true,"options":[{"label":"Postgres","description":""}]}]}"#
+        let call = nestedFetchCall(input: nestedFetchQuestionInput, result: nestedFetchTextResult(secretResult))
+        let snapshot = ChatNestedCallSnapshot(calls: [call])
+        let fixture = try ComposerFixture(chat: ["status": "waiting"], fetchNestedCalls: { _ in
+            await gate.wait()
+        })
+        try await fixture.start()
+        defer { fixture.stop() }
+        let store = try #require(fixture.conversation.store)
+        store.batch {
+            $0.replaceHistory(with: ChatMessagesResponse(
+                messages: nestedFetchMessages(), queuedMessages: [], hasMore: false, turnStartID: 1
+            ))
+        }
+        try await fixture.until { gate.hasStarted }
+        let speech = RecordingSpeech(), audio = RecordingAudio()
+        let model = voiceMode(fixture, hears: "Postgres", speech: speech, audio: audio)
+        let run = Task { await model.run() }
+        defer { run.cancel() }
+        try await Task.sleep(for: .milliseconds(1500))
+        #expect(fixture.server.calls.isEmpty)
+        gate.release(snapshot)
+        let secretLine = L10n.string("voice.question.secret")
+        try await fixture.until { speech.spoken.contains([secretLine]) }
+        try await Task.sleep(for: .milliseconds(1100))
+        #expect(fixture.server.calls.isEmpty)
+    }
+
+    @Test func runWaitsForTheConversationBeforeListening() async throws {
+        let fixture = try ComposerFixture()
+        let speech = RecordingSpeech(), audio = RecordingAudio()
+        let model = voiceMode(fixture, hears: "Run the tests", speech: speech, audio: audio)
+        let run = Task { await model.run() }
+        defer { run.cancel(); fixture.stop() }
+        try await Task.sleep(for: .milliseconds(300))
+        #expect(model.machine.transcript.isEmpty)
+        try await fixture.start()
+        try await fixture.until { model.machine.transcript == "Run the tests" }
+        #expect(model.machine.transcript == "Run the tests")
     }
 }

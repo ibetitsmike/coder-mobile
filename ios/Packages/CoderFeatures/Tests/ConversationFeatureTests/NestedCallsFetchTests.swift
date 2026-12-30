@@ -6,11 +6,11 @@ import QueryCache
 import Testing
 @testable import ConversationFeature
 
-private let nestedFetchRequestID = "33333333-3333-4333-8333-333333333333"
+let nestedFetchRequestID = "33333333-3333-4333-8333-333333333333"
 private let nestedFetchPlanRequestID = "44444444-4444-4444-8444-444444444444"
-private let nestedFetchBashID = "call-bash"
+let nestedFetchBashID = "call-bash"
 
-private let nestedFetchQuestionInput = JSONValue.object([
+let nestedFetchQuestionInput = JSONValue.object([
     "questions": .array([.object([
         "header": .string("Store"),
         "question": .string("Which database?"),
@@ -57,17 +57,17 @@ private func nestedFetchResult(_ id: Int64, callID: String = nestedFetchBashID) 
     ))])
 }
 
-private func nestedFetchMessages() -> [ChatMessage] {
+func nestedFetchMessages() -> [ChatMessage] {
     [nestedFetchUser(), nestedFetchBash(2), nestedFetchResult(3)]
 }
 
 private let nestedFetchAsyncQuestion = #"{"questions":[{"header":"Store","question":"Which database?","options":[{"label":"Postgres","description":""}]}],"async":true}"#
 
-private func nestedFetchTextResult(_ text: String) -> ChatNestedCall.Result {
+func nestedFetchTextResult(_ text: String) -> ChatNestedCall.Result {
     .init(status: "completed", content: [.init(type: "text", json: nil, text: text)])
 }
 
-private func nestedFetchCall(
+func nestedFetchCall(
     assistantMessageID: Int64 = 2,
     requestID: String = nestedFetchRequestID,
     providerCallID: String = nestedFetchBashID,

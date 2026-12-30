@@ -25,8 +25,7 @@ func parseAsyncAnswer(_ text: String) -> (toolID: String, body: String)? {
 
 func queuedAnswer(to toolID: String, in queued: [ChatQueuedMessage]) -> String? {
     for message in queued {
-        guard !isPendingRowID(message.id),
-              case .text(let part)? = message.content.first,
+        guard case .text(let part)? = message.content.first,
               part.origin == nil || part.origin == "user",
               let answer = parseAsyncAnswer(part.text), answer.toolID == toolID else { continue }
         return answer.body

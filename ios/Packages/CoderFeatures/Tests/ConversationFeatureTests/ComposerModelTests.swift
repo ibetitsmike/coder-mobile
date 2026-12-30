@@ -94,7 +94,8 @@ final class ComposerFixture {
         compactionThresholds: @escaping @Sendable () async throws -> UserChatCompactionThresholds = { throw CancellationError() },
         modelOverrides: @escaping @Sendable (String) async throws -> ChatModelOverridesResponse = { _ in throw CancellationError() },
         prompts: @escaping @Sendable () async throws -> ChatPromptsResponse = { throw CancellationError() },
-        canUpdateChat: @escaping @Sendable (AuthorizationRequest) async throws -> Bool = { _ in true }
+        canUpdateChat: @escaping @Sendable (AuthorizationRequest) async throws -> Bool = { _ in true },
+        fetchNestedCalls: ChatNestedCallsFetch? = nil
     ) throws {
         self.drafts = drafts
         var chatJSON = try JSONSerialization.jsonObject(with: Fixture.data("chat", "no-children")) as! [String: Any]
@@ -122,7 +123,8 @@ final class ComposerFixture {
             service: ConversationService(
                 getChat: { server.chat },
                 fetchMessages: { _, _, _ in page },
-                streamEvents: { _, _ in AsyncStream { _ in } }
+                streamEvents: { _, _ in AsyncStream { _ in } },
+                fetchNestedCalls: fetchNestedCalls
             ),
             cache: cache,
             registry: ChatStoreRegistry()
@@ -487,6 +489,34 @@ func textBody(_ text: String, model: String = glmID, busy: String? = nil, planMo
         let store = try #require(fixture.conversation.store)
         store.batch { $0.setQueuedMessages([]) }
         #expect(fixture.composer.canEditAnswer(to: form))
+    }
+
+    @Test(arguments: [false, true])
+    func asyncAnswerEditingFollowsTheSendResult(fails: Bool) async throws {
+        let fixture = try ComposerFixture(chat: ["status": "running"])
+        try await fixture.start()
+        defer { fixture.stop() }
+        let store = try #require(fixture.conversation.store)
+        store.batch { $0.applyServerChatStatus(.running) }
+        if fails { fixture.server.fail("send", with: APIError.http(status: 500, response: nil, body: nil)) }
+        var form = question
+        form.isAsync = true
+        #expect(fixture.composer.canEditAnswer(to: form))
+        let answer = asyncAnswerPrefix(form.toolID) + "Postgres"
+        if fails {
+            do {
+                try await fixture.composer.submitAnswer(answer)
+                Issue.record("expected the send to fail")
+            } catch {
+                #expect(error is APIError)
+            }
+            #expect(fixture.composer.queuedAnswer(to: form) == nil)
+            #expect(fixture.composer.canEditAnswer(to: form))
+        } else {
+            try await fixture.composer.submitAnswer(answer)
+            #expect(fixture.composer.queuedAnswer(to: form) == "Postgres")
+            #expect(!fixture.composer.canEditAnswer(to: form))
+        }
     }
 
     @Test func aSpokenMessageIsSentAsATurnAndLeavesTheDraft() async throws {

@@ -82,8 +82,11 @@ public struct AskUserQuestionTimeline: Hashable, Sendable {
 public func buildAskUserQuestionTimeline(_ entries: [ParsedMessageEntry]) -> AskUserQuestionTimeline {
     var timeline = AskUserQuestionTimeline()
     var asyncToolID: String?
+    var seen: Set<String> = []
     for entry in entries {
         for tool in entry.parsed.tools {
+            // The message of a result holds its call again.
+            guard seen.insert(tool.id).inserted || entry.message.role != .tool else { continue }
             if tool.name == "ask_user_question" {
                 let isAsync = tool.status == .completed && !tool.isError && tool.result != nil && isAsyncQuestion(tool.result)
                 if isAsync {
