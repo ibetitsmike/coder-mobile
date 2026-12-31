@@ -279,7 +279,7 @@ internal class VoiceMode(
         lastSend = null
         state = state.copy(caption = null, sendFailed = false, stillLoading = false)
         if (view.value.catchesUp || question == null && questionUnknown()) {
-            checkQuestion()
+            checkQuestion(question)
             return
         }
         state = state.copy(transcript = "")
@@ -302,7 +302,7 @@ internal class VoiceMode(
         if (state.phase != VoicePhase.Speaking) listen()
     }
 
-    private fun checkQuestion() {
+    private fun checkQuestion(asked: VoiceQuestion?) {
         val currentScope = scope
         if (currentScope == null) {
             checking = false
@@ -329,8 +329,12 @@ internal class VoiceMode(
                         stillLoading = true, phase = VoicePhase.Listening)
                     listen()
                 } else {
-                    state = state.copy(transcript = "")
-                    decide(words)
+                    val open = current.history?.freshQuestion()
+                    if (asked != null && open?.id != asked.source.id) questionChanged(open, words)
+                    else {
+                        state = state.copy(transcript = "")
+                        decide(words)
+                    }
                 }
             } finally {
                 if (pause === job) {
@@ -341,6 +345,22 @@ internal class VoiceMode(
         }
         pause = job
         job.start()
+    }
+
+    /** The words answered a question that is not open any more. */
+    private fun questionChanged(open: PendingQuestion?, words: String) {
+        if (open != null && state.question?.source?.id == open.id) {
+            state = state.copy(transcript = "")
+            listen()
+            return
+        }
+        val question = open?.let(::VoiceQuestion)
+        state = state.copy(transcript = "", question = question?.takeUnless { it.source.secret })
+        if (question != null) return speak(read(question))
+        // Without a question they can be a message of their own, but only the user knows that.
+        lastSend = Spoken(words)
+        state = state.copy(sendFailed = true, phase = VoicePhase.Listening)
+        listen()
     }
 
     private fun deliver(action: Submission) {

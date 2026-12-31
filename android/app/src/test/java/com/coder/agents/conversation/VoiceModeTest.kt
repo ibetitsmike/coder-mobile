@@ -123,9 +123,9 @@ class VoiceModeTest {
         pass(501)
     }
 
-    private fun question(questions: String, result: String = "{}") =
-        answer(MessageBlock.Tool("q", "ask_user_question", Payload("""{"questions":$questions}""", false), false),
-            results = mapOf("q" to ToolResult(Payload(result, false), failed = false, streaming = false, reasoning = "")))
+    private fun question(questions: String, result: String = "{}", id: String = "q") =
+        answer(MessageBlock.Tool(id, "ask_user_question", Payload("""{"questions":$questions}""", false), false),
+            results = mapOf(id to ToolResult(Payload(result, false), failed = false, streaming = false, reasoning = "")))
 
     private fun oldAsyncQuestion(questions: String) {
         question(questions, """{"questions":$questions,"async":true}""")
@@ -623,12 +623,62 @@ class VoiceModeTest {
         assertTrue(sent.isEmpty())
         assertNotNull(mode.state.question)
         assertNull(mode.state.question?.proposed)
-        question("""[{"question":"Token","secret":true,"options":[]}]""")
+        question("""[{"question":"Token","secret":true,"options":[]}]""", id = "secret")
         caughtUp()
         runCurrent()
+        finishLine()
         pass(5000)
         assertTrue(sent.isEmpty())
         assertTrue(speech.lines.contains("This asks for a secret. Answer it in Coder on the web."))
+    }
+
+    @Test fun `words take a replacement question after catch up`() = runTest {
+        val (mode) = start()
+        ask(twoFixes)
+        repeat(4) { finishLine() }
+        reconnecting()
+        mic.say("Wait")
+        pass(1501)
+        assertTrue(sent.isEmpty())
+        question("""[{"question":"Which branch?","options":[{"label":"main"},{"label":"feature"}]}]""", id = "other")
+        caughtUp()
+        runCurrent()
+        assertTrue(sent.isEmpty())
+        assertEquals("other", mode.state.question?.source?.id)
+        assertEquals(emptyList<String>(), mode.state.question?.answers)
+        assertNull(mode.state.question?.proposed)
+        assertEquals(1, speech.lines.count { it == "Which branch?" })
+        repeat(4) { finishLine() }
+        mic.say("main")
+        pass(1501)
+        assertEquals(0, mode.state.question?.proposed)
+        finishLine()
+        mic.say("yes")
+        pass(1501)
+        assertEquals(listOf<Submission>(ToolReply("other", "main")), sent.map { it.first })
+    }
+
+    @Test fun `words can retry when the question closed during catch up`() = runTest {
+        val (mode) = start()
+        ask(twoFixes)
+        repeat(4) { finishLine() }
+        reconnecting()
+        mic.say("Wait")
+        pass(1501)
+        assertTrue(sent.isEmpty())
+        view.update { current ->
+            val state = checkNotNull(current.history)
+            val later = ChatMessage(3, "user", MessageContent(listOf(text("Later"))))
+            current.copy(history = state.copy(messages = state.messages + later))
+        }
+        caughtUp()
+        runCurrent()
+        assertTrue(sent.isEmpty())
+        assertNull(mode.state.question)
+        assertTrue(mode.state.sendFailed)
+        mode.retry()
+        runCurrent()
+        assertEquals(listOf<Submission>(Spoken("Wait")), sent.map { it.first })
     }
 
     @Test fun `words answer an open question after catch up`() = runTest {
@@ -646,6 +696,34 @@ class VoiceModeTest {
         assertEquals(0, mode.state.question?.proposed)
         assertEquals("You chose Wait. Say yes to send it, or tap it.", speech.lines.last())
         assertTrue(sent.isEmpty())
+    }
+
+    @Test fun `words answer the second part of an unchanged question after catch up`() = runTest {
+        val (mode) = start()
+        ask("""[
+            {"header":"First","question":"Which fix?","options":[{"label":"Wait"},{"label":"Retry"}]},
+            {"header":"Second","question":"Which database?","options":[{"label":"Postgres"}]}
+        ]""")
+        repeat(4) { finishLine() }
+        mic.say("Wait")
+        pass(1501)
+        finishLine()
+        mic.say("yes")
+        pass(1501)
+        repeat(3) { finishLine() }
+        assertEquals(listOf("Wait"), mode.state.question?.answers)
+        reconnecting()
+        mic.say("Postgres")
+        pass(1501)
+        caughtUp()
+        runCurrent()
+        assertTrue(sent.isEmpty())
+        assertEquals(listOf("Wait"), mode.state.question?.answers)
+        assertEquals("Which database?", mode.state.question?.current?.question)
+        finishLine()
+        mic.say("yes")
+        pass(1501)
+        assertEquals(listOf<Submission>(ToolReply("q", "1. First: Wait\n2. Second: Postgres")), sent.map { it.first })
     }
 
     @Test fun `words wait for catch up and then send once`() = runTest {
