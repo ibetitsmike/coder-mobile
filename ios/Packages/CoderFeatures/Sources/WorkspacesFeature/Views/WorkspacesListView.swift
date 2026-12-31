@@ -275,6 +275,7 @@ public struct WorkspacesListView: View {
                     }
                 }
                 .listSectionSpacing(CoderMetrics.space8)
+                .listSectionMargins(.top, 0)
             }
 
             let state = model.listState
@@ -360,7 +361,10 @@ public struct WorkspacesListView: View {
             )
             .onChange(of: searchText) { _, text in model.typeSearchText(text) }
             if let batch, !isSelecting, !model.isOffline {
-                Button { batch.begin() } label: {
+                Button {
+                    searchFocused = false
+                    batch.begin()
+                } label: {
                     Image(systemName: "checklist")
                         .foregroundStyle(CoderColor.contentPrimary)
                         .frame(width: CoderMetrics.touchTarget, height: CoderMetrics.touchTarget)

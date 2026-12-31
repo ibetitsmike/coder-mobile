@@ -49,15 +49,20 @@ public struct AutomationsListView<Page: View>: View {
         }
         return List {
             if layout == .compact, showsSearch {
-                PageSearchField(
-                    L10n.string("list.search"), clearLabel: L10n.string("list.search.clear"), text: $query,
-                    isFocused: $searchFocused, onSubmit: { feed.filter.search = query },
-                    onClear: { query = ""; feed.filter.search = "" }
-                )
-                .listRowInsets(EdgeInsets())
-                .listRowBackground(Color.clear)
-                .listRowSeparator(.hidden)
-                .onAppear { if query.isEmpty { searchFocused = true } }
+                Section {
+                    PageSearchField(
+                        L10n.string("list.search"), clearLabel: L10n.string("list.search.clear"), text: $query,
+                        isFocused: $searchFocused, onSubmit: { feed.filter.search = query },
+                        onClear: { query = ""; feed.filter.search = "" }
+                    )
+                    .padding(.top, CoderMetrics.space8)
+                    .listRowInsets(EdgeInsets())
+                    .listRowBackground(Color.clear)
+                    .listRowSeparator(.hidden)
+                    .onAppear { if query.isEmpty { searchFocused = true } }
+                }
+                .listSectionSpacing(CoderMetrics.space8)
+                .listSectionMargins(.top, 0)
             }
             ForEach(reports, id: \.key) { entry in
                 let ref = entry.key
