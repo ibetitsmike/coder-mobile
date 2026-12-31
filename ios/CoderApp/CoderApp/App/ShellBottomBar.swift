@@ -23,7 +23,6 @@ struct ShellBottomBar: View {
     let selection: BottomBarTab
     let needsYou: Int
     let create: Create?
-    var anchor: BarAnchor?
     let onSelect: (BottomBarTab) -> Void
     @State private var motion = CoderFigureMotion()
 
@@ -47,7 +46,6 @@ struct ShellBottomBar: View {
             BottomBar(tabs: tabs, selection: selection, needsYou: needsYou, motion: motion, onSelect: onSelect)
                 .padding(.bottom, Self.bottomGap)
                 .background(alignment: .bottom) { backdrop }
-                .background { if let anchor { BarAnchorView(anchor: anchor) } }
         }
     }
 
@@ -74,14 +72,21 @@ extension View {
     }
 }
 
-/// The bar's place in its window. An iPad can show the bar in several windows.
+/// The window of a shell. An iPad can show several.
 @MainActor
-final class BarAnchor {
-    fileprivate(set) weak var view: UIView?
+final class WindowAnchor {
+    fileprivate weak var view: UIView?
+    var window: UIWindow? { view?.window }
+
+    /// The keyboard's notifications go to every window.
+    var isEditing: Bool {
+        func hasFirstResponder(_ view: UIView) -> Bool { view.isFirstResponder || view.subviews.contains(where: hasFirstResponder) }
+        return window.map(hasFirstResponder) ?? false
+    }
 }
 
-private struct BarAnchorView: UIViewRepresentable {
-    let anchor: BarAnchor
+struct WindowAnchorView: UIViewRepresentable {
+    let anchor: WindowAnchor
 
     func makeUIView(context: Context) -> UIView {
         let view = UIView()

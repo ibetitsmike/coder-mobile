@@ -73,7 +73,7 @@ struct SignedInShell: View {
     @Environment(\.shellLayout) private var layout
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var showsKeyboard = false
-    @State private var barAnchor = BarAnchor()
+    @State private var windowAnchor = WindowAnchor()
 
     init(app: AppModel, session: SignedInSession) {
         self.app = app
@@ -134,8 +134,9 @@ struct SignedInShell: View {
             case .regular: regularShell
             }
         }
+        .background { WindowAnchorView(anchor: windowAnchor) }
         // Here and not on the tabs, because a keyboard can close after the layout changed.
-        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in showsKeyboard = true }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in showsKeyboard = windowAnchor.isEditing }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in showsKeyboard = false }
         .focusedSceneValue(\.shellCommands, ShellActions(perform: perform))
         // iPadOS routes view shortcuts even when a UIKit editor has focus
@@ -408,7 +409,7 @@ struct SignedInShell: View {
         } else if tab == .automations, !place.automations.isEmpty {
             place.automations = []
         } else {
-            scrollVisibleListToTop(in: barAnchor.view?.window, animated: !reduceMotion)
+            scrollVisibleListToTop(in: windowAnchor.window, animated: !reduceMotion)
         }
     }
 
@@ -448,7 +449,7 @@ struct SignedInShell: View {
                 if showsBar {
                     ShellBottomBar(
                         tabs: barTabs, selection: BottomBarTab.allCases.first { $0.id == place.tab } ?? .chats,
-                        needsYou: session.agentsList.needsYouCount, create: create, anchor: barAnchor, onSelect: select
+                        needsYou: session.agentsList.needsYouCount, create: create, onSelect: select
                     )
                     .ignoresSafeArea(.keyboard)
                     .transition(reduceMotion ? .identity : .move(edge: .bottom).combined(with: .opacity))
