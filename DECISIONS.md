@@ -512,9 +512,13 @@ follow `forkNestedTools.ts` and `askUserQuestionState.ts` in ibetitsmike/coder
   (product owner, 2026-12-30). Screen readers say "Working, has a question for
   you". The server also sets the flag when the agent asks to use a workspace, and
   the icon is right there too. Widget, launcher and Siri do not change.
-- **A saved copy** of a chat has the `bash` calls but not the journal, so offline
-  the question or plan shows as the command that sent it. It cannot be answered
-  offline anyway, and the card is back with the connection.
+- **A saved copy** of a chat on Android also has the journal's entries for its
+  questions and plans, as the server sent them, in `nested_calls` beside
+  `messages`. The key is missing when there are none. An entry counts toward the
+  size limit with its message and leaves the copy with it. An entry from the copy
+  is not asked for again, because only completed calls are saved. On iOS the copy
+  does not have them yet, so offline the question or plan shows as the command
+  that sent it until the connection is back.
 
 ### O18 A pasted session token is the backup sign-in (2026-12-29)
 

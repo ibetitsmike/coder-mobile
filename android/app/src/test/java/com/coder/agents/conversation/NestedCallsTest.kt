@@ -86,6 +86,38 @@ class NestedCallsTest {
         }
     }
 
+    @Test fun `a saved copy keeps the questions and plans and does not ask for them again`() = runBlocking {
+        val chat = JSONObject().put("id", chatId)
+        for (row in cases()) {
+            val name = row.getString("name")
+            var state = seed(row)
+            for (read in state.nestedReads()) {
+                state = state.withNested(read, requests.readNestedCalls(read.messageId) { journal(row, read.messageId) })
+            }
+            val copy = JSONObject(state.encodeCopy(chat, Int.MAX_VALUE).toString())
+            val restored = decodeCopy(chatId, copy)
+            assertEquals(name, state.messages, restored.messages)
+            assertEquals(name, state.openQuestions()?.id, restored.openQuestions()?.id)
+            assertEquals(name, state.openPlan(), restored.openPlan())
+            assertEquals(name, state.nested.values.any { it.isNotEmpty() }, copy.has("nested_calls"))
+            val known = restored.nested.values.flatten().map { it.messageId }.toSet()
+            assertTrue(name, restored.nestedReads().none { it.messageId in known })
+        }
+    }
+
+    @Test fun `a journal entry counts with its message and goes with it`() = runBlocking {
+        val row = case("async_question")
+        var state = seed(row)
+        val read = state.nestedReads().single()
+        state = state.withNested(read, requests.readNestedCalls(read.messageId) { journal(row, read.messageId) })
+        val chat = JSONObject().put("id", chatId)
+        fun size(json: JSONObject) = json.toString().toByteArray().size
+        val rows = state.messages.filter { it.id >= read.messageId }.sumOf { size(it.server!!.json) }
+        val calls = state.nested.getValue(read.messageId).sumOf { size(it.server!!.json) }
+        assertTrue(state.encodeCopy(chat, rows + calls)!!.has("nested_calls"))
+        assertFalse(state.encodeCopy(chat, rows + calls - 1)!!.has("nested_calls"))
+    }
+
     @Test fun `nested pages use the cursor and keep only the highest completed copy`() = runBlocking {
         val first = fixture("page-1.json")
         val second = fixture("page-2.json")
