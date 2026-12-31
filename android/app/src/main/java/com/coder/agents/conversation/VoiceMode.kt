@@ -62,6 +62,9 @@ internal data class VoiceState(
 /** The agent works. Unlike [busy] this leaves out a turn that waits for an answer, which voice mode reads. */
 private val ConversationView.agentWorks get() = working || history?.live?.blocks?.isNotEmpty() == true
 
+/** The stream is open again, and the messages that it missed are not all here yet. */
+private val ConversationView.catchesUp get() = composer.connected && history?.catchUpDone == false
+
 /**
  * A spoken conversation with one chat: it hears the user, sends after a pause, reads the answer
  * aloud, and takes the answer to a question card (iOS VoiceModeMachine.swift and VoiceModeModel.swift).
@@ -124,9 +127,15 @@ internal class VoiceMode(
         }
     }
 
+    private suspend fun waitForCatchUp() {
+        withTimeoutOrNull(5_000) { view.first { !it.catchesUp } }
+    }
+
     /** A question that waited before voice mode opened has no end of a turn to announce it. */
     private suspend fun readOpenQuestion() {
-        val current = view.first { it.history != null }
+        view.first { it.history != null }
+        waitForCatchUp()
+        val current = view.value
         if (current.agentWorks || current.composer.pending != null) return
         val turn = current.history?.messages?.lastOrNull { it.startsTurn }?.id
         waitForNestedCalls()
@@ -269,17 +278,24 @@ internal class VoiceMode(
         cancelPause()
         lastSend = null
         state = state.copy(caption = null, sendFailed = false, stillLoading = false)
-        if (question == null && questionUnknown()) {
-            checkQuestion()
+        if (questionUnknown()) {
+            checkQuestion(question)
             return
         }
-        state = state.copy(transcript = "")
-        decide(words)
+        take(question, words)
     }
 
     private fun questionUnknown(): Boolean {
         val history = view.value.history ?: return true
-        return history.hasOpenNestedReadForLastTurn()
+        return view.value.catchesUp || history.hasOpenNestedReadForLastTurn()
+    }
+
+    /** The question can have changed since it was read, also without a turn that voice mode noticed. */
+    private fun take(asked: VoiceQuestion?, words: String) {
+        val open = view.value.history?.freshQuestion()
+        if (asked != null && open?.id != asked.source.id) return questionChanged(open, words)
+        state = state.copy(transcript = "")
+        decide(words)
     }
 
     private fun decide(words: String) {
@@ -293,7 +309,7 @@ internal class VoiceMode(
         if (state.phase != VoicePhase.Speaking) listen()
     }
 
-    private fun checkQuestion() {
+    private fun checkQuestion(asked: VoiceQuestion?) {
         val currentScope = scope
         if (currentScope == null) {
             checking = false
@@ -305,10 +321,11 @@ internal class VoiceMode(
         job = currentScope.launch(start = CoroutineStart.LAZY) {
             try {
                 view.first { it.history != null }
+                waitForCatchUp()
                 waitForNestedCalls()
                 if (!isActive || !checking || pause !== job) return@launch
                 val current = view.value
-                val unknown = current.history == null || current.history.hasOpenNestedReadForLastTurn()
+                val unknown = current.history == null || current.catchesUp || current.history.hasOpenNestedReadForLastTurn()
                 val words = state.transcript.trim()
                 if (words.isBlank()) return@launch
                 checking = false
@@ -319,8 +336,7 @@ internal class VoiceMode(
                         stillLoading = true, phase = VoicePhase.Listening)
                     listen()
                 } else {
-                    state = state.copy(transcript = "")
-                    decide(words)
+                    take(asked, words)
                 }
             } finally {
                 if (pause === job) {
@@ -331,6 +347,17 @@ internal class VoiceMode(
         }
         pause = job
         job.start()
+    }
+
+    /** The words answered a question that is not open any more. */
+    private fun questionChanged(open: PendingQuestion?, words: String) {
+        val question = open?.let(::VoiceQuestion)
+        state = state.copy(transcript = "", question = question?.takeUnless { it.source.secret })
+        if (question != null) return speak(read(question))
+        // Without a question they can be a message of their own, but only the user knows that.
+        lastSend = Spoken(words)
+        state = state.copy(sendFailed = true, phase = VoicePhase.Listening)
+        listen()
     }
 
     private fun deliver(action: Submission) {

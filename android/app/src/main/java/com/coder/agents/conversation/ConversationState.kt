@@ -46,7 +46,7 @@ internal data class ConversationState(
     private val turnCompleted: Boolean = false,
     val promptRevision: Long = 0,
     val turnStartId: Long? = null,
-    private val catchUpDone: Boolean = false,
+    val catchUpDone: Boolean = false,
     /** The last frame's messages that are new since the stream caught up. */
     val arrived: List<ChatMessage> = emptyList(),
     val nested: Map<Long, List<NestedCall>> = emptyMap(),
