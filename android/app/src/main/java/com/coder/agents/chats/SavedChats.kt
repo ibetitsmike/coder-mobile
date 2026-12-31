@@ -1,6 +1,7 @@
 package com.coder.agents.chats
 
 import com.coder.agents.auth.SavedCopies
+import com.coder.agents.auth.saveDue
 import com.coder.agents.wire.optional
 import java.time.Instant
 import java.time.format.DateTimeParseException
@@ -24,7 +25,7 @@ internal class SavedChats(
     private var savedAt = 0L
 
     suspend fun savePage(body: String) = lock.withLock {
-        if (clock() - savedAt < 60_000) return@withLock
+        if (!saveDue(savedAt, clock())) return@withLock
         if (copies.write(pageName, body.toByteArray(Charsets.UTF_8))) savedAt = clock()
     }
 

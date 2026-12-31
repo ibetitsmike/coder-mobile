@@ -130,4 +130,4 @@ internal class SampleComposer(screen: String?) {
 
 private fun sampleServers() = McpServers(listOf("GitHub", "Linear").map {
     McpServer(it, it, forced = false, defaultOn = false, oauth = false, connected = true, description = "")
-})
+}, loaded = true)

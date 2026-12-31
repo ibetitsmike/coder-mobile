@@ -51,7 +51,11 @@ internal fun List<McpServer>.running(tool: MessageBlock.Tool, result: ToolResult
     return if (id == null || tool.name == "open_preview") null else find { it.id == id }
 }
 
-internal data class McpServers(val enabled: List<McpServer> = emptyList(), val defaults: List<String> = emptyList()) {
+internal data class McpServers(
+    val enabled: List<McpServer> = emptyList(),
+    val defaults: List<String> = emptyList(),
+    val loaded: Boolean = false,
+) {
     fun toggle(id: String, selected: List<String>): List<String>? {
         if (enabled.none { it.id == id && !it.forced && !it.disconnected }) return null
         return if (id in selected) selected.filterNot { it == id } else selected + id
@@ -89,7 +93,7 @@ internal data class McpServers(val enabled: List<McpServer> = emptyList(), val d
                     for (server in enabled) if (server.forced && server.id !in this) add(server.id)
                 }
             }
-            return McpServers(enabled, defaults)
+            return McpServers(enabled, defaults, loaded = true)
         }
     }
 }
