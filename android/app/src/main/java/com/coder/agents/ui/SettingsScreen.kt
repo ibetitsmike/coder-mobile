@@ -104,13 +104,17 @@ internal fun SettingsScreen(account: SignedIn, savedCount: Int, scroll: ScrollSt
     feedbackAddress: String) {
     val online by account.session.online.collectAsState()
     var route by rememberSaveable { mutableStateOf<SettingsRoute?>(null) }
+    var feedbackFromPanel by rememberSaveable { mutableStateOf(false) }
     if (selection.feedback) {
         LaunchedEffect(Unit) {
             selection.feedback = false
             selection.automations = false
             selection.automation = null
             selection.automationChatId = null
-            if (feedbackAddress.isNotEmpty()) route = SettingsRoute.Feedback
+            if (feedbackAddress.isNotEmpty()) {
+                feedbackFromPanel = selection.settingsFromPanel
+                route = SettingsRoute.Feedback
+            }
         }
         return
     }
@@ -187,7 +191,13 @@ internal fun SettingsScreen(account: SignedIn, savedCount: Int, scroll: ScrollSt
         }
     }
     route?.let { page ->
-        val back = { route = null }
+        val back = {
+            route = null
+            if (page == SettingsRoute.Feedback && feedbackFromPanel) {
+                feedbackFromPanel = false
+                selection.backFromSettings()
+            }
+        }
         if (page != SettingsRoute.Feedback) BackHandler(onBack = back)
         when (page) {
             SettingsRoute.General -> PersonalSettings(account.session, back)
@@ -207,7 +217,10 @@ internal fun SettingsScreen(account: SignedIn, savedCount: Int, scroll: ScrollSt
             SettingsRoute.Voice -> VoiceSettingsPage(back)
             SettingsRoute.Schedule -> DefaultSchedulePage(account.defaultSchedule, back)
             SettingsRoute.News -> SettingsPage(R.string.whats_new_title, back) {
-                NewsSettingsPage(feedbackAddress, onFeedback = { route = SettingsRoute.Feedback })
+                NewsSettingsPage(feedbackAddress, onFeedback = {
+                    feedbackFromPanel = false
+                    route = SettingsRoute.Feedback
+                })
             }
             SettingsRoute.Feedback -> if (feedbackAddress.isNotEmpty()) {
                 FeedbackPage(feedbackAddress, back)
@@ -222,21 +235,10 @@ internal fun SettingsScreen(account: SignedIn, savedCount: Int, scroll: ScrollSt
     val host = if (demo) stringResource(R.string.demo_deployment) else account.session.account.host
     val exit = if (demo) R.string.demo_exit else R.string.sign_out
     var confirm by remember(account) { mutableStateOf(false) }
-    if (confirm) {
-        if (demo) AlertDialog(
-            onDismissRequest = { confirm = false },
-            title = { Text(stringResource(exit)) },
-            confirmButton = {
-                TextButton(onClick = { confirm = false; onSignOut() }) { Text(stringResource(exit)) }
-            },
-            dismissButton = {
-                TextButton(onClick = { confirm = false }) { Text(stringResource(android.R.string.cancel)) }
-            },
-        ) else SignOutDialog(host, onSignOut = {
-            confirm = false
-            onSignOut()
-        }, onDismiss = { confirm = false })
-    }
+    if (confirm) SignOutConfirmation(host, demo, onSignOut = {
+        confirm = false
+        onSignOut()
+    }, onDismiss = { confirm = false })
     val context = LocalContext.current
     var secure by remember { mutableStateOf(false) }
     fun enabledNotifications() = context.getSystemService(NotificationManager::class.java).let { manager ->
@@ -356,13 +358,32 @@ internal fun SettingsScreen(account: SignedIn, savedCount: Int, scroll: ScrollSt
             SettingsGroup {
                 SettingsLink(R.string.whats_new_title) { route = SettingsRoute.News }
                 if (feedbackAddress.isNotEmpty()) {
-                    SettingsLink(R.string.feedback_title) { route = SettingsRoute.Feedback }
+                    SettingsLink(R.string.feedback_title) {
+                        feedbackFromPanel = false
+                        route = SettingsRoute.Feedback
+                    }
                 }
                 VersionRow()
             }
             SettingsLink(exit, destructive = true) { confirm = true }
         }
     }
+}
+
+@Composable
+internal fun SignOutConfirmation(host: String, demo: Boolean, onSignOut: () -> Unit, onDismiss: () -> Unit) {
+    if (!demo) return SignOutDialog(host, onSignOut, onDismiss)
+    val exit = R.string.demo_exit
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(exit)) },
+        confirmButton = {
+            TextButton(onClick = onSignOut) { Text(stringResource(exit)) }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(android.R.string.cancel)) }
+        },
+    )
 }
 
 @Composable

@@ -80,6 +80,15 @@ internal fun AgentsHome(signedIn: SignedIn, home: Home, savedCount: Int, selecti
     val demo = session.demo != null
     val host = if (demo) stringResource(R.string.demo_deployment) else account.host
     val origin = account.origin.takeUnless { demo }
+    val compact = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() < railThreshold }
+    var accountPanelOpen by remember { mutableStateOf(false) }
+    var signOutConfirm by remember { mutableStateOf(false) }
+    LaunchedEffect(compact) {
+        if (!compact) accountPanelOpen = false
+    }
+    val openAccount = {
+        if (compact) accountPanelOpen = true else onSwitch()
+    }
     val conversation = selection.chatId?.let(signedIn::conversation)
     LaunchedEffect(signedIn.automationForms) {
         val forms = signedIn.automationForms ?: return@LaunchedEffect
@@ -152,16 +161,17 @@ internal fun AgentsHome(signedIn: SignedIn, home: Home, savedCount: Int, selecti
         },
         LocalPaneWidths provides remember(context, account) { PaneWidths(context.panePreferences(), account.windowKey) },
     ) {
+        val inbox = rememberInboxButton(session, selection, signedIn.alerts)
         AgentsScreen(host, signedIn.chats, selection, signedIn = signedIn, pins = signedIn.pins,
             // Another window has its own project, which it does not keep.
             scopes = signedIn.projectScope.takeIf { home === signedIn.home },
             onSkillsChanged = signedIn.skills::invalidate,
             account = {
-                if (session.demo != null) DemoAccountButton(host, session.demo.displayName, onSwitch)
-                else AccountButton(host, account.username.take(2).uppercase(), account.avatar?.url?.toString(), onSwitch)
+                if (session.demo != null) DemoAccountButton(host, session.demo.displayName, openAccount)
+                else AccountButton(host, account.username.take(2).uppercase(), account.avatar?.url?.toString(), openAccount)
             },
             usage = { sideBySide, observe -> UsageRings(signedIn.usage, sideBySide, observe) },
-            inbox = rememberInboxButton(session, selection, signedIn.alerts),
+            inbox = inbox.button,
             conversation = conversation, newChat = home.newChat, creator = home.chatWorkspace,
             onChat = ::open, onCreate = create, onSearch = ::search,
             workspaces = { list ->
@@ -184,6 +194,25 @@ internal fun AgentsHome(signedIn: SignedIn, home: Home, savedCount: Int, selecti
             },
             workspacesHideTabs = home.workspaces.terminal != null || home.workspaces.batch.selecting,
             settings = { SettingsScreen(signedIn, savedCount, it, selection, onSwitch, onSignOut, ::open, feedbackAddress) })
+        AccountPanel(
+            open = compact && accountPanelOpen,
+            signedIn = signedIn,
+            unread = inbox.unread,
+            selection = selection,
+            feedbackAddress = feedbackAddress,
+            onSwitch = onSwitch,
+            onSignOutRequest = { signOutConfirm = true },
+            onDismiss = { accountPanelOpen = false },
+        )
+        if (signOutConfirm) SignOutConfirmation(
+            host = host,
+            demo = demo,
+            onSignOut = {
+                signOutConfirm = false
+                onSignOut()
+            },
+            onDismiss = { signOutConfirm = false },
+        )
         if (searching) JumpSearchSheet(home.search, onOpen = { result ->
             searching = false
             when (result) {
@@ -207,7 +236,16 @@ internal val LocalOpenWindow = compositionLocalOf<((HomeSection, String) -> Unit
 private const val FORM_CREATE = "create"
 
 internal class ChatSelection {
-    var section by mutableStateOf(HomeSection.Agents)
+    /** The page that the account panel opened Settings from, and whether it was Automations. */
+    private var settingsFrom by mutableStateOf<Pair<HomeSection, Boolean>?>(null)
+    val settingsFromPanel get() = settingsFrom != null
+    private val sectionState = mutableStateOf(HomeSection.Agents)
+    var section: HomeSection
+        get() = sectionState.value
+        set(value) {
+            if (value != HomeSection.Settings) settingsFrom = null
+            sectionState.value = value
+        }
     var creating by mutableStateOf(false)
     /** A chat to open in voice mode once it shows. */
     var speakingChat by mutableStateOf<String?>(null)
@@ -238,7 +276,8 @@ internal class ChatSelection {
 
     val backToChats: Boolean
         get() = when {
-            section != HomeSection.Agents -> chatId == null && !creating
+            section != HomeSection.Agents -> chatId == null && !creating && !managingProjects && projectPage == null &&
+                settingsFrom.let { it == null || it.first == HomeSection.Agents }
             managingProjects -> projectPage == null && chatId == null && !creating
             projectPage != null -> false
             creating -> chatId == null
@@ -280,7 +319,22 @@ internal class ChatSelection {
         }
     }
 
+    fun openSettingsFromPanel() {
+        val page = section to (section == HomeSection.Settings && automations)
+        if (page != HomeSection.Settings to false) settingsFrom = page
+        automation = null
+        automations = false
+        automationChatId = null
+        section = HomeSection.Settings
+    }
+
     fun backFromSettings() {
+        settingsFrom?.let { (page, onAutomations) ->
+            section = page
+            automations = onAutomations
+            settingsFrom = null
+            return
+        }
         if (section == HomeSection.Settings && automationChatId != null) backFromAutomation()
         else section = HomeSection.Agents
     }
@@ -317,6 +371,7 @@ internal class ChatSelection {
                 it.debugBuild.orEmpty(), it.automations.toString(), it.automation?.organization.orEmpty(),
                 it.automation?.id.orEmpty(), it.feedback.toString(), it.automationForm.orEmpty(),
                 it.automationChatId.orEmpty(), it.inbox.toString(),
+                it.settingsFrom?.first?.name.orEmpty(), it.settingsFrom?.second?.toString().orEmpty(),
             ) },
             restore = { saved -> ChatSelection().apply {
                 filters = ChatFilters.restore(saved[0])
@@ -338,6 +393,9 @@ internal class ChatSelection {
                 automationChatId = saved.getOrNull(16)?.takeIf(::validResourceId)
                 inbox = saved.getOrNull(17).toBoolean()
                 section = HomeSection.entries.firstOrNull { it.name == saved.getOrNull(4) } ?: HomeSection.Agents
+                settingsFrom = HomeSection.entries.firstOrNull { it.name == saved.getOrNull(18) }?.let { page ->
+                    saved.getOrNull(19)?.toBooleanStrictOrNull()?.let { page to it }
+                }
             } },
         )
     }

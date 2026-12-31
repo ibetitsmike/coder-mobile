@@ -295,6 +295,8 @@ limit the choices.
 
 ### O9 The account button is on every tab root; one top-bar control size (2026-12-10)
 
+On phones with Android the picture opens a panel instead of the switcher (O19).
+
 The handoff puts the avatar on the Agents screens only (screens 15 and 29).
 The account and deployment switcher is now on the root of every tab,
 Agents, Workspaces and Settings, on every layout, and opens the shell's one
@@ -522,6 +524,26 @@ rule 1 of `handoff/docs/01`. Browser sign-in stays the first choice.
 - Signing out revokes the token with `POST /api/v2/users/logout`, as
   `coder logout` does. A token that is also used elsewhere stops working there,
   and the page says that signing out revokes it.
+
+### O19 Phones: a panel behind the profile picture (2026-12-31)
+
+The product owner chose this after trying it on his phone. It holds for narrow
+windows, below 600 dp. Wide layouts do not change yet. Android has it, iOS
+follows.
+
+- A tap on the profile picture opens a panel from the right, no longer the
+  switcher (O9). It has the name, the deployment, AI spend, the workspace quota,
+  Notifications with the unread count, Settings, Send feedback and Sign out. The
+  deployment's row opens the switcher.
+- The picture in Settings opens the switcher as before. It belongs to the card with
+  the deployment there, and the panel would only offer Settings again.
+- AI spend also shows without a limit, with an empty bar. The numbers there are
+  only to read. Another organization is chosen in Settings > Usage (P20).
+- A tap beside the panel, a swipe to the right and Back close it. With the
+  system's setting for less motion it does not slide. Screen readers say "Account".
+- Back from Settings returns to the page where the panel was opened, also after
+  Android ended the app in the background.
+- In the demo the deployment is plain text, because there is nothing to switch to.
 
 ## Parity choices
 
