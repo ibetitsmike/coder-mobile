@@ -83,6 +83,7 @@ struct ShellPlace: Equatable {
             if tab == .settings {
                 tab = tabBeforeSettings
                 if settings.regularRoute == .automations {
+                    settings.regularRoute = nil
                     tab = .automations
                 } else {
                     settings.fold(into: .compact)

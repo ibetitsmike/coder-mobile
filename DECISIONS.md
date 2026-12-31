@@ -649,8 +649,20 @@ side (product owner, 2026-12-31).
   same height with three and with four, and their labels one size.
 - In a window that is too low the figure is the first to go. Then the places scroll.
 - The figure is the same with the same rules.
-- A chat beside the list stays there while another place shows. The list of projects
-  needs the room of the chat, so Projects closes it.
+- Projects and Automate have their list on the left and the page of the chosen project
+  or automation on the right, as Chats has its list and the chat. A chat that was
+  opened from a project stands beside the projects, and its arrow leads to the
+  project's page. The form of an automation and a new chat still take the whole room.
+- Each place keeps what is open in it while another place shows. A second tap on
+  Projects or Automate closes the page and goes to the list. In a narrow window a tab
+  opens its list, as before.
+- An automation that was opened from a chat keeps its arrow, which leads back to
+  that chat. Another automation, its form or a new one from the list beside it ends
+  that.
+- A chat opened from anywhere but a project's page, such as a notification or a
+  workspace, shows in Chats. Projects stays as it was.
+- Back out of the list of projects goes to Chats with what was open there.
+- While the list is hidden, "Show list" takes the place of every arrow.
 - The header is the one of the phone without the picture. The usage rings, the bell,
   the quick filters and the project menu are gone here too.
 - The panel is a card beside the picture. It fades in and does not slide.

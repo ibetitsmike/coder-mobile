@@ -144,6 +144,10 @@ In a wide window, drag the handle between two panes to resize them, and
 double-tap it to go back to the default width. The app remembers the widths on
 this device. When a fold separates the panes, they keep to the fold.
 
+**Projects** and **Automate** show their list and the chosen page side by side there
+too. Each place keeps what is open in it while you look at another one. Tap
+**Projects** or **Automate** a second time to close the page.
+
 On a tablet or an open foldable, hold a chat or a workspace in its list and
 choose **Open in new window**. The same choice later goes back to that window.
 Each window has its own selection, filters, new chat and workspace terminal. A

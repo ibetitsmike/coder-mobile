@@ -139,6 +139,20 @@ struct ShellPlaceTests {
         #expect(!place.showsSettings)
     }
 
+    @Test func settingsAfterTheAutomationsListOpenOnTheirOwnPage() {
+        var place = ShellPlace()
+        place.tab = .automations
+        place.fold(into: .regular, settings: settings)
+        place.fold(into: .compact, settings: settings)
+        place.show(.agents)
+        place.openSettings(in: .compact)
+        place.fold(into: .regular, settings: settings)
+        #expect(settings.regularRoute == nil)
+        place.fold(into: .compact, settings: settings)
+        #expect(place.tab == .agents)
+        #expect(place.showsSettings)
+    }
+
     @Test func settingsOverTheAutomationsListStayBothWays() {
         var place = ShellPlace()
         place.tab = .automations
