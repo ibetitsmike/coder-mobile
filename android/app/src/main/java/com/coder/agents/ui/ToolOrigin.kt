@@ -13,7 +13,6 @@ import com.coder.agents.files.fileNameText
 internal data class ToolOrigin(val tool: String?, val server: McpServer? = null, val unlisted: Boolean = false)
 
 internal fun toolOrigin(tool: MessageBlock.Tool, result: ToolResult?, showsIntent: Boolean, servers: List<McpServer>): ToolOrigin? {
-    if (!showsIntent && tool.workspaceAlias == null) return null
     val name = if (showsIntent) humanize(tool.name.substringAfterLast("__")) else null
     val server = servers.running(tool, result)
     // An empty list has not been loaded yet.

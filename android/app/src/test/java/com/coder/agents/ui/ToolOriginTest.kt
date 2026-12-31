@@ -44,8 +44,13 @@ class ToolOriginTest {
         assertEquals(ToolOrigin(null, github), origin(tool("execute", "1", alias = "execute"), false, github))
     }
 
-    @Test fun `other calls say nothing`() {
-        assertNull(origin(tool("github__delete_branch", "1"), false, github))
+    @Test fun `a call without an intent names only the server`() {
+        assertEquals(ToolOrigin(null, github), origin(tool("github__delete_branch", "1"), false, linear, github))
+        assertEquals(ToolOrigin(null, unlisted = true), origin(tool("github__delete_branch", "1"), false, linear))
+        assertNull(origin(tool("github__delete_branch", "1"), false))
+    }
+
+    @Test fun `built-in tools say nothing`() {
         assertNull(origin(tool("list_templates"), false, github))
         assertNull(origin(tool("bash"), false, github))
     }

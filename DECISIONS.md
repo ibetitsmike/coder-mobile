@@ -3188,6 +3188,8 @@ Both apps. Android leads the wording, iOS uses the same words.
 - The row of a call shows the agent's sentence (`model_intent`), as on the web.
   The opened card starts with the readable name of the tool and the MCP server
   that ran it: "Delete branch, through GitHub". Receipts and voice mode stay short.
+- Without a sentence the row names the tool, and the opened card starts with
+  "Through GitHub". Built-in tools have no such line.
 - A call to an MCP server that shows as a command, a file or a diff keeps that
   look. Its row has the icon of the server, and the opened card starts with
   "Through GitHub".
