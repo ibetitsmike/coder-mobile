@@ -28,7 +28,7 @@ internal val ChatSummary.needsUser get() = unread && !archived &&
 internal fun chatsThatNeedUser(snapshot: AttentionSnapshot?, rows: List<ChatSummary>, seen: Map<String, Long>, visible: String?): Int {
     val shown = rows.associateBy { it.id }
     val hidden = snapshot?.let { current ->
-        current.unseen.orEmpty().count { id ->
+        current.unseen.count { id ->
             id !in shown && id != visible && (seen[id] ?: 0L) < current.updated
         }
     } ?: 0

@@ -508,13 +508,12 @@ internal fun AgentsScreen(
         value = visible?.id
     }
     val seen = remember(source) { mutableStateMapOf<String, Long>() }
-    DisposableEffect(readId) {
-        onDispose {
-            readId?.let { seen[it] = System.currentTimeMillis() }
-        }
+    DisposableEffect(readId, seen) {
+        val open = readId
+        onDispose { if (open != null) seen[open] = System.currentTimeMillis() }
     }
-    val needsYou by derivedStateOf {
-        chatsThatNeedUser(attentionSnapshot, feed.rows.orEmpty(), seen, readId)
+    val needsYou by remember(attentionSnapshot, feed, seen) {
+        derivedStateOf { chatsThatNeedUser(attentionSnapshot, feed.rows.orEmpty(), seen, readId) }
     }
     LaunchedEffect(feed, readId) { feed.viewing(readId) }
     var loadedProjects by retain(source) { mutableStateOf<List<ChatProject>?>(null) }
