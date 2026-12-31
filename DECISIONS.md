@@ -557,6 +557,25 @@ the same width, with three tabs too, and all labels have one size (product owner
 - New chat, New project, New automation and New workspace are the button above the
   bar, for those who may create one.
 
+**The figure** stands at the left end of the bar, as in the demo of the product
+owner.
+
+- It rises with a small dip when the app comes to the front and when the bar
+  returns, and then blinks from time to time. It looks to a tab that was tapped. A
+  tap on the figure makes it dip and blink, and does nothing else.
+- When a chat needs the user it stands 8 dp higher, blinks once and looks to Chats,
+  until the chat was opened. A chat needs the user when it is unread and waits for an
+  answer or an approval, or ended with an error. Agents that work or have finished
+  change nothing.
+- The number does not depend on the search and the filters of the list. It comes from
+  what the widget and the launcher have loaded and from the rows of the list, without
+  a request of its own. With the app lock on and in the demo only the rows count.
+- Screen readers skip the figure. The tab Chats says the number, as in "Chats, 1 needs
+  you".
+- With the system's setting for less motion it stands still with open eyes, and stands
+  higher without a movement. It draws no frames between two movements and none in the
+  background.
+
 **The header** is the same on the four pages: the title, then search, filter and
 the profile picture. A page has search and filter only where the app can do it, so
 Projects has the picture alone.
