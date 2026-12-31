@@ -658,6 +658,63 @@ class VoiceModeTest {
         assertEquals(listOf<Submission>(ToolReply("other", "main")), sent.map { it.first })
     }
 
+    @Test fun `retry takes a replacement question after a catch up timeout`() = runTest {
+        val (mode) = start()
+        ask(twoFixes)
+        repeat(4) { finishLine() }
+        reconnecting()
+        mic.say("Wait")
+        pass(1501)
+        pass(5000)
+        assertTrue(sent.isEmpty())
+        assertTrue(mode.state.sendFailed)
+        assertTrue(mode.state.stillLoading)
+        question("""[{"question":"Which branch?","options":[{"label":"main"},{"label":"feature"}]}]""", id = "other")
+        caughtUp()
+        runCurrent()
+        mode.retry()
+        runCurrent()
+        assertTrue(sent.isEmpty())
+        assertEquals("other", mode.state.question?.source?.id)
+        assertEquals(1, speech.lines.count { it == "Which branch?" })
+        while (mode.state.phase == VoicePhase.Speaking) finishLine()
+    }
+
+    @Test fun `retry answers an unchanged question after a catch up timeout`() = runTest {
+        val (mode) = start()
+        ask(twoFixes)
+        repeat(4) { finishLine() }
+        reconnecting()
+        mic.say("Wait")
+        pass(1501)
+        pass(5000)
+        assertTrue(sent.isEmpty())
+        assertTrue(mode.state.sendFailed)
+        assertTrue(mode.state.stillLoading)
+        caughtUp()
+        runCurrent()
+        mode.retry()
+        runCurrent()
+        assertEquals(0, mode.state.question?.proposed)
+        assertEquals("You chose Wait. Say yes to send it, or tap it.", speech.lines.last())
+        assertTrue(sent.isEmpty())
+    }
+
+    @Test fun `words take a replacement question without a reconnect`() = runTest {
+        val (mode) = start()
+        ask(twoFixes)
+        repeat(4) { finishLine() }
+        question("""[{"question":"Which branch?","options":[{"label":"main"},{"label":"feature"}]}]""", id = "other")
+        runCurrent()
+        mic.say("Wait")
+        pass(1501)
+        assertTrue(sent.isEmpty())
+        assertEquals("other", mode.state.question?.source?.id)
+        assertNull(mode.state.question?.proposed)
+        assertEquals(1, speech.lines.count { it == "Which branch?" })
+        while (mode.state.phase == VoicePhase.Speaking) finishLine()
+    }
+
     @Test fun `words can retry when the question closed during catch up`() = runTest {
         val (mode) = start()
         ask(twoFixes)

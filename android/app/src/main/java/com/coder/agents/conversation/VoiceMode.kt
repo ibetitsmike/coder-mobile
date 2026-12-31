@@ -278,17 +278,24 @@ internal class VoiceMode(
         cancelPause()
         lastSend = null
         state = state.copy(caption = null, sendFailed = false, stillLoading = false)
-        if (view.value.catchesUp || question == null && questionUnknown()) {
+        if (questionUnknown()) {
             checkQuestion(question)
             return
         }
-        state = state.copy(transcript = "")
-        decide(words)
+        take(question, words)
     }
 
     private fun questionUnknown(): Boolean {
         val history = view.value.history ?: return true
         return view.value.catchesUp || history.hasOpenNestedReadForLastTurn()
+    }
+
+    /** The question can have changed since it was read, also without a turn that voice mode noticed. */
+    private fun take(asked: VoiceQuestion?, words: String) {
+        val open = view.value.history?.freshQuestion()
+        if (asked != null && open?.id != asked.source.id) return questionChanged(open, words)
+        state = state.copy(transcript = "")
+        decide(words)
     }
 
     private fun decide(words: String) {
@@ -329,12 +336,7 @@ internal class VoiceMode(
                         stillLoading = true, phase = VoicePhase.Listening)
                     listen()
                 } else {
-                    val open = current.history?.freshQuestion()
-                    if (asked != null && open?.id != asked.source.id) questionChanged(open, words)
-                    else {
-                        state = state.copy(transcript = "")
-                        decide(words)
-                    }
+                    take(asked, words)
                 }
             } finally {
                 if (pause === job) {
@@ -349,11 +351,6 @@ internal class VoiceMode(
 
     /** The words answered a question that is not open any more. */
     private fun questionChanged(open: PendingQuestion?, words: String) {
-        if (open != null && state.question?.source?.id == open.id) {
-            state = state.copy(transcript = "")
-            listen()
-            return
-        }
         val question = open?.let(::VoiceQuestion)
         state = state.copy(transcript = "", question = question?.takeUnless { it.source.secret })
         if (question != null) return speak(read(question))
