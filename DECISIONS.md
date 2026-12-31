@@ -3124,6 +3124,20 @@ itself always stays readable.
 - A text with more than 50,000 characters that can start a level, or with more
   than 1,000 quote marks in a row, shows as plain text.
 
+### P107 Limits for tool results in the iPhone app (2026-12-31)
+
+A tool result can be far larger than anything a person would read. The iPhone app
+limits the work for it.
+
+- The line diff of the edits of one call compares at most 4,000,000 pairs of
+  lines, about 2,000 by 2,000. Above that only equal lines at the start and
+  the end match, and the rest shows as removed and added.
+- The transcript of an ACP agent holds 10,000 messages. The card of an agent inside
+  it does not show a transcript of its own.
+- A number that does not fit shows as the largest number that does.
+- The app does not check the pattern of a template parameter. The server checks
+  it, and its message shows at the field.
+
 ### P120 The iPhone app sends the session token only to the API (2026-12-29)
 
 A deployment serves workspace apps on its own origin and passes the

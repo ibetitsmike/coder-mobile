@@ -440,10 +440,9 @@ public final class ParameterForm {
         return valid.isEmpty || valid.contains(value)
     }
 
-    /// `useValidationSchemaForDynamicParameters` (`DynamicParameter.tsx:735-864`)
-    /// without the monotonic check, which the page does not run either. Like
-    /// the web it only holds the submit back: the evaluation reports the
-    /// same failure as a diagnostic, and that is what the field shows.
+    /// `useValidationSchemaForDynamicParameters` (`DynamicParameter.tsx:735-864`),
+    /// without the monotonic check. Number limits hold the submit back; a
+    /// string pattern is left to the server's diagnostic on the parameter.
     static func passesValidation(_ parameter: PreviewParameter, value: String) -> Bool {
         switch parameter.type {
         case "number":
@@ -454,9 +453,6 @@ public final class ParameterForm {
             if let min = parameter.validations.first(where: { $0.min != nil })?.min, number < Double(min) { return false }
             if let max = parameter.validations.first(where: { $0.max != nil })?.max, number > Double(max) { return false }
             return true
-        case "string":
-            guard let regex = parameter.validations.first(where: { !($0.regex ?? "").isEmpty })?.regex, !value.isEmpty else { return true }
-            return value.range(of: regex, options: .regularExpression) != nil
         default:
             return true
         }

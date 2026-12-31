@@ -21,6 +21,7 @@ private final class ConnectionCheckConnector: WebSocketConnecting, @unchecked Se
     private var pingCount = 0
     private var pingReports: [@Sendable (Bool) -> Void] = []
     private var current: AsyncThrowingStream<SocketSignal, any Error>.Continuation?
+    private var openPending = false
 
     init(answer: Bool?, yieldOpen: Bool = true) {
         self.answer = answer
@@ -34,6 +35,17 @@ private final class ConnectionCheckConnector: WebSocketConnecting, @unchecked Se
     func answerPing(_ index: Int, _ alive: Bool) {
         let report = lock.withLock { pingReports[index] }
         report(alive)
+    }
+
+    func open() {
+        let continuation = lock.withLock {
+            if current == nil { openPending = true }
+            return current
+        }
+        if let continuation {
+            continuation.yield(.open)
+            lock.withLock { openCount += 1 }
+        }
     }
 
     func connect(_ request: URLRequest) -> AsyncThrowingStream<SocketSignal, any Error> {
@@ -50,8 +62,15 @@ private final class ConnectionCheckConnector: WebSocketConnecting, @unchecked Se
             if let answer { report(answer) }
         }
         return AsyncThrowingStream { continuation in
-            lock.withLock { current = continuation }
-            if yieldOpen {
+            let shouldOpen = lock.withLock {
+                current = continuation
+                if openPending {
+                    openPending = false
+                    return true
+                }
+                return yieldOpen
+            }
+            if shouldOpen {
                 continuation.yield(.open)
                 lock.withLock { openCount += 1 }
             }
@@ -64,6 +83,26 @@ private final class ConnectionCheckConnector: WebSocketConnecting, @unchecked Se
     }
 }
 
+private final class ConnectionCheckFetchGate: @unchecked Sendable {
+    private let lock = NSLock()
+    private var started = false
+    private var released = false
+
+    var hasStarted: Bool { lock.withLock { started } }
+
+    func wait() async {
+        lock.withLock { started = true }
+        while !lock.withLock({ released }) {
+            if Task.isCancelled { return }
+            try? await Task.sleep(for: .milliseconds(5))
+        }
+    }
+
+    func release() {
+        lock.withLock { released = true }
+    }
+}
+
 private func connectionStatus(_ chatID: String, _ status: ChatStatus) -> String {
     let event = ChatStreamEvent(type: .status, chatID: chatID, status: ChatStreamStatus(status: status))
     return String(decoding: try! WireJSON.encoder.encode([event]), as: UTF8.self)
@@ -73,10 +112,12 @@ private func connectionStatus(_ chatID: String, _ status: ChatStatus) -> String 
 @Suite struct ConnectionCheckTests {
     private func makeModel(
         connector: ConnectionCheckConnector,
-        connectionCheckLimit: Duration = .seconds(3)
+        connectionCheckLimit: Duration = .seconds(3),
+        fetchMessages: ChatMessagesFetch? = nil
     ) throws -> (ConversationModel, Task<Void, Never>) {
         let chat = try WireJSON.decoder.decode(Chat.self, from: Fixture.data("chat", "no-children"))
         let page = try Fixture.page("chat-messages", "no-children")
+        let fetch: ChatMessagesFetch = fetchMessages ?? { _, _, _ in page }
         let client = APIClient(
             baseURL: URL(string: "https://coder.example.com")!,
             credentials: ConnectionCheckToken()
@@ -85,7 +126,7 @@ private func connectionStatus(_ chatID: String, _ status: ChatStatus) -> String 
             chatID: chat.id,
             service: ConversationService(
                 getChat: { chat },
-                fetchMessages: { _, _, _ in page },
+                fetchMessages: fetch,
                 streamEvents: { snapshotVersion, trigger in
                     ReconnectingSocket(
                         client: client,
@@ -243,6 +284,61 @@ private func connectionStatus(_ chatID: String, _ status: ChatStatus) -> String 
             try await Task.sleep(for: .milliseconds(5))
         }
         sending.cancel()
+        #expect(model.hasCaughtUp)
+    }
+
+    @Test func aReturnBeforeTheSocketOpensWaitsForItsStatus() async throws {
+        let connector = ConnectionCheckConnector(answer: true, yieldOpen: false)
+        let (model, run) = try makeModel(connector: connector)
+        defer { run.cancel() }
+        try await until { connector.connects == 1 && model.store != nil && model.hasCaughtUp }
+
+        model.setInFront(false)
+        model.setInFront(true)
+        #expect(!model.hasCaughtUp)
+
+        connector.open()
+        try await firstStatus(model, connector)
+    }
+
+    @Test func aPageFromBeforeTheSleepDoesNotCount() async throws {
+        let connector = ConnectionCheckConnector(answer: true)
+        let gate = ConnectionCheckFetchGate()
+        defer { gate.release() }
+        let page = try Fixture.page("chat-messages", "no-children")
+        let (model, run) = try makeModel(
+            connector: connector,
+            fetchMessages: { _, _, _ in
+                await gate.wait()
+                return page
+            }
+        )
+        defer { run.cancel() }
+        try await until { gate.hasStarted }
+        model.setInFront(false)
+        model.setInFront(true)
+        gate.release()
+        try await until { model.pageState == .loaded }
+        #expect(!model.hasCaughtUp)
+        try await firstStatus(model, connector)
+    }
+
+    @Test func aPageWithoutASleepCounts() async throws {
+        let connector = ConnectionCheckConnector(answer: true)
+        let gate = ConnectionCheckFetchGate()
+        defer { gate.release() }
+        let page = try Fixture.page("chat-messages", "no-children")
+        let (model, run) = try makeModel(
+            connector: connector,
+            fetchMessages: { _, _, _ in
+                await gate.wait()
+                return page
+            }
+        )
+        defer { run.cancel() }
+        try await until { gate.hasStarted }
+        gate.release()
+        try await until { model.pageState == .loaded }
         #expect(model.hasCaughtUp)
     }
 }

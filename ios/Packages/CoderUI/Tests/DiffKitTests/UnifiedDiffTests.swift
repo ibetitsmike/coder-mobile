@@ -280,3 +280,113 @@ private let serverDiff = """
     ])
     #expect(buildWriteFileDiff(path: "notes.md", content: "") == nil)
 }
+
+@Test func largeCompletelyDifferentEditUsesFallback() throws {
+    let oldLines = (0..<10_000).map { "old \($0)" }
+    let newLines = (0..<10_000).map { "new \($0)" }
+    let start = ContinuousClock.now
+    let hunks = structuredPatch(old: oldLines.joined(separator: "\n"), new: newLines.joined(separator: "\n"))
+    #expect(ContinuousClock.now - start < .seconds(2))
+    #expect(hunks.count == 1)
+    let lines = try #require(hunks.first).lines
+    #expect(lines.count == 20_000)
+    #expect(lines.prefix(10_000).enumerated().allSatisfy { item in
+        item.element == DiffLine(kind: .deletion, text: "old \(item.offset)", oldNumber: item.offset + 1, newNumber: nil)
+    })
+    #expect(lines.suffix(10_000).enumerated().allSatisfy { item in
+        item.element == DiffLine(kind: .addition, text: "new \(item.offset)", oldNumber: nil, newNumber: item.offset + 1)
+    })
+}
+
+@Test func largeSingleLineChangeKeepsContext() throws {
+    let oldLines = (0..<10_000).map { "line \($0)" }
+    var newLines = oldLines
+    newLines[5_000] = "changed"
+    let hunks = structuredPatch(old: oldLines.joined(separator: "\n"), new: newLines.joined(separator: "\n"))
+    #expect(hunks.count == 1)
+    let hunk = try #require(hunks.first)
+    #expect(hunk.oldStart == 4_997)
+    #expect(hunk.newStart == 4_997)
+    #expect(hunk.oldLines == 9)
+    #expect(hunk.newLines == 9)
+    #expect(hunk.lines.count == 10)
+    #expect(hunk.lines.prefix(4).allSatisfy { $0.kind == .context })
+    #expect(hunk.lines.suffix(4).allSatisfy { $0.kind == .context })
+    #expect(hunk.lines[4] == DiffLine(kind: .deletion, text: "line 5000", oldNumber: 5_001, newNumber: nil))
+    #expect(hunk.lines[5] == DiffLine(kind: .addition, text: "changed", oldNumber: nil, newNumber: 5_001))
+    #expect(hunk.lines.last == DiffLine(kind: .context, text: "line 5004", oldNumber: 5_005, newNumber: 5_005))
+}
+
+@Test func editBudgetIsSharedByEdits() throws {
+    let edits: [(search: String, replace: String)] = [
+        (search: "one\ntwo", replace: "one\nTWO"),
+        (search: "four\nfive\nsix", replace: "FOUR\nFIVE\nSIX"),
+    ]
+    var budget = 9
+    let diff = try #require(buildEditDiff(path: "x.txt", edits: edits, budget: &budget))
+    #expect(budget == 0)
+    #expect(diff.hunks.count == 2)
+    #expect(diff.hunks[0].lines[1] == DiffLine(kind: .deletion, text: "two", oldNumber: 2, newNumber: nil))
+    #expect(diff.hunks[0].lines[2] == DiffLine(kind: .addition, text: "TWO", oldNumber: nil, newNumber: 2))
+    let second = diff.hunks[1]
+    #expect(second.oldStart == 3)
+    #expect(second.newStart == 3)
+    let oldWords = ["four", "five", "six"]
+    let newWords = ["FOUR", "FIVE", "SIX"]
+    #expect(second.lines.prefix(3).enumerated().allSatisfy { item in
+        item.element == DiffLine(kind: .deletion, text: oldWords[item.offset], oldNumber: item.offset + 3, newNumber: nil)
+    })
+    #expect(second.lines.suffix(3).enumerated().allSatisfy { item in
+        item.element == DiffLine(kind: .addition, text: newWords[item.offset], oldNumber: nil, newNumber: item.offset + 3)
+    })
+}
+
+@Test func trimmedDiffRoundTripsSeededTexts() {
+    var random = DiffRandom(seed: 42)
+    let words = ["alpha", "beta", "gamma", "delta"]
+    for _ in 0..<200 {
+        let oldCount = Int(random.next() % 13)
+        let newCount = Int(random.next() % 13)
+        var old = (0..<oldCount).map { _ in words[Int(random.next() % 4)] }
+        var new = (0..<newCount).map { _ in words[Int(random.next() % 4)] }
+        if !old.isEmpty, !new.isEmpty {
+            old[0] = "alpha"
+            new[0] = "alpha"
+        }
+        if old.count > 1, new.count > 1 {
+            old[old.count - 1] = "delta"
+            new[new.count - 1] = "delta"
+        }
+        let wholeBudget = (old.count + 1) * (new.count + 1)
+        var budget = wholeBudget - 1
+        let hunks = structuredPatch(old: old.joined(separator: "\n"), new: new.joined(separator: "\n"), context: 100, budget: &budget)
+        if !old.isEmpty, !new.isEmpty {
+            #expect(budget < wholeBudget - 1)
+        }
+        #expect(applyDiff(hunks, to: old) == new)
+    }
+}
+
+private func applyDiff(_ hunks: [DiffHunk], to old: [String]) -> [String] {
+    var result: [String] = []
+    var position = 0
+    for hunk in hunks {
+        let start = hunk.oldLines == 0 ? hunk.oldStart : hunk.oldStart - 1
+        result.append(contentsOf: old[position..<start])
+        result.append(contentsOf: hunk.lines.filter { $0.kind != .deletion }.map(\.text))
+        position = start + hunk.oldLines
+    }
+    result.append(contentsOf: old[position...])
+    return result
+}
+
+private struct DiffRandom: RandomNumberGenerator {
+    private var state: UInt64
+
+    init(seed: UInt64) { state = seed }
+
+    mutating func next() -> UInt64 {
+        state = state &* 6_364_136_223_846_793_005 &+ 1_442_695_040_888_963_407
+        return state
+    }
+}

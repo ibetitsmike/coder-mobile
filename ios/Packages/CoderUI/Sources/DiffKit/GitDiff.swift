@@ -227,20 +227,26 @@ private func quotedParts(_ text: String) -> [String] {
 private func unquote(_ path: String) -> String {
     guard path.count >= 2, path.hasPrefix("\""), path.hasSuffix("\"") else { return path }
     var bytes: [UInt8] = []
-    var iterator = Array(path.dropFirst().dropLast().utf8).makeIterator()
-    while let byte = iterator.next() {
-        guard byte == UInt8(ascii: "\\"), let next = iterator.next() else {
+    let input = Array(path.dropFirst().dropLast().utf8)
+    var index = 0
+    while index < input.count {
+        let byte = input[index]
+        index += 1
+        guard byte == UInt8(ascii: "\\"), index < input.count else {
             bytes.append(byte)
             continue
         }
+        let next = input[index]
+        index += 1
         switch next {
         case UInt8(ascii: "n"): bytes.append(10)
         case UInt8(ascii: "t"): bytes.append(9)
         case UInt8(ascii: "0")...UInt8(ascii: "7"):
             var value = Int(next - UInt8(ascii: "0"))
             for _ in 0..<2 {
-                guard let digit = iterator.next() else { break }
-                value = value * 8 + Int(digit - UInt8(ascii: "0"))
+                guard index < input.count, (UInt8(ascii: "0")...UInt8(ascii: "7")).contains(input[index]) else { break }
+                value = value * 8 + Int(input[index] - UInt8(ascii: "0"))
+                index += 1
             }
             bytes.append(UInt8(truncatingIfNeeded: value))
         default: bytes.append(next)

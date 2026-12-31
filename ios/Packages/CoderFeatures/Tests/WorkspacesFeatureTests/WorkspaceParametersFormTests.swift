@@ -327,15 +327,37 @@ struct WorkspaceParametersFormTests {
         #expect(!ParameterForm.passesValidation(number, value: ""))
         // As `Number("x")`: no comparison fails, the server's diagnostic reports it.
         #expect(ParameterForm.passesValidation(number, value: "x"))
-        let branch = PreviewParameter(name: "b", ephemeral: false, validations: [PreviewParameterValidation(error: "e", regex: "^[a-z]+$")])
-        #expect(ParameterForm.passesValidation(branch, value: "dev"))
-        #expect(!ParameterForm.passesValidation(branch, value: "Dev"))
-        #expect(ParameterForm.passesValidation(branch, value: ""))
+        var branchResponse = DynamicParametersResponse(id: 0, parameters: Self.parameters(["branch": "Dev"]))
+        branchResponse.parameters[0].validations = [PreviewParameterValidation(error: "e", regex: "^[a-z]+$")]
+        branchResponse.parameters[0].diagnostics = [FriendlyDiagnostic(severity: .error, summary: "Invalid")]
+        h.model.form.start(branchResponse, built: [])
+        #expect(!h.model.form.hasUnevaluatedValues)
+        #expect(!h.model.canSubmit)
+
+        branchResponse.parameters[0].diagnostics = []
+        h.model.form.start(branchResponse, built: [])
+        #expect(h.model.form.isValid)
+        #expect(h.model.canSubmit)
 
         h.model.form.apply(DynamicParametersResponse(id: 0, diagnostics: [FriendlyDiagnostic(severity: .warning, summary: "w")], parameters: Self.parameters(["branch": "dev"])))
         #expect(h.model.canSubmit)
         h.model.form.apply(DynamicParametersResponse(id: 0, diagnostics: [FriendlyDiagnostic(severity: .error, summary: "e")], parameters: Self.parameters(["branch": "dev"])))
         #expect(!h.model.canSubmit)
+    }
+
+    @Test("A string pattern is left to the server")
+    func stringPatternIsLeftToServer() async throws {
+        let h = harness(try Fixture.workspace())
+        await loaded(h)
+        var response = DynamicParametersResponse(id: 0, parameters: Self.parameters())
+        response.parameters[0].value = Self.value(String(repeating: "a", count: 40) + "!")
+        response.parameters[0].validations = [PreviewParameterValidation(regex: "^(a+)+$")]
+        h.model.form.start(response, built: [])
+        let start = ContinuousClock.now
+        let valid = h.model.form.isValid
+        let elapsed = start.duration(to: .now)
+        #expect(valid)
+        #expect(elapsed < .milliseconds(500))
     }
 
     @Test("A build value that is no longer an option starts from the evaluation's value")

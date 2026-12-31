@@ -72,6 +72,18 @@ struct ProjectPinsTests {
         #expect(inFlight.first { $0.projectID == "b" }?.pinOrder == 4)
     }
 
+    @Test("Pin keeps an order already at Int.max")
+    func pinAtIntLimit() async throws {
+        let (pins, recorder) = setUp()
+        var capped = summaries
+        capped[0].pinOrder = .max
+        pins.cache.setData(.chatProjectSummaries, as: [ChatProjectSummary].self) { _ in capped }
+        try await pins.pin(project("b"))
+        let inFlight = try #require(recorder.inFlight.last)
+        #expect(inFlight.first { $0.projectID == "b" }?.pinOrder == .max)
+        #expect(inFlight.first { $0.projectID == "a" }?.pinOrder == .max)
+    }
+
     @Test("A failed pin rolls back and rethrows; a pin of a project without a summary adds one")
     func pinFails() async throws {
         let (pins, _) = setUp(.failed)

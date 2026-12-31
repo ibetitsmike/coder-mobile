@@ -86,6 +86,18 @@ struct ChatMutationsTests {
         #expect(recorder.inFlight.first??.pinOrder == 3)
     }
 
+    @Test("Pin clamps an optimistic order at Int32.max")
+    func pinAtInt32Limit() async throws {
+        var chats = try chats()
+        chats[0].pinOrder = Int32.max
+        let (mutations, _) = setUp(chats)
+        mutations.cache.setData(.chatEntity(chatID: chats[2].id), as: Chat.self) { _ in chats[2] }
+        try await mutations.pin(chats[2].id)
+        #expect(row(mutations, chats[2].id)?.pinOrder == Int32.max)
+        #expect(mutations.cache.data(.chatEntity(chatID: chats[2].id), as: Chat.self)?.pinOrder == Int32.max)
+        #expect(row(mutations, chats[0].id)?.pinOrder == Int32.max)
+    }
+
     @Test("A failed pin restores the previous pin order and rethrows")
     func pinFails() async throws {
         let chats = try chats()

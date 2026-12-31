@@ -81,6 +81,8 @@ public struct ToolPresentationContext: Hashable, Sendable {
     public var mcpSlugIcons: [String: String] = [:]
     /// The server has not confirmed the chat, so no card may look live (DECISIONS.md P82).
     public var isStale = false
+    /// The card belongs to the transcript of an agent. It does not open a transcript of its own.
+    public var isInsideTranscript = false
 
     public init() {}
 

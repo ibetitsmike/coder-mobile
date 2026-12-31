@@ -287,11 +287,12 @@ func presentEditFiles(_ tool: MergedTool, _ context: ToolPresentationContext) ->
     }
     let error = resultErrorText(tool.result)
     let serverResults = parseServerEditResults(tool.result)
+    var budget = editDiffBudget
     let diffs: [ToolFileDiff] = tool.isError ? [] : files.map { file in
         if let entry = serverResults?.first(where: { $0.path == file.path }), !entry.diff.isEmpty {
             return ToolFileDiff(path: file.path, diff: parseUnifiedDiff(entry.diff).first)
         }
-        return ToolFileDiff(path: file.path, diff: buildEditDiff(path: file.path, edits: file.edits.map { ($0.search, $0.replace) }))
+        return ToolFileDiff(path: file.path, diff: buildEditDiff(path: file.path, edits: file.edits.map { ($0.search, $0.replace) }, budget: &budget))
     }
     let shown = diffs.filter { $0.diff != nil }
     var trailing: ToolTrailing?

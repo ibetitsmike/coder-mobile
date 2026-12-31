@@ -58,7 +58,7 @@ public final class ChatMutations {
         cache.setListedChatPinOrder(chatID, order)
         cache.copyFolderChatToSidebarList(chatID)
         if var chat = context.previousChat {
-            chat.pinOrder = Int32(order)
+            chat.pinOrder = Int32(clamping: order)
             cache.setData(.chatEntity(chatID: chatID), as: Chat.self) { _ in chat }
         }
         try await settlePinChange(chatID, context: context, request: UpdateChatRequest(pinOrder: 1))
@@ -371,7 +371,7 @@ extension QueryCache {
 
     /// `setListedChatPinOrder`.
     func setListedChatPinOrder(_ chatID: String, _ pinOrder: Int) {
-        patchListedChat(chatID) { $0.pinOrder = Int32(pinOrder) }
+        patchListedChat(chatID) { $0.pinOrder = Int32(clamping: pinOrder) }
     }
 
     /// `getNextOptimisticPinOrder`: one past the highest cached pin in the

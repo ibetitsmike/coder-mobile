@@ -132,12 +132,12 @@ func presentListTemplates(_ tool: MergedTool, _ context: ToolPresentationContext
     let count = record.flatMap { asNumber($0["count"], parseString: true) } ?? Double(templates.count)
     let isRunning = tool.status == .running
     let label: String
-    if isRunning || Int(count) == 0 {
+    if isRunning || Int(clampingRounded: count) == 0 {
         label = L10n.string("tool.listTemplates.listing")
     } else if count == 1 {
         label = L10n.string("tool.listTemplates.listedOne")
     } else {
-        label = L10n.format("tool.listTemplates.listedMany", Int(count))
+        label = L10n.format("tool.listTemplates.listedMany", Int(clampingRounded: count))
     }
     let rows: [ToolRow] = templates.enumerated().compactMap { index, template in
         guard let entry = template.objectValue else { return nil }
@@ -172,7 +172,7 @@ func presentListAgents(_ tool: MergedTool, _ context: ToolPresentationContext) -
     if isRunning {
         label = L10n.string("tool.listAgents.listing")
     } else if !agents.isEmpty {
-        label = L10n.format("tool.listAgents.listed", agents.count, Int(total))
+        label = L10n.format("tool.listAgents.listed", agents.count, Int(clampingRounded: total))
     } else {
         label = L10n.string("tool.listAgents.listedNone")
     }

@@ -316,6 +316,7 @@ public final class ConversationModel {
     private var confirmedAt: Date?
     /// When the app left the front, until the server is heard after the return. A connection that is lost while the app sleeps is noticed only later.
     @ObservationIgnored private var leftFrontAt: Date?
+    @ObservationIgnored private var returns = 0
     @ObservationIgnored private var isInFront = true
     @ObservationIgnored private var lastStatus: ChatStatus?
     @ObservationIgnored private var hasSaved = false
@@ -363,8 +364,11 @@ public final class ConversationModel {
 
     func setInFront(_ value: Bool) {
         if !value && isInFront { leftFrontAt = clock() }
+        if value && !isInFront {
+            returns += 1
+            if streamTrigger != nil && !isStreamStopped { hasCaughtUp = false }
+        }
         if value && !isInFront && isConnected, let trigger = streamTrigger {
-            hasCaughtUp = false
             connectionCheck = Task { [weak self] in await self?.checkConnection(trigger) }
         }
         if !value { connectionCheck = nil }
@@ -824,6 +828,8 @@ public final class ConversationModel {
         hasLookedForCopy = true
         if foundCopy { return }
         do {
+            // A page that was asked for before the app slept can be old.
+            let returnsBeforeFetch = returns
             let page = try await fetchMessagesPage(beforeID: nil, fetch: fetchMessages)
             // Another visit of the chat may have loaded it during the fetch.
             if let existing = registry.acquire(chatID) {
@@ -833,7 +839,7 @@ public final class ConversationModel {
             let next = ChatStore(chatID: chatID)
             next.batch { $0.seed(page) }
             isConfirmed = true
-            hasCaughtUp = true
+            hasCaughtUp = returns == returnsBeforeFetch
             connectionCheck = nil
             heardServer()
             confirmedAt = clock()
@@ -961,11 +967,12 @@ public final class ConversationModel {
                 if !reloadAttempted {
                     onStreamConnection?(false)
                     do {
+                        let returnsBeforeFetch = returns
                         let page = try await fetchMessagesPage(beforeID: nil, fetch: fetchMessages)
                         if Task.isCancelled { break }
                         store.batch { $0.replaceHistory(with: page) }
                         isConfirmed = true
-                        hasCaughtUp = true
+                        hasCaughtUp = returns == returnsBeforeFetch
                         connectionCheck = nil
                         heardServer()
                         confirmedAt = clock()
