@@ -29,7 +29,6 @@ import com.coder.agents.chats.decodeChatPage
 import com.coder.agents.chats.ownRootChats
 import com.coder.agents.chats.DeploymentChats
 import com.coder.agents.chats.ProjectPins
-import com.coder.agents.chats.ProjectScopeStore
 import com.coder.agents.chats.SavedChats
 import com.coder.agents.conversation.ChatDraftStore
 import com.coder.agents.conversation.Composer
@@ -182,7 +181,6 @@ internal class SignedIn(
     }
     val defaultSchedule = DefaultScheduleModel(session, writes) { Toast.makeText(application, it, Toast.LENGTH_SHORT).show() }
     val skills = SkillDirectory(session)
-    val projectScope = ProjectScopeStore(read, save)
     private val pages = WorkspaceRequests(session.account.origin)
     private val terminalFor: ((String, TerminalTarget) -> TerminalHost)? =
         if (session.demo != null) null else { title, target -> TerminalHost(title, target, session, scope, proxies = proxies) }

@@ -1,5 +1,4 @@
 <resources>
-    <string name="filter_agents">Filter agents</string>
     <string name="filter_title">Filters</string>
     <string name="filter_title_one">Filter (1)</string>
     <string name="filter_grouped_by">Grouped by</string>

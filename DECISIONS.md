@@ -108,7 +108,7 @@ open chat and the draft.
 
 ### O7 The Agents list leads with chats; projects sit in the filter control (2026-12-01)
 
-On phones with Android O19 replaces this and O8.
+On Android O19 replaces this and O8.
 
 Superseded by O8: the project choice moved from the filter sheet to the
 title. The chat tags below still hold.
@@ -536,11 +536,12 @@ rule 1 of `handoff/docs/01`. Browser sign-in stays the first choice.
   `coder logout` does. A token that is also used elsewhere stops working there,
   and the page says that signing out revokes it.
 
-### O19 Phones: a floating bar, one header and a panel behind the profile picture (2026-12-31)
+### O19 One bar with four places, one header and a panel behind the profile picture (2026-12-31)
 
-The product owner chose this after trying it on his phone. It holds for narrow
-windows, below 600 dp. Wide layouts do not change yet. Android has it. iOS has the
-panel on the iPhone and the closed Duo; the bar, the figure and the header follow.
+The product owner chose this after trying it on his phone, and then the same for
+wide windows on Android. "The bar" below is the one of a narrow window, below 600 dp.
+What differs in a wide window is at the end. iOS has the panel on the iPhone and the
+closed Duo; the bar, the figure and the header follow.
 
 **The bar** floats 16 dp from the sides above the system's bar and has Chats,
 Projects, Automate and Workspaces. It takes the place of the tabs. Every tab has
@@ -590,8 +591,7 @@ Projects has the picture alone.
 - An orange "!" on the picture says that AI spend or the workspace quota is near
   or over its limit, by the levels of the rings (P1). The rings, the bell and the
   choice of a project are not in the header.
-- Chats shows all chats. The project that was chosen in a wide window is neither
-  used nor changed. The quick filters are in the filter sheet.
+- Chats shows all chats. The quick filters are in the filter sheet.
 - Workspaces has the groups Running, Failed and Stopped, Projects has My projects
   and Shared with me, Automations has Active and Paused. A status from the filter
   sheet of Workspaces brings the chips back.
@@ -624,6 +624,21 @@ On iOS:
   switcher there. When the Duo opens or closes, Settings stays on its page. The panel
   closes when the Duo opens.
 
+**Wide windows on Android**, from 600 dp, have the same places in a bar at the left
+side (product owner, 2026-12-31).
+
+- From the top it has the picture, New chat, search, the places and at the bottom
+  the figure on a small field of the color of the phone's bar. The places have the
+  same height with three and with four, and their labels one size.
+- In a window that is too low the figure is the first to go. Then the places scroll.
+- The figure is the same with the same rules.
+- A chat beside the list stays there while another place shows. The list of projects
+  needs the room of the chat, so Projects closes it.
+- The header is the one of the phone without the picture. The usage rings, the bell,
+  the quick filters and the project menu are gone here too.
+- The panel is a card beside the picture. It fades in and does not slide.
+- Folding or unfolding keeps the place, the open chat and the draft.
+
 ## Parity choices
 
 Calls made to match the web where the product owner may want something
@@ -631,8 +646,8 @@ else. They stand until the product owner changes them.
 
 ### P1 The usage rings show on the chat list on every layout; Settings has Usage everywhere (2026-11-21, compact 2026-12-30)
 
-On phones with Android O19 replaces this: the rings are not there, the panel behind
-the profile picture has the numbers.
+On Android O19 replaces this: the rings are not there, the panel behind the profile
+picture has the numbers.
 
 The web shows the usage rings (`UsageIndicator.tsx`: AI spend and workspace
 quota) only in the sidebar footer, which is hidden below the `sm` breakpoint
@@ -2004,8 +2019,8 @@ This follows iOS, with these differences:
 
 ### P69 Android: the project scope follows O8 (2026-12-25)
 
-Since O19 this is only for wide layouts. On phones the chat list has no project
-choice, Projects is a page of the bar.
+O19 replaces this. The chat list has no project choice, Projects is a place of the
+bar. What follows is how it was.
 
 Android's title menu now has O8's marks, the dot for unread chats elsewhere,
 the last chosen projects and the remembered scope. The differences:

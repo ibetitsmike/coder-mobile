@@ -365,7 +365,7 @@ private fun MoveChatSheet(chat: ChatSummary, projects: List<ChatProject>?, faile
                 projects == null -> item { Text(stringResource(R.string.action_loading_projects), Modifier.padding(horizontal = 24.dp)) }
                 choices.isEmpty() -> item { Text(stringResource(R.string.action_no_projects), Modifier.padding(horizontal = 24.dp)) }
                 else -> items(choices, key = { it.id }) { project ->
-                    ProjectSheetRow(project, null, project.id == chat.projectId) { choose(project.id) }
+                    ProjectSheetRow(project, project.id == chat.projectId) { choose(project.id) }
                 }
             }
             if (chat.projectId != null) item {

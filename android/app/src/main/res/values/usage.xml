@@ -2,17 +2,12 @@
 <resources>
     <string name="usage_title">Usage</string>
     <string name="usage_ai_spend_title">AI spend</string>
-    <string name="usage_ai_spend_detail">%1$s of %2$s used</string>
-    <string name="usage_ai_spend_exceeded">(limit exceeded)</string>
     <string name="usage_ai_spend_paused">AI requests are paused until %1$s.</string>
     <string name="usage_ai_spend_paused_organization">AI requests in this organization are paused until %1$s.</string>
     <string name="usage_ai_spend_refresh_failed">Couldn\'t refresh AI spend: %1$s</string>
     <string name="usage_ai_spend_unavailable">AI spend unavailable</string>
-    <string name="usage_ai_spend_unlimited">%1$s used · Unlimited</string>
-    <string name="usage_help_label">%1$s help</string>
     <string name="usage_limit_exceeded">Limit exceeded</string>
     <string name="usage_organization">Organization</string>
-    <string name="usage_organization_label">Organization: %1$s</string>
     <string name="usage_organization_warning">%1$s · Nearing limit</string>
     <string name="usage_organization_exceeded">%1$s · Limit exceeded</string>
     <string name="usage_quota_title">Workspace quota</string>

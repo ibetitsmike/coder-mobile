@@ -39,15 +39,15 @@ Keystore protects the key used to encrypt registrations and saved sessions.
 **Use a Session Token** is the backup, also for a deployment without OAuth.
 Open the token page, copy the token and paste it. Signing out revokes it.
 
-On a phone the bar at the bottom has **Chats**, **Projects**, **Automate** and
-**Workspaces**. Automate shows only when the deployment has automations. Your
-picture at the top of these pages opens a panel from the right with your usage,
+The bar at the bottom of a phone, or at the side of a wide window, has **Chats**,
+**Projects**, **Automate** and **Workspaces**. Automate shows only when the deployment has automations. Your
+picture at the top opens a panel with your usage,
 notifications, **Settings** and sign out. An orange mark on it says that AI
-spend or the workspace quota is near its limit. On wide screens Settings is in
-the bar at the side, and the picture opens the saved deployments at once.
+spend or the workspace quota is near its limit.
 
-The figure at the left of the bar stands higher and looks to Chats while a chat needs
-you. With Android's setting for less motion it does not move.
+The figure at the bottom left stands higher and looks to Chats while a chat needs
+you. With Android's setting for less motion it does not move. A side bar that is too
+low for everything leaves it out.
 
 Tap the deployment in that panel or **Settings > Switch deployment** to see
 saved deployments. Choose **Add Deployment** to connect to another one,
@@ -113,7 +113,7 @@ Checks leave the selected deployment alone. Tapping a background alert
 switches to its account, just like selecting that deployment, and respects
 app lock. Signing out stops that account's checks and clears its alerts.
 
-Tap **Notifications** behind your picture, or the bell on wide screens, to see
+Tap **Notifications** behind your picture to see
 the deployment's **Inbox**. The number there
 counts unread notifications, not unread chats. Mark individual notifications
 or all of them as read, open actions in a browser, or load older notifications.
@@ -158,7 +158,7 @@ Android also lists them: press **Meta-/**.
 - **Ctrl-K** searches across chats and workspaces. The arrow keys pick a result and Enter opens it. In a wide window, the search button on the left does the same.
 - **Ctrl-F** searches the current list.
 - **Ctrl-N** starts a chat.
-- **Ctrl-1**, **Ctrl-2** and **Ctrl-3** switch to Agents, Workspaces and Settings. **Ctrl-Comma** opens Settings too.
+- **Ctrl-1**, **Ctrl-2** and **Ctrl-3** switch to Chats, Workspaces and Settings. **Ctrl-Comma** opens Settings too.
 - **Ctrl-Tab** and **Ctrl-Shift-Tab** open the next and the previous chat of the list, with the subagents it shows.
 - **Ctrl-Up** and **Ctrl-Down** jump to the top of a chat and to its latest message. In a text field they move the cursor.
 - **Ctrl-Alt-S** hides or shows the list beside a chat. Without the list, a button with the unread count brings it back.
@@ -213,8 +213,7 @@ region stands in.
 
 **Settings > Usage** shows your AI spend for the current period and your
 workspace quota. The row appears only while there is something to show. People
-in more than one organization choose whose spend to see. On wide screens the
-same values show as rings above the account button. Tap them for details.
+in more than one organization choose whose spend to see.
 
 Use **Settings > Secrets (API keys)** to store a personal API key per
 provider. The field is masked, the saved key is never shown again, and a
@@ -237,21 +236,13 @@ require the same signed-in session and a fresh check of the turn. With app lock 
 details and require opening the app to act.
 
 In the chat list, use the search and filter icons at the top.
-On wide screens tap the title **All chats** above the list to choose a project. Tap its name
-and choose **All chats** to clear the project without clearing your filter. The
-app remembers the project for each account. On a phone the list always shows all
-chats, and **Projects** in the bar has the projects. The menu marks projects that need
-attention, are working or have unread chats, and **All projects** opens the
-full list with a search field. Scroll to
-load older pages, expand subagents and pull to refresh. The foreground
-watch updates rows and reloads the pages you viewed after a reconnect. Project
-counts appear once the unfiltered list has loaded completely. Search uses the
-deployment's search endpoint and shows up to 50 matches, including chats
+The list always shows all chats, and **Projects** in the bar has the projects.
+Scroll to load older pages, expand subagents and pull to refresh. The foreground
+watch updates rows and reloads the pages you viewed after a reconnect. Search uses
+the deployment's search endpoint and shows up to 50 matches, including chats
 outside the current page. Search is not limited to active chats you created.
-With a project chosen, it covers that project, or every chat after you tap
-**All chats** under the search field.
 
-Choose **Manage projects** in the same menu to browse projects. Each row shows
+Choose **Projects** in the bar to browse projects. Each row shows
 your own activity in the project and opens its page with the project's chats;
 you can pin favorites to the top of the list and start a new chat that keeps
 the project and its organization locked. On the page, chats load page by page
@@ -274,8 +265,7 @@ only. Unsaved edits survive rotation, and leaving asks before discarding them.
 
 The filter sheet picks the pull request and chat statuses, the source, unread
 chats and the archive view, and can group the list by date or chat status.
-On wide screens quick filter chips below the toolbar apply the unread, open pull
-request and working presets. The list stays filtered as chats change and refetches when an
+The list stays filtered as chats change and refetches when an
 event can move a row in or out of the current filters.
 
 Long press a chat for its actions. On a parent row, choose **Show subagents**
@@ -370,7 +360,7 @@ build log. Creation and start can also show the bound agent's startup log.
 Scroll back inside a log to pause following new lines, then scroll to the
 bottom to resume. **View workspace** on a creation result opens the dashboard.
 
-At 600 dp and wider, navigation moves to a rail. Select a chat to read
+At 600 dp and wider, the bar moves to the side. Select a chat to read
 it next to the list. **Open panel** replaces the list with Git, not the
 conversation. Use **Show chat list** or **Close panel** to switch back.
 The panes split at a separating fold when there is room. In medium windows

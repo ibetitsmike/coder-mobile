@@ -26,12 +26,13 @@ import androidx.compose.ui.unit.sp
 import com.coder.agents.R
 import com.coder.agents.conversation.UsageFeed
 import com.coder.agents.conversation.UsageSeverity
+import com.coder.agents.conversation.quotaSection
 import com.coder.agents.ui.theme.CoderTheme
 
 internal val LocalPageAccount = compositionLocalOf<@Composable () -> Unit> { {} }
 
-internal fun nearLimit(sections: List<UsageSection>): Boolean =
-    sections.any { it.severity != UsageSeverity.Normal }
+internal fun nearLimit(severities: List<UsageSeverity>): Boolean =
+    severities.any { it != UsageSeverity.Normal }
 
 @Composable
 internal fun PageAccountButton(
@@ -46,7 +47,8 @@ internal fun PageAccountButton(
     val accountLabel = stringResource(R.string.toolbar_account, host)
     val limitState = stringResource(R.string.page_account_limit)
     if (!demo) ObserveUsage(usage)
-    val limited = nearLimit(listOfNotNull(spendSection(usage), quotaSection(usage)))
+    val limited = nearLimit(listOfNotNull(usage.menuSpend?.spend?.severity,
+        quotaSection(usage.quota, usage.workspaceCount)?.first?.severity))
     Box(
         Modifier.size(48.dp)
             .clickable(role = Role.Button, onClickLabel = accountLabel, onClick = onAccount)

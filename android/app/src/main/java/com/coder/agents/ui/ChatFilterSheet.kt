@@ -1,9 +1,6 @@
 package com.coder.agents.ui
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -12,7 +9,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -30,7 +26,6 @@ import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.coder.agents.R
-import com.coder.agents.chats.ChatFilter
 import com.coder.agents.chats.ChatFilters
 import com.coder.agents.chats.ChatListGroupBy
 import com.coder.agents.chats.ChatSourceOption
@@ -134,24 +129,3 @@ private fun sourceLabel(source: ChatSourceOption): String = stringResource(when 
     ChatSourceOption.CreatedByMe -> R.string.filter_source_created_by_me
     ChatSourceOption.SharedWithMe -> R.string.filter_source_shared_with_me
 })
-
-// The segmented control: All, Unread, Open PR, Working (docs/10 screen 07).
-// Each segment is a preset of the same filter state the sheet edits.
-@Composable
-internal fun QuickFilters(selected: ChatFilter?, hasUnread: Boolean, onSelect: (ChatFilter) -> Unit) {
-    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        for (filter in ChatFilter.entries) {
-            val label = stringResource(when (filter) {
-                ChatFilter.All -> R.string.toolbar_filter_all
-                ChatFilter.Unread -> R.string.chat_row_unread
-                ChatFilter.OpenPr -> R.string.toolbar_filter_open_pr
-                ChatFilter.Working -> R.string.working
-            })
-            AgentChip(label, selected == filter, onClick = { onSelect(filter) },
-                trailing = if (filter == ChatFilter.Unread && hasUnread) {
-                    { Box(Modifier.size(8.dp).background(CoderTheme.colors.contentLink, CircleShape)) }
-                } else null)
-        }
-    }
-}

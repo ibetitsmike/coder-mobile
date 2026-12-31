@@ -106,7 +106,6 @@ class ChatSelectionTest {
         val selection = ChatSelection().apply {
             open("chat-1")
             filters = ChatFilters(unread = true)
-            projectId = "p"
             managingProjects = true
             projectPage = "page"
             creatingProjectId = "page"
@@ -120,7 +119,6 @@ class ChatSelectionTest {
         assertEquals(HomeSection.Agents, restored.section)
         assertEquals("chat-1", restored.chatId)
         assertEquals(ChatFilters(unread = true), restored.filters)
-        assertEquals("p", restored.projectId)
         assertTrue(restored.managingProjects)
         assertEquals("page", restored.projectPage)
         assertEquals("page", restored.creatingProjectId)
@@ -227,7 +225,7 @@ class ChatSelectionTest {
         selection.section = HomeSection.Agents
         assertFalse(selection.settingsFromPanel)
 
-        val withoutPanel = ChatSelection().apply { showSettings() }
+        val withoutPanel = ChatSelection().apply { section = HomeSection.Settings }
         assertFalse(withoutPanel.settingsFromPanel)
     }
 
@@ -259,7 +257,7 @@ class ChatSelectionTest {
         val selection = ChatSelection().apply { section = HomeSection.Workspaces }
         selection.openSettingsFromPanel()
         selection.section = HomeSection.Agents
-        selection.showSettings()
+        selection.section = HomeSection.Settings
         selection.backFromSettings()
         assertEquals(HomeSection.Agents, selection.section)
     }
@@ -399,43 +397,6 @@ class ChatSelectionTest {
         assertNull(selection.automation)
     }
 
-    @Test fun `choosing Settings by hand clears a chat automation route`() {
-        val selection = ChatSelection().apply {
-            open("chat-1")
-            openAutomation(AutomationRef("org", "auto"))
-            automationForm = "saved-form"
-            feedback = true
-        }
-        selection.showSettings()
-        assertEquals(HomeSection.Settings, selection.section)
-        assertFalse(selection.automations)
-        assertNull(selection.automation)
-        assertNull(selection.automationChatId)
-        assertEquals("chat-1", selection.chatId)
-        assertEquals("saved-form", selection.automationForm)
-        assertTrue(selection.feedback)
-    }
-
-    @Test fun `choosing Settings keeps a Settings automation list, page and saved form`() {
-        val ref = AutomationRef("org", "auto")
-        for (page in listOf(null, ref)) {
-            val selection = ChatSelection().apply {
-                section = HomeSection.Settings
-                automations = true
-                automation = page
-                automationForm = "saved-form"
-                feedback = true
-            }
-            selection.showSettings()
-            assertEquals(HomeSection.Settings, selection.section)
-            assertTrue(selection.automations)
-            assertEquals(page, selection.automation)
-            assertNull(selection.automationChatId)
-            assertEquals("saved-form", selection.automationForm)
-            assertTrue(selection.feedback)
-        }
-    }
-
     @Test fun `back from Workspaces does not return to a chat automation`() {
         val ref = AutomationRef("org", "auto")
         val selection = ChatSelection().apply {
@@ -524,4 +485,43 @@ class ChatSelectionTest {
         assertEquals(HomeTab.Chats, selection.tab)
     }
 
+
+    @Test fun `the rail keeps the chat beside the list for its place`() {
+        for (tab in listOf(HomeTab.Workspaces, HomeTab.Automate)) {
+            val selection = ChatSelection().apply { open("chat-1") }
+            selection.switchTo(tab)
+            assertEquals(tab, selection.tab)
+            selection.switchTo(HomeTab.Chats)
+            assertEquals(HomeTab.Chats, selection.tab)
+            assertEquals("chat-1", selection.chatId)
+        }
+    }
+
+    @Test fun `the rail closes what would cover the other list`() {
+        val selection = ChatSelection().apply { open("chat-1") }
+        selection.switchTo(HomeTab.Projects)
+        assertEquals(HomeTab.Projects, selection.tab)
+        assertNull(selection.chatId)
+        selection.projectPage = "project-1"
+        selection.switchTo(HomeTab.Workspaces)
+        selection.switchTo(HomeTab.Projects)
+        assertEquals("project-1", selection.projectPage)
+        selection.switchTo(HomeTab.Chats)
+        assertEquals(HomeTab.Chats, selection.tab)
+        assertNull(selection.projectPage)
+    }
+
+    @Test fun `the rail opens the list of Automate`() {
+        val selection = ChatSelection().apply {
+            open("chat-1")
+            openAutomation(AutomationRef("org", "auto"))
+        }
+        selection.switchTo(HomeTab.Automate)
+        assertTrue(selection.automations)
+        assertNull(selection.automation)
+        assertNull(selection.automationChatId)
+        selection.backFromSettings()
+        assertEquals(HomeTab.Chats, selection.tab)
+        assertEquals("chat-1", selection.chatId)
+    }
 }

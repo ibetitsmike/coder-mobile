@@ -1,27 +1,20 @@
 package com.coder.agents.ui
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.Badge
-import androidx.compose.material3.BadgedBox
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
@@ -34,8 +27,6 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
@@ -43,11 +34,9 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.inset
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontWeight
 
@@ -57,214 +46,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.coder.agents.R
-import com.coder.agents.chats.ChatFilters
-import com.coder.agents.chats.ProjectScope
 import com.coder.agents.ui.theme.CoderTheme
-
-@Composable
-internal fun AgentToolbar(
-    inbox: @Composable () -> Unit,
-    input: String,
-    onInput: (String) -> Unit,
-    filters: ChatFilters,
-    onFilters: (ChatFilters) -> Unit,
-    scope: ProjectScope,
-    counts: Map<String?, Int>?,
-    onScope: (String?) -> Unit,
-    everywhere: Boolean,
-    onEverywhere: (Boolean) -> Unit,
-    onManageProjects: () -> Unit,
-    canCreateProject: Boolean,
-    onNewProject: () -> Unit,
-    preview: Boolean,
-    searching: Boolean,
-    onSearching: (Boolean) -> Unit,
-) {
-    var filtering by remember { mutableStateOf(false) }
-    val colors = CoderTheme.colors
-    val search = stringResource(R.string.toolbar_search)
-    val field = remember { FocusRequester() }
-    if (!preview) KeyShortcuts {
-        if (it != KeyShortcut.Find) return@KeyShortcuts false
-        if (searching) field.requestFocus() else onSearching(true)
-        true
-    }
-    Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp),
-        verticalAlignment = Alignment.CenterVertically) {
-        if (searching) {
-            fun close() {
-                onInput("")
-                onEverywhere(false)
-                onSearching(false)
-            }
-            if (!preview) BackHandler(onBack = ::close)
-            IconButton(onClick = ::close) {
-                Icon(painterResource(R.drawable.ic_back), stringResource(R.string.back))
-            }
-            SearchField(input, onInput, search, Modifier.weight(1f), autofocus = !preview, requester = field) {
-                if (input.isNotEmpty()) IconButton(onClick = { onInput("") }) {
-                    Icon(painterResource(R.drawable.ic_queue_remove), stringResource(R.string.personal_instructions_clear))
-                }
-            }
-        } else {
-            Box(Modifier.weight(1f).padding(start = 8.dp)) {
-                ScopeHeading(scope, counts, onScope, onManageProjects,
-                    canCreateProject, onNewProject, loadIcons = !preview)
-            }
-            IconButton(onClick = { onSearching(true) }) {
-                Icon(painterResource(R.drawable.ic_search), search)
-            }
-        }
-        Box {
-            val count = filters.modifiedCount
-            val label = stringResource(R.string.filter_agents)
-            val state = filterTitle(count).takeIf { count > 0 }
-            IconButton(onClick = { filtering = true }, modifier = Modifier.semantics {
-                contentDescription = label
-                if (state != null) stateDescription = state
-            }) {
-                BadgedBox(badge = { if (count > 0) Badge { Text(count.toString()) } }) {
-                    Icon(painterResource(R.drawable.ic_filter), null,
-                        tint = if (count > 0) colors.contentLink else colors.contentPrimary)
-                }
-            }
-        }
-        if (filtering) ChatFilterSheet(filters, onFilters) { filtering = false }
-        if (!searching) inbox()
-    }
-    val project = scope.name
-    if (searching && project != null) Row(Modifier.padding(horizontal = 16.dp), Arrangement.spacedBy(8.dp)) {
-        AgentChip(project, !everywhere, { onEverywhere(false) }, Modifier.weight(1f, fill = false))
-        AgentChip(stringResource(R.string.toolbar_all_chats), everywhere, { onEverywhere(true) })
-    }
-}
-
-@Composable
-internal fun ScopeHeading(
-    scope: ProjectScope,
-    counts: Map<String?, Int>?,
-    onScope: (String?) -> Unit,
-    onManageProjects: () -> Unit,
-    canCreateProject: Boolean,
-    onNewProject: () -> Unit,
-    loadIcons: Boolean,
-    modifier: Modifier = Modifier,
-) {
-    val type = CoderTheme.type
-    val allChats = stringResource(R.string.toolbar_all_chats)
-    val projects = scope.projects
-    val title = scope.name ?: allChats
-    val spoken = stringResource(R.string.scope_unread_elsewhere, title)
-    val hasMenu = projects.isNotEmpty() || scope.id != null
-    var menuOpen by remember { mutableStateOf(false) }
-    var showAll by remember { mutableStateOf(false) }
-    val clickable = if (hasMenu) Modifier.clickable(
-        onClickLabel = stringResource(R.string.toolbar_scope_hint),
-        role = Role.DropdownList,
-    ) { menuOpen = true } else Modifier
-    val titleSemantics = Modifier.semantics { if (scope.unreadElsewhere) contentDescription = spoken }
-    @Composable
-    fun scopeMenu() {
-        if (menuOpen) {
-            val height = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() }
-            val visible = scope.menu((height / 2 / 48.dp).toInt().coerceIn(2, 8))
-            val unread = stringResource(R.string.chat_row_unread)
-            AgentMenu(menuOpen, onDismissRequest = { menuOpen = false }) {
-                DropdownMenuItem(
-                    text = { Text(allChats, style = type.body) },
-                    modifier = Modifier.semantics {
-                        selected = scope.id == null
-                        if (scope.anyUnread) stateDescription = unread
-                    },
-                    trailingIcon = {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            if (scope.anyUnread) UnreadDot()
-                            ScopeCheck(scope.id == null)
-                        }
-                    },
-                    onClick = { menuOpen = false; onScope(null) },
-                )
-                for (project in visible) {
-                    val count = counts?.getOrDefault(project.id, 0)
-                    val mark = scope.mark(project)
-                    val state = mark?.label()
-                    DropdownMenuItem(
-                        text = { Text(project.name, style = type.body, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                        modifier = Modifier.semantics {
-                            selected = project.id == scope.id
-                            if (state != null) stateDescription = state
-                        },
-                        leadingIcon = { MarkedTile(project, mark, loadIcons) },
-                        trailingIcon = {
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                if (count != null) ProjectCount(count)
-                                ScopeCheck(project.id == scope.id)
-                            }
-                        },
-                        onClick = { menuOpen = false; onScope(project.id) },
-                    )
-                }
-                if (projects.size > visible.size) DropdownMenuItem(
-                    text = { Text(stringResource(R.string.toolbar_all_projects, projects.size), style = type.body) },
-                    trailingIcon = if (scope.unreadOutside(visible)) ({ UnreadDot() }) else null,
-                    onClick = { menuOpen = false; showAll = true },
-                )
-                if (canCreateProject) DropdownMenuItem(
-                    text = { Text(stringResource(R.string.projects_new), style = type.body) },
-                    leadingIcon = { Icon(painterResource(R.drawable.ic_plus), null) },
-                    onClick = { menuOpen = false; onNewProject() },
-                )
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.scope_manage_projects), style = type.body) },
-                    leadingIcon = { Icon(painterResource(R.drawable.ic_folder), null) },
-                    onClick = { menuOpen = false; onManageProjects() },
-                )
-            }
-        }
-    }
-    val narrow = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() < 340.dp || fontScale > 1.2f }
-    Box(modifier) {
-        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).then(clickable),
-            verticalAlignment = Alignment.CenterVertically) {
-            Text(title, style = if (narrow) type.barTitle else type.heading,
-                maxLines = if (narrow) 2 else 1, overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f, fill = false).then(titleSemantics))
-            if (hasMenu) ScopeChevron(20.dp, scope.unreadElsewhere)
-        }
-        scopeMenu()
-    }
-    if (showAll) ProjectSheet(scope, counts, loadIcons, onScope) { showAll = false }
-}
-
-@Composable
-private fun ScopeChevron(size: Dp, unread: Boolean, spacing: Dp = 6.dp, iconSize: Dp = 12.dp) {
-    val colors = CoderTheme.colors
-    Box(
-        Modifier.padding(start = spacing).size(size).background(colors.surfaceTertiary, CircleShape),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(painterResource(R.drawable.ic_conversation_chevron), null,
-            Modifier.size(iconSize).disclosure(expanded = true), tint = colors.contentPrimary)
-        if (unread) UnreadDot(Modifier.align(Alignment.TopEnd).offset(x = 2.dp, y = (-2).dp))
-    }
-}
-
-@Composable
-private fun ScopeCheck(selected: Boolean) {
-    if (selected) Icon(painterResource(R.drawable.ic_check), null, Modifier.size(20.dp))
-}
-
-@Composable
-internal fun DemoAccountButton(host: String, name: String, onAccount: () -> Unit) {
-    val narrow = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() < 380.dp || fontScale > 1.2f }
-    if (narrow) {
-        Box(Modifier.size(48.dp).clickable(role = Role.Button, onClickLabel = host, onClick = onAccount),
-            contentAlignment = Alignment.Center) { DemoBadge() }
-    } else {
-        AccountButton(host, initials(name), onAccount = onAccount)
-        DemoBadge()
-    }
-}
 
 @Composable
 internal fun DemoBadge() {
@@ -279,21 +61,6 @@ internal fun AccountButton(host: String, initials: String, avatar: String? = nul
     val accountLabel = stringResource(R.string.toolbar_account, host)
     IconButton(onClick = onAccount, modifier = Modifier.semantics { contentDescription = accountLabel }) {
         Avatar(host, avatar, 32.dp, initials = initials)
-    }
-}
-
-@Composable
-internal fun ListHeading(title: String, detail: String, margin: Dp = 0.dp) {
-    val colors = CoderTheme.colors
-    val type = CoderTheme.type
-    Row(
-        Modifier.fillMaxWidth().padding(horizontal = 20.dp - margin).padding(top = 16.dp, bottom = 4.dp),
-        verticalAlignment = Alignment.Bottom,
-        horizontalArrangement = Arrangement.SpaceBetween,
-    ) {
-        Text(title, style = type.title, modifier = Modifier.alignByBaseline())
-        Text(detail, style = type.mono, color = colors.contentSecondary, maxLines = 1,
-            overflow = TextOverflow.MiddleEllipsis, modifier = Modifier.padding(start = 12.dp).alignByBaseline())
     }
 }
 
