@@ -9,6 +9,7 @@ import com.coder.agents.files.FileEnd
 import com.coder.agents.files.FileEntry
 import com.coder.agents.files.FileFailure
 import com.coder.agents.files.FileTooLarge
+import com.coder.agents.files.fileNameText
 import java.io.File
 import java.io.IOException
 import kotlinx.coroutines.CancellationException

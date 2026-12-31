@@ -786,6 +786,29 @@ class ConversationFeedTest : ConversationServer() {
         }
     }
 
+    @Test fun `open chat shares remove hidden characters into empty and filled drafts`() = runBlocking {
+        suspend fun check(initial: String, expected: String) {
+            val record = """{"id":"c","title":"Chat","status":"waiting","owner_id":"user","organization_id":"o"}"""
+            val drafts = if (initial.isEmpty()) mutableMapOf() else mutableMapOf("c" to Composer(draft = ComposerDraft(text = initial)))
+            val feed = feed(record, drafts = drafts) { 200 to newest }
+            withTimeout(6000) {
+                assertTrue(feed.takesShares())
+                val job = launch { feed.run() }
+                opened.receive()
+                feed.view.first { it.canAttach }
+                feed.share("\uDB40\uDC78shared\u202E", emptyList())
+                val shared = feed.view.first { it.composer.draft.text == expected }
+                assertTrue(shared.composer.draft.sharedTextRemoved)
+                feed.edit { it.changed(it.text + "!") }
+                val edited = feed.view.first { it.composer.draft.text == "$expected!" }
+                assertFalse(edited.composer.draft.sharedTextRemoved)
+                job.cancelAndJoin()
+            }
+        }
+        check("", "shared")
+        check("My draft", "My draft\nshared")
+    }
+
     @Test fun `an archived, foreign or missing chat takes no share`() = runBlocking {
         fun record(rest: String) = """{"id":"c","title":"Chat","status":"waiting","organization_id":"o",$rest}"""
         assertFalse(feed(record(""""owner_id":"user","archived":true""")) { 200 to newest }.takesShares())

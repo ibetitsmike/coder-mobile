@@ -1,6 +1,6 @@
 package com.coder.agents.conversation
 
-import com.coder.agents.wire.isInvisible
+import com.coder.agents.wire.countInvisibleCharacters
 import com.coder.agents.wire.webLink
 import okhttp3.HttpUrl
 import org.nibor.autolink.LinkExtractor
@@ -65,7 +65,7 @@ private fun bareDomainUrl(label: String, known: Set<String>): HttpUrl? {
 }
 
 internal fun misleadingLabel(label: String, destination: HttpUrl, known: Set<String> = emptySet()): Boolean {
-    if (label.any(Char::isInvisible)) return true
+    if (countInvisibleCharacters(label, file = false) > 0) return true
     val links = bareLinks(label)
     if (links.any { !sameHost(it.url.host, destination.host) }) return true
     if (links.isEmpty() && webAddress.containsMatchIn(label)) return true

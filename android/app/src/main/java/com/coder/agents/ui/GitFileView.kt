@@ -50,7 +50,10 @@ import androidx.compose.ui.window.DialogWindowProvider
 import com.coder.agents.R
 import com.coder.agents.conversation.LineComment
 import com.coder.agents.git.*
+import com.coder.agents.files.fileNameText
 import com.coder.agents.ui.theme.CoderTheme
+import com.coder.agents.wire.countInvisibleCharacters
+import com.coder.agents.wire.shownText
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -74,6 +77,11 @@ internal fun GitFileView(current: DiffFile, comment: LineComment?, pending: List
     val opener = retain(file) { LineOpener(file) }
     val shown = shownDiff(file, opener, expandable = readFile != null || opener.text != null)
     val rows = shown.rows
+    val hasHidden = remember(shown.file) {
+        countInvisibleCharacters(shown.file.path, file = false) > 0 ||
+            shown.file.oldPath?.let { countInvisibleCharacters(it, file = false) > 0 } == true ||
+            shown.file.lines.any { countInvisibleCharacters(it.text) > 0 }
+    }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val expand = { hidden: HiddenLines, start: Boolean, end: Boolean ->
@@ -97,11 +105,15 @@ internal fun GitFileView(current: DiffFile, comment: LineComment?, pending: List
             horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             IconButton(onClick = onBack) { Icon(painterResource(R.drawable.ic_back), stringResource(R.string.back)) }
             if (pane) StatusBadge(file.status)
-            val title = file.oldPath?.let { "$it → ${file.path}" } ?: file.path
-            GitMetadataRow(Modifier.weight(1f)) {
-                Text(title, style = type.code, modifier = Modifier.padding(end = 8.dp),
-                    maxLines = 3, overflow = TextOverflow.Ellipsis)
-                if (file.additions != 0 || file.deletions != 0) LineCounts(file.additions, file.deletions)
+            val title = file.oldPath?.let { "${fileNameText(it)} → ${fileNameText(file.path)}" } ?: fileNameText(file.path)
+            Column(Modifier.weight(1f)) {
+                GitMetadataRow(Modifier.fillMaxWidth()) {
+                    Text(title, style = type.code, modifier = Modifier.padding(end = 8.dp),
+                        maxLines = 3, overflow = TextOverflow.Ellipsis)
+                    if (file.additions != 0 || file.deletions != 0) LineCounts(file.additions, file.deletions)
+                }
+                if (hasHidden) Text(stringResource(R.string.git_contains_hidden_characters),
+                    style = type.bodySmall, color = colors.contentWarning)
             }
             if (wide && file.lines.isNotEmpty()) IconToggleButton(checked = style.split, onCheckedChange = style::choose,
                 colors = IconButtonDefaults.iconToggleButtonColors(checkedContainerColor = colors.surfaceSelected,
@@ -296,7 +308,8 @@ private fun GitLine(line: DiffLine, marked: Boolean, selected: Boolean, modifier
         else -> colors.surfacePrimary
     }
     val sign = when (line.kind) { '-' -> "−"; '+' -> "+"; else -> " " }
-    val label = number?.let { stringResource(R.string.git_line_number, it) + " $sign ${line.text}" } ?: line.text
+    val shown = remember(line.text) { shownText(line.text) }
+    val label = number?.let { stringResource(R.string.git_line_number, it) + " $sign $shown" } ?: shown
     Row(modifier.clearAndSetSemantics { contentDescription = label }.background(background).drawBehind {
         if (marked || selected) drawRect(colors.contentLink, size = Size(3.dp.toPx(), size.height))
     }.padding(horizontal = 6.dp), verticalAlignment = if (wraps) Alignment.Top else Alignment.CenterVertically) {
@@ -307,8 +320,8 @@ private fun GitLine(line: DiffLine, marked: Boolean, selected: Boolean, modifier
                 color = if (line.kind == '-') colors.gitDeleted else colors.gitAdded)
         }
         val emphasis = if (line.kind == '-') colors.gitDeletedEmphasis else colors.gitAddedEmphasis
-        val text = remember(line.text, words, emphasis) {
-            AnnotatedString(line.text, words.map { AnnotatedString.Range(SpanStyle(background = emphasis), it.first, it.last + 1) })
+        val text = remember(shown, words, emphasis) {
+            AnnotatedString(shown, words.map { AnnotatedString.Range(SpanStyle(background = emphasis), it.first, it.last + 1) })
         }
         Text(text, style = style, color = if (number == null) colors.contentSecondary else colors.contentPrimary, softWrap = wraps)
     }

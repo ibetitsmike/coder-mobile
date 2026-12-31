@@ -1,5 +1,11 @@
 [
   {
+    "number": 28,
+    "date": "2026-12-31",
+    "text": "Hidden characters in code, changes and paths now show as a replacement mark. Uploads with a hidden or unusual name ask first.",
+    "try": "Open a file with the note \"Contains hidden characters\" and look for the marks."
+  },
+  {
     "number": 27,
     "date": "2026-12-30",
     "text": "The app now asks before it opens a link whose text names another address. Links that a program puts into the terminal ask too."

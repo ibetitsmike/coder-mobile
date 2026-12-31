@@ -37,6 +37,7 @@
     <string name="composer_none">None</string>
     <string name="composer_sending">Sending</string>
     <string name="voice_listening">Listening</string>
+    <string name="composer_shared_text_removed">Hidden characters were removed from the shared text.</string>
     <plurals name="composer_invisible">
         <item quantity="one">This message contains %1$d invisible Unicode character that could hide content. Review carefully before sending.</item>
         <item quantity="other">This message contains %1$d invisible Unicode characters that could hide content. Review carefully before sending.</item>
