@@ -264,7 +264,7 @@ internal class ConversationFeed(
         uploadScope.launch {
             // A message that is being edited or sent is not the draft.
             state.first { it.canAttach && it.composer.editing == null }
-            edit { draft -> draft.adding(text).let { it.copy(files = it.files + added) } }
+            editDraft({ draft -> draft.adding(text).let { it.copy(files = it.files + added) } }, clearSharedWarning = false)
             added.forEach { launch { upload(it) } }
         }
     }
@@ -330,11 +330,15 @@ internal class ConversationFeed(
         else state.update { if (it.composer.editing?.historyId == edit.id) it.cancelHistory() else it }
     }
 
-    fun edit(change: (ComposerDraft) -> ComposerDraft) {
+    fun edit(change: (ComposerDraft) -> ComposerDraft) = editDraft(change)
+
+    private fun editDraft(change: (ComposerDraft) -> ComposerDraft, clearSharedWarning: Boolean = true) {
         state.update { view ->
             if (!view.canDraft) return@update view
             val composer = view.composer
-            val draft = change(composer.draft)
+            val changed = change(composer.draft)
+            val draft = if (clearSharedWarning && changed.text != composer.draft.text)
+                changed.copy(sharedTextRemoved = false) else changed
             val edit = composer.editing?.let {
                 it.copy(changedModel = it.changedModel || draft.model != composer.draft.model,
                     changedEffort = it.changedEffort || draft.effort != composer.draft.effort)
@@ -448,7 +452,7 @@ internal class ConversationFeed(
         if (view.owned && savedDrafts != null) withContext(Dispatchers.Default) {
             savedDrafts.save(id, composer.editing?.previous ?: composer.draft)
         }
-        if (composer.draft == ComposerDraft() && composer.error == null && composer.editing == null) drafts.remove(id)
+        if (composer.draft.copy(sharedTextRemoved = false) == ComposerDraft() && composer.error == null && composer.editing == null) drafts.remove(id)
         else drafts[id] = Composer(draft = composer.draft.parked(), error = composer.error,
             editing = composer.editing?.let { it.copy(previous = it.previous.parked()) })
     }

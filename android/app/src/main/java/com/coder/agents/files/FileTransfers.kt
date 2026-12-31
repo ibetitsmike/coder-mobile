@@ -31,7 +31,7 @@ internal data class ShareTarget(
     val owner: Any,
 )
 
-internal enum class UploadAnswer { Replace, KeepBoth }
+internal enum class UploadAnswer { Upload, Replace, KeepBoth }
 
 internal class FileTransfer(
     name: String,
@@ -43,7 +43,7 @@ internal class FileTransfer(
     sealed interface State {
         data object Running : State
         data class Asking(
-            val reason: FileEnd,
+            val reason: UploadQuestion,
             val canReplace: Boolean = reason == FileEnd.Exists,
         ) : State {
             val answer = CompletableDeferred<UploadAnswer>()
@@ -81,7 +81,7 @@ internal class FileTransfer(
         this.name = name.utf8()
     }
 
-    internal fun ask(reason: FileEnd, canReplace: Boolean = reason == FileEnd.Exists): State.Asking {
+    internal fun ask(reason: UploadQuestion, canReplace: Boolean = reason == FileEnd.Exists): State.Asking {
         val asking = State.Asking(reason, canReplace)
         state = asking
         return asking
@@ -193,6 +193,9 @@ internal class FileTransfers(internal val scope: CoroutineScope) {
             var number = 0
             var replace = false
             try {
+                if (unusualUploadName(name)) {
+                    waitForAnswer(transfer, null, UploadQuestion.UnusualName, canReplace = false)
+                }
                 val existing = entries.firstOrNull { it.name == name }
                 if (existing != null) {
                     val reason = if (existing.link) FileEnd.Link else FileEnd.Exists
@@ -200,6 +203,7 @@ internal class FileTransfers(internal val scope: CoroutineScope) {
                         transfer, null, reason,
                         canReplace = reason == FileEnd.Exists && existing.kind == FileKind.File,
                     )) {
+                        UploadAnswer.Upload -> Unit
                         UploadAnswer.Replace -> replace = true
                         UploadAnswer.KeepBoth -> number = firstFreeNumber(name, entries)
                     }
@@ -265,7 +269,17 @@ internal class FileTransfers(internal val scope: CoroutineScope) {
     fun keepBoth() {
         val transfer = current ?: return
         val asking = transfer.state as? FileTransfer.State.Asking ?: return
-        asking.answer.complete(UploadAnswer.KeepBoth)
+        if (asking.reason == FileEnd.Exists || asking.reason == FileEnd.Link) {
+            asking.answer.complete(UploadAnswer.KeepBoth)
+        }
+    }
+
+    fun confirmUpload() {
+        val transfer = current ?: return
+        val asking = transfer.state as? FileTransfer.State.Asking ?: return
+        if (asking.reason == UploadQuestion.UnusualName) {
+            asking.answer.complete(UploadAnswer.Upload)
+        }
     }
 
     private suspend fun openUpload(
@@ -293,7 +307,7 @@ internal class FileTransfers(internal val scope: CoroutineScope) {
     private suspend fun waitForAnswer(
         transfer: FileTransfer,
         pending: FileChanges.PendingUpload?,
-        reason: FileEnd,
+        reason: UploadQuestion,
         canReplace: Boolean = reason == FileEnd.Exists,
     ): UploadAnswer {
         val asking = transfer.ask(reason, canReplace)
@@ -362,6 +376,11 @@ internal class FileTransfers(internal val scope: CoroutineScope) {
             job = null
         }
     }
+}
+
+private fun unusualUploadName(name: ByteString): Boolean {
+    val text = name.utf8()
+    return text.startsWith('.') || fileNameText(text) != text
 }
 
 internal fun keepBothName(name: ByteString, number: Int): ByteString {

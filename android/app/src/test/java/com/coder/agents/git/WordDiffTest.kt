@@ -1,5 +1,7 @@
 package com.coder.agents.git
 
+import com.coder.agents.wire.shownText
+
 import com.coder.agents.ui.fileLanguage
 import org.json.JSONArray
 import org.json.JSONObject
@@ -70,6 +72,15 @@ class WordDiffTest {
         assertEquals(0, count("generated-1001-rows.txt"))
         assertEquals(998, count("generated-1000-rows.txt"))
         assertEquals(1000, count("generated-1001-rows.go"))
+    }
+
+    @Test fun `hidden tag before a changed word keeps ranges in shown text`() {
+        val old = "\uDB40\uDC78old value"
+        val new = "\uDB40\uDC78old changed"
+        val emphasis = requireNotNull(LineEmphasis.of(old, new))
+        assertEquals("value", old.substring(emphasis.deletion.single()))
+        assertEquals("changed", new.substring(emphasis.addition.single()))
+        assertEquals("value", shownText(old).substring(emphasis.deletion.single()))
     }
 
     @Test fun `emphasis stops at the file work limit`() {

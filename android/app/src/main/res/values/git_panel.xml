@@ -17,6 +17,7 @@
     <string name="git_waiting">Waiting for Git status</string>
     <string name="git_no_pushed">No pushed changes yet</string>
     <string name="git_no_diff">No file changes to display.</string>
+    <string name="git_contains_hidden_characters">Contains hidden characters</string>
     <string name="git_loading">Loading diff</string>
     <string name="git_sign_in_title">%1$s authentication required</string>
     <string name="git_sign_in_owner">Your %1$s account is not linked, or its authorization expired or was revoked. Log in to view this diff.</string>

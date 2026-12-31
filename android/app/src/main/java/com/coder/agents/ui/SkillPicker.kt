@@ -201,8 +201,13 @@ internal fun SkillEditor(
             }
         }, onEscape = onEscape, onSend = onSend)
     val invisible = remember(draft.text) { countInvisibleCharacters(draft.text) }
-    if (invisible > 0) Text(
-        pluralStringResource(R.plurals.composer_invisible, invisible, invisible),
+    val warning = when {
+        invisible > 0 -> pluralStringResource(R.plurals.composer_invisible, invisible, invisible)
+        draft.sharedTextRemoved -> stringResource(R.string.composer_shared_text_removed)
+        else -> null
+    }
+    if (warning != null) Text(
+        warning,
         style = CoderTheme.type.bodySmall, color = CoderTheme.colors.contentWarning,
         modifier = Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
     )
