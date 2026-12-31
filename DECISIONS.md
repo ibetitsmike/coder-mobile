@@ -491,6 +491,13 @@ follow `forkNestedTools.ts` and `askUserQuestionState.ts` in ibetitsmike/coder
   because one that was lost during the sleep is noticed late. So the app asks the
   server for a sign of life, reconnects when none comes within 3 seconds, and
   otherwise waits until no message has come for 0.1 seconds, at most 3 seconds.
+  On Android the return opens a new stream, so no old connection is trusted. The
+  stream sends a status after the missed messages. Until then voice mode keeps the
+  words, for at most 5 seconds, also when it already shows a question. After that
+  it says that the chat is still loading, and the words can be sent again.
+  If another question took the place of the shown one, voice mode drops the words
+  and reads the new question. If the question was closed and none is open, nothing
+  is sent, and the user can still send the words as a message.
 - **`fork_activity.waits_for_answer`** on an idle chat means "Needs you", without
   reading its messages: in the row of the list in both apps (product owner,
   2026-12-30), in the widget and in the launcher. Widget and launcher look only
@@ -535,6 +542,8 @@ follows.
   switcher (O9). It has the name, the deployment, AI spend, the workspace quota,
   Notifications with the unread count, Settings, Send feedback and Sign out. The
   deployment's row opens the switcher.
+- The picture in Settings opens the switcher as before. It belongs to the card with
+  the deployment there, and the panel would only offer Settings again.
 - AI spend also shows without a limit, with an empty bar. The numbers there are
   only to read. Another organization is chosen in Settings > Usage (P20).
 - A tap beside the panel, a swipe to the right and Back close it. With the
