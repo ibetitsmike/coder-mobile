@@ -32,6 +32,7 @@ public actor SavedCopies {
     // The latest time that the app has seen. The age of a copy counts from it, so a clock that was set back makes no copy younger.
     private var seenAt: Date?
     private var storedSeenAt: Date?
+    private var hasLoadedSeen = false
     private var triedOpen = 0
     private var undeleted: Set<String> = []
 
@@ -282,7 +283,6 @@ public actor SavedCopies {
             let raw = try keyStore.unwrap(wrapped, folder: folder)
             guard raw.count == 32 else { throw CopyKeyError.lost }
             dataKey = SymmetricKey(data: raw)
-            loadSeen()
             state.withLock { $0.isUnavailable = false }
             pruneCopies()
         } catch CopyKeyError.lost {
@@ -301,7 +301,6 @@ public actor SavedCopies {
             let wrapped = try keyStore.wrap(raw, folder: folder)
             try writeFile(wrapped, to: directory.appendingPathComponent("key"))
             dataKey = key
-            loadSeen()
             state.withLock { $0.isUnavailable = false }
             pruneCopies()
         } catch {
@@ -327,8 +326,6 @@ public actor SavedCopies {
 
     private func loadSeen() {
         guard let bytes = try? Data(contentsOf: directory.appendingPathComponent(".seen")), bytes.count == 8 else {
-            seenAt = nil
-            storedSeenAt = nil
             return
         }
         let milliseconds = Int64(bitPattern: readBigEndian(UInt64.self, from: bytes, at: 0))
@@ -347,6 +344,11 @@ public actor SavedCopies {
     }
 
     private func ageTime() -> Date? {
+        // The cleanup at the start of the app needs the time before a key is open.
+        if !hasLoadedSeen {
+            hasLoadedSeen = true
+            loadSeen()
+        }
         let time = now()
         if let seenAt, seenAt.timeIntervalSince(time) > Self.clockTolerance {
             // The clock is behind: the copies are hidden until it is right again.

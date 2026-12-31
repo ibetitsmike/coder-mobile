@@ -577,6 +577,26 @@ private func putBigEndian<T: FixedWidthInteger>(_ value: T, in data: inout Data,
         #expect((await restarted.read("chat:secret"))?.confirmedAt == Date(timeIntervalSince1970: 10 * day))
     }
 
+    @Test func aCleanUpBeforeTheFirstReadKeepsTheTime() async throws {
+        let fixture = try SavedCopiesFixture()
+        let day = 24.0 * 60 * 60
+        fixture.setNow(10 * day)
+        let copies = fixture.store()
+        copies.open()
+        #expect(await copies.write("chat:secret", Data("payload".utf8)))
+        await copies.close().value
+        fixture.setNow(8 * day)
+        let restarted = fixture.store()
+        await restarted.prune()
+        restarted.open()
+        #expect(await restarted.read("chat:secret") == nil)
+        await restarted.close().value
+        fixture.setNow(10 * day)
+        let third = fixture.store()
+        third.open()
+        #expect((await third.read("chat:secret"))?.confirmedAt == Date(timeIntervalSince1970: 10 * day))
+    }
+
     @Test func anOldCopyDoesNotSetTheTimeBack() async throws {
         let fixture = try SavedCopiesFixture()
         let day = 24.0 * 60 * 60
