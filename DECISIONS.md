@@ -516,9 +516,10 @@ follow `forkNestedTools.ts` and `askUserQuestionState.ts` in ibetitsmike/coder
   questions and plans, as the server sent them, in `nested_calls` beside
   `messages`. The key is missing when there are none. An entry counts toward the
   size limit with its message and leaves the copy with it. An entry from the copy
-  is not asked for again, because only completed calls are saved. On iOS the copy
-  does not have them yet, so offline the question or plan shows as the command
-  that sent it until the connection is back.
+  is not asked for again, because only completed calls are saved. The text of a
+  plan is a file, so as with any other plan its card needs a connection (P82). On
+  iOS the copy does not have the entries yet, so offline the question or plan
+  shows as the command that sent it until the connection is back.
 
 ### O18 A pasted session token is the backup sign-in (2026-12-29)
 
