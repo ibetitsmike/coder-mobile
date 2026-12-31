@@ -115,6 +115,7 @@ internal fun AgentsHome(signedIn: SignedIn, home: Home, savedCount: Int, selecti
     LaunchedEffect(signedIn, lifecycle) {
         lifecycle.repeatOnStart {
             if (!signedIn.settingsRows.known) launch { signedIn.settingsRows.load() }
+            if (!demo) launch { signedIn.loadExperiments() }
             if (signedIn.templates.all == null) launch { signedIn.templates.refresh() }
             if (!signedIn.proxies.state.value.loaded) signedIn.proxies.refetchIfStale()
         }
@@ -144,9 +145,9 @@ internal fun AgentsHome(signedIn: SignedIn, home: Home, savedCount: Int, selecti
         when (it) {
             KeyShortcut.Search, KeyShortcut.Find -> search()
             KeyShortcut.NewChat -> create()
-            KeyShortcut.Agents -> selection.section = HomeSection.Agents
-            KeyShortcut.Workspaces -> selection.section = HomeSection.Workspaces
-            KeyShortcut.Settings, KeyShortcut.OpenSettings -> selection.showSettings()
+            KeyShortcut.Agents -> if (compact) selection.show(HomeTab.Chats) else selection.section = HomeSection.Agents
+            KeyShortcut.Workspaces -> if (compact) selection.show(HomeTab.Workspaces) else selection.section = HomeSection.Workspaces
+            KeyShortcut.Settings, KeyShortcut.OpenSettings -> if (compact) selection.openSettingsFromPanel() else selection.showSettings()
             else -> return@KeyShortcuts false
         }
         true
@@ -193,7 +194,7 @@ internal fun AgentsHome(signedIn: SignedIn, home: Home, savedCount: Int, selecti
                     }))
             },
             workspacesHideTabs = home.workspaces.terminal != null || home.workspaces.batch.selecting,
-            settings = { SettingsScreen(signedIn, savedCount, it, selection, onSwitch, onSignOut, ::open, feedbackAddress) })
+            settings = { SettingsScreen(signedIn, savedCount, it, selection, onSwitch, onSignOut, ::open, feedbackAddress, compact) })
         AccountPanel(
             open = compact && accountPanelOpen,
             signedIn = signedIn,
@@ -273,6 +274,37 @@ internal class ChatSelection {
     var automationChatId by mutableStateOf<String?>(null)
     var automationForm by mutableStateOf<String?>(null)
     val automationsList = LazyListState()
+    val projectsList = LazyListState()
+
+    /** The tab of the bar for what shows now. Settings has none. */
+    val tab: HomeTab?
+        get() = when (section) {
+            HomeSection.Workspaces -> HomeTab.Workspaces
+            HomeSection.Settings -> HomeTab.Automate.takeIf { automations }
+            HomeSection.Agents -> if (managingProjects) HomeTab.Projects else HomeTab.Chats
+        }
+
+    fun show(tab: HomeTab) {
+        if (tab == HomeTab.Projects) {
+            section = HomeSection.Agents
+            creating = false
+            manageProjects()
+            return
+        }
+        managingProjects = false
+        projectPage = null
+        when (tab) {
+            HomeTab.Workspaces -> section = HomeSection.Workspaces
+            HomeTab.Automate -> {
+                settingsFrom = null
+                automation = null
+                automationChatId = null
+                automations = true
+                section = HomeSection.Settings
+            }
+            else -> section = HomeSection.Agents
+        }
+    }
 
     val backToChats: Boolean
         get() = when {
@@ -657,7 +689,8 @@ internal fun AgentsScreen(
         onDetailBack = if (form != null || conversation != null || selection.projectPage != null || selection.managingProjects) ::back else null,
         hidesTabs = workspacesHideTabs,
         previewChats = { emptySelection(it, preview = true) },
-        account = account, usage = { usage(false, true) }) { width ->
+        account = account, usage = { usage(false, true) },
+        offersAutomations = signedIn?.showsAutomations == true) { width ->
         val list: @Composable (Boolean) -> Unit = { pane -> chats(pane, preview = false) }
         Box(Modifier.fillMaxSize()) {
             when {
@@ -688,7 +721,7 @@ internal fun AgentsScreen(
                         onBack = ::back)
                 }
                 selection.managingProjects -> ProjectsScreen(source, pins, loadedProjects, projectError,
-                    feed, { revision++ }, onOpen = { selection.projectPage = it.id },
+                    feed, selection.projectsList, { revision++ }, onOpen = { selection.projectPage = it.id },
                     canCreate = canCreateProject, onCreate = { projectForm = FORM_CREATE },
                     onEdit = { project -> projectForm = project.id },
                     onDelete = { project -> projectDelete = project.id },

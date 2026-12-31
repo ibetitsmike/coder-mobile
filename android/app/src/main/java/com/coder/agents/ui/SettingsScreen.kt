@@ -101,7 +101,7 @@ private enum class SettingsRoute { General, Agents, Skills, Compaction, Mcp, Sec
 @Composable
 internal fun SettingsScreen(account: SignedIn, savedCount: Int, scroll: ScrollState,
     selection: ChatSelection, onSwitch: () -> Unit, onSignOut: () -> Unit, onChat: (String) -> Unit,
-    feedbackAddress: String) {
+    feedbackAddress: String, compact: Boolean) {
     val online by account.session.online.collectAsState()
     var route by rememberSaveable { mutableStateOf<SettingsRoute?>(null) }
     var feedbackFromPanel by rememberSaveable { mutableStateOf(false) }
@@ -179,6 +179,7 @@ internal fun SettingsScreen(account: SignedIn, savedCount: Int, scroll: ScrollSt
                     }, onChat = onChat, onBack = {
                         selection.automationChatId = null
                         selection.automations = false
+                        if (compact) selection.show(HomeTab.Chats)
                     }, forms = forms, onCreate = {
                         val allowed = forms.createOrganizations.orEmpty()
                         val organization = automationCreateOrganization(
@@ -282,7 +283,7 @@ internal fun SettingsScreen(account: SignedIn, savedCount: Int, scroll: ScrollSt
         // Fixed while the page is open. A later answer counts the next time it opens.
         val secretsShown = remember { rows.secrets == true }
         val agentsShown = remember { rows.agents == true }
-        val automationsShown = remember { account.offersAutomations }
+        val automationsShown = remember(compact) { !compact && account.offersAutomations }
         val manageShown = remember { rows.managesAgents && !demo }
         val usageShown = remember { account.usage.hasUsage }
         val proxyShown = remember { proxies.offersChoice }

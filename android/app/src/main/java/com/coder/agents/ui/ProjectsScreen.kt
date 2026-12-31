@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -68,6 +69,7 @@ internal fun ProjectsScreen(
     projects: List<ChatProject>?,
     projectError: Boolean,
     feed: ChatFeed?,
+    listState: LazyListState,
     refreshProjects: () -> Unit,
     onOpen: (ChatProject) -> Unit,
     canCreate: Boolean,
@@ -111,7 +113,7 @@ internal fun ProjectsScreen(
         // The rows wait for the projects and, when the server has them, the summaries.
         val loading = projects == null || (pins != null && !pins.routesMissing && failure == null && summaries == null)
         PullToRefreshBox(isRefreshing = false, onRefresh = ::reload, modifier = Modifier.weight(1f)) {
-            LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(
+            LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(
                 start = 16.dp, end = 16.dp, top = 4.dp, bottom = 32.dp)) {
                 when {
                     // A failed refresh keeps the rows that are already loaded.

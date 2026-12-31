@@ -2,6 +2,7 @@ package com.coder.agents
 
 import com.coder.agents.automations.automationCreateOrganizations
 import com.coder.agents.automations.automationsOffered
+import com.coder.agents.automations.automationsShown
 import com.coder.agents.automations.AutomationFeed
 import com.coder.agents.auth.Deployments
 import com.coder.agents.auth.Session
@@ -56,6 +57,13 @@ class SignInModelTest {
         assertFalse(automationsOffered(emptySet(), true))
         assertFalse(automationsOffered(setOf("chat-automations"), false))
         assertTrue(automationsOffered(setOf("chat-automations"), true))
+    }
+
+    @Test fun `saved automation answer yields to the deployment answer`() {
+        assertTrue(automationsShown(known = false, offered = false, saved = "true"))
+        assertFalse(automationsShown(known = false, offered = true, saved = "false"))
+        assertTrue(automationsShown(known = true, offered = true, saved = "false"))
+        assertFalse(automationsShown(known = true, offered = false, saved = "true"))
     }
 
     @Test fun `create permission loads organizations when the feed is empty`() = runBlocking {

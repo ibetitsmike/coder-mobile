@@ -415,4 +415,69 @@ class ChatSelectionTest {
         assertEquals("chat-1", selection.automationChatId)
     }
 
+    @Test fun `home bar tab follows the visible page`() {
+        val selection = ChatSelection()
+        assertEquals(HomeTab.Chats, selection.tab)
+        selection.managingProjects = true
+        assertEquals(HomeTab.Projects, selection.tab)
+        selection.section = HomeSection.Settings
+        selection.automations = true
+        assertEquals(HomeTab.Automate, selection.tab)
+        selection.section = HomeSection.Workspaces
+        assertEquals(HomeTab.Workspaces, selection.tab)
+        selection.section = HomeSection.Settings
+        selection.automations = false
+        assertNull(selection.tab)
+    }
+
+    @Test fun `show projects leaves Workspaces`() {
+        val selection = ChatSelection().apply { section = HomeSection.Workspaces }
+        selection.show(HomeTab.Projects)
+        assertEquals(HomeSection.Agents, selection.section)
+        assertTrue(selection.managingProjects)
+        assertEquals(HomeTab.Projects, selection.tab)
+    }
+
+    @Test fun `show projects closes New chat`() {
+        val selection = ChatSelection().apply { creating = true; chatId = "previous" }
+        selection.show(HomeTab.Projects)
+        assertFalse(selection.creating)
+        assertNull(selection.chatId)
+        assertTrue(selection.managingProjects)
+    }
+
+    @Test fun `back after showing Workspaces from Projects returns to Chats`() {
+        val selection = ChatSelection().apply { managingProjects = true }
+        selection.show(HomeTab.Workspaces)
+        assertEquals(HomeSection.Workspaces, selection.section)
+        selection.backFromSettings()
+        assertEquals(HomeSection.Agents, selection.section)
+        assertFalse(selection.managingProjects)
+        assertEquals(HomeTab.Chats, selection.tab)
+    }
+
+    @Test fun `show automate closes an open automation`() {
+        val selection = ChatSelection().apply {
+            section = HomeSection.Settings
+            automations = true
+            automation = AutomationRef("org", "auto")
+            automationChatId = "chat"
+        }
+        selection.show(HomeTab.Automate)
+        assertNull(selection.automation)
+        assertNull(selection.automationChatId)
+        assertTrue(selection.automations)
+        assertEquals(HomeSection.Settings, selection.section)
+        assertEquals(HomeTab.Automate, selection.tab)
+    }
+
+    @Test fun `show automate does not return to the account panel page`() {
+        val selection = ChatSelection().apply { section = HomeSection.Workspaces }
+        selection.openSettingsFromPanel()
+        selection.show(HomeTab.Automate)
+        selection.backFromSettings()
+        assertEquals(HomeSection.Agents, selection.section)
+        assertEquals(HomeTab.Chats, selection.tab)
+    }
+
 }

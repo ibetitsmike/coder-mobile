@@ -3,6 +3,7 @@ package com.coder.agents
 import com.coder.agents.automations.automationOrganizations
 import com.coder.agents.automations.automationCreateOrganizations
 import com.coder.agents.automations.automationsOffered
+import com.coder.agents.automations.automationsShown
 import com.coder.agents.conversation.modelCatalog
 import android.app.Application
 import android.content.SharedPreferences
@@ -89,6 +90,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 
 private const val keptFeeds = 4
+private const val automationsOfferedKey = "automations-offered"
 
 /**
  * What one window shows and edits on its own. The windows of an account share the rest: a chat
@@ -206,6 +208,9 @@ internal class SignedIn(
         get() = experiments != null
     val offersAutomations: Boolean
         get() = automationsOffered(experiments, automations != null)
+    /** What the deployment said last time counts until it has answered, so the bar does not change at every start. */
+    val showsAutomations: Boolean
+        get() = automationsShown(session.demo != null || experimentsKnown, offersAutomations, read(automationsOfferedKey))
     private val previewSupport = if (session.demo != null) null else PreviewSupport(session.account.id,
         { experiments?.contains("open-preview") == true }, ::loadExperiments,
         watch = { target, refresh -> session.watchPreview(target, refresh) }) { target -> previewModel(session, scope, target) }
@@ -270,9 +275,12 @@ internal class SignedIn(
     }
 
     internal suspend fun loadExperiments() {
-        if (experiments == null) experiments = optionalRequest {
-            val enabled = JSONArray(session.get(session.account.origin.resolve("/api/v2/experiments")!!))
-            List(enabled.length(), enabled::get).toSet()
+        if (experiments == null) {
+            experiments = optionalRequest {
+                val enabled = JSONArray(session.get(session.account.origin.resolve("/api/v2/experiments")!!))
+                List(enabled.length(), enabled::get).toSet()
+            }
+            if (experiments != null) save(automationsOfferedKey, offersAutomations.toString())
         }
     }
 
