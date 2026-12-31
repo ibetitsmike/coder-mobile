@@ -552,10 +552,35 @@ the same width, with three tabs too, and all labels have one size (product owner
   "Automations" leads to the tab Automate.
 - A second tap on a tab goes to the top of its list. Back from any other tab goes
   to Chats.
+- A tab opens its page, also when a chat is still open below it. A link to the chats
+  opens the tab Chats.
 - The bar is gone in an open chat, a new chat and a project's page, and while the
   keyboard is open.
 - New chat, New project, New automation and New workspace are the button above the
   bar, for those who may create one.
+
+**The figure** stands at the left end of the bar, as in the demo of the product
+owner.
+
+- It rises with a small dip when the app comes to the front and when the bar
+  returns, and then blinks from time to time. It looks to a tab that was tapped. A
+  tap on the figure makes it dip and blink, and does nothing else.
+- When a chat needs the user it stands 8 dp higher, blinks once and looks to Chats,
+  until the chat was opened. A chat needs the user when it is unread and waits for an
+  answer or an approval, or ended with an error. Agents that work or have finished
+  change nothing.
+- The number does not depend on the search and the filters of the list. It comes from
+  what the widget and the launcher have loaded and from the rows of the list. They
+  load once more only when a subagent starts or stops to wait for the user. With the
+  app lock on and in the demo only the rows count.
+- Only the user's own chats count, as in the widget. A subagent that needs the user
+  counts for its chat, once. Opening a chat, "Mark as read" and "Mark as unread"
+  change the number at once, also for a chat that the list does not show.
+- Screen readers skip the figure. The tab Chats says the number, as in "Chats, 1 needs
+  you".
+- With the system's setting for less motion it stands still with open eyes, and stands
+  higher without a movement. It draws no frames between two movements and none in the
+  background.
 
 **The header** is the same on the four pages: the title, then search, filter and
 the profile picture. A page has search and filter only where the app can do it, so

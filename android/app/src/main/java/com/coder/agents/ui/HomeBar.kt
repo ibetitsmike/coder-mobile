@@ -12,10 +12,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -55,8 +59,11 @@ internal fun HomeBar(
     selected: HomeTab?,
     onSelect: (HomeTab) -> Unit,
     modifier: Modifier = Modifier,
+    needsYou: Int = 0,
+    moves: Boolean = true,
 ) {
     val colors = CoderTheme.colors
+    val motion = rememberFigureMotion(needsYou > 0, moves)
     Surface(
         modifier = modifier
             .fillMaxWidth()
@@ -70,7 +77,7 @@ internal fun HomeBar(
         tonalElevation = 0.dp,
         shadowElevation = 0.dp,
     ) {
-        BoxWithConstraints(Modifier.fillMaxWidth()) {
+        BoxWithConstraints(Modifier.fillMaxWidth().heightIn(min = 72.dp).clip(RoundedCornerShape(16.dp))) {
             val labels = tabs.map { stringResource(it.label) }
             val style = CoderTheme.type.label.copy(
                 fontSize = 11.sp,
@@ -86,20 +93,29 @@ internal fun HomeBar(
                     }
                 }
             }
-            val layout = homeBarLayout(maxWidth, tabs.size, label, 8.dp, 8.dp)
+            val layout = homeBarLayout(maxWidth, tabs.size, label, 96.dp, 76.dp)
+            Box(Modifier.align(Alignment.BottomStart).width(96.dp).height(72.dp)) {
+                CoderFigure(motion = motion, modifier = Modifier.fillMaxSize())
+            }
             Row(
                 modifier = Modifier.fillMaxWidth().heightIn(min = 72.dp)
                     .padding(start = layout.start, end = barEnd).selectableGroup(),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                tabs.forEach { tab ->
+                tabs.forEachIndexed { index, tab ->
                     HomeBarItem(
                         tab = tab,
                         selected = selected == tab,
                         modifier = Modifier.width(layout.tab),
                         style = style,
                         scale = layout.scale,
-                        onSelect = { onSelect(tab) },
+                        onSelect = {
+                            motion.taps.trySend(FigureTap.Tab(lookAt(index, tabs.size)))
+                            onSelect(tab)
+                        },
+                        description = if (tab == HomeTab.Chats && needsYou > 0) {
+                            pluralStringResource(R.plurals.home_needs_you, needsYou, needsYou)
+                        } else null,
                     )
                 }
             }
@@ -115,6 +131,7 @@ private fun HomeBarItem(
     style: TextStyle,
     scale: Float,
     onSelect: () -> Unit,
+    description: String? = null,
 ) {
     val colors = CoderTheme.colors
     val color = selectionColor(selected, colors.contentPrimary, colors.contentSecondary)
@@ -138,7 +155,9 @@ private fun HomeBarItem(
         )
         Text(
             stringResource(tab.label),
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().then(
+                if (description != null) Modifier.semantics { contentDescription = description } else Modifier,
+            ),
             color = color,
             style = style.copy(
                 fontSize = 11.sp * textScale,

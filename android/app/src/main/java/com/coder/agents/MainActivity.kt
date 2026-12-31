@@ -43,11 +43,13 @@ import com.coder.agents.ui.ChatSelection
 import com.coder.agents.ui.CoderSpinner
 import com.coder.agents.ui.DeploymentScreen
 import com.coder.agents.ui.HomeSection
+import com.coder.agents.ui.HomeTab
 import com.coder.agents.ui.KnownDeployments
 import com.coder.agents.ui.SessionEndedScreen
 import com.coder.agents.ui.SharedFile
 import com.coder.agents.ui.StartHeldScreen
 import com.coder.agents.ui.WelcomeScreen
+import com.coder.agents.ui.compactWindow
 import com.coder.agents.ui.theme.CoderTheme
 import com.coder.agents.news.WhatsNewViewModel
 import kotlinx.coroutines.CancellationException
@@ -163,11 +165,12 @@ private fun OpenEntry(target: AppEntry, entries: AppEntries, signedIn: SignedIn,
     val form = signedIn.home.newChat
     val workspaces = signedIn.home.workspaces
     val context = LocalContext.current.applicationContext
+    val compact = compactWindow()
     Box(contentAlignment = Alignment.Center) { CoderSpinner() }
     BackHandler { entries.clear() }
     val waiting = (target is IncomingShare || target is AppLink.NewChat) && form.state.submitting
     fun leaveChat(next: String?) {
-        if (next != null && next != selection.chatId) selection.chatId?.let(signedIn::conversation)?.let { if (it.windows == 0) it.endVisit() }
+        if (next != selection.chatId) selection.chatId?.let(signedIn::conversation)?.let { if (it.windows == 0) it.endVisit() }
     }
     LaunchedEffect(target, waiting) {
         if (waiting || entries.pending !== target) return@LaunchedEffect
@@ -220,7 +223,7 @@ private fun OpenEntry(target: AppEntry, entries: AppEntries, signedIn: SignedIn,
                 return@LaunchedEffect
             }
             if (entries.pending !== target) return@LaunchedEffect
-            leaveChat(id)
+            if (id != null) leaveChat(id)
             entries.open(selection, id)
             return@LaunchedEffect
         }
@@ -257,6 +260,10 @@ private fun OpenEntry(target: AppEntry, entries: AppEntries, signedIn: SignedIn,
                 return@LaunchedEffect
             }
             form.share(target.text, files)
+        }
+        if (target == AppLink.Agents && compact) {
+            leaveChat(null)
+            selection.show(HomeTab.Chats)
         }
         form.speak(target == Shortcut.Voice)
         entries.open(selection)

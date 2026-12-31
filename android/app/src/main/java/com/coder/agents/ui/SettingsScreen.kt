@@ -101,7 +101,7 @@ private enum class SettingsRoute { General, Agents, Skills, Compaction, Mcp, Sec
 @Composable
 internal fun SettingsScreen(account: SignedIn, savedCount: Int, scroll: ScrollState,
     selection: ChatSelection, onSwitch: () -> Unit, onSignOut: () -> Unit, onChat: (String) -> Unit,
-    feedbackAddress: String, compact: Boolean) {
+    feedbackAddress: String, compact: Boolean, onShow: (HomeTab) -> Unit) {
     val online by account.session.online.collectAsState()
     var route by rememberSaveable { mutableStateOf<SettingsRoute?>(null) }
     var feedbackFromPanel by rememberSaveable { mutableStateOf(false) }
@@ -179,7 +179,7 @@ internal fun SettingsScreen(account: SignedIn, savedCount: Int, scroll: ScrollSt
                     }, onChat = onChat, onBack = {
                         selection.automationChatId = null
                         selection.automations = false
-                        if (compact) selection.show(HomeTab.Chats)
+                        if (compact) onShow(HomeTab.Chats)
                     }, forms = forms, onCreate = {
                         val allowed = forms.createOrganizations.orEmpty()
                         val organization = automationCreateOrganization(
@@ -313,7 +313,7 @@ internal fun SettingsScreen(account: SignedIn, savedCount: Int, scroll: ScrollSt
             Text(stringResource(R.string.settings_agents), Modifier.semantics { heading() }, style = type.label, color = colors.contentSecondary)
             SettingsGroup {
                 if (automationsShown) SettingsLink(R.string.automations_title) {
-                    if (compact) selection.show(HomeTab.Automate)
+                    if (compact) onShow(HomeTab.Automate)
                     else {
                         selection.automation = null
                         selection.automationChatId = null

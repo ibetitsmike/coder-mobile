@@ -19,6 +19,13 @@ internal class ChatWrite(val edit: ChatEdit, val window: Any?) {
 internal class ChatWrites(private val send: suspend ChatWrite.(String, ChatEdit) -> Unit) {
     private val inFlight = mutableStateMapOf<String, ChatWrite>()
     val pending: Map<String, ChatWrite> get() = inFlight
+    private val marks = mutableStateMapOf<String, ReadMark>()
+    /** What the user read or marked here, for chats that no list shows. */
+    val readMarks: Map<String, ReadMark> get() = marks
+
+    fun marked(id: String, read: Boolean) {
+        marks[id] = ReadMark(read, System.currentTimeMillis())
+    }
 
     // A pin position is only right for the order the server has, so no pin may
     // move while another write is still changing that order.
@@ -35,6 +42,7 @@ internal class ChatWrites(private val send: suspend ChatWrite.(String, ChatEdit)
             withContext(NonCancellable) {
                 try {
                     write.send(id, edit)
+                    if (edit is ChatEdit.Read) marked(id, edit.read)
                     write.result.complete(null)
                 } catch (e: Exception) {
                     write.result.complete(e)
