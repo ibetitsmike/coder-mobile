@@ -316,6 +316,42 @@ class ChatSelectionTest {
         assertFalse(selection.automations)
     }
 
+    @Test fun `showing Chats from a chat automation opens the chats page`() {
+        val ref = AutomationRef("org", "auto")
+        val selection = ChatSelection().apply {
+            open("chat-1")
+            openAutomation(ref)
+        }
+        selection.show(HomeTab.Chats)
+        assertNull(selection.chatId)
+        assertNull(selection.automationChatId)
+        assertEquals(HomeTab.Chats, selection.tab)
+        assertEquals(HomeSection.Agents, selection.section)
+    }
+
+    @Test fun `showing Workspaces from a chat automation does not restore the chat on Back`() {
+        val ref = AutomationRef("org", "auto")
+        val selection = ChatSelection().apply {
+            open("chat-1")
+            openAutomation(ref)
+        }
+        selection.show(HomeTab.Workspaces)
+        selection.backFromSettings()
+        assertNull(selection.chatId)
+        assertEquals(HomeTab.Chats, selection.tab)
+    }
+
+    @Test fun `showing Chats closes a project New chat above Settings`() {
+        val selection = ChatSelection().apply {
+            creating = true
+            creatingProjectId = "project"
+            section = HomeSection.Settings
+        }
+        selection.show(HomeTab.Chats)
+        assertFalse(selection.creating)
+        assertNull(selection.creatingProjectId)
+    }
+
     @Test fun `a restored chat automation backs back to the restored chat`() {
         val ref = AutomationRef("org", "auto")
         val selection = ChatSelection().apply {

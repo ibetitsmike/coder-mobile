@@ -136,12 +136,16 @@ internal fun AgentsHome(signedIn: SignedIn, home: Home, savedCount: Int, selecti
             selection.requestedSearch = null
         }
     }
+    fun show(tab: HomeTab) {
+        conversation?.endVisit()
+        selection.show(tab)
+    }
     KeyShortcuts {
         when (it) {
             KeyShortcut.Search, KeyShortcut.Find -> search()
             KeyShortcut.NewChat -> create()
-            KeyShortcut.Agents -> if (compact) selection.show(HomeTab.Chats) else selection.section = HomeSection.Agents
-            KeyShortcut.Workspaces -> if (compact) selection.show(HomeTab.Workspaces) else selection.section = HomeSection.Workspaces
+            KeyShortcut.Agents -> if (compact) show(HomeTab.Chats) else selection.section = HomeSection.Agents
+            KeyShortcut.Workspaces -> if (compact) show(HomeTab.Workspaces) else selection.section = HomeSection.Workspaces
             KeyShortcut.Settings, KeyShortcut.OpenSettings -> if (compact) selection.openSettingsFromPanel() else selection.showSettings()
             else -> return@KeyShortcuts false
         }
@@ -287,9 +291,15 @@ internal class ChatSelection {
         }
 
     fun show(tab: HomeTab) {
+        // A tab opens its page. A chat or form that is still open below another section must not come back with it.
+        chatId = null
+        from = null
+        creating = false
+        creatingProjectId = null
+        debugBuild = null
+        automationChatId = null
         if (tab == HomeTab.Projects) {
             section = HomeSection.Agents
-            creating = false
             manageProjects()
             return
         }
@@ -300,7 +310,6 @@ internal class ChatSelection {
             HomeTab.Automate -> {
                 settingsFrom = null
                 automation = null
-                automationChatId = null
                 automations = true
                 section = HomeSection.Settings
             }
@@ -685,7 +694,8 @@ internal fun AgentsScreen(
         hidesTabs = workspacesHideTabs,
         previewChats = { emptySelection(it, preview = true) },
         account = account, usage = usage,
-        offersAutomations = signedIn?.showsAutomations == true) { width ->
+        offersAutomations = signedIn?.showsAutomations == true,
+        onShow = { conversation?.endVisit(); selection.show(it) }) { width ->
         val list: @Composable (Boolean) -> Unit = { pane -> chats(pane, preview = false) }
         Box(Modifier.fillMaxSize()) {
             when {

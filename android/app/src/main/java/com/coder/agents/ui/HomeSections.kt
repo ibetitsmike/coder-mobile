@@ -65,6 +65,7 @@ internal fun HomeSections(
     account: @Composable () -> Unit,
     usage: @Composable () -> Unit,
     offersAutomations: Boolean = false,
+    onShow: (HomeTab) -> Unit = selection::show,
     agents: @Composable (Dp) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
@@ -117,7 +118,7 @@ internal fun HomeSections(
                                     HomeTab.Workspaces -> workspaceList.animateScrollToItem(0)
                                 }
                             }
-                        } else selection.show(tab)
+                        } else onShow(tab)
                     },
                 )
             }
