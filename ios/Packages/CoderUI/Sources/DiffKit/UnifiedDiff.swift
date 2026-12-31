@@ -69,9 +69,17 @@ public func parseUnifiedDiff(_ text: String) -> [FileDiff] {
     return files
 }
 
+/// The most cells of the comparison table for all edits of one call together, about 2,000 by 2,000 lines. Above it only the lines at the start and the end are matched.
+public let editDiffBudget = 4_000_000
+
 /// Line diff of two texts as hunks with `context` lines of context (jsdiff `structuredPatch`).
 public func structuredPatch(old oldText: String, new newText: String, context: Int = 4) -> [DiffHunk] {
-    let ops = lineDiffOps(old: splitLines(oldText), new: splitLines(newText))
+    var budget = editDiffBudget
+    return structuredPatch(old: oldText, new: newText, context: context, budget: &budget)
+}
+
+func structuredPatch(old oldText: String, new newText: String, context: Int = 4, budget: inout Int) -> [DiffHunk] {
+    let ops = lineDiffOps(old: splitLines(oldText), new: splitLines(newText), budget: &budget)
     guard !ops.isEmpty else { return [] }
 
     var clusters: [(start: Int, end: Int)] = []
@@ -142,6 +150,11 @@ public func structuredPatch(old oldText: String, new newText: String, context: I
 
 /// web `buildEditDiff`: one synthetic diff for a file from search/replace edits. nil when edits is empty.
 public func buildEditDiff(path: String, edits: [(search: String, replace: String)]) -> FileDiff? {
+    var budget = editDiffBudget
+    return buildEditDiff(path: path, edits: edits, budget: &budget)
+}
+
+public func buildEditDiff(path: String, edits: [(search: String, replace: String)], budget: inout Int) -> FileDiff? {
     guard !edits.isEmpty else { return nil }
     let kept = edits.filter { !$0.search.isEmpty }
     let diffPath = path.hasPrefix("/") ? String(path.dropFirst()) : path
@@ -152,7 +165,7 @@ public func buildEditDiff(path: String, edits: [(search: String, replace: String
     var newOffset = 0
     var hunks: [DiffHunk] = []
     for edit in kept {
-        for var hunk in structuredPatch(old: edit.search, new: edit.replace) {
+        for var hunk in structuredPatch(old: edit.search, new: edit.replace, budget: &budget) {
             hunk.oldStart += oldOffset
             hunk.newStart += newOffset
             hunk.lines = hunk.lines.map { line in
@@ -237,6 +250,34 @@ private func lineDiffOps(old: [String], new: [String]) -> [DiffOp] {
         j += 1
     }
     return ops
+}
+
+// Inside the budget the table compares everything; above it the equal ends are kept and the rest is removed and added.
+private func lineDiffOps(old: [String], new: [String], budget: inout Int) -> [DiffOp] {
+    let (whole, overflow) = (old.count + 1).multipliedReportingOverflow(by: new.count + 1)
+    if !overflow, whole <= budget {
+        budget -= whole
+        return lineDiffOps(old: old, new: new)
+    }
+    var prefix = 0, suffix = 0
+    while prefix < old.count, prefix < new.count, old[prefix] == new[prefix] { prefix += 1 }
+    while suffix < old.count - prefix, suffix < new.count - prefix,
+          old[old.count - suffix - 1] == new[new.count - suffix - 1] { suffix += 1 }
+    let oldEnd = old.count - suffix, newEnd = new.count - suffix
+    let oldMiddle = Array(old[prefix..<oldEnd]), newMiddle = Array(new[prefix..<newEnd])
+    let (cells, middleOverflow) = (oldMiddle.count + 1).multipliedReportingOverflow(by: newMiddle.count + 1)
+    var middle: [DiffOp]
+    if !middleOverflow, cells <= budget {
+        budget -= cells
+        middle = lineDiffOps(old: oldMiddle, new: newMiddle).map {
+            DiffOp(kind: $0.kind, text: $0.text, oldIndex: $0.oldIndex + prefix, newIndex: $0.newIndex + prefix)
+        }
+    } else {
+        middle = oldMiddle.enumerated().map { DiffOp(kind: .delete, text: $0.element, oldIndex: prefix + $0.offset, newIndex: prefix) }
+        middle += newMiddle.enumerated().map { DiffOp(kind: .insert, text: $0.element, oldIndex: oldEnd, newIndex: prefix + $0.offset) }
+    }
+    return (0..<prefix).map { DiffOp(kind: .equal, text: old[$0], oldIndex: $0, newIndex: $0) } + middle +
+        (0..<suffix).map { DiffOp(kind: .equal, text: old[oldEnd + $0], oldIndex: oldEnd + $0, newIndex: newEnd + $0) }
 }
 
 private func stripSVNHeaders(_ lines: [String]) -> [String] {

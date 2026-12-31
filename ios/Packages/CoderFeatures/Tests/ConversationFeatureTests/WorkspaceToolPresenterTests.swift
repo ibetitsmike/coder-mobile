@@ -235,6 +235,15 @@ struct WorkspaceToolPresenterTests {
         #expect(rows.map(\.title) == ["Template 1"])
     }
 
+    @Test("list_templates clamps a large count")
+    func templatesLargeCount() throws {
+        let card = try present(tool("list_templates", result: .object([
+            "templates": .array([]),
+            "count": .number(1e300),
+        ])))
+        #expect(card.label == String(format: "Listed %lld templates", locale: .current, Int.max))
+    }
+
     // MARK: list_agents
 
     @Test("list_agents lists shown of total")
@@ -263,6 +272,15 @@ struct WorkspaceToolPresenterTests {
         let running = try present(tool("list_agents", status: .running))
         #expect(running.label == "Listing agents")
         #expect(try present(tool("list_agents", result: .object(["agents": .array([]), "total": .number(0)]))).label == "Listed 0 agents")
+    }
+
+    @Test("list_agents clamps a large total")
+    func agentsLargeTotal() throws {
+        let card = try present(tool("list_agents", result: .object([
+            "agents": .array([.object(["title": .string("Reviewer")])]),
+            "total": .number(1e300),
+        ])))
+        #expect(card.label == String(format: "Listed 1 of %lld agents", locale: .current, Int.max))
     }
 
     @Test("list_agents surfaces a plain string error result")

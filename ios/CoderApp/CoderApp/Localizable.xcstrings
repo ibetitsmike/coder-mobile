@@ -23,6 +23,17 @@
         }
       }
     },
+    "Account": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Account"
+          }
+        }
+      }
+    },
     "Agents": {
       "extractionState": "manual",
       "localizations": {
@@ -78,6 +89,17 @@
         }
       }
     },
+    "Close": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Close"
+          }
+        }
+      }
+    },
     "Collapse sidebar": {
       "extractionState": "manual",
       "localizations": {
@@ -96,6 +118,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Demo"
+          }
+        }
+      }
+    },
+    "Deployment": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deployment"
           }
         }
       }

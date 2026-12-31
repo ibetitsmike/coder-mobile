@@ -180,13 +180,17 @@ func presentACPTool(_ tool: MergedTool, _ context: ToolPresentationContext) -> T
     let waiting = tool.name == ACPToolName.waitAgent
     var sections: [ToolBody] = []
     if waiting {
-        let blocks = parseACPTranscript(output?["messages"])
+        // A transcript shows one level, or a transcript inside another multiplies
+        // with each level.
+        let blocks = context.isInsideTranscript ? [] : parseACPTranscript(output?["messages"])
         // Answers and the preview smooth while the call runs, thinking only
         // while it is the last block (`ACPTool.tsx:158-184`).
         for (index, block) in blocks.enumerated() {
             switch block {
             case .tool(let nested):
-                if let card = presentTool(nested, context: context) {
+                var nestedContext = context
+                nestedContext.isInsideTranscript = true
+                if let card = presentTool(nested, context: nestedContext) {
                     sections.append(.cards([card]))
                 }
             case .response(let text):

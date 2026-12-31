@@ -108,6 +108,8 @@ open chat and the draft.
 
 ### O7 The Agents list leads with chats; projects sit in the filter control (2026-12-01)
 
+On phones with Android O19 replaces this and O8.
+
 Superseded by O8: the project choice moved from the filter sheet to the
 title. The chat tags below still hold.
 
@@ -294,6 +296,9 @@ permitted organization (product owner, 2026-12-21). Unlike the web's
 limit the choices.
 
 ### O9 The account button is on every tab root; one top-bar control size (2026-12-10)
+
+On phones the picture opens a panel instead of the switcher (O19). With Android it
+is on the four pages of the bar.
 
 The handoff puts the avatar on the Agents screens only (screens 15 and 29).
 The account and deployment switcher is now on the root of every tab,
@@ -489,6 +494,13 @@ follow `forkNestedTools.ts` and `askUserQuestionState.ts` in ibetitsmike/coder
   because one that was lost during the sleep is noticed late. So the app asks the
   server for a sign of life, reconnects when none comes within 3 seconds, and
   otherwise waits until no message has come for 0.1 seconds, at most 3 seconds.
+  On Android the return opens a new stream, so no old connection is trusted. The
+  stream sends a status after the missed messages. Until then voice mode keeps the
+  words, for at most 5 seconds, also when it already shows a question. After that
+  it says that the chat is still loading, and the words can be sent again.
+  If another question took the place of the shown one, voice mode drops the words
+  and reads the new question. If the question was closed and none is open, nothing
+  is sent, and the user can still send the words as a message.
 - **`fork_activity.waits_for_answer`** on an idle chat means "Needs you", without
   reading its messages: in the row of the list in both apps (product owner,
   2026-12-30), in the widget and in the launcher. Widget and launcher look only
@@ -523,12 +535,103 @@ rule 1 of `handoff/docs/01`. Browser sign-in stays the first choice.
   `coder logout` does. A token that is also used elsewhere stops working there,
   and the page says that signing out revokes it.
 
+### O19 Phones: a floating bar, one header and a panel behind the profile picture (2026-12-31)
+
+The product owner chose this after trying it on his phone. It holds for narrow
+windows, below 600 dp. Wide layouts do not change yet. Android has it. iOS has the
+panel on the iPhone and the closed Duo; the bar, the figure and the header follow.
+
+**The bar** floats 16 dp from the sides above the system's bar and has Chats,
+Projects, Automate and Workspaces. It takes the place of the tabs. Every tab has
+the same width, with three tabs too, and all labels have one size (product owner,
+2026-12-31).
+
+- Automate is there only when the deployment has automations. What it said last
+  time counts until it has answered, so the bar does not change at every start.
+- Settings has no tab. The panel opens it, and then no tab is selected. Its row
+  "Automations" leads to the tab Automate.
+- A second tap on a tab goes to the top of its list. Back from any other tab goes
+  to Chats.
+- A tab opens its page, also when a chat is still open below it. A link to the chats
+  opens the tab Chats.
+- The bar is gone in an open chat, a new chat and a project's page, and while the
+  keyboard is open.
+- New chat, New project, New automation and New workspace are the button above the
+  bar, for those who may create one.
+
+**The figure** stands at the left end of the bar, as in the demo of the product
+owner.
+
+- It rises with a small dip when the app comes to the front and when the bar
+  returns, and then blinks from time to time. It looks to a tab that was tapped. A
+  tap on the figure makes it dip and blink, and does nothing else.
+- When a chat needs the user it stands 8 dp higher, blinks once and looks to Chats,
+  until the chat was opened. A chat needs the user when it is unread and waits for an
+  answer or an approval, or ended with an error. Agents that work or have finished
+  change nothing.
+- The number does not depend on the search and the filters of the list. It comes from
+  what the widget and the launcher have loaded and from the rows of the list. They
+  load once more only when a subagent starts or stops to wait for the user. With the
+  app lock on and in the demo only the rows count.
+- Only the user's own chats count, as in the widget. A subagent that needs the user
+  counts for its chat, once. Opening a chat, "Mark as read" and "Mark as unread"
+  change the number at once, also for a chat that the list does not show.
+- Screen readers skip the figure. The tab Chats says the number, as in "Chats, 1 needs
+  you".
+- With the system's setting for less motion it stands still with open eyes, and stands
+  higher without a movement. It draws no frames between two movements and none in the
+  background.
+
+**The header** is the same on the four pages: the title, then search, filter and
+the profile picture. A page has search and filter only where the app can do it, so
+Projects has the picture alone.
+
+- An orange "!" on the picture says that AI spend or the workspace quota is near
+  or over its limit, by the levels of the rings (P1). The rings, the bell and the
+  choice of a project are not in the header.
+- Chats shows all chats. The project that was chosen in a wide window is neither
+  used nor changed. The quick filters are in the filter sheet.
+- Workspaces has the groups Running, Failed and Stopped, Projects has My projects
+  and Shared with me, Automations has Active and Paused. A status from the filter
+  sheet of Workspaces brings the chips back.
+- "Mine" and the organization of Automations are in a filter sheet.
+
+**The panel** opens from the right with a tap on the picture, no longer the
+switcher (O9).
+
+- It has the name, the deployment, AI spend, the workspace quota,
+  Notifications with the unread count, Settings, Send feedback and Sign out. The
+  deployment's row opens the switcher.
+- The picture in Settings opens the switcher as before. It belongs to the card with
+  the deployment there, and the panel would only offer Settings again.
+- AI spend also shows without a limit, with an empty bar. The numbers there are
+  only to read. Another organization is chosen in Settings > Usage (P20).
+- A tap beside the panel, a swipe to the right and Back close it. With the
+  system's setting for less motion it does not slide. Screen readers say "Account".
+- Back from Settings returns to the page where the panel was opened, also after
+  Android ended the app in the background.
+- In the demo the deployment is plain text, because there is nothing to switch to.
+
+On iOS:
+
+- Send feedback is not in the panel. It is only on Android (P86, product owner,
+  2026-12-31).
+- Settings lies over the tab where it was opened, with its own back button and the
+  swipe from the edge. Until the bar comes, Agents and Workspaces are the tabs.
+- Notifications opens the inbox as a sheet, so closing it returns to the page before.
+- iPad and the open Duo keep Settings in the top bar, and the picture opens the
+  switcher there. When the Duo opens or closes, Settings stays on its page. The panel
+  closes when the Duo opens.
+
 ## Parity choices
 
 Calls made to match the web where the product owner may want something
 else. They stand until the product owner changes them.
 
 ### P1 The usage rings show on the chat list on every layout; Settings has Usage everywhere (2026-11-21, compact 2026-12-30)
+
+On phones with Android O19 replaces this: the rings are not there, the panel behind
+the profile picture has the numbers.
 
 The web shows the usage rings (`UsageIndicator.tsx`: AI spend and workspace
 quota) only in the sidebar footer, which is hidden below the `sm` breakpoint
@@ -1900,6 +2003,9 @@ This follows iOS, with these differences:
 
 ### P69 Android: the project scope follows O8 (2026-12-25)
 
+Since O19 this is only for wide layouts. On phones the chat list has no project
+choice, Projects is a page of the bar.
+
 Android's title menu now has O8's marks, the dot for unread chats elsewhere,
 the last chosen projects and the remembered scope. The differences:
 
@@ -3050,15 +3156,56 @@ Both apps. Android leads the wording, iOS uses the same words.
   is signed in. File names (README.md, main.rs) and code (React.memo, ASP.NET)
   never ask.
 - A link whose text holds hidden characters asks too.
+- So does one whose text has `http://` or `https://` but no address that the app
+  would open, for example one with a user name.
 - In the terminal, a program can put a link on any text, and the library gives
   the app only the address. Such a link always asks. An address that stands on
   the screen itself opens at once. An address with a user name or a password
   does not open.
 - The question is "Open This Link?" with the whole address below it, the host in
   its ASCII form, and "Open" and "Cancel".
+- The question belongs to the unlocked content of the account. The app lock and
+  the end of the session take it away.
 - The SSH command and `coder rm --orphan` are offered only when every name in
   them follows the rules of coderd (`codersdk/name.go`, `provisioner/regexes.go`,
   and older agent names with underscores). The workspace stays in every list.
+
+**Hidden characters**
+
+- One rule for both apps, with the cases in `shared/fixtures/hidden-characters`.
+  It is the list of the web (`invisibleUnicode.ts`) by code point, with tag
+  characters, variation selectors, the zero width non joiner and the empty Hangul
+  letters (U+3164, U+FFA0), and without what is ordinary text: joiners inside an
+  emoji, joiners and non joiners after letters of scripts that need them, one
+  variation selector after a character that can have one (after ASCII only the
+  digits, # and * of a keycap), the tags of a flag, and a byte order mark at the
+  start of a line of a file. This is stricter than the web, which lets the non
+  joiner pass everywhere. Personal and project instructions keep the list of the
+  server for their warning, because it removes those characters there.
+- Diffs, code blocks and inline code, files that an agent read, and paths show a
+  replacement character for each UTF-16 unit, so marks and colors stay in their
+  places. Ordinary prose stays as it is. The page of a file says "Contains hidden
+  characters". The copy buttons and "add to chat" keep the real text, a text
+  selected on the screen is copied as it is shown.
+- The composer counts by this rule. Text from a link, another app or an
+  assistant loses hidden characters before it goes into the draft, and the
+  composer says so once. What the user types or pastes stays.
+- An upload whose name starts with a dot or holds hidden characters asks first,
+  before anything is sent. Then comes the question about a taken name, one at a
+  time.
+
+**Tool cards**
+
+- The row of a call shows the agent's sentence (`model_intent`), as on the web.
+  The opened card starts with the readable name of the tool and the MCP server
+  that ran it: "Delete branch, through GitHub". Receipts and voice mode stay short.
+- Without a sentence the row names the tool, and the opened card starts with
+  "Through GitHub". Built-in tools have no such line.
+- A call to an MCP server that shows as a command, a file or a diff keeps that
+  look. Its row has the icon of the server, and the opened card starts with
+  "Through GitHub".
+- A server that is not in the user's list is "an MCP server". Until the list is
+  loaded, the card names no server.
 
 ### P105 The iOS app lock covers every way into the app (2026-12-29)
 
@@ -3095,6 +3242,20 @@ itself always stays readable.
   because the missing cells of a short row are filled up.
 - A text with more than 50,000 characters that can start a level, or with more
   than 1,000 quote marks in a row, shows as plain text.
+
+### P107 Limits for tool results in the iPhone app (2026-12-31)
+
+A tool result can be far larger than anything a person would read. The iPhone app
+limits the work for it.
+
+- The line diff of the edits of one call compares at most 4,000,000 pairs of
+  lines, about 2,000 by 2,000. Above that only equal lines at the start and
+  the end match, and the rest shows as removed and added.
+- The transcript of an ACP agent holds 10,000 messages. The card of an agent inside
+  it does not show a transcript of its own.
+- A number that does not fit shows as the largest number that does.
+- The app does not check the pattern of a template parameter. The server checks
+  it, and its message shows at the field.
 
 ### P120 The iPhone app sends the session token only to the API (2026-12-29)
 

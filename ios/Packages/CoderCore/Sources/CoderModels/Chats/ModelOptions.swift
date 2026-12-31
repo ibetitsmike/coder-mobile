@@ -347,12 +347,12 @@ public func formatContextLimit(_ tokens: Int) -> String {
 
 /// `formatContextLimit` (`modules/aiModels/ModelSelector.tsx:71-82`).
 public func formatContextLimit(_ tokens: Double) -> String {
-    let rounded = Int(tokens.rounded())
+    let rounded = Int(clampingRounded: tokens)
     if rounded < 1_000 { return "\(rounded)" }
-    let thousands = Int((tokens / 1_000).rounded())
+    let thousands = Int(clampingRounded: tokens / 1_000)
     if thousands < 1_000 { return "\(thousands)K" }
     let millions = tokens / 1_000_000
-    return millions == millions.rounded() ? "\(Int(millions))M" : String(format: "%.1fM", millions)
+    return millions == millions.rounded() ? "\(Int(clampingRounded: millions))M" : String(format: "%.1fM", millions)
 }
 
 private func trimmed(_ text: String) -> String {

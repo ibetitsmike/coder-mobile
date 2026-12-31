@@ -20,6 +20,7 @@ import androidx.compose.ui.unit.dp
 import com.coder.agents.R
 import com.coder.agents.conversation.*
 import com.coder.agents.git.GitPanel
+import com.coder.agents.files.fileNameText
 import com.coder.agents.ui.theme.CoderTheme
 import com.coder.agents.wire.optional
 import org.json.JSONObject
@@ -65,11 +66,13 @@ private fun ConversationTool(tool: MessageBlock.Tool, result: ToolResult?, runni
         else -> false
     }
     if (tool.rewritten) Text(stringResource(R.string.tool_policy), style = CoderTheme.type.label)
+    val mcp = view.composer.mcp
+    val servers = mcp.enabled
     if (name == "read_file") {
         val path = args.string("path").trim(Char::isJsWhitespace).ifEmpty { "file" }
         val failure = if (!failed) null else output.string("error").ifEmpty { output.string("message") }
             .ifEmpty { stringResource(R.string.tool_read_failed) }
-        ReadFileTool(path, output.string("content"), running, failure)
+        ReadFileTool(path, output.string("content"), running, failure, toolOrigin(tool, result, showsIntent = false, mcp))
         return
     }
     val action = childAction(name)
@@ -116,21 +119,24 @@ private fun ConversationTool(tool: MessageBlock.Tool, result: ToolResult?, runni
     }
     val shell = remember(tool, result, running, transcript.signals) { tool.shell(result, running, transcript.signals) }
     if (shell != null) {
-        ShellTool(tool, shell, result?.media, running, failed, prefs.shell)
+        ShellTool(tool, shell, result?.media, running, failed, prefs.shell, toolOrigin(tool, result, showsIntent = false, mcp))
         return
     }
     if (name == "edit_files" || name == "write_file") {
         val files = remember(name, args, output, failed) { fileChanges(name, args, output, failed) }
         if (files.isNotEmpty()) {
+            val origin = toolOrigin(tool, result, showsIntent = false, mcp)
             val show = prefs.diff == DisplayPreferences.Expanded ||
                 (prefs.diff == DisplayPreferences.Auto && name == "edit_files")
             files.forEachIndexed { index, file ->
                 key(index, file.path, prefs.diff, file.large) {
+                    val path = fileNameText(file.path)
                     val label = if (LocalInsideReceipt.current) {
-                        receiptFileLabel(name, file.path.substringAfterLast('/'), running, failed)
-                    } else file.path
+                        receiptFileLabel(name, path.substringAfterLast('/'), running, failed)
+                    } else path
                     ToolCard(label, error.takeIf { failed }, running, failed, file = file,
-                        initiallyExpanded = show && !file.large,
+                        initiallyExpanded = show && !file.large, origin = origin,
+                        leadingIcon = origin?.server?.let { server -> { ToolIcon(name, running, server) } },
                         open = if (feed == null || running || failed) null else ({ feed.git.panel.value = GitPanel(target = file.path) }))
                 }
             }
@@ -150,7 +156,6 @@ private fun ConversationTool(tool: MessageBlock.Tool, result: ToolResult?, runni
         OpenPreviewTool(tool.mcpServerConfigId ?: result?.mcpServerConfigId, args, output, running, failed, view, feed?.previews)
         return
     }
-    val servers = view.composer.mcp.enabled
     if (name == "find_tools") {
         val found = remember(output) { foundTools(output) }
         if (running || failed || found != null) {
@@ -177,13 +182,14 @@ private fun ConversationTool(tool: MessageBlock.Tool, result: ToolResult?, runni
         }
     }
     val detail = if (failed) error ?: shown else shown
+    val origin = toolOrigin(tool, result, showsIntent = label == shownIntent(args), mcp)
     val screenshot = name == "computer" && media != null
     // A screenshot opens its card when it arrives.
     key(screenshot) {
         ToolCard(label, detail, running = running, failed = failed,
             initiallyExpanded = name == "advisor" && running || screenshot,
             leadingIcon = { ToolIcon(name, running, servers.running(tool, result)) },
-            proseHeader = name == "chat_summarized" || name == "chat_cleared",
+            proseHeader = name == "chat_summarized" || name == "chat_cleared", origin = origin,
             content = if (media == null) null else ({
                 if (!detail.isNullOrBlank()) ToolDetail(AnnotatedString(detail))
                 ToolMediaContent(media, stringResource(if (screenshot) R.string.tool_screenshot_image else R.string.tool_media_image))
@@ -192,11 +198,12 @@ private fun ConversationTool(tool: MessageBlock.Tool, result: ToolResult?, runni
 }
 
 @Composable
-private fun ReadFileTool(path: String, content: String, running: Boolean, failure: String?) {
+private fun ReadFileTool(path: String, content: String, running: Boolean, failure: String?, origin: ToolOrigin?) {
     val name = path.substringAfterLast('/').ifEmpty { path }
     val label = receiptFileLabel("read_file", name, running, failure != null)
     val source = remember(content) { content.trim(Char::isJsWhitespace) }
-    ToolCard(label, null, running, failure != null, initiallyExpanded = false, proseHeader = true, leadingIcon = { ToolIcon("read_file", running) },
+    ToolCard(label, null, running, failure != null, initiallyExpanded = false, proseHeader = true, origin = origin,
+        leadingIcon = { ToolIcon("read_file", running, origin?.server) },
         content = if (source.isEmpty() && failure == null) null else ({
             if (failure != null) Text(failure, Modifier.padding(12.dp), style = CoderTheme.type.bodySmall,
                 color = CoderTheme.colors.contentDestructive)
@@ -220,10 +227,12 @@ internal fun toolLabel(tool: MessageBlock.Tool, args: JSONObject?, output: JSONO
         "process_signal" -> signalLabel(args, output)
         "process_list" -> stringResource(R.string.tool_process_list)
         "attach_file" -> stringResource(R.string.tool_attachment, output?.optional("name") ?: args?.optional("name") ?: path ?: "file")
-        else -> args?.optional("model_intent")?.takeIf { it.isNotBlank() }?.replaceFirstChar { it.uppercase() }
-            ?: if (receipt) humanize(name.substringAfterLast("__")) else name
+        else -> shownIntent(args) ?: if (receipt) humanize(name.substringAfterLast("__")) else name
     }
 }
+
+private fun shownIntent(args: JSONObject?): String? =
+    args?.optional("model_intent")?.takeIf { it.isNotBlank() }?.replaceFirstChar { it.uppercase() }
 
 @Composable
 private fun signalLabel(args: JSONObject?, output: JSONObject?): String {

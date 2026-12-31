@@ -1,6 +1,7 @@
 package com.coder.agents.ui
 
 import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.background
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
@@ -8,7 +9,6 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.Icon
@@ -16,10 +16,13 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -30,11 +33,11 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.coder.agents.R
 import com.coder.agents.ui.theme.CoderTheme
-import com.coder.agents.ui.theme.largeTextScale
 import kotlinx.coroutines.launch
 
 /** The room above a screen's header. Beside the rail the header needs none. */
 private val headerRoom = 44.dp
+private val noPageAccount: @Composable () -> Unit = {}
 
 @Composable
 internal fun Modifier.screenInsets() = windowInsetsPadding(WindowInsets.safeDrawing.union(WindowInsets(top = headerRoom)))
@@ -61,11 +64,20 @@ internal fun HomeSections(
     previewChats: @Composable (Dp) -> Unit,
     account: @Composable () -> Unit,
     usage: @Composable () -> Unit,
+    offersAutomations: Boolean = false,
+    onShow: (HomeTab) -> Unit = selection::show,
+    needsYou: Int = 0,
     agents: @Composable (Dp) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
     val sections = listOfNotNull(HomeSection.Agents, HomeSection.Workspaces.takeIf { workspaces != null },
         HomeSection.Settings.takeIf { settings != null })
+    val tabs = listOfNotNull(
+        HomeTab.Chats,
+        HomeTab.Projects,
+        HomeTab.Automate.takeIf { offersAutomations },
+        HomeTab.Workspaces.takeIf { workspaces != null },
+    )
     val current = selection.section.takeIf { it in sections } ?: HomeSection.Agents
     fun select(section: HomeSection) {
         if (section == HomeSection.Settings) selection.showSettings()
@@ -85,18 +97,33 @@ internal fun HomeSections(
         } else null
         val detail = current == HomeSection.Agents &&
             (selection.creating || selection.chatId != null || selection.managingProjects || selection.projectPage != null)
+        val projectsShown = current == HomeSection.Agents && selection.managingProjects &&
+            selection.projectPage == null && selection.chatId == null && !selection.creating
+        val homeBarVisible = rail == null && !WindowInsets.isImeVisible &&
+            (!detail || projectsShown) && !(hidesTabs && current == HomeSection.Workspaces)
         val insets = if (rail != null) WindowInsets.safeDrawing.union(WindowInsets(top = 28.dp, bottom = 16.dp))
             else WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom)
-        val bottomBar: @Composable () -> Unit = {
-            if (sections.size > 1 && !WindowInsets.isImeVisible) {
-                HorizontalDivider(color = CoderTheme.colors.borderDefault)
-                Row(Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
-                    .padding(horizontal = 8.dp).selectableGroup()) {
-                    sections.forEach { section ->
-                        val weight = if (section == HomeSection.Workspaces && LocalDensity.current.fontScale > largeTextScale) 1.25f else 1f
-                        SectionItem(section, current, Modifier.weight(weight).heightIn(min = 80.dp), ::select)
-                    }
-                }
+        val bottomBar: @Composable (Boolean) -> Unit = { moves ->
+            if (!WindowInsets.isImeVisible) {
+                HomeBar(
+                    tabs = tabs,
+                    selected = selection.tab,
+                    needsYou = needsYou,
+                    moves = moves,
+                    onSelect = { tab ->
+                        val pageOpen = tab == HomeTab.Automate && selection.automation != null
+                        if (selection.tab == tab && !pageOpen) {
+                            scope.launch {
+                                when (tab) {
+                                    HomeTab.Chats -> chats.animateScrollToItem(0)
+                                    HomeTab.Projects -> selection.projectsList.animateScrollToItem(0)
+                                    HomeTab.Automate -> selection.automationsList.animateScrollToItem(0)
+                                    HomeTab.Workspaces -> workspaceList.animateScrollToItem(0)
+                                }
+                            }
+                        } else onShow(tab)
+                    },
+                )
             }
         }
         val back: (() -> Unit)? = when {
@@ -128,24 +155,35 @@ internal fun HomeSections(
             }
             Column(Modifier.weight(1f).padding(end = rail?.endInset ?: 0.dp)) {
                 val body = if (rail != null) Modifier.consumeWindowInsets(WindowInsets(top = headerRoom)) else Modifier
-                BackReveal(listOf(selection.section, selection.chatId, selection.creating,
-                    selection.managingProjects, selection.projectPage), back,
-                    animate = selection.backToChats && (rail == null || !detail),
-                    modifier = Modifier.weight(1f).then(body).clipToBounds(), destination = {
-                        Column(Modifier.fillMaxSize()) {
-                            Box(Modifier.weight(1f)) { previewChats(width) }
-                            if (detail) bottomBar()
-                        }
-                    }) { foreground ->
-                    Box(foreground) {
-                        when (current) {
-                            HomeSection.Workspaces -> workspaces?.invoke(workspaceList)
-                            HomeSection.Settings -> settings?.invoke(settingsScroll)
-                            HomeSection.Agents -> agents(width)
+                // One place for both layouts, or a resize across the breakpoint loses the state of the page.
+                CompositionLocalProvider(LocalPageAccount provides if (rail == null) account else noPageAccount) {
+                    BackReveal(listOf(selection.section, selection.chatId, selection.creating,
+                        selection.managingProjects, selection.projectPage), back,
+                        animate = selection.backToChats && (rail == null || !detail),
+                        modifier = Modifier.weight(1f).then(body).clipToBounds(), destination = {
+                            Column(Modifier.fillMaxSize()) {
+                                Box(Modifier.weight(1f)) { previewChats(width) }
+                                if (rail == null && detail && !projectsShown) bottomBar(false)
+                            }
+                        }) { foreground ->
+                        Box(foreground) {
+                            when (current) {
+                                HomeSection.Workspaces -> workspaces?.invoke(workspaceList)
+                                HomeSection.Settings -> settings?.invoke(settingsScroll)
+                                HomeSection.Agents -> agents(width)
+                            }
+                            if (homeBarVisible) {
+                                Box(
+                                    Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(12.dp)
+                                        .background(Brush.verticalGradient(
+                                            listOf(Color.Transparent, CoderTheme.colors.surfacePrimary),
+                                        )),
+                                )
+                            }
                         }
                     }
                 }
-                if (rail == null && !detail && !(hidesTabs && current == HomeSection.Workspaces)) bottomBar()
+                if (homeBarVisible) bottomBar(true)
             }
         }
     }

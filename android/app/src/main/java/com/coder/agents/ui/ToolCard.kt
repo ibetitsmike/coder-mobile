@@ -73,6 +73,7 @@ internal fun ToolCard(
     open: (() -> Unit)? = null,
     secondaryLabel: String? = null,
     proseHeader: Boolean = false,
+    origin: ToolOrigin? = null,
     content: (@Composable () -> Unit)? = null,
 ) {
     val colors = CoderTheme.colors
@@ -104,9 +105,9 @@ internal fun ToolCard(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(if (recessed) 8.dp else 10.dp),
             ) {
-                if (file != null) Icon(painterResource(R.drawable.ic_queue_edit), null,
+                if (leadingIcon != null) leadingIcon()
+                else if (file != null) Icon(painterResource(R.drawable.ic_queue_edit), null,
                     Modifier.size(16.dp), tint = colors.contentSecondary)
-                leadingIcon?.invoke()
                 Text(
                     label, style = if (recessed) type.bodySmall.copy(fontSize = 13.5.sp) else if (proseHeader) type.bodySmall else type.code,
                     color = if (recessed || running) colors.contentSecondary else colors.contentPrimary,
@@ -137,6 +138,10 @@ internal fun ToolCard(
             }
             if (toggles && expanded) {
                 HorizontalDivider(thickness = 1.dp, color = colors.borderDefault)
+                // Unlike the other contents a diff has no padding of its own.
+                if (origin != null) Text(origin.text(),
+                    Modifier.padding(start = 12.dp, top = 8.dp, end = 12.dp, bottom = if (diff != null) 8.dp else 0.dp),
+                    style = type.caption, color = colors.contentSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 when {
                     diff != null -> InlineFileDiff(diff)
                     content != null -> content()

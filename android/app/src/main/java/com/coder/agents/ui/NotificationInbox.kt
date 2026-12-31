@@ -24,8 +24,10 @@ import com.coder.agents.ui.theme.CoderTheme
 import java.time.Instant
 import kotlinx.coroutines.launch
 
+internal class InboxEntry(val unread: Int, val button: @Composable () -> Unit)
+
 @Composable
-internal fun rememberInboxButton(session: Session, selection: ChatSelection, alerts: AgentAlerts?): @Composable () -> Unit {
+internal fun rememberInboxButton(session: Session, selection: ChatSelection, alerts: AgentAlerts?): InboxEntry {
     val model = remember(session) {
         InboxModel(session, onItems = { items, live -> alerts?.messages(items, live) })
     }
@@ -72,7 +74,7 @@ internal fun rememberInboxButton(session: Session, selection: ChatSelection, ale
             }
         }
     }
-    return {
+    return InboxEntry(count, button = {
         IconButton(onClick = { selection.inbox = true }) {
             val display = if (count > 99) "99+" else count.toString()
             BadgedBox(badge = { if (count > 0) Badge { Text(display) } }) {
@@ -80,7 +82,7 @@ internal fun rememberInboxButton(session: Session, selection: ChatSelection, ale
                     else stringResource(R.string.settings_notifications))
             }
         }
-    }
+    })
 }
 
 @Composable

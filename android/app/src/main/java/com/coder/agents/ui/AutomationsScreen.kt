@@ -76,6 +76,7 @@ internal fun AutomationsScreen(
 ) {
     val colors = CoderTheme.colors
     val type = CoderTheme.type
+    val compact = compactWindow()
     val scope = rememberCoroutineScope()
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val online by session.online.collectAsState()
@@ -92,6 +93,8 @@ internal fun AutomationsScreen(
         forms?.loadCreateOrganizations(online)
     }
     var search by remember(feed) { mutableStateOf(filter.search) }
+    var searchOpen by rememberSaveable { mutableStateOf(search.isNotEmpty()) }
+    var filtersOpen by rememberSaveable { mutableStateOf(false) }
     var sheetState by rememberSaveable(stateSaver = automationSheetStateSaver) {
         mutableStateOf(AutomationSheetState())
     }
@@ -103,6 +106,9 @@ internal fun AutomationsScreen(
     LaunchedEffect(search) {
         delay(300)
         feed.filter = feed.filter.copy(search = search)
+    }
+    LaunchedEffect(compact, filter.enabled) {
+        if (compact && filter.enabled != null) feed.filter = filter.copy(enabled = null)
     }
     LaunchedEffect(feed, filter, selectedOrganization, online) {
         lifecycle.repeatOnStart { feed.poll() }
@@ -122,13 +128,43 @@ internal fun AutomationsScreen(
         if (sheetRef != null && loaded && sheetAutomation == null) sheetState = AutomationSheetState()
     }
 
-    Column(Modifier.fillMaxSize().screenInsets()) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            BackButton(back)
-            Text(stringResource(R.string.automations_title), Modifier.weight(1f).semantics { heading() },
-                style = type.heading)
-            if (canCreate) IconButton(onClick = onCreate) {
-                Icon(painterResource(R.drawable.ic_plus), stringResource(R.string.automations_new))
+    @Composable
+    fun automationGroup(groupRows: List<Automation>) {
+        AutomationGroup(
+            groupRows,
+            acts,
+            viewer,
+            Instant.now(),
+            onOpen,
+        ) { automation ->
+            sheetState = AutomationSheetState(automation.ref)
+        }
+    }
+    Column(Modifier.fillMaxSize().then(if (compact) Modifier.pageInsets() else Modifier.screenInsets())) {
+        if (compact) {
+            PageHeader(
+                title = R.string.automations_title,
+                search = PageSearch(
+                    text = search,
+                    onText = { search = it },
+                    placeholder = R.string.automations_search,
+                    open = searchOpen,
+                    onOpen = { searchOpen = it },
+                ),
+                filter = if (unavailable) null else PageFilter(
+                    label = R.string.page_filter_automations,
+                    active = filter.mine || selectedOrganization != null,
+                    onOpen = { filtersOpen = true },
+                ),
+            )
+        } else {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                BackButton(back)
+                Text(stringResource(R.string.automations_title), Modifier.weight(1f).semantics { heading() },
+                    style = type.heading)
+                if (canCreate) IconButton(onClick = onCreate) {
+                    Icon(painterResource(R.drawable.ic_plus), stringResource(R.string.automations_new))
+                }
             }
         }
         if (acts.results.isNotEmpty()) {
@@ -152,12 +188,12 @@ internal fun AutomationsScreen(
         PullToRefreshBox(isRefreshing = false, onRefresh = { scope.launch { feed.refresh() } },
             modifier = Modifier.weight(1f)) {
             LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(
-                start = 16.dp, end = 16.dp, top = 4.dp, bottom = 32.dp)) {
-                item(key = "intro") {
+                start = 16.dp, end = 16.dp, top = 4.dp, bottom = if (compact && canCreate) 88.dp else 32.dp)) {
+                if (!compact) item(key = "intro") {
                     Text(stringResource(R.string.automations_intro), Modifier.padding(horizontal = 4.dp, vertical = 4.dp),
                         style = type.bodySmall, color = colors.contentSecondary)
                 }
-                if (!unavailable) {
+                if (!compact && !unavailable) {
                     item(key = "search") {
                         SearchField(search = search, onSearch = { search = it },
                             placeholder = stringResource(R.string.automations_search),
@@ -178,15 +214,9 @@ internal fun AutomationsScreen(
                         }
                     }
                 }
-                if (organizations.size > 1) item(key = "organization") {
-                    val options = buildList {
-                        add(AutomationOrganizationOption(null, stringResource(R.string.automations_all_organizations)))
-                        organizations.forEach { add(AutomationOrganizationOption(it.id, it.name)) }
-                    }
-                    val current = options.firstOrNull { it.id == selectedOrganization } ?: options.first()
-                    ChoiceField(stringResource(R.string.automations_organization), options, current, text = { it.name },
-                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 8.dp),
-                        onSelect = { feed.organization = it.id })
+                if (!compact && organizations.size > 1) item(key = "organization") {
+                    AutomationOrganizationChoice(organizations, selectedOrganization,
+                        { feed.organization = it }, Modifier.padding(horizontal = 4.dp, vertical = 8.dp))
                 }
                 if (unavailable) {
                     item {
@@ -222,7 +252,8 @@ internal fun AutomationsScreen(
                         }
                     } else if (loaded && rows.isEmpty() && organizationsFailure == null && failures.isEmpty()) {
                         item {
-                            val filtered = filter != AutomationFilter() || selectedOrganization != null
+                            val filtered = (if (compact) filter.copy(enabled = null) else filter) != AutomationFilter() ||
+                                selectedOrganization != null
                             Column(Modifier.fillParentMaxWidth().padding(vertical = 48.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally) {
                                 Text(stringResource(if (filtered) R.string.automations_no_matches
@@ -230,7 +261,7 @@ internal fun AutomationsScreen(
                                 Text(stringResource(if (filtered) R.string.automations_no_matches_description
                                     else R.string.automations_empty_description), style = type.bodySmall,
                                     color = colors.contentSecondary)
-                                if (!filtered && canCreate) {
+                                if (!compact && !filtered && canCreate) {
                                     TextButton(onClick = onCreate, Modifier.padding(top = 8.dp)) {
                                         Icon(painterResource(R.drawable.ic_plus), null, Modifier.size(18.dp))
                                         Text(stringResource(R.string.automations_new), Modifier.padding(start = 8.dp))
@@ -239,29 +270,47 @@ internal fun AutomationsScreen(
                             }
                         }
                     }
-                    val multiple = organizations.size > 1
-                    for (organization in organizations) {
-                        val organizationRows = rows.filter { it.organizationId == organization.id }
-                        if (organizationRows.isEmpty()) continue
-                        if (multiple) item(key = "heading-${organization.id}") {
-                            Text(organization.name, Modifier.padding(start = 12.dp, top = 18.dp, bottom = 8.dp)
-                                .semantics { heading() }, style = type.label, color = colors.contentSecondary)
-                        }
-                        item(key = "group-${organization.id}") {
-                            AutomationGroup(
-                                organizationRows,
-                                acts,
-                                viewer,
-                                Instant.now(),
-                                onOpen,
-                            ) { automation ->
-                                sheetState = AutomationSheetState(automation.ref)
+                    if (compact) {
+                        val groups = listOf(
+                            Triple("active", R.string.filter_active, rows.filter { it.enabled }),
+                            Triple("paused", R.string.automations_paused, rows.filterNot { it.enabled }),
+                        )
+                        for ((key, heading, groupRows) in groups) {
+                            if (groupRows.isEmpty()) continue
+                            item(key = "heading-$key") {
+                                Text(stringResource(heading), Modifier.padding(start = 12.dp, top = 18.dp, bottom = 8.dp)
+                                    .semantics { heading() }, style = type.label, color = colors.contentSecondary)
                             }
+                            item(key = "group-$key") { automationGroup(groupRows) }
+                        }
+                    } else {
+                        val multiple = organizations.size > 1
+                        for (organization in organizations) {
+                            val organizationRows = rows.filter { it.organizationId == organization.id }
+                            if (organizationRows.isEmpty()) continue
+                            if (multiple) item(key = "heading-${organization.id}") {
+                                Text(organization.name, Modifier.padding(start = 12.dp, top = 18.dp, bottom = 8.dp)
+                                    .semantics { heading() }, style = type.label, color = colors.contentSecondary)
+                            }
+                            item(key = "group-${organization.id}") { automationGroup(organizationRows) }
                         }
                     }
                 }
             }
+            if (compact && canCreate) {
+                CreateButton(R.string.automations_new, Modifier.align(Alignment.BottomEnd).padding(16.dp), onCreate)
+            }
         }
+    }
+    if (filtersOpen && compact && !unavailable) {
+        AutomationFilterSheet(
+            mine = filter.mine,
+            onMine = { feed.filter = feed.filter.copy(mine = it) },
+            organizations = organizations,
+            organization = selectedOrganization,
+            onOrganization = { feed.organization = it },
+            dismiss = { filtersOpen = false },
+        )
     }
     AutomationSheet(
         state = sheetState,
@@ -275,6 +324,24 @@ internal fun AutomationsScreen(
         onEdit = onEdit,
         form = forms?.open,
     )
+}
+
+@Composable
+internal fun AutomationOrganizationChoice(
+    organizations: List<Organization>,
+    selectedOrganization: String?,
+    onSelect: (String?) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    if (organizations.size > 1) {
+        val options = buildList {
+            add(AutomationOrganizationOption(null, stringResource(R.string.automations_all_organizations)))
+            organizations.forEach { add(AutomationOrganizationOption(it.id, it.name)) }
+        }
+        val current = options.firstOrNull { it.id == selectedOrganization } ?: options.first()
+        ChoiceField(stringResource(R.string.automations_organization), options, current, text = { it.name },
+            modifier = modifier, onSelect = { onSelect(it.id) })
+    }
 }
 
 @Composable

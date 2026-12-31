@@ -5727,7 +5727,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Listed %d of %d agents"
+            "value": "Listed %lld of %lld agents"
           }
         }
       }
@@ -5826,7 +5826,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Listed %d templates"
+            "value": "Listed %lld templates"
           }
         }
       }

@@ -345,11 +345,11 @@ struct InboxBellButton: View {
     let action: () -> Void
 
     var body: some View {
-        TopBarButton(systemImage: "bell", label: label, badge: InboxModel.badgeLabel(count), action: action)
+        TopBarButton(systemImage: "bell", label: Self.label(count), badge: InboxModel.badgeLabel(count), action: action)
     }
 
     /// `InboxButton.tsx:19-23`.
-    private var label: LocalizedStringKey {
+    static func label(_ count: Int) -> LocalizedStringKey {
         count > 0 ? "Notifications, \(count) unread" : "Notifications"
     }
 }

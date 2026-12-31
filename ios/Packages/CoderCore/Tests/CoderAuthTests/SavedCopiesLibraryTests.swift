@@ -43,6 +43,29 @@ import Testing
         #expect((await copies.read("chat:new"))?.data == Data("new".utf8))
     }
 
+    @Test func aCleanUpBeforeTheFirstReadKeepsTheTime() async throws {
+        let fixture = try SavedCopiesFixture()
+        let day = 24.0 * 60 * 60
+        fixture.setNow(10 * day)
+        let library = fixture.library()
+        let copies = library.store("folder")
+        copies.open()
+        #expect(await copies.write("chat:secret", Data("payload".utf8)))
+        await copies.close().value
+        fixture.setNow(8 * day)
+        let restarted = fixture.library()
+        let restartedCopies = restarted.store("folder")
+        await restarted.cleanUp(keeping: ["folder"])
+        restartedCopies.open()
+        #expect(await restartedCopies.read("chat:secret") == nil)
+        await restartedCopies.close().value
+        fixture.setNow(10 * day)
+        let third = fixture.library()
+        let thirdCopies = third.store("folder")
+        thirdCopies.open()
+        #expect((await thirdCopies.read("chat:secret"))?.confirmedAt == Date(timeIntervalSince1970: 10 * day))
+    }
+
     @Test func orphanedKeyItemsAreDeletedAndKeyFilesStay() async throws {
         let fixture = try SavedCopiesFixture()
         let library = fixture.library()

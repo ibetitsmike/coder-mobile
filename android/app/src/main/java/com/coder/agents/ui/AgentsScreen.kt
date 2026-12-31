@@ -22,8 +22,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
@@ -42,6 +40,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import com.coder.agents.Home
 import com.coder.agents.JumpResult
+import com.coder.agents.Launcher
 import com.coder.agents.R
 import com.coder.agents.SignedIn
 import com.coder.agents.WindowTarget
@@ -80,6 +79,12 @@ internal fun AgentsHome(signedIn: SignedIn, home: Home, savedCount: Int, selecti
     val demo = session.demo != null
     val host = if (demo) stringResource(R.string.demo_deployment) else account.host
     val origin = account.origin.takeUnless { demo }
+    val compact = compactWindow()
+    var accountPanelOpen by remember { mutableStateOf(false) }
+    var signOutConfirm by remember { mutableStateOf(false) }
+    LaunchedEffect(compact) {
+        if (!compact) accountPanelOpen = false
+    }
     val conversation = selection.chatId?.let(signedIn::conversation)
     LaunchedEffect(signedIn.automationForms) {
         val forms = signedIn.automationForms ?: return@LaunchedEffect
@@ -106,6 +111,7 @@ internal fun AgentsHome(signedIn: SignedIn, home: Home, savedCount: Int, selecti
     LaunchedEffect(signedIn, lifecycle) {
         lifecycle.repeatOnStart {
             if (!signedIn.settingsRows.known) launch { signedIn.settingsRows.load() }
+            if (!demo) launch { signedIn.loadExperiments() }
             if (signedIn.templates.all == null) launch { signedIn.templates.refresh() }
             if (!signedIn.proxies.state.value.loaded) signedIn.proxies.refetchIfStale()
         }
@@ -131,13 +137,17 @@ internal fun AgentsHome(signedIn: SignedIn, home: Home, savedCount: Int, selecti
             selection.requestedSearch = null
         }
     }
+    fun show(tab: HomeTab) {
+        conversation?.endVisit()
+        selection.show(tab)
+    }
     KeyShortcuts {
         when (it) {
             KeyShortcut.Search, KeyShortcut.Find -> search()
             KeyShortcut.NewChat -> create()
-            KeyShortcut.Agents -> selection.section = HomeSection.Agents
-            KeyShortcut.Workspaces -> selection.section = HomeSection.Workspaces
-            KeyShortcut.Settings, KeyShortcut.OpenSettings -> selection.showSettings()
+            KeyShortcut.Agents -> if (compact) show(HomeTab.Chats) else selection.section = HomeSection.Agents
+            KeyShortcut.Workspaces -> if (compact) show(HomeTab.Workspaces) else selection.section = HomeSection.Workspaces
+            KeyShortcut.Settings, KeyShortcut.OpenSettings -> if (compact) selection.openSettingsFromPanel() else selection.showSettings()
             else -> return@KeyShortcuts false
         }
         true
@@ -152,16 +162,25 @@ internal fun AgentsHome(signedIn: SignedIn, home: Home, savedCount: Int, selecti
         },
         LocalPaneWidths provides remember(context, account) { PaneWidths(context.panePreferences(), account.windowKey) },
     ) {
+        val inbox = rememberInboxButton(session, selection, signedIn.alerts)
         AgentsScreen(host, signedIn.chats, selection, signedIn = signedIn, pins = signedIn.pins,
+            onShow = ::show,
             // Another window has its own project, which it does not keep.
             scopes = signedIn.projectScope.takeIf { home === signedIn.home },
             onSkillsChanged = signedIn.skills::invalidate,
             account = {
-                if (session.demo != null) DemoAccountButton(host, session.demo.displayName, onSwitch)
+                if (compact) PageAccountButton(
+                    host = host,
+                    initials = account.username.take(2).uppercase(),
+                    avatar = account.avatar?.url?.toString(),
+                    demo = demo,
+                    usage = signedIn.usage,
+                    onAccount = { accountPanelOpen = true },
+                ) else if (session.demo != null) DemoAccountButton(host, session.demo.displayName, onSwitch)
                 else AccountButton(host, account.username.take(2).uppercase(), account.avatar?.url?.toString(), onSwitch)
             },
-            usage = { sideBySide, observe -> UsageRings(signedIn.usage, sideBySide, observe) },
-            inbox = rememberInboxButton(session, selection, signedIn.alerts),
+            usage = { UsageRings(signedIn.usage) },
+            inbox = inbox.button,
             conversation = conversation, newChat = home.newChat, creator = home.chatWorkspace,
             onChat = ::open, onCreate = create, onSearch = ::search,
             workspaces = { list ->
@@ -183,7 +202,26 @@ internal fun AgentsHome(signedIn: SignedIn, home: Home, savedCount: Int, selecti
                     }))
             },
             workspacesHideTabs = home.workspaces.terminal != null || home.workspaces.batch.selecting,
-            settings = { SettingsScreen(signedIn, savedCount, it, selection, onSwitch, onSignOut, ::open, feedbackAddress) })
+            settings = { SettingsScreen(signedIn, savedCount, it, selection, onSwitch, onSignOut, ::open, feedbackAddress, compact, ::show) })
+        AccountPanel(
+            open = compact && accountPanelOpen,
+            signedIn = signedIn,
+            unread = inbox.unread,
+            selection = selection,
+            feedbackAddress = feedbackAddress,
+            onSwitch = onSwitch,
+            onSignOutRequest = { signOutConfirm = true },
+            onDismiss = { accountPanelOpen = false },
+        )
+        if (signOutConfirm) SignOutConfirmation(
+            host = host,
+            demo = demo,
+            onSignOut = {
+                signOutConfirm = false
+                onSignOut()
+            },
+            onDismiss = { signOutConfirm = false },
+        )
         if (searching) JumpSearchSheet(home.search, onOpen = { result ->
             searching = false
             when (result) {
@@ -207,7 +245,16 @@ internal val LocalOpenWindow = compositionLocalOf<((HomeSection, String) -> Unit
 private const val FORM_CREATE = "create"
 
 internal class ChatSelection {
-    var section by mutableStateOf(HomeSection.Agents)
+    /** The page that the account panel opened Settings from, and whether it was Automations. */
+    private var settingsFrom by mutableStateOf<Pair<HomeSection, Boolean>?>(null)
+    val settingsFromPanel get() = settingsFrom != null
+    private val sectionState = mutableStateOf(HomeSection.Agents)
+    var section: HomeSection
+        get() = sectionState.value
+        set(value) {
+            if (value != HomeSection.Settings) settingsFrom = null
+            sectionState.value = value
+        }
     var creating by mutableStateOf(false)
     /** A chat to open in voice mode once it shows. */
     var speakingChat by mutableStateOf<String?>(null)
@@ -235,10 +282,47 @@ internal class ChatSelection {
     var automationChatId by mutableStateOf<String?>(null)
     var automationForm by mutableStateOf<String?>(null)
     val automationsList = LazyListState()
+    val projectsList = LazyListState()
+
+    /** The tab of the bar for what shows now. Settings has none. */
+    val tab: HomeTab?
+        get() = when (section) {
+            HomeSection.Workspaces -> HomeTab.Workspaces
+            HomeSection.Settings -> HomeTab.Automate.takeIf { automations }
+            HomeSection.Agents -> if (managingProjects) HomeTab.Projects else HomeTab.Chats
+        }
+
+    fun show(tab: HomeTab) {
+        // A tab opens its page. A chat or form that is still open below another section must not come back with it.
+        chatId = null
+        from = null
+        creating = false
+        creatingProjectId = null
+        debugBuild = null
+        automationChatId = null
+        if (tab == HomeTab.Projects) {
+            section = HomeSection.Agents
+            manageProjects()
+            return
+        }
+        managingProjects = false
+        projectPage = null
+        when (tab) {
+            HomeTab.Workspaces -> section = HomeSection.Workspaces
+            HomeTab.Automate -> {
+                settingsFrom = null
+                automation = null
+                automations = true
+                section = HomeSection.Settings
+            }
+            else -> section = HomeSection.Agents
+        }
+    }
 
     val backToChats: Boolean
         get() = when {
-            section != HomeSection.Agents -> chatId == null && !creating
+            section != HomeSection.Agents -> chatId == null && !creating && !managingProjects && projectPage == null &&
+                settingsFrom.let { it == null || it.first == HomeSection.Agents }
             managingProjects -> projectPage == null && chatId == null && !creating
             projectPage != null -> false
             creating -> chatId == null
@@ -280,7 +364,22 @@ internal class ChatSelection {
         }
     }
 
+    fun openSettingsFromPanel() {
+        val page = section to (section == HomeSection.Settings && automations)
+        if (page != HomeSection.Settings to false) settingsFrom = page
+        automation = null
+        automations = false
+        automationChatId = null
+        section = HomeSection.Settings
+    }
+
     fun backFromSettings() {
+        settingsFrom?.let { (page, onAutomations) ->
+            section = page
+            automations = onAutomations
+            settingsFrom = null
+            return
+        }
         if (section == HomeSection.Settings && automationChatId != null) backFromAutomation()
         else section = HomeSection.Agents
     }
@@ -317,6 +416,7 @@ internal class ChatSelection {
                 it.debugBuild.orEmpty(), it.automations.toString(), it.automation?.organization.orEmpty(),
                 it.automation?.id.orEmpty(), it.feedback.toString(), it.automationForm.orEmpty(),
                 it.automationChatId.orEmpty(), it.inbox.toString(),
+                it.settingsFrom?.first?.name.orEmpty(), it.settingsFrom?.second?.toString().orEmpty(),
             ) },
             restore = { saved -> ChatSelection().apply {
                 filters = ChatFilters.restore(saved[0])
@@ -338,6 +438,9 @@ internal class ChatSelection {
                 automationChatId = saved.getOrNull(16)?.takeIf(::validResourceId)
                 inbox = saved.getOrNull(17).toBoolean()
                 section = HomeSection.entries.firstOrNull { it.name == saved.getOrNull(4) } ?: HomeSection.Agents
+                settingsFrom = HomeSection.entries.firstOrNull { it.name == saved.getOrNull(18) }?.let { page ->
+                    saved.getOrNull(19)?.toBooleanStrictOrNull()?.let { page to it }
+                }
             } },
         )
     }
@@ -354,7 +457,7 @@ internal fun AgentsScreen(
     // Invalidates the shared skill directory after a project skills change.
     onSkillsChanged: suspend () -> Unit = {},
     account: @Composable () -> Unit,
-    usage: @Composable (Boolean, Boolean) -> Unit = { _, _ -> },
+    usage: @Composable () -> Unit = {},
     onChat: (String) -> Unit,
     onCreate: () -> Unit,
     onSearch: (() -> Unit)? = null,
@@ -369,7 +472,12 @@ internal fun AgentsScreen(
     settings: (@Composable (ScrollState) -> Unit)? = null,
     detail: (@Composable (Dp, @Composable (Boolean) -> Unit) -> Unit)? = null,
     signedIn: SignedIn? = null,
+    onShow: (HomeTab) -> Unit = selection::show,
 ) {
+    val snapshot by Launcher.updates.collectAsState()
+    val attentionSnapshot = signedIn?.let { signed ->
+        snapshot?.takeIf { it.account == signed.session.account.preferenceKey }
+    }
     var input by retain(source) { mutableStateOf("") }
     var searching by retain(source) { mutableStateOf(input.isNotEmpty()) }
     var search by retain(source) { mutableStateOf(input) }
@@ -377,10 +485,12 @@ internal fun AgentsScreen(
         if (input.isNotBlank()) delay(500)
         search = input
     }
+    val compactList = compactWindow()
     // Search covers the open project unless the user widens it.
     val resources = LocalResources.current
     var everywhere by retain(source) { mutableStateOf(false) }
-    val query = ChatQuery(selection.filters, search, selection.projectId.takeUnless { everywhere && search.isNotBlank() })
+    val query = ChatQuery(selection.filters, search,
+        if (compactList) null else selection.projectId.takeUnless { everywhere && search.isNotBlank() })
     val feed = retain(query, source) { ChatFeed(query, { source.saved(query) }) { offset -> source.page(query, offset) } }
     val online by source.online.collectAsState()
     LaunchedEffect(feed, online) { if (!online) feed.refresh() }
@@ -398,6 +508,13 @@ internal fun AgentsScreen(
         value = null
         visible?.view?.first { it.record != null && it.copiedAt == null }
         value = visible?.id
+    }
+    DisposableEffect(readId, source) {
+        val open = readId
+        onDispose { if (open != null) source.writes.marked(open, read = true) }
+    }
+    val needsYou by remember(attentionSnapshot, feed, source) {
+        derivedStateOf { chatsThatNeedUser(attentionSnapshot, feed.rows.orEmpty(), source.userId, source.writes.readMarks, readId) }
     }
     LaunchedEffect(feed, readId) { feed.viewing(readId) }
     var loadedProjects by retain(source) { mutableStateOf<List<ChatProject>?>(null) }
@@ -463,17 +580,19 @@ internal fun AgentsScreen(
     val scope = remember(projects, selection.projectId, scopes?.recent, pins?.summaries, feed.rows) {
         ProjectScope(projects, selection.projectId, scopes?.name, scopes?.recent.orEmpty(), pins?.summaries, feed.rows.orEmpty(), source.userId)
     }
-    LaunchedEffect(scopes, selection.projectId, scope.active?.name) { scopes?.choose(selection.projectId, scope.active?.name) }
+    LaunchedEffect(scopes, selection.projectId, scope.active?.name, compactList) {
+        if (!compactList) scopes?.choose(selection.projectId, scope.active?.name)
+    }
     LaunchedEffect(currentPageFeed, readId) { currentPageFeed?.viewing(readId) }
     // Opening and leaving a chat reads it, which no watch event reports.
     LaunchedEffect(selection.chatId) { pins?.invalidate() }
-    LaunchedEffect(lifecycle, source, revision) {
+    LaunchedEffect(lifecycle, source, revision, compactList) {
         lifecycle.repeatOnStart {
             try {
                 val loaded = source.projects()
                 loadedProjects = loaded
                 projectError = false
-                val chosen = selection.projectId
+                val chosen = if (compactList) null else selection.projectId
                 if (chosen != null && loaded.none { it.id == chosen }) {
                     val gone = projects.firstOrNull { it.id == chosen }?.name ?: scopes?.name
                     selection.projectId = null
@@ -517,8 +636,6 @@ internal fun AgentsScreen(
             }
         })
     val listState = key(query) { rememberLazyListState() }
-    val compactList = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() < railThreshold }
-    val windowHeight = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() }
     val workspaceList = rememberLazyListState()
     val settingsScroll = rememberScrollState()
     val form = newChat?.takeIf { selection.creating }
@@ -544,7 +661,7 @@ internal fun AgentsScreen(
     }
     @Composable
     fun chats(pane: Boolean, preview: Boolean) {
-        ChatList(host, selection, input, { input = it }, account, inbox, onChat, query, feed, online, expansion, actions,
+        ChatList(host, selection, input, { input = it }, inbox, onChat, query, feed, online, expansion, actions,
             scope, everywhere, { everywhere = it }, projectError, now, listState, pane, onCreate, preview, refreshProjects = { revision++ },
             onManageProjects = {
                 if (!preview) {
@@ -553,15 +670,7 @@ internal fun AgentsScreen(
                 }
             },
             canCreateProject, { if (!preview) projectForm = FORM_CREATE }, signedIn = signedIn,
-            searching = searching, onSearching = { searching = it }, usage = usage,
-            onProjectSettings = { projectId ->
-                if (!preview) {
-                    conversation?.endVisit()
-                    selection.close()
-                    selection.managingProjects = false
-                    selection.projectPage = projectId
-                }
-            })
+            searching = searching, onSearching = { searching = it })
     }
     @Composable
     fun emptySelection(width: Dp, preview: Boolean) {
@@ -586,9 +695,8 @@ internal fun AgentsScreen(
             .neighbor(current, next)
         if (chat != null) {
             val item = roots.first { row -> row.id == chat || row.children.any { child -> child.id == chat } }.id
-            // Each section starts with its heading; compact lists also have their sticky header and maybe a title.
-            val titleRow = compactList && hasChatTitleRow(windowHeight, searching, pane = false)
-            val index = chatListItemIndex(groups.values.toList(), item, compactList, titleRow)
+            // Each section starts with its heading; compact lists also have their sticky header.
+            val index = chatListItemIndex(groups.values.toList(), item, compactList)
             if (listState.layoutInfo.visibleItemsInfo.none { row -> row.key == item }) listState.requestScrollToItem(index)
             onChat(chat)
         }
@@ -599,7 +707,10 @@ internal fun AgentsScreen(
         onDetailBack = if (form != null || conversation != null || selection.projectPage != null || selection.managingProjects) ::back else null,
         hidesTabs = workspacesHideTabs,
         previewChats = { emptySelection(it, preview = true) },
-        account = account, usage = { usage(false, true) }) { width ->
+        account = account, usage = usage,
+        needsYou = needsYou,
+        offersAutomations = signedIn?.showsAutomations == true,
+        onShow = onShow) { width ->
         val list: @Composable (Boolean) -> Unit = { pane -> chats(pane, preview = false) }
         Box(Modifier.fillMaxSize()) {
             when {
@@ -630,7 +741,7 @@ internal fun AgentsScreen(
                         onBack = ::back)
                 }
                 selection.managingProjects -> ProjectsScreen(source, pins, loadedProjects, projectError,
-                    feed, { revision++ }, onOpen = { selection.projectPage = it.id },
+                    feed, selection.projectsList, { revision++ }, onOpen = { selection.projectPage = it.id },
                     canCreate = canCreateProject, onCreate = { projectForm = FORM_CREATE },
                     onEdit = { project -> projectForm = project.id },
                     onDelete = { project -> projectDelete = project.id },
@@ -653,7 +764,7 @@ internal fun AgentsScreen(
                 refreshProjects()
                 if (model.isCreate) {
                     if (selection.managingProjects) selection.projectPage = saved.id
-                    else selection.projectId = saved.id
+                    else if (!compactList) selection.projectId = saved.id
                 }
             }, onDismiss = { projectForm = null })
         }
@@ -685,23 +796,14 @@ internal fun AgentsScreen(
     }
 }
 
-internal fun hasChatTitleRow(height: Dp, searching: Boolean, pane: Boolean): Boolean =
-    !pane && height >= 480.dp && !searching
-
 internal fun chatListItemIndex(
     sections: List<List<ChatSummary>>,
     item: String,
     compact: Boolean,
-    titleRow: Boolean,
 ): Int {
     val index = sections.flatMap { rows -> listOf<String?>(null) + rows.map { it.id } }.indexOf(item)
     if (index < 0) return -1
-    val leading = when {
-        !compact -> 0
-        titleRow -> 2
-        else -> 1
-    }
-    return index + leading
+    return index + if (compact) 1 else 0
 }
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
@@ -711,7 +813,6 @@ private fun ChatList(
     selection: ChatSelection,
     input: String,
     onInput: (String) -> Unit,
-    account: @Composable () -> Unit,
     inbox: @Composable () -> Unit,
     onChat: (String) -> Unit,
     query: ChatQuery,
@@ -735,9 +836,8 @@ private fun ChatList(
     signedIn: SignedIn? = null,
     searching: Boolean = false,
     onSearching: (Boolean) -> Unit = {},
-    usage: @Composable (Boolean, Boolean) -> Unit = { _, _ -> },
-    onProjectSettings: (String) -> Unit = {},
 ) {
+    var filtering by remember { mutableStateOf(false) }
     val scroll = if (preview) listState.previewCopy() else listState
     LaunchedEffect(scroll.isScrollInProgress) { if (scroll.isScrollInProgress) actions.swiped = null }
     val pending = actions.pending.toMap()
@@ -752,18 +852,10 @@ private fun ChatList(
     }
     val colors = CoderTheme.colors
     val type = CoderTheme.type
-    val windowHeight = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() }
-    val titleRow = hasChatTitleRow(windowHeight, searching, pane)
-    val titleGone by remember(scroll, titleRow) {
-        derivedStateOf { !titleRow || scroll.firstVisibleItemIndex > 0 }
-    }
-    val inlineTitle = !pane && !searching && (!titleRow || titleGone)
-    val demo = signedIn?.session?.demo != null
-    val usageVisible = !pane && !searching && !inlineTitle && !demo && online
     val offline = !online
     fun missing(row: ChatSummary) = offline && feed.kept?.let { row.id !in it } == true
     val filtersAndStatus: @Composable () -> Unit = {
-        QuickFilters(ChatFilter.presetOf(selection.filters), feed.rows.orEmpty().any { it.unread }) {
+        if (pane) QuickFilters(ChatFilter.presetOf(selection.filters), feed.rows.orEmpty().any { it.unread }) {
             selection.filters = it.apply(selection.filters)
         }
         if (feed.failed || projectError || offline) {
@@ -786,11 +878,23 @@ private fun ChatList(
         }
         if (offline) signedIn?.let { LockedCopies(it, Modifier.padding(horizontal = 20.dp)) }
     }
-    Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.union(WindowInsets(top = 44.dp)))) {
-        AgentToolbar(account, inbox, input, onInput, selection.filters, { selection.filters = it },
-            scope, counts, { selection.projectId = it }, everywhere, onEverywhere,
-            onManageProjects, canCreateProject, onNewProject, preview, pane,
-            searching, onSearching, inlineTitle, usageVisible, usage, onProjectSettings)
+    Column(Modifier.fillMaxSize().then(
+        if (pane) Modifier.windowInsetsPadding(WindowInsets.safeDrawing.union(WindowInsets(top = 44.dp)))
+        else Modifier.pageInsets(),
+    )) {
+        if (!pane) {
+            PageHeader(
+                R.string.home_chats,
+                PageSearch(input, onInput, R.string.toolbar_search, searching, onSearching),
+                PageFilter(R.string.page_filter_chats, selection.filters.modifiedCount > 0) { filtering = true },
+                preview,
+            )
+            if (filtering) ChatFilterSheet(selection.filters, { selection.filters = it }) { filtering = false }
+        } else {
+            AgentToolbar(inbox, input, onInput, selection.filters, { selection.filters = it },
+                scope, counts, { selection.projectId = it }, everywhere, onEverywhere,
+                onManageProjects, canCreateProject, onNewProject, preview, searching, onSearching)
+        }
         if (pane) filtersAndStatus()
         PullToRefreshBox(isRefreshing = feed.refreshing, onRefresh = {
             feed.refresh()
@@ -801,14 +905,6 @@ private fun ChatList(
             LazyColumn(Modifier.fillMaxSize(), state = scroll,
                 contentPadding = PaddingValues(start = if (pane) margin else 0.dp,
                     end = if (pane) margin else 0.dp, bottom = if (pane) 12.dp else 84.dp)) {
-                if (!pane && titleRow) {
-                    item(key = "scope-title") {
-                        ScopeHeading(scope, counts, { selection.projectId = it }, onManageProjects,
-                            canCreateProject, onNewProject, loadIcons = !preview, large = true,
-                            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 4.dp, bottom = 4.dp),
-                            onProjectSettings = { scope.id?.let { id -> onProjectSettings(id) } })
-                    }
-                }
                 if (!pane) {
                     stickyHeader(key = "chat-filters") {
                         Column(Modifier.fillMaxWidth().background(colors.surfacePrimary)) { filtersAndStatus() }
@@ -853,7 +949,7 @@ private fun ChatList(
                                 selection.filters = ChatFilter.All.apply(
                                     ChatFilters(archived = selection.filters.archived, groupBy = selection.filters.groupBy))
                                 onInput("")
-                                selection.projectId = null
+                                if (pane) selection.projectId = null
                             }) { Text(stringResource(R.string.chat_clear)) }
                         }
                     }

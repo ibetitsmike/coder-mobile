@@ -615,9 +615,9 @@ public struct ConversationView: View {
                         .accessibilityLabel(L10n.string("conversation.shared"))
                 }
                 if layout == .regular {
-                    if let status = headerStatus {
+                    if let status = model.headerStatus {
                         ChatStatusGlyph(status, size: 16)
-                            .help(ChatStatusAppearance(status).label)
+                            .help(statusText(status))
                     } else if model.wasWorking {
                         Text(L10n.string("conversation.wasWorking"))
                             .coderTextStyle(.caption)
@@ -630,11 +630,11 @@ public struct ConversationView: View {
                     .hoverEffect(.highlight)
             } else if layout == .regular {
                 if let workspaceName, !workspaceName.isEmpty { workspaceLabel(workspaceName) }
-            } else if model.wasWorking || headerStatus != nil || workspaceName?.isEmpty == false {
+            } else if model.wasWorking || model.headerStatus != nil || workspaceName?.isEmpty == false {
                 HStack(spacing: 0) {
                     if model.wasWorking {
                         wasWorkingLabel(isLast: workspaceName?.isEmpty != false)
-                    } else if let status = headerStatus {
+                    } else if let status = model.headerStatus {
                         statusLabel(status, isLast: workspaceName?.isEmpty != false)
                     }
                     if let workspaceName { Text(verbatim: workspaceName) }
@@ -665,7 +665,7 @@ public struct ConversationView: View {
     }
 
     private func workspaceMenuButton(_ menu: ConversationWorkspaceMenu) -> some View {
-        let status = layout == .regular ? nil : headerStatus
+        let status = layout == .regular ? nil : model.headerStatus
         return Menu {
             menu.items
             if let composer, composer.canAttachWorkspace {
@@ -703,7 +703,7 @@ public struct ConversationView: View {
         .buttonStyle(.plain)
         .menuOrder(.fixed)
         .accessibilityLabel(L10n.format("conversation.workspaceMenu", menu.name))
-        .accessibilityValue(status.map { "\(ChatStatusAppearance($0).label), \(menu.statusLabel)" } ?? menu.statusLabel)
+        .accessibilityValue(status.map { "\(statusText($0)), \(menu.statusLabel)" } ?? menu.statusLabel)
         .confirmationDialog(
             L10n.format("conversation.detachWorkspace.title", menu.name),
             isPresented: $confirmsDetach,
@@ -748,12 +748,9 @@ public struct ConversationView: View {
         model.transcript?.chatStatus ?? model.chat?.status
     }
 
-    private var headerStatus: ChatStatus? {
-        guard !model.wasWorking, let status else { return nil }
-        switch status {
-        case .waiting, .unknown: return nil
-        default: return status
-        }
+    /// The words of the row's badge, also for screen readers.
+    private func statusText(_ status: ChatStatus) -> String {
+        status == .requiresAction ? NeedsYouBadge.label : ChatStatusAppearance(status).label
     }
 
     private static let subtitleFont = CoderTextStyle.caption.font(size: 12)
@@ -775,8 +772,8 @@ public struct ConversationView: View {
             ChatStatusGlyph(status, size: 11)
                 .accessibilityHidden(true)
                 .padding(.trailing, 4)
-            Text(verbatim: appearance.label)
-                .foregroundStyle(status == .running ? CoderColor.contentSecondary : appearance.color)
+            Text(verbatim: statusText(status))
+                .foregroundStyle(status == .requiresAction ? CoderColor.warning : status == .running ? CoderColor.contentSecondary : appearance.color)
             if !isLast { Text(verbatim: " \u{00B7} ") }
         }
         .fixedSize()

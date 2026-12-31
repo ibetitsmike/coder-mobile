@@ -1,6 +1,7 @@
 package com.coder.agents.workspaces
 
 import com.coder.agents.auth.SavedCopies
+import com.coder.agents.auth.saveDue
 import java.time.Instant
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -18,7 +19,7 @@ internal class SavedWorkspaces(
     private var savedAt = 0L
 
     suspend fun save(body: String) = lock.withLock {
-        if (clock() - savedAt < 60_000) return@withLock
+        if (!saveDue(savedAt, clock())) return@withLock
         val copy = try {
             copyPage(JSONObject(body))
         } catch (_: JSONException) {

@@ -127,6 +127,15 @@ class MarkdownStreamTest {
         assertTrue(stream.finishedLength > text.length / 2)
     }
 
+    @Test fun `inline code keeps hidden character marks while streaming`() = runBlocking {
+        val source = "before `ad\u200bmin` after"
+        val stream = stream(preserveBreaks = true)
+        val closingBacktick = source.indexOf('`', source.indexOf('`') + 1)
+        val arriving = source.substring(0, closingBacktick + 1)
+        assertEquals(full("before `ad\ufffdmin`", preserveBreaks = true), stream.render(arriving))
+        assertEquals(full("before `ad\ufffdmin` after", preserveBreaks = true), stream.render(source))
+    }
+
     @Test fun `text that does not extend the last one is parsed again`() = runBlocking {
         val stream = stream()
         for (text in listOf("# One\n\nfirst para\n\nsecond", "# Two\n\nfirst para\n\nsecond", "# One\n\nfirst", "", "# One\n\nfirst\n\nthird")) {

@@ -33,7 +33,7 @@ internal fun ComposerDraft.closedAlias(previous: String, caret: Int): SlashTrigg
 
 internal fun ComposerDraft.changed(next: String): ComposerDraft {
     if (text == next) return this
-    if (skills.isEmpty() && comments.isEmpty()) return copy(text = next)
+    if (skills.isEmpty() && comments.isEmpty()) return copy(text = next, sharedTextRemoved = false)
     val common = minOf(next.length, text.length)
     var left = 0
     while (left < common && text[left] == next[left]) left++
@@ -43,7 +43,7 @@ internal fun ComposerDraft.changed(next: String): ComposerDraft {
 }
 
 private fun ComposerDraft.replaced(next: String, left: Int, right: Int): ComposerDraft {
-    return copy(text = next, comments = comments.map {
+    return copy(text = next, sharedTextRemoved = false, comments = comments.map {
         when {
             it.position <= left -> it
             it.position >= text.length - right -> it.copy(position = it.position + next.length - text.length)

@@ -1,5 +1,35 @@
 [
   {
+    "number": 32,
+    "date": "2026-12-31",
+    "text": "An opened tool card now names the tool and the MCP server that ran it, such as \"Delete branch, through GitHub\".",
+    "try": "Open a step of an agent that used an MCP server."
+  },
+  {
+    "number": 31,
+    "date": "2026-12-31",
+    "text": "The figure in the bar at the bottom stands up and looks to Chats when a chat needs you.",
+    "try": "Tap the figure, or another tab, and watch its eyes."
+  },
+  {
+    "number": 30,
+    "date": "2026-12-31",
+    "text": "New bar at the bottom: Chats, Projects, Automate and Workspaces. Settings moved behind your profile picture.",
+    "try": "Tap Projects, then tap your picture and open Settings."
+  },
+  {
+    "number": 29,
+    "date": "2026-12-31",
+    "text": "Your profile picture now opens a panel with your usage, notifications, Settings and sign out.",
+    "try": "Tap your picture in the chat list. A swipe to the right closes the panel."
+  },
+  {
+    "number": 28,
+    "date": "2026-12-31",
+    "text": "Hidden characters in code, changes and paths now show as a replacement mark. Uploads with a hidden or unusual name ask first.",
+    "try": "Open a file with the note \"Contains hidden characters\" and look for the marks."
+  },
+  {
     "number": 27,
     "date": "2026-12-30",
     "text": "The app now asks before it opens a link whose text names another address. Links that a program puts into the terminal ask too."

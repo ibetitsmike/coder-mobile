@@ -164,6 +164,11 @@ struct ContextUsageTests {
         #expect(contextUsagePercentLabel(nil) == "--")
     }
 
+    @Test("A large percent still produces a label")
+    func largePercentLabel() {
+        #expect(contextUsagePercentLabel(1e20) == "\(Int.max)%")
+    }
+
     @Test("Tone thresholds: destructive at 95, warning at 90 percent of compaction")
     func levels() {
         #expect(contextUsageLevel(percentUsed: nil, compactionPercent: nil) == .normal)

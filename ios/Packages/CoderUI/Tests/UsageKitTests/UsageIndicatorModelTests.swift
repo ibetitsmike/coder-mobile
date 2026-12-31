@@ -528,6 +528,37 @@ struct UsageIndicatorModelTests {
         #expect(third.summary == UsageSummary(text: "12 / 20 credits", isExceeded: false))
     }
 
+    @Test("Account panel rows cover limited, exceeded, unlimited, and empty states")
+    func panelRows() async throws {
+        let limited = Deployment(gatewayVisible: true, organizations: [organization()])
+        let (model, run) = start(limited)
+        try await until { model.panelRows.count == 2 }
+        #expect(model.panelRows.map(\.id) == ["ai-spend", "workspace-quota"])
+        #expect(model.panelRows.map(\.title) == ["AI spend", "Workspace quota"])
+        #expect(model.panelRows.map(\.value) == ["$12.4 / $50", "12 / 20 credits"])
+        #expect(model.panelRows.map(\.severity) == [.normal, .normal])
+        #expect(abs(model.panelRows[0].percent - 24.8) < 1e-9)
+        #expect(model.panelRows[1].percent == 60)
+        run.cancel()
+        let exceeded = Deployment(gatewayVisible: true, siteSpend: spendStatus(spend: 60_000_000, limit: 50_000_000))
+        let other = UsageIndicatorModel(cache: QueryCache(), service: exceeded.service, sleep: { try await exceeded.sleep($0) })
+        let second = Task { await other.observe(username: "jordan") }
+        defer { second.cancel() }
+        try await until { other.panelRows.count == 1 }
+        #expect(other.panelRows[0].value == "$60 / $50")
+        #expect(other.panelRows[0].severity == .exceeded)
+        let unlimited = Deployment(gatewayVisible: true, siteSpend: spendStatus(spend: 3_000_000, limit: nil))
+        let third = UsageIndicatorModel(cache: QueryCache(), service: unlimited.service, sleep: { try await unlimited.sleep($0) })
+        let thirdRun = Task { await third.observe(username: "jordan") }
+        defer { thirdRun.cancel() }
+        try await until { third.panelRows.count == 1 }
+        #expect(third.panelRows[0].value == "$3 / Unlimited")
+        #expect(third.panelRows[0].percent == 0)
+        #expect(third.sections.map(\.id).contains("ai-spend") == false)
+        let empty = UsageIndicatorModel(cache: QueryCache(), service: limited.service)
+        #expect(empty.panelRows.isEmpty)
+    }
+
     @Test("Settings > Usage stays hidden until there is usage to show")
     func hasUsage() async throws {
         let deployment = Deployment(gatewayVisible: true)

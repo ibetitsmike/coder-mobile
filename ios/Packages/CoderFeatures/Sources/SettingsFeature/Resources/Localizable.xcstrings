@@ -2102,6 +2102,17 @@
         }
       }
     },
+    "settings.back": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Back"
+          }
+        }
+      }
+    },
     "settings.automations": {
       "extractionState": "manual",
       "localizations": {
