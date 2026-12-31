@@ -535,6 +535,8 @@ follows.
   switcher (O9). It has the name, the deployment, AI spend, the workspace quota,
   Notifications with the unread count, Settings, Send feedback and Sign out. The
   deployment's row opens the switcher.
+- The picture in Settings opens the switcher as before. It belongs to the card with
+  the deployment there, and the panel would only offer Settings again.
 - AI spend also shows without a limit, with an empty bar. The numbers there are
   only to read. Another organization is chosen in Settings > Usage (P20).
 - A tap beside the panel, a swipe to the right and Back close it. With the
