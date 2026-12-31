@@ -487,12 +487,19 @@ struct CreateWorkspaceModelTests {
         regexServer.evaluation = { _ in
             var response = Self.response([("region", "US"), ("size", "small")])
             response.parameters[0].validations = [PreviewParameterValidation(regex: "^[a-z]+$")]
+            response.parameters[0].diagnostics = [FriendlyDiagnostic(severity: .error, summary: "Invalid")]
             return response
         }
         let regex = await regexServer.loaded()
         regex.name = "web"
         #expect(regex.blocker == .invalidParameter(name: "region", title: "region"))
         #expect(regex.canSubmit || regex.blocker != nil || !regex.canEdit)
+
+        var validResponse = Self.response([("region", "US"), ("size", "small")])
+        validResponse.parameters[0].validations = [PreviewParameterValidation(regex: "^[a-z]+$")]
+        regex.form.apply(validResponse)
+        #expect(regex.form.isValid)
+        #expect(regex.canSubmit)
     }
 
     @Test("Nothing is named while an evaluation runs")
