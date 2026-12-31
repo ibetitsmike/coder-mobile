@@ -493,6 +493,9 @@ follow `forkNestedTools.ts` and `askUserQuestionState.ts` in ibetitsmike/coder
   stream sends a status after the missed messages. Until then voice mode keeps the
   words, for at most 5 seconds, also when it already shows a question. After that
   it says that the chat is still loading, and the words can be sent again.
+  If another question took the place of the shown one, voice mode drops the words
+  and reads the new question. If the question was closed and none is open, nothing
+  is sent, and the user can still send the words as a message.
 - **`fork_activity.waits_for_answer`** on an idle chat means "Needs you", without
   reading its messages: in the row of the list in both apps (product owner,
   2026-12-30), in the widget and in the launcher. Widget and launcher look only
