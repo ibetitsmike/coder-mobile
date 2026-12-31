@@ -1,5 +1,6 @@
 package com.coder.agents.conversation
 
+import com.coder.agents.wire.isInvisible
 import com.coder.agents.wire.webLink
 import okhttp3.HttpUrl
 import org.nibor.autolink.LinkExtractor
@@ -30,6 +31,46 @@ internal fun bareLinks(text: String): List<BareLink> {
         links.add(BareLink(span.beginIndex, end, url))
     }
     return links
+}
+
+// File and code endings are deliberately absent from this list of website endings.
+private val usualTopLevelDomains = setOf(
+    "com", "org", "net", "edu", "gov", "mil", "int", "info", "biz", "dev", "app", "io", "ai", "co", "me",
+    "tv", "cloud", "online", "site", "page", "tech", "xyz", "shop", "store", "blog", "link", "live", "space",
+    "website", "email", "top", "club", "pro", "de", "uk", "us", "ca", "fr", "nl", "eu", "ch", "be", "es",
+    "it", "se", "dk", "fi", "cz", "pt", "jp", "cn", "kr", "au", "nz", "br", "ru", "ie", "ly", "fm", "gg",
+)
+
+private val labelEdgePunctuation = ".,;:!?()[]{}<>\"'‘’“”"
+private val webAddress = Regex("https?://", RegexOption.IGNORE_CASE)
+
+private fun sameHost(left: String, right: String): Boolean {
+    fun withoutWww(value: String) = if (value.startsWith("www.", ignoreCase = true)) value.substring(4) else value
+    return withoutWww(left).equals(withoutWww(right), ignoreCase = true)
+}
+
+private fun bareDomainUrl(label: String, known: Set<String>): HttpUrl? {
+    val end = label.indexOfFirst { it in "/?#:" }.let { if (it < 0) label.length else it }
+    val host = label.substring(0, end)
+    val labels = host.split('.')
+    if (labels.size < 2 || labels.any { part ->
+            part.isEmpty() || part.any { !it.isLetterOrDigit() && it != '-' }
+        }
+    ) return null
+    val url = "https://$label".webLink() ?: return null
+    if (known.any { sameHost(url.host, it) }) return url
+    val ending = labels.last()
+    if (ending != ending.lowercase() || ending !in usualTopLevelDomains) return null
+    return url
+}
+
+internal fun misleadingLabel(label: String, destination: HttpUrl, known: Set<String> = emptySet()): Boolean {
+    if (label.any(Char::isInvisible)) return true
+    val links = bareLinks(label)
+    if (links.any { !sameHost(it.url.host, destination.host) }) return true
+    if (links.isEmpty() && webAddress.containsMatchIn(label)) return true
+    val bare = bareDomainUrl(label.trim { it.isWhitespace() || it in labelEdgePunctuation }, known) ?: return false
+    return !sameHost(bare.host, destination.host)
 }
 
 private fun underscoreInFinalHostLabels(host: String): Boolean {

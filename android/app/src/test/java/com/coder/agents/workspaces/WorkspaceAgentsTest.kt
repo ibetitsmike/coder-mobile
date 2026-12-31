@@ -68,6 +68,59 @@ class WorkspaceAgentsTest {
             sshCommand(single.copy(agents = listOf(agent, workspace().agents[1])), agent, "me", null, null))
     }
 
+    @Test fun `commands reject workspace and owner names that are not safe names`() {
+        val row = workspace()
+        val agent = row.agents.first()
+        val badNames = listOf(
+            "has space", "semi;colon", "quote\"name", "\$(name)", "`name`", "dev\n", "a".repeat(33), "-dev",
+        )
+        for (name in badNames) {
+            assertNull(name, sshCommand(row.copy(name = name), agent, "me", null, null))
+            assertNull(name, sshCommand(row.copy(ownerName = name), agent, "me", null, null))
+            assertNull(name, orphanCommand(row.copy(name = name)))
+            assertNull(name, orphanCommand(row.copy(ownerName = name)))
+        }
+        assertEquals("coder rm demo/dev --orphan", orphanCommand(row))
+    }
+
+    @Test fun `agent names are checked only when the command contains them`() {
+        val row = workspace()
+        val agent = row.agents.first()
+        val single = row.copy(agents = listOf(agent))
+        val badNames = listOf("has space", "semi;colon", "quote\"name", "\$(name)", "`name`", "dev\n", "-dev")
+        for (name in badNames) {
+            val changed = agent.copy(name = name)
+            assertNull(name, sshCommand(row, changed, "me", null, null))
+            assertEquals("coder ssh demo/dev", sshCommand(single, changed, "me", null, null))
+            assertNull(name, sshCommand(single, changed, "other", "coder.", "coder"))
+        }
+        assertEquals("ssh dev.coder", sshCommand(single.copy(ownerName = "bad owner"), agent, "me", null, "coder"))
+    }
+
+    @Test fun `agent names allow mixed separators but not repeated hyphens`() {
+        val row = workspace()
+        val agent = row.agents.first()
+        for (name in listOf("my_agent-1", "_agent")) {
+            assertEquals("coder ssh demo/dev.$name", sshCommand(row, agent.copy(name = name), "me", null, null))
+        }
+        assertNull(sshCommand(row, agent.copy(name = "a--b"), "me", null, null))
+    }
+
+    @Test fun `host suffixes and legacy agent names follow command rules`() {
+        val row = workspace()
+        val agent = row.agents.first()
+        val single = row.copy(agents = listOf(agent))
+        for (suffix in listOf("bad;suffix", "bad suffix", "bad\n", "-bad", "a".repeat(254))) {
+            assertNull(suffix, sshCommand(single, agent, "me", null, suffix))
+        }
+        assertEquals("ssh dev.my_suffix-1", sshCommand(single, agent, "me", null, "my_suffix-1"))
+        val legacy = agent.copy(name = "old_agent")
+        val multiple = row.copy(agents = listOf(agent, legacy))
+        assertEquals("coder ssh demo/dev.old_agent", sshCommand(multiple, legacy, "me", null, null))
+        assertEquals("ssh old_agent.dev.demo.coder",
+            sshCommand(single.copy(agents = listOf(legacy)), legacy, "other", "coder.", "coder"))
+    }
+
     @Test fun `operating system is optional and windows has no files`() {
         val agents = workspace().agents
         assertEquals("linux", agents[0].operatingSystem)

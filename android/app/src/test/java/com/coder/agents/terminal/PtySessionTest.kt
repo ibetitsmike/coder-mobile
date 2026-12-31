@@ -25,6 +25,9 @@ import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.connectbot.terminal.TerminalUrl
+import org.connectbot.terminal.TerminalUrlSource
 import org.junit.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -254,5 +257,17 @@ class PtySessionTest {
         assertEquals("https://github.com/coder/coder", terminalLink("github.com/coder/coder").toString())
         assertEquals("http://10.0.0.1:3000/app", terminalLink("10.0.0.1:3000/app").toString())
         assertNull(terminalLink("file:///etc/passwd"))
+        assertNull(terminalLink("https://user:pass@example.com/docs"))
+        assertNull(terminalLink(""))
+    }
+
+    @Test fun `only an auto detected terminal address opens without a question`() {
+        val url = "https://example.com/docs"
+        fun links(vararg sources: TerminalUrlSource) = sources.map { TerminalUrl(url, it) }
+        assertTrue(opensTerminalLinkDirectly(url, links(TerminalUrlSource.AutoDetected)))
+        assertFalse(opensTerminalLinkDirectly(url, links(TerminalUrlSource.Osc8)))
+        assertFalse(opensTerminalLinkDirectly(url, links(TerminalUrlSource.AutoDetected, TerminalUrlSource.Osc8)))
+        assertFalse(opensTerminalLinkDirectly(url, emptyList()))
+        assertFalse(opensTerminalLinkDirectly(url, links(TerminalUrlSource.AutoDetected).map { it.copy(url = "https://other.example") }))
     }
 }
