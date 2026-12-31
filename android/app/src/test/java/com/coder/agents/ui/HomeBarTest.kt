@@ -42,4 +42,11 @@ class HomeBarTest {
         assertTrue(grown.scale < normal.scale)
         assertTrue(grown.scale <= 1f)
     }
+
+    @Test fun `tab looks grow from Chats to Workspaces and stay between zero and one`() {
+        val looks = HomeTab.entries.map { it.look }
+        assertEquals(listOf(0.4f, 0.6f, 0.8f, 1f), looks)
+        assertTrue(looks.zipWithNext().all { (previous, next) -> previous < next })
+        assertTrue(looks.all { it in 0f..1f })
+    }
 }

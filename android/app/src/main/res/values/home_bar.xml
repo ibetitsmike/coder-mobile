@@ -2,4 +2,8 @@
 <resources>
     <string name="home_chats">Chats</string>
     <string name="home_automate">Automate</string>
+    <plurals name="home_needs_you">
+        <item quantity="one">Chats, %d needs you</item>
+        <item quantity="other">Chats, %d need you</item>
+    </plurals>
 </resources>
