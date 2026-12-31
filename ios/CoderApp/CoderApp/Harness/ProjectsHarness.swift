@@ -198,7 +198,7 @@ enum ProjectsHarness {
     }
 }
 
-/// Screen 15 or 16, pushed on the Agents stack inside the real tab bar.
+/// Screen 15 with the bar, or 16.
 struct HarnessProjects: View {
     enum Variant { case list, page }
 
@@ -224,33 +224,26 @@ struct HarnessProjects: View {
     }
 
     var body: some View {
-        TabView(selection: .constant(0)) {
-            Tab("Agents", image: "coder.agents", value: 0) {
-                NavigationStack(path: $path) {
-                    Color.clear
-                        .navigationDestination(for: Int.self) { _ in destination }
-                }
+        switch variant {
+        case .list:
+            NavigationStack { ProjectsListView(model: list) { _ in }.bottomBarRoom(withButton: true) }
+                .harnessBottomBar(.projects, create: "New project")
+        case .page:
+            NavigationStack(path: $path) {
+                Color.clear.navigationDestination(for: Int.self) { _ in page(actions) }
             }
-            Tab("Workspaces", systemImage: "display", value: 1) { Color.clear }
-            Tab("Settings", systemImage: "slider.horizontal.3", value: 2) { Color.clear }
-            Tab("New chat", systemImage: "square.and.pencil", value: 3, role: SignedInShell.newChatRole) { Color.clear }
         }
     }
 
-    @ViewBuilder private var destination: some View {
-        switch variant {
-        case .list:
-            ProjectsListView(model: list) { _ in }
-        case .page:
-            ProjectPageView(
-                model: page,
-                onOpenChat: { _ in },
-                onNewChat: { _ in },
-                chatMenu: { [actions] chat in AnyView(ChatActionsMenuContent(chat: chat, surface: .projectRow, actions: actions)) },
-                onDeleted: {}
-            )
-            .chatActionsPresentations(actions)
-        }
+    private func page(_ actions: ChatActionsModel) -> some View {
+        ProjectPageView(
+            model: page,
+            onOpenChat: { _ in },
+            onNewChat: { _ in },
+            chatMenu: { chat in AnyView(ChatActionsMenuContent(chat: chat, surface: .projectRow, actions: actions)) },
+            onDeleted: {}
+        )
+        .chatActionsPresentations(actions)
     }
 }
 #endif

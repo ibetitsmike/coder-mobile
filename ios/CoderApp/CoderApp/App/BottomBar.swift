@@ -4,6 +4,15 @@ import SwiftUI
 enum BottomBarTab: CaseIterable {
     case chats, projects, automations, workspaces
 
+    var id: SignedInShell.TabID {
+        switch self {
+        case .chats: .agents
+        case .projects: .projects
+        case .automations: .automations
+        case .workspaces: .workspaces
+        }
+    }
+
     var title: String {
         switch self {
         case .chats: String(localized: "Chats")

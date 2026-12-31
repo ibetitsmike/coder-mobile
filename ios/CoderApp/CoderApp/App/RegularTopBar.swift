@@ -189,7 +189,7 @@ private extension SignedInShell.TabID {
 
     var regularTitle: LocalizedStringKey {
         switch self {
-        case .agents, .newChat: "Agents"
+        case .agents, .projects, .automations: "Agents"
         case .workspaces: "Workspaces"
         case .settings: "Settings"
         }
@@ -197,7 +197,7 @@ private extension SignedInShell.TabID {
 
     var regularLabel: Label<Text, Image> {
         switch self {
-        case .agents, .newChat: Label(regularTitle, image: "coder.agents")
+        case .agents, .projects, .automations: Label(regularTitle, image: "coder.agents")
         case .workspaces: Label(regularTitle, systemImage: "display")
         case .settings: Label(regularTitle, systemImage: "slider.horizontal.3")
         }

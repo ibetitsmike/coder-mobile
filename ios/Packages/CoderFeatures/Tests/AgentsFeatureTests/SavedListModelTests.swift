@@ -39,6 +39,7 @@ private final class Gate: Sendable {
 
     private func makeModel(
         chats: @escaping @Sendable () async throws -> [Chat],
+        archived: [Chat]? = nil,
         savedList: SavedChatList?,
         watch: @escaping @Sendable () -> AsyncStream<RealtimeEvent> = { AsyncStream { _ in } }
     ) -> AgentsListModel {
@@ -46,7 +47,7 @@ private final class Gate: Sendable {
             "models": [], "providers": [], "unsupported_providers": [],
         ])
         let service = AgentsListService(
-            chats: { _, _ in try await chats() },
+            chats: { params, _ in if params.archived, let archived { archived } else { try await chats() } },
             projects: { [] },
             organizations: { [] },
             models: { _ in models },
@@ -228,13 +229,12 @@ private final class Gate: Sendable {
         let (copies, folder) = try makeCopies()
         defer { try? FileManager.default.removeItem(at: folder) }
         let list = SavedChatList(copies: copies)
-        let z = chat("z")
-        let model = makeModel(chats: { [z] }, savedList: list)
+        let model = makeModel(chats: { [c = chat("c")] in [c] }, archived: [chat("z")], savedList: list)
         model.setParams(ChatListParams(archived: true, sources: [.createdByMe]))
         model.start()
         try await waitFor { model.chats?.map(\.id) == ["z"] }
-        #expect(try await readChats(copies, "chats") == nil)
-        #expect(model.listConfirmedAt == nil)
+        try await waitFor { (try? await readChats(copies, "chats")) != nil }
+        #expect(try await readChats(copies, "chats")?.map(\.id) == ["c"])
     }
 
     @Test func withoutAStoreNothingIsSaved() async throws {

@@ -326,14 +326,14 @@ struct CopyAccessTests {
         #expect(h.access.openFolder == nil)
     }
 
-    @Test func signOutForgetsThatTheAccountCreatesWorkspaces() async throws {
+    @Test func signOutForgetsWhatTheDeploymentOffered() async throws {
         let h = try await CopyAppHarness()
         defer { h.fixture.cleanUp() }
         await h.settleBootstrap()
-        let key = SignedInSession.createsWorkspacesKey(h.account)
-        h.defaults.set(true, forKey: key)
+        let keys = [SignedInSession.createsWorkspacesKey(h.account), SignedInSession.offersAutomationsKey(h.account)]
+        for key in keys { h.defaults.set(true, forKey: key) }
         await h.app.signOut()
-        #expect(h.defaults.object(forKey: key) == nil)
+        for key in keys { #expect(h.defaults.object(forKey: key) == nil) }
     }
 
     @Test func aLateAnswerAfterTheSignOutIsNotRemembered() async throws {
@@ -341,13 +341,13 @@ struct CopyAccessTests {
         defer { h.fixture.cleanUp() }
         await h.settleBootstrap()
         let key = SignedInSession.createsWorkspacesKey(h.account)
-        SignedInSession.remember(createsWorkspaces: true, account: h.account, accounts: h.auth.accounts, defaults: h.defaults)
+        SignedInSession.remember(true, forKey: key, account: h.account, accounts: h.auth.accounts, defaults: h.defaults)
         #expect(h.defaults.object(forKey: key) != nil)
         await h.app.signOut()
-        SignedInSession.remember(createsWorkspaces: true, account: h.account, accounts: h.auth.accounts, defaults: h.defaults)
+        SignedInSession.remember(true, forKey: key, account: h.account, accounts: h.auth.accounts, defaults: h.defaults)
         #expect(h.defaults.object(forKey: key) == nil)
         h.auth.accounts.remove(h.account.deployment)
-        SignedInSession.remember(createsWorkspaces: true, account: h.account, accounts: h.auth.accounts, defaults: h.defaults)
+        SignedInSession.remember(true, forKey: key, account: h.account, accounts: h.auth.accounts, defaults: h.defaults)
         #expect(h.defaults.object(forKey: key) == nil)
     }
 

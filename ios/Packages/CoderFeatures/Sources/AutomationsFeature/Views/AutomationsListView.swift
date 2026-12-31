@@ -11,6 +11,8 @@ public struct AutomationsListView<Page: View>: View {
     let userID: String
     let isOffline: Bool
     let onOpenChat: (String) -> Void
+    /// Replaces the push of `page` where the caller keeps the path.
+    let onOpen: ((AutomationRef) -> Void)?
     let page: (AutomationRef, Automation?) -> Page
     @State private var query = ""
     @State private var opened: AutomationRef?
@@ -24,6 +26,7 @@ public struct AutomationsListView<Page: View>: View {
         userID: String,
         isOffline: Bool,
         onOpenChat: @escaping (String) -> Void,
+        onOpen: ((AutomationRef) -> Void)? = nil,
         @ViewBuilder page: @escaping (AutomationRef, Automation?) -> Page
     ) {
         self.feed = feed
@@ -32,6 +35,7 @@ public struct AutomationsListView<Page: View>: View {
         self.userID = userID
         self.isOffline = isOffline
         self.onOpenChat = onOpenChat
+        self.onOpen = onOpen
         self.page = page
     }
 
@@ -149,7 +153,8 @@ public struct AutomationsListView<Page: View>: View {
         ))
         .toolbar {
             if !feed.isUnavailable {
-                if forms.canCreate {
+                // The phone's button is above the bar.
+                if forms.canCreate, onOpen == nil {
                     ToolbarItem(placement: .topBarTrailing) {
                         Button(L10n.string("form.new"), systemImage: "plus") { forms.create() }
                             .disabled(isOffline)
@@ -195,7 +200,7 @@ public struct AutomationsListView<Page: View>: View {
             userID: userID, isOffline: isOffline, isBusy: feed.busy.contains(automation.ref)
         )
         Button {
-            opened = automation.ref
+            if let onOpen { onOpen(automation.ref) } else { opened = automation.ref }
         } label: {
             HStack(alignment: .top, spacing: CoderMetrics.space8) {
                 AutomationRowView(automation: automation, userID: userID, now: .now)

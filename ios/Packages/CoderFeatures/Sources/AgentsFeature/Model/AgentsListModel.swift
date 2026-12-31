@@ -231,6 +231,8 @@ public final class AgentsListModel {
         startWatching()
         guard !isStarted else { return }
         isStarted = true
+        // Stays loaded under every filter: `needsYouCount` reads it.
+        observeUnscopedList(Self.defaultParams)
         observeList()
         Task { [weak self] in await self?.showSavedList() }
         cache.observe(QueryDefinition(key: .organizations, fetch: service.organizations))
@@ -305,6 +307,20 @@ public final class AgentsListModel {
             }
         }
         return Array(byID.values)
+    }
+
+    /// The user's own chats that are unread and wait for the user or ended with
+    /// an error, each once with its sub-agents (DECISIONS O19). They come from
+    /// the unfiltered list, so filters and the project change nothing.
+    public var needsYouCount: Int {
+        func needsYou(_ chat: Chat) -> Bool {
+            guard chat.id != activeChatID, chat.hasUnread, !chat.archived else { return false }
+            return chat.shownStatus == .requiresAction || chat.shownStatus == .error || chat.asksWhileWorking
+        }
+        let rows = (cache.data(.chatList(Self.defaultParams), as: ChatPages.self)?.pages ?? []).joined()
+        return Set(rows.lazy.filter { row in
+            !row.archived && row.id != self.activeChatID && (needsYou(row) || row.children.contains(where: needsYou))
+        }.map(\.id)).count
     }
 
     public var organizations: [Organization]? { cache.data(.organizations, as: [Organization].self) }
@@ -525,7 +541,11 @@ public final class AgentsListModel {
     /// it, and returning to All chats shows it at once.
     private func observeList() {
         guard isStarted else { return }
-        let params = params
+        observeUnscopedList(params)
+        if let projectID { observeProjectList(projectID) }
+    }
+
+    private func observeUnscopedList(_ params: ChatListParams) {
         let defaultParams = Self.defaultParams
         let chats = service.chats
         let onReload: (@MainActor @Sendable () -> Void)?
@@ -541,7 +561,6 @@ public final class AgentsListModel {
             }
             return page
         }
-        if let projectID { observeProjectList(projectID) }
     }
 
     private var loadedChatIDs: Set<String> {

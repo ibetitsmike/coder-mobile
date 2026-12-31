@@ -1090,17 +1090,6 @@
         }
       }
     },
-    "list.new": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "New project"
-          }
-        }
-      }
-    },
     "list.newProject": {
       "extractionState": "manual",
       "localizations": {
