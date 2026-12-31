@@ -1,6 +1,7 @@
 package com.coder.agents.ui
 
 import com.coder.agents.conversation.McpServer
+import com.coder.agents.conversation.McpServers
 import com.coder.agents.conversation.MessageBlock
 import com.coder.agents.conversation.ToolResult
 import org.junit.Assert.assertEquals
@@ -18,7 +19,9 @@ class ToolOriginTest {
         MessageBlock.Tool("call", name, null, false, workspaceAlias = alias, mcpServerConfigId = server)
 
     private fun origin(tool: MessageBlock.Tool, intent: Boolean, vararg servers: McpServer, result: ToolResult? = null) =
-        toolOrigin(tool, result, intent, servers.toList())
+        toolOrigin(tool, result, intent, McpServers(servers.toList(), loaded = true))
+
+    private fun loading(tool: MessageBlock.Tool, intent: Boolean) = toolOrigin(tool, null, intent, McpServers())
 
     @Test fun `an intent is followed by the tool and its server`() {
         assertEquals(ToolOrigin("Delete branch", github), origin(tool("github__delete_branch", "1"), true, linear, github))
@@ -31,13 +34,18 @@ class ToolOriginTest {
     }
 
     @Test fun `the server is left out until the servers are loaded`() {
-        assertEquals(ToolOrigin("Delete branch"), origin(tool("github__delete_branch", "1"), true))
-        assertNull(origin(tool("execute", "1", alias = "execute"), false))
+        assertEquals(ToolOrigin("Delete branch"), loading(tool("github__delete_branch", "1"), true))
+        assertNull(loading(tool("execute", "1", alias = "execute"), false))
     }
 
     @Test fun `a server that is not in the list has no name`() {
         assertEquals(ToolOrigin("Delete branch", unlisted = true), origin(tool("github__delete_branch", "1"), true, linear))
         assertEquals(ToolOrigin(null, unlisted = true), origin(tool("execute", "1", alias = "execute"), false, linear))
+    }
+
+    @Test fun `an empty list that was loaded has no server`() {
+        assertEquals(ToolOrigin("Delete branch", unlisted = true), origin(tool("github__delete_branch", "1"), true))
+        assertEquals(ToolOrigin(null, unlisted = true), origin(tool("execute", "1", alias = "execute"), false))
     }
 
     @Test fun `a command on another server names only the server`() {
@@ -47,7 +55,7 @@ class ToolOriginTest {
     @Test fun `a call without an intent names only the server`() {
         assertEquals(ToolOrigin(null, github), origin(tool("github__delete_branch", "1"), false, linear, github))
         assertEquals(ToolOrigin(null, unlisted = true), origin(tool("github__delete_branch", "1"), false, linear))
-        assertNull(origin(tool("github__delete_branch", "1"), false))
+        assertNull(loading(tool("github__delete_branch", "1"), false))
     }
 
     @Test fun `built-in tools say nothing`() {

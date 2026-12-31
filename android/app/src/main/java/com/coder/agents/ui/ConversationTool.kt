@@ -66,12 +66,13 @@ private fun ConversationTool(tool: MessageBlock.Tool, result: ToolResult?, runni
         else -> false
     }
     if (tool.rewritten) Text(stringResource(R.string.tool_policy), style = CoderTheme.type.label)
-    val servers = view.composer.mcp.enabled
+    val mcp = view.composer.mcp
+    val servers = mcp.enabled
     if (name == "read_file") {
         val path = args.string("path").trim(Char::isJsWhitespace).ifEmpty { "file" }
         val failure = if (!failed) null else output.string("error").ifEmpty { output.string("message") }
             .ifEmpty { stringResource(R.string.tool_read_failed) }
-        ReadFileTool(path, output.string("content"), running, failure, toolOrigin(tool, result, showsIntent = false, servers))
+        ReadFileTool(path, output.string("content"), running, failure, toolOrigin(tool, result, showsIntent = false, mcp))
         return
     }
     val action = childAction(name)
@@ -118,13 +119,13 @@ private fun ConversationTool(tool: MessageBlock.Tool, result: ToolResult?, runni
     }
     val shell = remember(tool, result, running, transcript.signals) { tool.shell(result, running, transcript.signals) }
     if (shell != null) {
-        ShellTool(tool, shell, result?.media, running, failed, prefs.shell, toolOrigin(tool, result, showsIntent = false, servers))
+        ShellTool(tool, shell, result?.media, running, failed, prefs.shell, toolOrigin(tool, result, showsIntent = false, mcp))
         return
     }
     if (name == "edit_files" || name == "write_file") {
         val files = remember(name, args, output, failed) { fileChanges(name, args, output, failed) }
         if (files.isNotEmpty()) {
-            val origin = toolOrigin(tool, result, showsIntent = false, servers)
+            val origin = toolOrigin(tool, result, showsIntent = false, mcp)
             val show = prefs.diff == DisplayPreferences.Expanded ||
                 (prefs.diff == DisplayPreferences.Auto && name == "edit_files")
             files.forEachIndexed { index, file ->
@@ -181,7 +182,7 @@ private fun ConversationTool(tool: MessageBlock.Tool, result: ToolResult?, runni
         }
     }
     val detail = if (failed) error ?: shown else shown
-    val origin = toolOrigin(tool, result, showsIntent = label == shownIntent(args), servers)
+    val origin = toolOrigin(tool, result, showsIntent = label == shownIntent(args), mcp)
     val screenshot = name == "computer" && media != null
     // A screenshot opens its card when it arrives.
     key(screenshot) {
