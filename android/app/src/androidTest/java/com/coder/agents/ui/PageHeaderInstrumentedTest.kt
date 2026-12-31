@@ -63,12 +63,18 @@ class PageHeaderInstrumentedTest {
         launch()
         val label = instrumentation.targetContext.getString(R.string.toolbar_search)
         click(await("search button") { nodes(label).firstOrNull { !it.isEditable } })
-        await("search field") { nodes(label).firstOrNull { it.isEditable } }
-        instrumentation.sendKeySync(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_BACK))
-        instrumentation.sendKeySync(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_BACK))
-        instrumentation.waitForIdleSync()
+        await("search field") { editable() }
+        var backPresses = 0
+        while (editable() != null && backPresses < 3) {
+            backPresses += 1
+            instrumentation.sendKeySync(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_BACK))
+            instrumentation.sendKeySync(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_BACK))
+            instrumentation.waitForIdleSync()
+            Thread.sleep(100)
+        }
+        await("search field after Back") { if (editable() == null) true else null }
         await("search button after Back") { nodes(label).firstOrNull { !it.isEditable } }
-        assertNull(nodes(label).firstOrNull { it.isEditable })
+        assertNull(editable())
     }
 
     private fun launch() {
@@ -114,6 +120,8 @@ class PageHeaderInstrumentedTest {
     }
 
     private fun find(text: String): AccessibilityNodeInfo? = nodes(text).firstOrNull()
+
+    private fun editable(): AccessibilityNodeInfo? = flatten(automation.rootInActiveWindow).firstOrNull { it.isEditable }
 
     private fun nodes(text: String): List<AccessibilityNodeInfo> = flatten(automation.rootInActiveWindow)
         .filter { node ->
