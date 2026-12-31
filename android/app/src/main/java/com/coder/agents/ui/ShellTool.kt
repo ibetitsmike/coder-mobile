@@ -25,7 +25,7 @@ import com.coder.agents.ui.theme.CoderTheme
 
 @Composable
 internal fun ShellTool(tool: MessageBlock.Tool, shell: ShellCommand, media: ToolMedia?, running: Boolean,
-    failed: Boolean, mode: String) {
+    failed: Boolean, mode: String, origin: ToolOrigin?) {
     val recessed = LocalInsideReceipt.current
     val poll = tool.name == "process_output"
     if (!poll && shell.command.isBlank()) return
@@ -81,14 +81,16 @@ internal fun ShellTool(tool: MessageBlock.Tool, shell: ShellCommand, media: Tool
         val exit = if (recessed) shell.exitCode?.takeIf { signal == null && it > 0 } else shell.exitCode
         ToolCard(label, null, running, failed || recessed && signal == null && shell.error.isNotBlank(), exitCode = exit,
             initiallyExpanded = mode == DisplayPreferences.Expanded || auto && preview,
+            origin = origin,
             leadingIcon = {
                 val description = when (signal) {
                     "kill" -> stringResource(R.string.tool_signal_killed)
                     "terminate" -> stringResource(R.string.tool_signal_terminated)
                     else -> null
                 }
-                Icon(painterResource(if (signal == null) toolIcon(tool.name) else R.drawable.ic_signal),
-                    description, Modifier.size(16.dp), tint = if (recessed && checking) colors.contentLink else colors.contentSecondary)
+                if (signal == null) ToolIcon(tool.name, recessed && checking, origin?.server)
+                else Icon(painterResource(R.drawable.ic_signal), description, Modifier.size(16.dp),
+                    tint = if (recessed && checking) colors.contentLink else colors.contentSecondary)
             },
             secondaryLabel = if (recessed) receiptDuration(shell.durationMs?.toLong())
                 else shell.duration.takeIf { it.isNotEmpty() }?.let { stringResource(R.string.tool_command_duration, it) },
