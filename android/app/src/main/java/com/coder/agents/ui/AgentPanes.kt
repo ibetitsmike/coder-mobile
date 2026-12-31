@@ -6,6 +6,9 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
@@ -17,15 +20,39 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.window.layout.FoldingFeature
 import androidx.window.layout.WindowInfoTracker
+import com.coder.agents.R
 import com.coder.agents.ui.theme.CoderTheme
 
 /** Brings back the list that Ctrl-Alt-S hid beside a chat. */
 internal val LocalShowList = compositionLocalOf<(() -> Unit)?> { null }
+
+/** The way out of a page in a pane: the hidden list comes back, or Back. Beside the list there is nothing to leave. */
+@Composable
+internal fun PaneBackButton(beside: Boolean, onBack: () -> Unit) {
+    val showList = LocalShowList.current
+    when {
+        showList != null -> IconButton(onClick = showList) {
+            Icon(painterResource(R.drawable.ic_chat_list), stringResource(R.string.pane_show_list))
+        }
+        beside -> Spacer(Modifier.width(8.dp))
+        else -> BackButton(onBack)
+    }
+}
+
+/** What the page's pane says while nothing in the list is chosen. */
+@Composable
+internal fun EmptyPane(text: Int) {
+    Box(Modifier.fillMaxSize().padding(16.dp), contentAlignment = Alignment.Center) {
+        Text(stringResource(text), color = CoderTheme.colors.contentSecondary, style = CoderTheme.type.body)
+    }
+}
 
 @Composable
 private fun separatingFold(): FoldingFeature? {

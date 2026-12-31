@@ -71,6 +71,7 @@ internal fun ProjectPage(
     // Invalidates the shared skill directory after any skills change.
     onSkillsChanged: suspend () -> Unit = {},
     onBack: () -> Unit,
+    beside: Boolean = false,
 ) {
     val colors = CoderTheme.colors
     val type = CoderTheme.type
@@ -88,7 +89,7 @@ internal fun ProjectPage(
     BackHandler(onBack = onBack)
     Column(Modifier.fillMaxSize().screenInsets()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            BackButton(onBack)
+            PaneBackButton(beside, onBack)
             Text(project?.name.orEmpty(), Modifier.weight(1f), style = type.barTitle,
                 maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (project != null && (project.update || project.delete || pins?.canPin == true)) {

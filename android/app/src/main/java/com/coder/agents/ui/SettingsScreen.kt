@@ -36,6 +36,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.core.content.edit
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -101,7 +102,7 @@ private enum class SettingsRoute { General, Agents, Skills, Compaction, Mcp, Sec
 @Composable
 internal fun SettingsScreen(account: SignedIn, savedCount: Int, scroll: ScrollState,
     selection: ChatSelection, onSwitch: () -> Unit, onSignOut: () -> Unit, onChat: (String) -> Unit,
-    feedbackAddress: String, onShow: (HomeTab) -> Unit) {
+    feedbackAddress: String, onShow: (HomeTab) -> Unit, width: Dp) {
     val online by account.session.online.collectAsState()
     var route by rememberSaveable { mutableStateOf<SettingsRoute?>(null) }
     var feedbackFromPanel by rememberSaveable { mutableStateOf(false) }
@@ -163,15 +164,7 @@ internal fun SettingsScreen(account: SignedIn, savedCount: Int, scroll: ScrollSt
                 return
             }
             val ref = selection.automation
-            if (ref != null) {
-                val page = remember(ref, feed, account) {
-                    AutomationPage(ref, feed, models = { account.session.modelCatalog(it, includeUnavailable = true) },
-                        projects = account.chats::projects)
-                }
-                AutomationScreen(page, acts, account.session, account.session.account.id,
-                    onBack = selection::backFromAutomation, onChat = onChat, onEdit = forms::edit,
-                    form = editor)
-            } else {
+            AgentPanes(width, ref != null, list = {
                 AutomationsScreen(feed, acts, account.session, account.session.account.id, selection.automationsList,
                     onOpen = {
                         selection.automationChatId = null
@@ -184,8 +177,19 @@ internal fun SettingsScreen(account: SignedIn, savedCount: Int, scroll: ScrollSt
                             feed.organization, feed.organizations, allowed,
                         )
                         if (organization != null) forms.create(organization.id, ZoneId.systemDefault().id)
-                    }, onEdit = forms::edit)
-            }
+                    }, onEdit = forms::edit, selected = ref)
+            }, chat = { split ->
+                if (ref == null) EmptyPane(R.string.automations_choose)
+                else key(ref) {
+                    val page = remember(feed, account) {
+                        AutomationPage(ref, feed, models = { account.session.modelCatalog(it, includeUnavailable = true) },
+                            projects = account.chats::projects)
+                    }
+                    AutomationScreen(page, acts, account.session, account.session.account.id,
+                        onBack = selection::backFromAutomation, beside = split && selection.automationChatId == null,
+                        onChat = onChat, onEdit = forms::edit, form = editor)
+                }
+            })
             return
         }
     }
