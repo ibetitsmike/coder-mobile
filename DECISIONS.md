@@ -3158,6 +3158,17 @@ Both apps. Android leads the wording, iOS uses the same words.
   before anything is sent. Then comes the question about a taken name, one at a
   time.
 
+**Tool cards**
+
+- The row of a call shows the agent's sentence (`model_intent`), as on the web.
+  The opened card starts with the readable name of the tool and the MCP server
+  that ran it: "Delete branch, through GitHub". Receipts and voice mode stay short.
+- A call to an MCP server that shows as a command, a file or a diff keeps that
+  look. Its row has the icon of the server, and the opened card starts with
+  "Through GitHub".
+- A server that is not in the user's list is "an MCP server". Until the list is
+  loaded, the card names no server.
+
 ### P105 The iOS app lock covers every way into the app (2026-12-29)
 
 "The app lock is on" means the setting, not that the app is locked right now. The
