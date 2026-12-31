@@ -144,7 +144,7 @@ public func contextUsagePercentLabel(_ percent: Double?) -> String {
     guard let percent else {
         return "--"
     }
-    return "\(Int(percent.rounded()))%"
+    return "\(Int(clampingRounded: percent))%"
 }
 
 /// The indicator tone, mirroring `getIndicatorToneClassName`

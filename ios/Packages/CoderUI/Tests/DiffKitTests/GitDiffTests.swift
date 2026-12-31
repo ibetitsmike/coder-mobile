@@ -139,4 +139,35 @@ struct GitDiffTests {
             == "\t\ttime.Second)\n\tdefer ticker.Stop()\n\ttime.Sleep(50 * time.Millisecond)")
         #expect(file.content(startLine: 900, endLine: 901, side: .additions) == "")
     }
+
+    @Test("Quoted octal paths stop at non octal bytes and at the end")
+    func quotedOctalPaths() throws {
+        let control = #"""
+        diff --git "a/\1.txt" "b/\1.txt"
+        rename from "a/\1.txt"
+        rename to "b/\1.txt"
+        --- "a/\1.txt"
+        +++ "b/\1.txt"
+        """#
+        let controlFile = try #require(parseGitDiff(control).first)
+        #expect(Array(controlFile.name.utf8.suffix(5)) == [1, 46, 116, 120, 116])
+        let previousName = try #require(controlFile.previousName)
+        #expect(Array(previousName.utf8.suffix(5)) == [1, 46, 116, 120, 116])
+
+        let utf8 = #"""
+        diff --git "a/\303\244.txt" "b/\303\244.txt"
+        --- "a/\303\244.txt"
+        +++ "b/\303\244.txt"
+        """#
+        let utf8File = try #require(parseGitDiff(utf8).first)
+        #expect(utf8File.name == "ä.txt")
+
+        let ending = #"""
+        diff --git "a/\7" "b/\7"
+        --- "a/\7"
+        +++ "b/\7"
+        """#
+        let endingFile = try #require(parseGitDiff(ending).first)
+        #expect(Array(endingFile.name.utf8) == [7])
+    }
 }

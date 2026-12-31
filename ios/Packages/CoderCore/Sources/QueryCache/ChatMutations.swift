@@ -58,7 +58,7 @@ public final class ChatMutations {
         cache.setListedChatPinOrder(chatID, order)
         cache.copyFolderChatToSidebarList(chatID)
         if var chat = context.previousChat {
-            chat.pinOrder = Int32(order)
+            chat.pinOrder = Int32(clamping: order)
             cache.setData(.chatEntity(chatID: chatID), as: Chat.self) { _ in chat }
         }
         try await settlePinChange(chatID, context: context, request: UpdateChatRequest(pinOrder: 1))
@@ -384,7 +384,7 @@ extension QueryCache {
             chats.map { chat in
                 guard chat.id == chatID else { return chat }
                 var chat = chat
-                chat.pinOrder = Int32(pinOrder)
+                chat.pinOrder = Int32(clamping: pinOrder)
                 return chat
             }
         }

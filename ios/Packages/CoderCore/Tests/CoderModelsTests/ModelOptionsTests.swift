@@ -293,4 +293,12 @@ struct ModelOptionsTests {
         #expect(formatContextLimit(1_000_000) == "1M")
         #expect(formatContextLimit(1_500_000) == "1.5M")
     }
+
+    @Test("Context limit formatting handles large server numbers")
+    func largeContextLimitLabels() {
+        #expect(!formatContextLimit(Int.max).isEmpty)
+        #expect(!formatContextLimit(1e300).isEmpty)
+        #expect(formatContextLimit(200_000) == "200K")
+        #expect(formatContextLimit(1_000_000) == "1M")
+    }
 }

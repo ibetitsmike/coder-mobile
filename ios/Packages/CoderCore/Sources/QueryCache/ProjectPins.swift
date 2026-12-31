@@ -89,7 +89,7 @@ public final class ProjectPins {
     public func pin(_ project: ChatProject) async throws {
         cache.cancel(.key(.chatProjectSummaries))
         let previous = summaries?.first { $0.projectID == project.id }
-        let order = (summaries ?? []).filter(\.pinned).map(\.pinOrder).max().map { $0 + 1 } ?? 1
+        let order = (summaries ?? []).filter(\.pinned).map(\.pinOrder).max().map { $0 == .max ? $0 : $0 + 1 } ?? 1
         cache.setData(.chatProjectSummaries, as: [ChatProjectSummary].self) { summaries in
             guard var summaries else { return nil }
             if let index = summaries.firstIndex(where: { $0.projectID == project.id }) {
