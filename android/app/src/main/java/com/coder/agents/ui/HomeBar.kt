@@ -54,6 +54,24 @@ internal fun homeBarLayout(width: Dp, tabs: Int, label: Dp, start: Dp, leastStar
 }
 
 @Composable
+internal fun widestLabel(tabs: List<HomeTab>, style: TextStyle): Dp {
+    val labels = tabs.map { stringResource(it.label) }
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    return remember(labels, style, density) {
+        with(density) {
+            labels.maxOf {
+                measurer.measure(it, style, softWrap = false, maxLines = 1).size.width.toDp()
+            }
+        }
+    }
+}
+
+@Composable
+internal fun HomeTab.needsYouLabel(count: Int): String? =
+    if (this == HomeTab.Chats && count > 0) pluralStringResource(R.plurals.home_needs_you, count, count) else null
+
+@Composable
 internal fun HomeBar(
     tabs: List<HomeTab>,
     selected: HomeTab?,
@@ -78,22 +96,12 @@ internal fun HomeBar(
         shadowElevation = 0.dp,
     ) {
         BoxWithConstraints(Modifier.fillMaxWidth().heightIn(min = 72.dp).clip(RoundedCornerShape(16.dp))) {
-            val labels = tabs.map { stringResource(it.label) }
             val style = CoderTheme.type.label.copy(
                 fontSize = 11.sp,
                 lineHeight = 13.sp,
                 fontWeight = FontWeight.SemiBold,
             )
-            val measurer = rememberTextMeasurer()
-            val density = LocalDensity.current
-            val label = remember(labels, style, density) {
-                with(density) {
-                    labels.maxOf {
-                        measurer.measure(it, style, softWrap = false, maxLines = 1).size.width.toDp()
-                    }
-                }
-            }
-            val layout = homeBarLayout(maxWidth, tabs.size, label, 96.dp, 76.dp)
+            val layout = homeBarLayout(maxWidth, tabs.size, widestLabel(tabs, style), 96.dp, 76.dp)
             Box(Modifier.align(Alignment.BottomStart).width(96.dp).height(72.dp)) {
                 CoderFigure(motion = motion, modifier = Modifier.fillMaxSize())
             }
@@ -113,9 +121,7 @@ internal fun HomeBar(
                             motion.taps.trySend(FigureTap.Tab(lookAt(index, tabs.size)))
                             onSelect(tab)
                         },
-                        description = if (tab == HomeTab.Chats && needsYou > 0) {
-                            pluralStringResource(R.plurals.home_needs_you, needsYou, needsYou)
-                        } else null,
+                        description = tab.needsYouLabel(needsYou),
                     )
                 }
             }

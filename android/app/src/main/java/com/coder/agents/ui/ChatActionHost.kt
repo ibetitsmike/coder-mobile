@@ -238,7 +238,7 @@ internal fun ChatActionHost(
                 }
             }
             val status = if (!online && chat.status.working) stringResource(R.string.conversation_was_working)
-                else chatStatus(chat.status) ?: chat.status.wire
+                else shownChatStatus(chat.shownStatus) ?: chat.shownStatus.wire
             val subtitle = listOfNotNull(status, workspace, project).joinToString(" · ")
             val pr = if (links.size > 1) pluralStringResource(R.plurals.action_prs, links.size, links.size)
                 else links.singleOrNull()?.pullNumber?.let { stringResource(R.string.action_pull_number, it) }
@@ -365,7 +365,7 @@ private fun MoveChatSheet(chat: ChatSummary, projects: List<ChatProject>?, faile
                 projects == null -> item { Text(stringResource(R.string.action_loading_projects), Modifier.padding(horizontal = 24.dp)) }
                 choices.isEmpty() -> item { Text(stringResource(R.string.action_no_projects), Modifier.padding(horizontal = 24.dp)) }
                 else -> items(choices, key = { it.id }) { project ->
-                    ProjectSheetRow(project, null, project.id == chat.projectId) { choose(project.id) }
+                    ProjectSheetRow(project, project.id == chat.projectId) { choose(project.id) }
                 }
             }
             if (chat.projectId != null) item {

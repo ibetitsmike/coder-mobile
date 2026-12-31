@@ -171,11 +171,7 @@ private fun statusAnnouncement(chatId: String?, status: ChatStatus?): String? {
     var previous by remember(chatId) { mutableStateOf<ChatStatus?>(null) }
     val finished = remember(chatId, status) { previous == ChatStatus.Running && status?.finished == true }
     SideEffect { previous = status }
-    return when {
-        status == ChatStatus.RequiresAction -> stringResource(R.string.conversation_needs_you)
-        finished -> stringResource(R.string.conversation_finished)
-        else -> null
-    }
+    return if (finished) stringResource(R.string.conversation_finished) else null
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -232,8 +228,8 @@ internal fun ConversationScreen(view: ConversationView, onBack: (() -> Unit)?, o
                         Text(view.record?.title.orEmpty(), style = type.barTitle, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                     if (view.status != null || view.wasWorking) {
-                        val status = view.status
-                        val label = status?.let { chatStatus(it) ?: it.wire }
+                        val status = view.shownStatus
+                        val label = status?.let { shownChatStatus(it) ?: it.wire }
                             ?: stringResource(R.string.conversation_was_working)
                         val announcement = statusAnnouncement(feed?.id, status)
                         Row(verticalAlignment = Alignment.CenterVertically) {

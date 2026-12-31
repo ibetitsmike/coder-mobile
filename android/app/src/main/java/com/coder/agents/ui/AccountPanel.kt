@@ -4,6 +4,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.*
@@ -50,7 +51,7 @@ import com.coder.agents.SignedIn
 import com.coder.agents.conversation.UsageSeverity
 import com.coder.agents.conversation.formatBudgetUSD
 import com.coder.agents.conversation.formatUsageNumber
-import com.coder.agents.conversation.quotaSection as workspaceQuotaSection
+import com.coder.agents.conversation.quotaSection
 import com.coder.agents.conversation.usageProgressPercentage
 import com.coder.agents.ui.theme.CoderTheme
 import kotlin.coroutines.coroutineContext
@@ -60,6 +61,8 @@ import kotlin.math.roundToInt
 @Composable
 internal fun AccountPanel(
     open: Boolean,
+    // In a wide window it is a card beside the picture.
+    beside: Boolean,
     signedIn: SignedIn,
     unread: Int,
     selection: ChatSelection,
@@ -123,13 +126,20 @@ internal fun AccountPanel(
                         .clickable(role = Role.Button, onClickLabel = closeLabel) { close() }
                         .semantics { contentDescription = closeLabel },
                 )
-                Box(
+                val shape = if (beside) RoundedCornerShape(16.dp) else RoundedCornerShape(topStart = 16.dp)
+                val place = if (beside) {
+                    val label = with(density) { CoderTheme.type.label.fontSize.toDp() }
+                    Modifier.align(Alignment.TopStart)
+                        .windowInsetsPadding(WindowInsets.safeDrawing.union(WindowInsets(top = 28.dp, bottom = 16.dp)))
+                        .padding(start = railLayout(maxWidth, label).width)
+                        .width(320.dp).alpha(progress.value)
+                        .clip(shape).border(1.dp, CoderTheme.colors.borderDefault, shape)
+                } else {
                     Modifier.align(Alignment.CenterEnd)
                         .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))
                         .width(with(density) { panelWidth.toDp() }).fillMaxHeight()
                         .offset { IntOffset(((1f - progress.value) * panelWidth).roundToInt(), 0) }
-                        .clip(RoundedCornerShape(topStart = 16.dp))
-                        .background(CoderTheme.colors.surfaceSecondary)
+                        .clip(shape)
                         .pointerInput(closeThreshold) {
                             var horizontalDrag = 0f
                             detectDragGestures(
@@ -147,6 +157,11 @@ internal fun AccountPanel(
                                 },
                             )
                         }
+                }
+                Box(
+                    place.background(CoderTheme.colors.surfaceSecondary)
+                        // A touch beside the rows must not reach the scrim, which closes the card.
+                        .pointerInput(Unit) {}
                         .semantics { paneTitle = title },
                 ) {
                     AccountPanelContent(
@@ -157,6 +172,7 @@ internal fun AccountPanel(
                         onSwitch = onSwitch,
                         onSignOutRequest = onSignOutRequest,
                         onAction = { action -> close(action) },
+                        fills = !beside,
                     )
                 }
             }
@@ -173,6 +189,7 @@ private fun AccountPanelContent(
     onSwitch: () -> Unit,
     onSignOutRequest: () -> Unit,
     onAction: (() -> Unit) -> Unit,
+    fills: Boolean,
 ) {
     val session = signedIn.session
     val account = session.account
@@ -196,7 +213,7 @@ private fun AccountPanelContent(
                 severity = spend.severity,
             )
         },
-        workspaceQuotaSection(signedIn.usage.quota, signedIn.usage.workspaceCount)?.first?.let { quota ->
+        quotaSection(signedIn.usage.quota, signedIn.usage.workspaceCount)?.first?.let { quota ->
             AccountUsage(
                 label = stringResource(R.string.workspaces_title),
                 value = if (quota.budget > 0) stringResource(
@@ -214,10 +231,10 @@ private fun AccountPanelContent(
     )
     val exit = if (demo != null) R.string.demo_exit else R.string.sign_out
 
-    BoxWithConstraints(Modifier.fillMaxSize()
+    BoxWithConstraints((if (fills) Modifier.fillMaxSize() else Modifier)
         .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
         .navigationBarsPadding()) {
-        val viewportHeight = with(LocalDensity.current) { maxHeight.toPx().roundToInt() }
+        val viewportHeight = if (fills) with(LocalDensity.current) { maxHeight.toPx().roundToInt() } else 0
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
             AccountPanelLayout(
                 viewportHeight = viewportHeight,

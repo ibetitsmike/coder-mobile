@@ -150,6 +150,7 @@ internal class ConversationFeed(
         parsePreferences(JSONObject(session.request(PersonalSettingsRequests(origin).overviewOrder(order)))).overviewOrder
     }
     private val refreshes = Channel<Unit>(Channel.CONFLATED)
+    @Volatile private var lastWaits: Boolean? = null
     private val pages = Channel<Long>(Channel.CONFLATED)
     private val permissions = Channel<Unit>(Channel.CONFLATED)
     private val catalogs = Channel<Unit>(Channel.CONFLATED)
@@ -385,7 +386,16 @@ internal class ConversationFeed(
     }
 
     fun update(event: ChatWatch) {
-        if (event.kind == "fork_change" || event.chat.id != id) return
+        if (event.kind == "fork_change") {
+            // It comes after the status change, so the read for that can still have the old value.
+            val waits = event.activity?.get(id) ?: return
+            // A read that is on its way can bring the value of an earlier event.
+            val told = lastWaits
+            lastWaits = waits
+            if (waits != state.value.record?.summary?.waitsForAnswer || told != null && told != waits) refresh()
+            return
+        }
+        if (event.chat.id != id) return
         val current = state.value.record
         if (current?.summary != null && (event.kind == "diff_status_change" || event.kind == "summary_change") &&
             event.buildId == current.buildId && event.agentId == current.agent &&

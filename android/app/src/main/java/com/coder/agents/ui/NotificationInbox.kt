@@ -24,10 +24,9 @@ import com.coder.agents.ui.theme.CoderTheme
 import java.time.Instant
 import kotlinx.coroutines.launch
 
-internal class InboxEntry(val unread: Int, val button: @Composable () -> Unit)
-
+/** Watches the notifications, shows them when they are asked for, and returns how many are unread. */
 @Composable
-internal fun rememberInboxButton(session: Session, selection: ChatSelection, alerts: AgentAlerts?): InboxEntry {
+internal fun rememberInbox(session: Session, selection: ChatSelection, alerts: AgentAlerts?): Int {
     val model = remember(session) {
         InboxModel(session, onItems = { items, live -> alerts?.messages(items, live) })
     }
@@ -74,15 +73,7 @@ internal fun rememberInboxButton(session: Session, selection: ChatSelection, ale
             }
         }
     }
-    return InboxEntry(count, button = {
-        IconButton(onClick = { selection.inbox = true }) {
-            val display = if (count > 99) "99+" else count.toString()
-            BadgedBox(badge = { if (count > 0) Badge { Text(display) } }) {
-                Icon(painterResource(R.drawable.ic_bell), if (count > 0) stringResource(R.string.inbox_unread, display)
-                    else stringResource(R.string.settings_notifications))
-            }
-        }
-    })
+    return count
 }
 
 @Composable

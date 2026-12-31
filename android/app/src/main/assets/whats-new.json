@@ -1,5 +1,11 @@
 [
   {
+    "number": 33,
+    "date": "2026-12-31",
+    "text": "Tablets and open foldables have the places of the phone in the bar at the side: Chats, Projects, Automate and Workspaces.",
+    "try": "Tap your picture at the top left for usage, notifications and Settings."
+  },
+  {
     "number": 32,
     "date": "2026-12-31",
     "text": "An opened tool card now names the tool and the MCP server that ran it, such as \"Delete branch, through GitHub\".",

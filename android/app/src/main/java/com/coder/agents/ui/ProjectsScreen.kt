@@ -13,7 +13,6 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
@@ -21,11 +20,9 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -52,7 +49,6 @@ import com.coder.agents.chats.ProjectRow
 import com.coder.agents.chats.ProjectTab
 import com.coder.agents.chats.loadedActivity
 import com.coder.agents.chats.projectGroups
-import com.coder.agents.chats.projectSections
 import com.coder.agents.ui.theme.CoderTheme
 import java.time.Instant
 import kotlinx.coroutines.CancellationException
@@ -80,9 +76,7 @@ internal fun ProjectsScreen(
 ) {
     val colors = CoderTheme.colors
     val type = CoderTheme.type
-    val compact = compactWindow()
     val scope = rememberCoroutineScope()
-    var tab by rememberSaveable { mutableIntStateOf(0) }
     val now = rememberNow(30_000)
     val snackbar = remember { SnackbarHostState() }
     fun reload() {
@@ -92,39 +86,18 @@ internal fun ProjectsScreen(
     BackHandler(onBack = onBack)
     val summaries = pins?.summaries
     val failure = pins?.failure
-    val sections = remember(projects, summaries, tab, now) {
+    val groups = remember(projects, summaries, now) {
         if (projects == null) emptyList()
-        else projectSections(projects, summaries, if (tab == 0) ProjectTab.Yours else ProjectTab.Shared,
-            source.userId, loadedActivity(feed?.rows.orEmpty(), source.userId))
-    }
-    val groups = remember(projects, summaries, now, compact) {
-        if (!compact || projects == null) emptyList()
         else projectGroups(projects, summaries, source.userId,
             loadedActivity(feed?.rows.orEmpty(), source.userId))
     }
     // The rows wait for the projects and, when the server has them, the summaries.
     val loading = projects == null || (pins != null && !pins.routesMissing && failure == null && summaries == null)
-    Column(Modifier.fillMaxSize().then(if (compact) Modifier.pageInsets() else Modifier.screenInsets())) {
-        if (compact) {
-            PageHeader(R.string.projects_title)
-        } else {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                BackButton(onBack)
-                Text(stringResource(R.string.projects_title), Modifier.weight(1f).semantics { heading() }, style = type.heading)
-                IconButton(onClick = onCreate, enabled = canCreate) {
-                    Icon(painterResource(R.drawable.ic_plus), stringResource(R.string.projects_new))
-                }
-            }
-            Text(stringResource(R.string.projects_intro), Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
-                style = type.bodySmall, color = colors.contentSecondary)
-            FlowRow(Modifier.padding(horizontal = 20.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                AgentChip(stringResource(R.string.projects_tab_yours), tab == 0, onClick = { tab = 0 })
-                AgentChip(stringResource(R.string.projects_tab_shared), tab == 1, onClick = { tab = 1 })
-            }
-        }
+    Column(Modifier.fillMaxSize().pageInsets()) {
+        PageHeader(R.string.projects_title)
         PullToRefreshBox(isRefreshing = false, onRefresh = ::reload, modifier = Modifier.weight(1f)) {
             LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(
-                start = 16.dp, end = 16.dp, top = 4.dp, bottom = if (compact && canCreate) 88.dp else 32.dp)) {
+                start = 16.dp, end = 16.dp, top = 4.dp, bottom = if (canCreate) 88.dp else 32.dp)) {
                 when {
                     // A failed refresh keeps the rows that are already loaded.
                     projectError && projects == null || failure != null && summaries == null -> item {
@@ -137,56 +110,33 @@ internal fun ProjectsScreen(
                         Box(Modifier.padding(vertical = 4.dp).fillMaxWidth().height(72.dp)
                             .background(colors.surfaceSecondary, RoundedCornerShape(14.dp)))
                     }
-                    (compact && groups.isEmpty()) || (!compact && sections.isEmpty()) -> item {
+                    groups.isEmpty() -> item {
                         Column(Modifier.fillParentMaxWidth().padding(vertical = 48.dp),
                             horizontalAlignment = Alignment.CenterHorizontally) {
-                            val yours = compact || tab == 0
-                            Text(stringResource(if (yours) R.string.projects_empty_yours_title
-                                else R.string.projects_empty_shared_title), style = type.listTitle)
-                            Text(stringResource(if (yours) R.string.projects_empty_yours_description
-                                else R.string.projects_empty_shared_description),
+                            Text(stringResource(R.string.projects_empty_yours_title), style = type.listTitle)
+                            Text(stringResource(R.string.projects_empty_yours_description),
                                 style = type.bodySmall, color = colors.contentSecondary)
-                            if (!compact && yours && canCreate) {
-                                TextButton(onClick = onCreate, Modifier.padding(top = 8.dp)) {
-                                    Icon(painterResource(R.drawable.ic_plus), null, Modifier.size(18.dp))
-                                    Text(stringResource(R.string.projects_new), Modifier.padding(start = 8.dp))
-                                }
-                            }
                         }
                     }
                     else -> {
-                        if (compact) {
-                            for ((group, rows) in groups) {
-                                item(key = "heading-${group.name}") {
-                                    Text(
-                                        stringResource(if (group == ProjectTab.Yours) R.string.projects_tab_yours
-                                            else R.string.projects_tab_shared),
-                                        Modifier.padding(start = 12.dp, top = 18.dp, bottom = 8.dp).semantics { heading() },
-                                        style = type.label, color = colors.contentSecondary,
-                                    )
-                                }
-                                val pinnedRows = rows.filter { it.pinned }
-                                itemsIndexed(rows, key = { _, row -> "${group.name}-${row.project.id}" }) { index, row ->
-                                    ProjectRowCard(row, rows, pinnedRows, index, now, pins, snackbar, onOpen, onEdit, onDelete)
-                                }
+                        for ((group, rows) in groups) {
+                            item(key = "heading-${group.name}") {
+                                Text(
+                                    stringResource(if (group == ProjectTab.Yours) R.string.projects_tab_yours
+                                        else R.string.projects_tab_shared),
+                                    Modifier.padding(start = 12.dp, top = 18.dp, bottom = 8.dp).semantics { heading() },
+                                    style = type.label, color = colors.contentSecondary,
+                                )
                             }
-                        } else {
-                            for (section in sections) {
-                                if (section.pinned) item(key = "pinned-${tab}") {
-                                    Text(stringResource(R.string.projects_pinned).uppercase(), style = type.mono,
-                                        color = colors.contentSecondary,
-                                        modifier = Modifier.padding(start = 12.dp, top = 18.dp, bottom = 8.dp)
-                                            .semantics { heading() })
-                                } else if (sections.size > 1) item(key = "others-${tab}") { Spacer(Modifier.height(20.dp)) }
-                                itemsIndexed(section.rows, key = { _, row -> row.project.id }) { index, row ->
-                                    ProjectRowCard(row, section.rows, section.rows, index, now, pins, snackbar, onOpen, onEdit, onDelete)
-                                }
+                            val pinnedRows = rows.filter { it.pinned }
+                            itemsIndexed(rows, key = { _, row -> "${group.name}-${row.project.id}" }) { index, row ->
+                                ProjectRowCard(row, rows, pinnedRows, index, now, pins, snackbar, onOpen, onEdit, onDelete)
                             }
                         }
                     }
                 }
             }
-            if (compact && canCreate) {
+            if (canCreate) {
                 CreateButton(R.string.projects_new, Modifier.align(Alignment.BottomEnd).padding(16.dp), onCreate)
             }
             SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).safeDrawingPadding())

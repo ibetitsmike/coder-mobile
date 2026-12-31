@@ -6,18 +6,10 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PageAccountTest {
-    @Test fun `near limit covers empty normal warning and exceeded sections`() {
+    @Test fun `near limit covers empty normal warning and exceeded usage`() {
         assertFalse(nearLimit(emptyList()))
-        assertFalse(nearLimit(listOf(section(UsageSeverity.Normal))))
-        assertTrue(nearLimit(listOf(section(UsageSeverity.Warning))))
-        assertTrue(nearLimit(listOf(section(UsageSeverity.Exceeded))))
+        assertFalse(nearLimit(listOf(UsageSeverity.Normal)))
+        assertTrue(nearLimit(listOf(UsageSeverity.Warning)))
+        assertTrue(nearLimit(listOf(UsageSeverity.Exceeded)))
     }
-
-    private fun section(severity: UsageSeverity) = UsageSection(
-        title = "Usage",
-        icon = 0,
-        percent = null,
-        severity = severity,
-        detail = "",
-    )
 }

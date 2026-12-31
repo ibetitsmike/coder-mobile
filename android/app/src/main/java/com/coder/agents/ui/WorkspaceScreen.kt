@@ -20,7 +20,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -277,9 +276,7 @@ internal fun WorkspaceScreen(
         return
     }
     val title = stringResource(R.string.ws_actions)
-    val field = remember { FocusRequester() }
-    val compact = compactWindow()
-    val grouped = compact && !batch.selecting && query.status == null
+    val grouped = !batch.selecting && query.status == null
     val workspaceGroups = if (grouped) WorkspaceGroupKind.entries.map { group ->
         group to rows.filter { workspaceGroup(it) == group }
     } else emptyList()
@@ -288,17 +285,6 @@ internal fun WorkspaceScreen(
     fun workspaceSelectionButton() {
         IconButton(onClick = { batch.begin() }, enabled = rows.isNotEmpty() && error == null) {
             Icon(painterResource(R.drawable.ic_select), stringResource(R.string.batch_select_workspaces), tint = colors.contentSecondary)
-        }
-    }
-    @Composable
-    fun workspaceSearch(modifier: Modifier) {
-        SearchField(controller.search, { controller.search = it }, stringResource(R.string.ws_search),
-            modifier, requester = field) {
-            workspaceSelectionButton()
-            IconButton(onClick = { selection.filtering = true }) {
-                Icon(painterResource(R.drawable.ic_filter), stringResource(R.string.ws_filter),
-                    tint = if (query != WorkspaceQuery(search = query.search)) colors.contentLink else colors.contentSecondary)
-            }
         }
     }
     @Composable
@@ -322,12 +308,9 @@ internal fun WorkspaceScreen(
         else LiveRow(content, modifier.combinedClickable(enabled = error == null || offline, onClick = { selection.page = row.id },
             onLongClick = if (error == null && row.templateLoaded) ({ selection.actions = row.id }) else null, onLongClickLabel = title)) { WorkspaceRow(it, now) }
     }
-    if (!batch.selecting && !compact) KeyShortcuts { shortcut ->
-        (shortcut == KeyShortcut.Find).also { if (it) field.requestFocus() }
-    }
-    Column(Modifier.fillMaxSize().then(if (compact) Modifier.pageInsets() else Modifier.screenInsets())) {
+    Column(Modifier.fillMaxSize().pageInsets()) {
         if (batch.selecting) BatchHeader(batch)
-        else if (compact) {
+        else {
             PageHeader(
                 title = R.string.workspaces_title,
                 search = PageSearch(
@@ -344,7 +327,7 @@ internal fun WorkspaceScreen(
                     onOpen = { selection.filtering = true },
                 ),
             )
-        } else workspaceSearch(Modifier.padding(horizontal = 16.dp).padding(top = 8.dp))
+        }
         if (offline && page != null) {
             Row(Modifier.padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
                 OfflineLine(feed.confirmedAt, Modifier.weight(1f))
@@ -357,10 +340,9 @@ internal fun WorkspaceScreen(
             LazyColumn(Modifier.fillMaxSize(), state = list,
                 contentPadding = PaddingValues(bottom = if (creates && !batch.selecting && !empty) 88.dp else 16.dp),
                 verticalArrangement = Arrangement.spacedBy((-1).dp)) {
-                if (!compact || batch.selecting || !grouped) item {
-                    if (!compact) ListHeading(stringResource(R.string.workspaces_title), query.value)
+                if (!grouped) item {
                     if (batch.selecting) BatchSummaryCard(batch)
-                    else if (!grouped) WorkspaceChips(controller) { chip ->
+                    else WorkspaceChips(controller) { chip ->
                         apply(controller.query.copy(status = chip.status))
                     }
                 }

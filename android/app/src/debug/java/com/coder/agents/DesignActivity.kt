@@ -61,7 +61,6 @@ import com.coder.agents.ui.SecretsPage
 import com.coder.agents.ui.SecretsRemoveDialog
 import com.coder.agents.ui.SessionEndedScreen
 import com.coder.agents.ui.ShareTargetPicker
-import com.coder.agents.ui.UsageRings
 import com.coder.agents.ui.UsageSettings
 import com.coder.agents.ui.VoiceSettingsPage
 import com.coder.agents.ui.WelcomeScreen
@@ -186,9 +185,6 @@ class DesignActivity : ComponentActivity() {
                             val host = "coder.example.com"
                             AgentsScreen(host, SampleSource, selection,
                                 account = { AccountButton(host, "JL", onAccount = ::finish) },
-                                usage = {
-                                    UsageRings(remember { sampleUsage(45_000_000, organizations = true) })
-                                },
                                 onChat = chat, onCreate = { screen = "08-composer-model-picker" },
                                 actions = actions,
                                 detail = if (!expanded) null else { width, list ->
