@@ -6,17 +6,19 @@ import SwiftUI
 /// Renders nothing while there is no section.
 public struct UsageIndicatorButton: View {
     let model: UsageIndicatorModel
+    let limit: Int
     @State private var showsMenu = false
 
-    public init(model: UsageIndicatorModel) {
+    public init(model: UsageIndicatorModel, limit: Int = .max) {
         self.model = model
+        self.limit = limit
     }
 
     public var body: some View {
 #if DEBUG
         let _ = StreamPerfSpans.count("body.UsageButton")
 #endif
-        let sections = model.sections
+        let sections = Array(model.sections.prefix(limit))
         if !sections.isEmpty {
             Button { showsMenu = true } label: {
                 HStack(spacing: CoderMetrics.space12) {
@@ -30,8 +32,8 @@ public struct UsageIndicatorButton: View {
             .buttonStyle(.plain)
             // The rings never shrink, so a crowded top bar cannot squeeze them.
             .fixedSize()
-            .accessibilityLabel(model.triggerLabel)
-            .accessibilityValue(sections.map { "\(Int($0.percent.rounded()))%" }.joined(separator: ", "))
+            .accessibilityLabel(sections.ringsLabel)
+            .accessibilityValue(sections.ringsValue)
             .popover(isPresented: $showsMenu) {
                 UsageMenu(model: model)
                     .presentationCompactAdaptation(.popover)

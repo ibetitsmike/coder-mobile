@@ -83,7 +83,7 @@ public struct AccountButton: View {
             .fixedSize()
             .accessibilityLabel(DK.string("account.button"))
             // The label replaces the button's content, badge included.
-            .accessibilityValue(Text(verbatim: badge ?? ""))
+            .accessibilityValue(Text(verbatim: badge ?? context.host))
             .accessibilityShowsLargeContentViewer {
                 Label(DK.string("account.button"), systemImage: "person.crop.circle")
             }

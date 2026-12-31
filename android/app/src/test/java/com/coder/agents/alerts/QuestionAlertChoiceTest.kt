@@ -105,6 +105,16 @@ class QuestionAlertChoiceTest {
     }
 
     @OptIn(ExperimentalCoroutinesApi::class)
+    @Test fun `a repeated read makes only one attempt`() = runTest {
+        var reads = 0
+        val found = waitingQuestion({ false }, retry = false) {
+            reads++
+            Pending(null, false)
+        }
+        assertNull(found)
+        assertEquals(1, reads)
+    }
+
     @Test fun `waiting question returns, retries, or stops after at most two reads`() = runTest {
         var reads = 0
         val found = waitingQuestion({ false }) {

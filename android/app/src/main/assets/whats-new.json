@@ -1,5 +1,16 @@
 [
   {
+    "number": 27,
+    "date": "2026-12-30",
+    "text": "The app now asks before it opens a link whose text names another address. Links that a program puts into the terminal ask too."
+  },
+  {
+    "number": 26,
+    "date": "2026-12-30",
+    "text": "The chat list has a large title that chooses the project. Your AI spend and workspace quota are now at the top, next to your picture.",
+    "try": "Tap \"All chats\" to choose a project, or a ring to see your usage."
+  },
+  {
     "number": 25,
     "date": "2026-12-30",
     "text": "A chat that you put on the Home Screen now always opens on its own deployment, also when another one is open."

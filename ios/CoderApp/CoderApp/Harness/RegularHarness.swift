@@ -205,10 +205,17 @@ struct HarnessRegular: View {
         )
     }
 
+    // Keep the rings on every tab so the tabs beside them do not move with each switch.
+    private var showsUsageRings: Bool {
+        !agents.isOffline
+            && usage?.sections.isEmpty == false
+    }
+
     @ViewBuilder private var trailing: some View {
         JumpButton(action: {})
         InboxBellButton(count: 0, action: {})
-        AccountMenu(usage: usage)
+        if showsUsageRings, let usage { UsageIndicatorButton(model: usage) }
+        AccountMenu(usage: usage, showsRings: showsUsageRings)
             .task { await usage?.observe(username: UsageHarness.username) }
     }
 

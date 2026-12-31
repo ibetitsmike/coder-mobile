@@ -96,6 +96,7 @@ internal enum class QuestionAlertAction { Keep, Remove, Replace }
 
 internal suspend fun waitingQuestion(
     announced: (String) -> Boolean,
+    retry: Boolean = true,
     read: suspend () -> Pending?,
 ): PendingQuestion? {
     var alreadyAnnounced = false
@@ -116,7 +117,7 @@ internal suspend fun waitingQuestion(
         return question
     }
     val first = readOnce()
-    if (first != null || alreadyAnnounced) return first
+    if (first != null || alreadyAnnounced || !retry) return first
     delay(5_000)
     return readOnce()
 }

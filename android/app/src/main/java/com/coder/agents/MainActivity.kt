@@ -43,6 +43,7 @@ import com.coder.agents.ui.ChatSelection
 import com.coder.agents.ui.CoderSpinner
 import com.coder.agents.ui.DeploymentScreen
 import com.coder.agents.ui.HomeSection
+import com.coder.agents.ui.KnownDeployments
 import com.coder.agents.ui.SessionEndedScreen
 import com.coder.agents.ui.SharedFile
 import com.coder.agents.ui.StartHeldScreen
@@ -68,6 +69,11 @@ class MainActivity : AppWindow() {
 
     @Composable
     override fun Content() {
+        KnownDeployments(model.deployments.accounts) { MainContent() }
+    }
+
+    @Composable
+    private fun MainContent() {
         val signedIn = model.signedIn
         val context = LocalContext.current.applicationContext
         LaunchedEffect(model.loading) {
