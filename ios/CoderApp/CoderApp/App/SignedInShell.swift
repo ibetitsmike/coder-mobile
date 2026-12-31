@@ -72,7 +72,7 @@ struct SignedInShell: View {
     @Environment(\.supportsMultipleWindows) private var supportsMultipleWindows
     @Environment(\.windowTarget) private var windowTarget
     @Environment(\.windowWidth) private var windowWidth
-    /// The regular top bar's inbox popover.
+    /// The inbox: the regular top bar's popover, a sheet on compact.
     @State private var showsInbox = false
     @SceneStorage(PanelPreference.openKey) private var prefersPanelOpen = false
     @Environment(\.scenePhase) private var scenePhase
@@ -92,13 +92,13 @@ struct SignedInShell: View {
         ))
         #if DEBUG
         // `-CoderInitialTab workspaces`, `-CoderOpenSwitcher YES`,
-        // `-CoderOpenNewProject YES` and `-CoderOpenInbox YES` reach screens
+        // `-CoderOpenNewProject YES`, `-CoderOpenInbox YES` and
+        // `-CoderOpenAccountPanel YES` reach screens
         // that HID taps cannot, such as the closed Duo's.
-        if let tab = UserDefaults.standard.string(forKey: "CoderInitialTab").flatMap(TabID.init) {
-            var initialPlace = ShellPlace()
-            initialPlace.tab = tab
-            _place = State(initialValue: initialPlace)
-        }
+        var initialPlace = ShellPlace()
+        if let tab = UserDefaults.standard.string(forKey: "CoderInitialTab").flatMap(TabID.init) { initialPlace.tab = tab }
+        initialPlace.showsPanel = UserDefaults.standard.bool(forKey: "CoderOpenAccountPanel")
+        _place = State(initialValue: initialPlace)
         _showingSwitcher = State(initialValue: UserDefaults.standard.bool(forKey: "CoderOpenSwitcher"))
         _showsInbox = State(initialValue: UserDefaults.standard.bool(forKey: "CoderOpenInbox"))
         if UserDefaults.standard.bool(forKey: "CoderOpenNewProject") {
@@ -290,7 +290,10 @@ struct SignedInShell: View {
         .onChange(of: layout, initial: true) { old, new in
             let inSettings = place.showsSettings || place.tab == .settings
             place.fold(into: new)
-            if inSettings && old != new { settingsNavigation.fold(into: new) }
+            if old != new {
+                if inSettings { settingsNavigation.fold(into: new) }
+                showsInbox = false
+            }
             foldPanel(into: new)
         }
         .onChange(of: scenePhase) { old, new in
@@ -348,10 +351,14 @@ struct SignedInShell: View {
                 AnyView(CreateWorkspaceView(templates: templates, organizationID: organizationID, onCreated: onCreated))
             }
         ))
-        .environment(\.accountButton, AccountButtonContext(
-            name: accountName, host: session.account.deployment.displayHost, picture: session.account.picture,
-            open: { showingSwitcher = true }
-        ))
+        .environment(\.accountButton, accountButton {
+            switch layout {
+            case .compact:
+                endEditing()
+                place.showsPanel = true
+            case .regular: showingSwitcher = true
+            }
+        })
         .environment(\.mcpConnectionsPage, MCPConnectionsPage { [settings = session.agentSettings] organizationID, isPushed in
             AnyView(MCPConnectionsSheet(settings: settings, organizationID: organizationID, isPushed: isPushed))
         })
@@ -394,7 +401,7 @@ struct SignedInShell: View {
                 Tab(value: TabID.newChat, role: SignedInShell.newChatRole) { Color.clear }
                     label: { ShellActionLabel(createsWorkspace: createsWorkspace) }
             }
-            .accessibilityHidden(place.showsSettings)
+            .accessibilityHidden(place.showsSettings || place.showsPanel)
             .onChange(of: place.tab) { old, new in
                 if new == .newChat {
                     place.tab = old
@@ -410,8 +417,44 @@ struct SignedInShell: View {
                 NavigationStack(path: $settingsNavigation.compactPath) {
                     settingsView(selection: nil, onClose: { place.closeSettings() })
                 }
+                .environment(\.accountButton, accountButton { showingSwitcher = true })
+            }
+            AccountPanel(
+                isShown: place.showsPanel,
+                name: accountName,
+                username: session.account.username,
+                host: session.account.deployment.displayHost,
+                picture: session.account.picture,
+                usage: session.usageIndicator,
+                unreadCount: session.inbox.unreadCount,
+                actions: AccountPanel.Actions(
+                    close: { place.showsPanel = false },
+                    switchDeployment: { place.showsPanel = false; showingSwitcher = true },
+                    openInbox: { place.showsPanel = false; showsInbox = true },
+                    openSettings: openSettings,
+                    signOut: { await app.signOut() },
+                    exitDemo: exitDemo
+                )
+            )
+        }
+        .sheet(isPresented: $showsInbox) {
+            NavigationStack {
+                inboxView.toolbar {
+                    ToolbarItem(placement: .confirmationAction) { Button("Done") { showsInbox = false } }
+                }
             }
         }
+    }
+
+    private func accountButton(open: @escaping @MainActor () -> Void) -> AccountButtonContext {
+        AccountButtonContext(
+            name: accountName, host: session.account.deployment.displayHost, picture: session.account.picture, open: open
+        )
+    }
+
+    /// The keyboard of the covered page would otherwise stay over the panel or Settings.
+    private func endEditing() {
+        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
     }
 
     // MARK: Regular
@@ -499,10 +542,9 @@ struct SignedInShell: View {
     }
 
     private func openSettings() {
-        if layout == .compact && !place.showsSettings { settingsNavigation.compactPath = [] }
         if layout == .compact {
-            // The covered tab's keyboard would otherwise stay over Settings.
-            UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+            if !place.showsSettings { settingsNavigation.compactPath = [] }
+            endEditing()
         }
         place.openSettings(in: layout)
     }
