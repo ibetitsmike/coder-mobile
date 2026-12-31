@@ -278,7 +278,7 @@ internal class VoiceMode(
         cancelPause()
         lastSend = null
         state = state.copy(caption = null, sendFailed = false, stillLoading = false)
-        if (question == null && questionUnknown()) {
+        if (view.value.catchesUp || question == null && questionUnknown()) {
             checkQuestion()
             return
         }

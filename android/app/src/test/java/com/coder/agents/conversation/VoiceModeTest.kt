@@ -613,6 +613,41 @@ class VoiceModeTest {
         assertTrue(speech.lines.contains("This asks for a secret. Answer it in Coder on the web."))
     }
 
+    @Test fun `words wait for catch up when a question is open and a secret replaces it`() = runTest {
+        val (mode) = start()
+        ask(twoFixes)
+        repeat(4) { finishLine() }
+        reconnecting()
+        mic.say("Wait")
+        pass(1501)
+        assertTrue(sent.isEmpty())
+        assertNotNull(mode.state.question)
+        assertNull(mode.state.question?.proposed)
+        question("""[{"question":"Token","secret":true,"options":[]}]""")
+        caughtUp()
+        runCurrent()
+        pass(5000)
+        assertTrue(sent.isEmpty())
+        assertTrue(speech.lines.contains("This asks for a secret. Answer it in Coder on the web."))
+    }
+
+    @Test fun `words answer an open question after catch up`() = runTest {
+        val (mode) = start()
+        ask(twoFixes)
+        repeat(4) { finishLine() }
+        reconnecting()
+        mic.say("Wait")
+        pass(1501)
+        assertTrue(sent.isEmpty())
+        assertNotNull(mode.state.question)
+        assertNull(mode.state.question?.proposed)
+        caughtUp()
+        runCurrent()
+        assertEquals(0, mode.state.question?.proposed)
+        assertEquals("You chose Wait. Say yes to send it, or tap it.", speech.lines.last())
+        assertTrue(sent.isEmpty())
+    }
+
     @Test fun `words wait for catch up and then send once`() = runTest {
         reconnecting()
         start()
