@@ -62,6 +62,9 @@ internal class WorkspaceBuilds(
     val requests = BuildRequests(origin)
     private val sharingRequests = WorkspaceSharingRequests(origin)
 
+    /** Held while a retry of [workspace] runs. A copy of a deployment has the same ids, so the origin counts too. */
+    fun retryClaim(userId: String, workspace: String) = PendingStartClaim(origin, userId, workspace)
+
     private suspend fun get(url: HttpUrl) = send(Request.Builder().url(url).build())
 
     suspend fun logs(id: String, after: Long = 0): List<BuildLogLine> = withContext(decoding) {

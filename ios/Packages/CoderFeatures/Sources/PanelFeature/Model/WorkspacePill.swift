@@ -51,7 +51,7 @@ public struct WorkspacePillStatus: Equatable, Sendable {
         }
         let failing = workspace.health.failingAgents
         let waiting = !failing.isEmpty && failing.allSatisfy { id in
-            build.resources.lazy.flatMap { $0.agents ?? [] }.first { $0.id == id }?.status == .connecting
+            build.agents.first { $0.id == id }?.status == .connecting
         }
         if !workspace.health.healthy && !waiting { return (.warning, L10n.string("overview.unhealthy")) }
         if let deadline = build.deadline?.date {

@@ -114,7 +114,6 @@ internal fun AgentsHome(signedIn: SignedIn, home: Home, savedCount: Int, selecti
         if (!validResourceId(id)) return
         if (id != selection.chatId) conversation?.endVisit()
         selection.open(id)
-        selection.creatingProjectId = null
     }
     if (selection.section == HomeSection.Workspaces) LaunchedEffect(signedIn, lifecycle) {
         lifecycle.repeatOnStart { signedIn.loadChatAccess() }
@@ -255,6 +254,7 @@ internal class ChatSelection {
         from = section.takeIf { it == HomeSection.Workspaces || it == HomeSection.Settings }
         section = HomeSection.Agents
         creating = false
+        creatingProjectId = null
         debugBuild = null
         chatId = id
     }
@@ -522,6 +522,8 @@ internal fun AgentsScreen(
     val workspaceList = rememberLazyListState()
     val settingsScroll = rememberScrollState()
     val form = newChat?.takeIf { selection.creating }
+    // Another chat can take the form's place without Back.
+    LaunchedEffect(newChat, selection.creating) { if (!selection.creating) newChat?.leave() }
     fun back() {
         when {
             form != null -> {

@@ -29,7 +29,7 @@ extension ChatPanelModel {
     /// for the chat's workspace, while that workspace has its agent.
     public var previews: [PanelPreviewTab] {
         guard previewSupport?.isEnabled() == true, let current = workspace.workspace, current.id == workspaceID else { return [] }
-        let names = Set(Self.agents(of: current).map(\.name))
+        let names = Set(current.latestBuild.agents.map(\.name))
         return previewTabs.filter { $0.workspaceId == current.id && names.contains($0.agentName) }
     }
 
@@ -120,15 +120,11 @@ extension ChatPanelModel {
     /// The agent the preview runs on is connected (`PreviewPanel.tsx:28-34`).
     public func isPreviewAgentConnected(_ tab: PanelPreviewTab) -> Bool {
         guard let current = workspace.workspace else { return false }
-        return Self.agents(of: current).first { $0.name == tab.agentName }?.status == .connected
+        return current.latestBuild.agents.first { $0.name == tab.agentName }?.status == .connected
     }
 
     private func dropPreviewHost(_ id: String) {
         previewHosts.removeValue(forKey: id)
         previewRecency.removeAll { $0 == id }
-    }
-
-    static func agents(of workspace: Workspace) -> [WorkspaceAgent] {
-        workspace.latestBuild.resources.flatMap { $0.agents ?? [] }
     }
 }

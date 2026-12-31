@@ -162,4 +162,35 @@ struct WorkspaceObservationTests {
         }
         await until { released == nil }
     }
+
+    @Test("A detail that goes away without stop leaves nothing observed")
+    func detailReleasesObservations() async throws {
+        let workspace = try Fixture.workspace()
+        let log = CallLog()
+        var service = WorkspacesService(workspaces: { _, _, _ in WorkspacesResponse(workspaces: [], count: 0) }, workspace: { _, _ in
+            log.append("workspace")
+            return workspace
+        })
+        service.watchWorkspace = { _ in AsyncStream { _ in } }
+        service.listeningPorts = { _ in
+            log.append("ports")
+            throw URLError(.timedOut)
+        }
+        weak var released: WorkspaceDetailModel?
+        let cache: QueryCache
+        do {
+            let model = detail(service)
+            cache = model.cache
+            model.start()
+            // The socket stays open and the ports wait for their next poll.
+            await until { log.calls.contains("ports") }
+            try await Task.sleep(for: .milliseconds(20))
+            released = model
+        }
+        await until { released == nil }
+        let calls = log.calls
+        cache.invalidate(.key(.workspaceByOwnerAndName(owner: "jordan", name: "dev")))
+        try await Task.sleep(for: .milliseconds(50))
+        #expect(log.calls == calls)
+    }
 }

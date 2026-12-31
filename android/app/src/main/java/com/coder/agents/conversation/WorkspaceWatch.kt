@@ -1,11 +1,14 @@
 package com.coder.agents.conversation
 
+import com.coder.agents.auth.HttpFailure
 import com.coder.agents.auth.Session
 import com.coder.agents.auth.optionalRequest
 import com.coder.agents.auth.watch
 import com.coder.agents.chats.ChatStatus
+import com.coder.agents.wire.jsDateOrNull
 import com.coder.agents.wire.optional
 import com.coder.agents.workspaces.AgentApp
+import com.coder.agents.workspaces.BuildRequests
 import com.coder.agents.workspaces.BuildStatus
 import com.coder.agents.workspaces.decodeAgentApps
 import com.coder.agents.workspaces.strings
@@ -21,8 +24,10 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import okhttp3.WebSocket
+import java.io.IOException
 import java.time.Instant
 import java.time.OffsetDateTime
+import java.time.format.DateTimeParseException
 import org.json.JSONException
 import org.json.JSONObject
 
@@ -103,8 +108,8 @@ internal data class BoundWorkspace(
 
         private fun JSONObject.timestamp(name: String): Instant? = optional(name)?.let {
             try {
-                OffsetDateTime.parse(it).toInstant()
-            } catch (_: Exception) {
+                OffsetDateTime.parse(it).toInstant().jsDateOrNull()
+            } catch (_: DateTimeParseException) {
                 null
             }
         }
@@ -119,6 +124,25 @@ internal fun BoundWorkspace.startAction(): StartAction? {
     if (outdated && requiresActiveVersion) return StartAction.Update
     if (status == BuildStatus.Failed && transition != "start") return null
     return StartAction.Start
+}
+
+// A 400 with validations means the version needs parameters first.
+internal class StartError(val message: String?, val parameters: Boolean = false) {
+    companion object {
+        fun of(error: IOException) = (error as? HttpFailure).let { StartError(it?.apiMessage, it?.status == 400 && it.validations > 0) }
+    }
+}
+
+/** Starts or updates a stopped workspace. Null once the server took it. */
+internal suspend fun Session.startWorkspace(builds: BuildRequests, id: String, workspace: BoundWorkspace, action: StartAction): StartError? {
+    val update = action == StartAction.Update
+    val version = (if (update) workspace.activeVersion else workspace.templateVersion) ?: return StartError(null)
+    return try {
+        request(builds.start(id, version, update))
+        null
+    } catch (e: IOException) {
+        StartError.of(e)
+    }
 }
 
 internal val ConversationView.boundAgent get() = workspace?.agents?.get(record?.agent)

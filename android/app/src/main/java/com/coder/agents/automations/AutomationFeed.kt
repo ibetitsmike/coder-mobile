@@ -125,14 +125,12 @@ internal class AutomationFeed(
         access = access - pair
     }
 
-    private fun ref(automation: Automation) = AutomationRef(automation.organizationId, automation.id)
-
     internal fun revision(organization: String): Long = revisions[organization] ?: 0L
     internal fun version(ref: AutomationRef): Automation? = versions[ref]
     internal fun removed(ref: AutomationRef): Boolean = versions.containsKey(ref) && versions[ref] == null
 
     internal fun show(automation: Automation) {
-        versions = versions + (ref(automation) to automation)
+        versions = versions + (automation.ref to automation)
     }
 
     private fun changed(ref: AutomationRef) {
@@ -143,7 +141,7 @@ internal class AutomationFeed(
         filter.matches(automation)
 
     fun replace(automation: Automation) {
-        val ref = ref(automation)
+        val ref = automation.ref
         show(automation)
         changed(ref)
         results = results.mapValues { (organization, result) ->
@@ -238,7 +236,7 @@ internal class AutomationFeed(
             mapOf(organizationId to retained)
         }
         val rows = retained.rows.orEmpty()
-        if (rows.isNotEmpty()) versions = versions + rows.associate { ref(it) to it }
+        if (rows.isNotEmpty()) versions = versions + rows.associate { it.ref to it }
     }
 
     private suspend fun loadOrganization(mine: Pass, organization: Organization, filter: AutomationFilter) {
@@ -311,15 +309,6 @@ internal class AutomationFeed(
         mine.lock.withLock {
             if (mine.done != done || pass !== mine) return
             load(mine, organization)
-        }
-    }
-
-    suspend fun retryAccess() {
-        val mine = pass
-        val done = mine.done
-        mine.lock.withLock {
-            if (mine.done != done || pass !== mine) return
-            loadAccess(mine, rows)
         }
     }
 

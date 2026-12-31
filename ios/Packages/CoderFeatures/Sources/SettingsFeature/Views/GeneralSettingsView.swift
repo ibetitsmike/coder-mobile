@@ -310,21 +310,8 @@ struct SettingsLoadErrorView: View {
     let onRetry: () -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: CoderMetrics.space12) {
-            let apiError = error as? APIError
-            Text(verbatim: apiError?.message ?? fallback)
-                .coderTextStyle(.rowTitle, size: 15)
-                .foregroundStyle(CoderColor.contentPrimary)
-            if let detail = apiError?.detail {
-                Text(verbatim: detail)
-                    .coderTextStyle(.caption)
-                    .foregroundStyle(CoderColor.contentSecondary)
-            }
-            Button(L10n.string("error.retry"), action: onRetry)
-                .secondaryActionStyle()
-                .controlSize(.regular)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        let apiError = error as? APIError
+        RetryNotice(title: apiError?.message ?? fallback, detail: apiError?.detail, retryTitle: L10n.string("error.retry"), onRetry: onRetry)
     }
 }
 

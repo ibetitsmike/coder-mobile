@@ -1,5 +1,6 @@
 package com.coder.agents.ui
 
+import com.coder.agents.conversation.modelCatalog
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -170,8 +171,7 @@ internal class ModelOverridesModel(
         modelsFailed = false
         try {
             val decoded = withContext(Dispatchers.Default) {
-                ModelCatalog.decode(session.get(session.account.origin.models(organization.id)),
-                    organization.id, includeUnavailable = true)
+                session.modelCatalog(organization.id, includeUnavailable = true)
             }
             if (attempt == modelsAttempt) catalog = decoded
         } catch (e: CancellationException) {

@@ -1,6 +1,15 @@
 package com.coder.agents.conversation
 
+import com.coder.agents.auth.HttpFailure
+import com.coder.agents.auth.Session
+import com.coder.agents.auth.optionalRequest
 import com.coder.agents.wire.authCheck
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.update
 import okhttp3.HttpUrl
 import okhttp3.Request
 import org.json.JSONObject
@@ -41,3 +50,29 @@ internal const val viewLicenses = "viewAllLicenses"
 
 internal fun HttpUrl.licensePermission(): Request = authCheck(JSONObject().put(viewLicenses,
     JSONObject().put("object", JSONObject().put("resource_type", "license")).put("action", "read")))
+
+/** Finds out what the chat waits for each time the server holds it for capacity. */
+internal suspend fun MutableStateFlow<ConversationView>.watchCapacity(session: Session) {
+    map { it.queuedForCapacity }.distinctUntilChanged().collectLatest { queued ->
+        if (!queued) return@collectLatest
+        val origin = session.account.origin
+        val licenses = optionalRequest { JSONObject(session.request(origin.licensePermission())).optBoolean(viewLicenses) } ?: false
+        while (true) {
+            val notice = optionalRequest {
+                val entitlements = try {
+                    session.get(NewChatRequests(origin).entitlements)
+                } catch (e: HttpFailure) {
+                    // A Community build has no entitlements route (getEntitlements, api.ts).
+                    if (e.status != 404) throw e
+                    "{}"
+                }
+                CapacityNotice.decode(JSONObject(entitlements), licenses)
+            }
+            if (notice != null) {
+                update { it.copy(capacity = notice) }
+                break
+            }
+            delay(5000)
+        }
+    }
+}

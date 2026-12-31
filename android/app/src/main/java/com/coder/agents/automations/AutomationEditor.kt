@@ -25,6 +25,8 @@ internal data class Edited(
     val targetKnown: Boolean = true,
 )
 
+internal fun Automation.asEdited() = Edited(ref, kind, enabled, ownerId, target !is AutomationTarget.Unknown)
+
 internal sealed interface SaveResult {
     data class Saved(
         val automation: Automation,
@@ -151,17 +153,16 @@ internal class AutomationEditor(
         } else {
             feed.replace(updated)
         }
-        val missing = missingSettings(sent, updated)
-        edited = Edited(
-            AutomationRef(updated.organizationId, updated.id),
-            updated.kind,
-            updated.enabled,
-            updated.ownerId,
-            updated.target !is AutomationTarget.Unknown,
-        )
-        starting = AutomationForm.of(updated)
-        formState.value = reconcileForm(snapshot, sent, updated)
-        result = SaveResult.Saved(updated, missing, before?.enabled == true && !updated.enabled)
+        result = adopt(before, snapshot, sent, updated)
+    }
+
+    /** Edits what the server has from here on. The result names the settings it did not take. */
+    private fun adopt(before: Edited?, snapshot: AutomationForm, sent: JSONObject, updated: Automation): SaveResult.Saved {
+        val server = AutomationForm.of(updated)
+        edited = updated.asEdited()
+        starting = server
+        formState.value = reconcileForm(snapshot, sent, server)
+        return SaveResult.Saved(updated, missingSettings(sent, updated), before?.enabled == true && !updated.enabled)
     }
 
     // Keep local values only for fields included in the request. Other fields
@@ -169,9 +170,8 @@ internal class AutomationEditor(
     private fun reconcileForm(
         snapshot: AutomationForm,
         sent: JSONObject,
-        updated: Automation,
+        server: AutomationForm,
     ): AutomationForm {
-        val server = AutomationForm.of(updated)
         val mode = if (sent.has("target_mode")) snapshot.mode else server.mode
         return snapshot.copy(
             organization = if (sent.has("organization_id")) snapshot.organization else server.organization,
@@ -194,7 +194,7 @@ internal class AutomationEditor(
             } else {
                 null
             },
-            targetKnown = updated.target !is AutomationTarget.Unknown,
+            targetKnown = server.targetKnown,
         )
     }
 
@@ -241,21 +241,7 @@ internal class AutomationEditor(
         val all = snapshot.problems(current?.kind ?: AutomationKind.Schedule)
         if (current == null) return all
         val sent = snapshot.changes(before, current.kind)
-        val fields = mutableSetOf<FormField>()
-        for (key in sent.keys()) {
-            FormField.entries.firstOrNull { it.wire == key }?.let(fields::add)
-        }
-        if (sent.has("target_mode") || sent.has("new_chat_model_config_id") ||
-            sent.has("project_id") || sent.has("target_chat_id")) {
-            when (snapshot.mode) {
-                TargetMode.NewChat -> {
-                    fields += FormField.Model
-                    fields += FormField.Project
-                }
-                TargetMode.ExistingChat -> fields += FormField.Chat
-            }
-        }
-        return all.filterKeys { it in fields }
+        return all.filterKeys { sent.has(it.wire) }
     }
 
     private fun validationFailure(
@@ -335,18 +321,7 @@ internal class AutomationEditor(
         if (found == AutomationFeed.Found.Unavailable) return SaveResult.Unavailable
         val updated = (found as AutomationFeed.Found.Row).automation
         feed.applyAutomationFound(before.ref, found)
-        val missing = missingSettings(sent, updated)
-        edited = Edited(
-            AutomationRef(updated.organizationId, updated.id),
-            updated.kind,
-            updated.enabled,
-            updated.ownerId,
-            updated.target !is AutomationTarget.Unknown,
-        )
-        starting = AutomationForm.of(updated)
-        formState.value = reconcileForm(snapshot, sent, updated)
-        if (missing.isNotEmpty()) return SaveResult.NotYet
-        return SaveResult.Saved(updated, missing, before.enabled && !updated.enabled)
+        return adopt(before, snapshot, sent, updated).takeIf { it.missing.isEmpty() } ?: SaveResult.NotYet
     }
 
     private fun editedFields(before: AutomationForm, after: AutomationForm): Set<FormField> = buildSet {
@@ -359,6 +334,7 @@ internal class AutomationEditor(
             add(FormField.Model)
             add(FormField.Project)
         }
+        if (before.project != after.project) add(FormField.Project)
         if (before.chat != after.chat || before.mode != after.mode) add(FormField.Chat)
     }
 
@@ -416,10 +392,6 @@ internal class AutomationEditor(
     }
 }
 
-private fun JSONObject.putValue(key: String, value: String?) {
-    put(key, value ?: JSONObject.NULL)
-}
-
 private fun ScheduleEntry.toJson(): JSONObject = JSONObject()
     .put("custom", custom)
     .put("days", JSONArray(days.map { it.value % 7 }.sorted()))
@@ -440,12 +412,6 @@ private fun AutomationForm.toJson(): JSONObject = JSONObject()
         putValue("chat", chat)
         putValue("chatTitle", chatTitle)
     }
-
-private fun JSONObject.stringOrNull(key: String): String? = when (val value = opt(key)) {
-    is String -> value
-    JSONObject.NULL -> null
-    else -> value?.toString()
-}
 
 private fun automationForm(row: JSONObject): AutomationForm {
     val scheduleRow = row.optJSONObject("schedule")
@@ -468,7 +434,7 @@ private fun automationForm(row: JSONObject): AutomationForm {
         "existing_chat" -> TargetMode.ExistingChat
         else -> TargetMode.NewChat
     }
-    val chat = row.stringOrNull("chat")
+    val chat = row.value("chat")
     return AutomationForm(
         organization = row.optString("organization", ""),
         name = row.optString("name", ""),
@@ -476,10 +442,10 @@ private fun automationForm(row: JSONObject): AutomationForm {
         schedule = schedule,
         zone = row.optString("zone", ""),
         mode = mode,
-        model = row.stringOrNull("model"),
-        project = row.stringOrNull("project"),
+        model = row.value("model"),
+        project = row.value("project"),
         chat = chat,
-        chatTitle = if (chat.isNullOrBlank()) null else row.stringOrNull("chatTitle"),
+        chatTitle = if (chat.isNullOrBlank()) null else row.value("chatTitle"),
         targetKnown = row.optBoolean("targetKnown", true),
     )
 }

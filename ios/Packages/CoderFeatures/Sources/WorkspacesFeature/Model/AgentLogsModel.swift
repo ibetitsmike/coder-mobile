@@ -1,3 +1,4 @@
+import CoderAPI
 import CoderModels
 import CoderRealtime
 import DesignKit
@@ -26,7 +27,7 @@ public final class AgentLogsModel: Identifiable, Hashable {
 
     @ObservationIgnored private let service: WorkspacesService
     @ObservationIgnored private var streamTask: Task<Void, Never>?
-    @ObservationIgnored private let lastID = LockedID()
+    @ObservationIgnored private let lastID = LockedValue<Int64?>(nil)
 
     public init(agentID: String, service: WorkspacesService) {
         self.agentID = agentID
@@ -50,7 +51,7 @@ public final class AgentLogsModel: Identifiable, Hashable {
         let lastID = lastID
         // The first connection reads from the start (`useAgentLogs.ts:36-38`);
         // a reconnect or a retry resumes after the last line.
-        let events = service.watchAgentLogs(agentID) { lastID.get() ?? 0 }
+        let events = service.watchAgentLogs(agentID) { lastID.value ?? 0 }
         streamTask = Task { [weak self] in
             for await event in events {
                 guard let self else { return }
@@ -92,7 +93,7 @@ public final class AgentLogsModel: Identifiable, Hashable {
             guard !unseen.isEmpty else { return }
             entries = (entries + unseen).sorted { Self.precedes($0.log, $1.log) }
         }
-        lastID.set(entries.map(\.id).max())
+        lastID.value = entries.map(\.id).max()
         if isLoading { isLoading = false }
     }
 

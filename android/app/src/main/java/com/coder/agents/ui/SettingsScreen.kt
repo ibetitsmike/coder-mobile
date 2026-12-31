@@ -1,5 +1,6 @@
 package com.coder.agents.ui
 
+import com.coder.agents.conversation.modelCatalog
 import android.app.KeyguardManager
 import android.app.NotificationManager
 import android.content.ActivityNotFoundException
@@ -51,7 +52,6 @@ import com.coder.agents.automations.AutomationEditor
 import com.coder.agents.automations.AutomationPage
 import com.coder.agents.automations.SaveResult
 import com.coder.agents.automations.AutomationRef
-import com.coder.agents.conversation.ModelCatalog
 import com.coder.agents.conversation.VoiceSettings
 import com.coder.agents.conversation.models
 import com.coder.agents.ui.theme.CoderTheme
@@ -81,7 +81,7 @@ internal fun automationSaveNavigation(
     } else null
     val keepPage = !formVisible
     return AutomationSaveNavigation(
-        ref = AutomationRef(saved.automation.organizationId, saved.automation.id),
+        ref = saved.automation.ref,
         openPage = !keepPage && (creating || openedFromPage),
         report = report,
         keepPage = keepPage,
@@ -161,11 +161,8 @@ internal fun SettingsScreen(account: SignedIn, savedCount: Int, scroll: ScrollSt
             val ref = selection.automation
             if (ref != null) {
                 val page = remember(ref, feed, account) {
-                    AutomationPage(ref, feed, models = { organization ->
-                        val origin = account.session.account.origin
-                        ModelCatalog.decode(account.session.get(origin.models(organization)), organization,
-                            includeUnavailable = true)
-                    }, projects = account.chats::projects)
+                    AutomationPage(ref, feed, models = { account.session.modelCatalog(it, includeUnavailable = true) },
+                        projects = account.chats::projects)
                 }
                 AutomationScreen(page, acts, account.session, account.session.account.id,
                     onBack = selection::backFromAutomation, onChat = onChat, onEdit = forms::edit,
@@ -174,7 +171,7 @@ internal fun SettingsScreen(account: SignedIn, savedCount: Int, scroll: ScrollSt
                 AutomationsScreen(feed, acts, account.session, account.session.account.id, selection.automationsList,
                     onOpen = {
                         selection.automationChatId = null
-                        selection.automation = AutomationRef(it.organizationId, it.id)
+                        selection.automation = it.ref
                     }, onChat = onChat, onBack = {
                         selection.automationChatId = null
                         selection.automations = false
@@ -203,7 +200,7 @@ internal fun SettingsScreen(account: SignedIn, savedCount: Int, scroll: ScrollSt
                     else OrganizationChoice(organizations) { org -> McpSettings(account.session, org) }
                 }
             }
-            SettingsRoute.Secrets -> SecretsSettings(account, back)
+            SettingsRoute.Secrets -> SecretsPage(account.session, account.writes, back)
             SettingsRoute.Notifications -> NotificationSettings(account.prefs, account.session.account.origin, back)
             SettingsRoute.Usage -> UsageSettings(account.usage, back)
             SettingsRoute.Proxy -> WorkspaceProxySettings(account.proxies, back)
@@ -289,7 +286,7 @@ internal fun SettingsScreen(account: SignedIn, savedCount: Int, scroll: ScrollSt
         val proxyShown = remember { proxies.offersChoice }
         val scheduleShown = remember { account.defaultSchedule.offered == true }
         val voicePause = remember { if (context.offersVoice()) VoiceSettings.load(context.voicePreferences()).pause else null }
-        Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.union(WindowInsets(top = 44.dp)))
+        Column(Modifier.fillMaxSize().screenInsets()
             .verticalScroll(scroll).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(stringResource(R.string.settings_title), Modifier.semantics { heading() }, style = type.title)
             SettingsGroup {
@@ -400,7 +397,7 @@ private fun SettingsLoading() {
         delay(200)
         late = true
     }
-    Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.union(WindowInsets(top = 44.dp))).padding(16.dp)) {
+    Box(Modifier.fillMaxSize().screenInsets().padding(16.dp)) {
         Text(stringResource(R.string.settings_title), Modifier.semantics { heading() }, style = CoderTheme.type.title)
         AnimatedVisibility(late, Modifier.align(Alignment.Center), enter = fadeIn(tween(200)), exit = ExitTransition.None) {
             CoderSpinner(24.dp, CoderTheme.colors.contentSecondary)

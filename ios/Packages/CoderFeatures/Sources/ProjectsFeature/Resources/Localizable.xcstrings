@@ -78,17 +78,6 @@
         }
       }
     },
-    "access.group.everyone": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "All users"
-          }
-        }
-      }
-    },
     "access.groups": {
       "extractionState": "manual",
       "localizations": {
@@ -118,17 +107,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "%lld members"
-          }
-        }
-      }
-    },
-    "access.noResults": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "No users or groups found"
           }
         }
       }
@@ -173,17 +151,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Owner"
-          }
-        }
-      }
-    },
-    "access.placeholder": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Search for user or group"
           }
         }
       }

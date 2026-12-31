@@ -1,4 +1,5 @@
 import CoderModels
+import DesignKit
 import Foundation
 
 /// One row of a project's access list (`projectAccess.ts`).
@@ -52,7 +53,7 @@ public struct ProjectAccessEntry: Identifiable, Hashable, Sendable {
                 kind: .group(group.role),
                 id: group.id,
                 name: group.displayName.isEmpty ? group.name : group.displayName,
-                subtitle: groupSubtitle(id: group.id, organizationID: group.organizationID, total: group.totalMemberCount),
+                subtitle: group.subtitle,
                 picture: group.avatarURL,
                 isEveryone: group.id == group.organizationID
             )
@@ -82,12 +83,6 @@ public struct ProjectAccessEntry: Identifiable, Hashable, Sendable {
             parts.append(otherGroups == 1 ? L10n.string("access.oneGroup") : L10n.format("access.groups", otherGroups))
         }
         return parts.joined(separator: L10n.string("access.separator"))
-    }
-
-    /// `getGroupSubtitle` (`site/src/modules/groups/index.ts:46-59`).
-    static func groupSubtitle(id: String, organizationID: String, total: Int) -> String {
-        if id == organizationID { return L10n.string("access.group.everyone") }
-        return total == 1 ? L10n.string("access.oneMember") : L10n.format("access.members", total)
     }
 
     static func displayName(name: String?, username: String) -> String {

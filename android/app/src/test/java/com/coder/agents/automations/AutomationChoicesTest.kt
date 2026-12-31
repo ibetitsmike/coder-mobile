@@ -5,6 +5,7 @@ import com.coder.agents.chats.ChatProject
 import com.coder.agents.chats.ChatStatus
 import com.coder.agents.chats.ChatSummary
 import com.coder.agents.chats.ownRootChats
+import com.coder.agents.chats.pageLimit
 import com.coder.agents.conversation.ChatModel
 import com.coder.agents.conversation.ModelCatalog
 import com.coder.agents.wire.Organization
@@ -114,6 +115,29 @@ class AutomationChoicesTest {
         old.join()
         assertEquals(Choices.Loaded(catalog("new").options), choices.models)
         assertEquals(Choices.Loaded(listOf(ChatProject("two", "Two", "new"))), choices.projects)
+    }
+
+    @Test fun `another organization drops every loaded target before anything loads`() = runTest {
+        val answer = CompletableDeferred<Unit>()
+        var pages = 0
+        val choices = choices(models = { catalog("model") }, projects = { listOf(ChatProject("one", "One", "org")) },
+            chats = { _, _, _ ->
+                if (pages++ > 0) answer.await()
+                ChatPage(listOf(chat("chat$pages")), pageLimit)
+            })
+        choices.loadTarget("org")
+        choices.loadChats("org", "")
+        assertTrue(choices.chats is Choices.Loaded)
+        val more = backgroundScope.launch { choices.loadMoreChats() }
+        runCurrent()
+
+        choices.selectOrganization("other")
+        assertEquals(listOf(Choices.Loading, Choices.Loading, Choices.Loading),
+            listOf(choices.models, choices.projects, choices.chats))
+        assertFalse(choices.moreChats || choices.loadingMore)
+        answer.complete(Unit)
+        more.join()
+        assertEquals(Choices.Loading, choices.chats)
     }
 
     @Test fun `one target failure does not hide the other choice`() = runTest {

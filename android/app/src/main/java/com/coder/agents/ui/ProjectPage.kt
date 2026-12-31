@@ -47,7 +47,6 @@ import com.coder.agents.conversation.formatCostMicros
 import com.coder.agents.ui.theme.CoderTheme
 import java.time.Instant
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 // Screen 16, one project (docs/06 section 7.5): the project header, a
@@ -79,16 +78,7 @@ internal fun ProjectPage(
     val project = projects?.firstOrNull { it.id == feed?.query?.projectId }
     val snackbar = remember { SnackbarHostState() }
     var menu by remember { mutableStateOf(false) }
-    var now by remember { mutableStateOf(Instant.now()) }
-    val lifecycle = LocalLifecycleOwner.current.lifecycle
-    LaunchedEffect(lifecycle) {
-        lifecycle.repeatOnStart {
-            while (true) {
-                delay(30_000)
-                now = Instant.now()
-            }
-        }
-    }
+    val now = rememberNow(30_000)
     val setup = project?.let { rememberProjectSetup(source, it, onSkillsChanged, refreshProjects) }
     var setupScreen by rememberSaveable(feed?.query?.projectId) { mutableStateOf<SetupScreen?>(null) }
     setupScreen?.takeIf { setup != null }?.let { screen ->
@@ -96,11 +86,9 @@ internal fun ProjectPage(
         return
     }
     BackHandler(onBack = onBack)
-    Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.union(WindowInsets(top = 44.dp)))) {
+    Column(Modifier.fillMaxSize().screenInsets()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onBack) {
-                Icon(painterResource(R.drawable.ic_back), stringResource(R.string.back))
-            }
+            BackButton(onBack)
             Text(project?.name.orEmpty(), Modifier.weight(1f), style = type.barTitle,
                 maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (project != null && (project.update || project.delete || pins?.canPin == true)) {

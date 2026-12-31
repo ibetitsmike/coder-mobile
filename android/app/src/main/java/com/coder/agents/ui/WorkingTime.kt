@@ -5,19 +5,18 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Modifier
-import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
-import androidx.lifecycle.repeatOnLifecycle
 import com.coder.agents.conversation.receiptDuration
 import com.coder.agents.conversation.workedDuration
 import com.coder.agents.ui.theme.CoderTheme
+import java.time.Instant
 import kotlinx.coroutines.delay
 
 @Composable
 internal fun receiptNow(): Long {
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val time by produceState(System.currentTimeMillis(), lifecycle) {
-        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+        lifecycle.repeatOnStart {
             while (true) {
                 value = System.currentTimeMillis()
                 delay(1000)
@@ -25,6 +24,21 @@ internal fun receiptNow(): Long {
         }
     }
     return time
+}
+
+/** The time for ages and countdowns. It stands still while the screen is away and is right again when it returns. */
+@Composable
+internal fun rememberNow(everyMillis: Long = 60_000): Instant {
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val now by produceState(Instant.now(), lifecycle) {
+        lifecycle.repeatOnStart {
+            while (true) {
+                value = Instant.now()
+                delay(everyMillis)
+            }
+        }
+    }
+    return now
 }
 
 @Composable

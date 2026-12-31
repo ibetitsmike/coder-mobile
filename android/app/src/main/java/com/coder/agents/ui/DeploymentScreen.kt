@@ -87,9 +87,7 @@ internal fun DeploymentScreen(
     val type = CoderTheme.type
     OnboardingPage {
         Row(Modifier.height(64.dp).offset(x = (-20).dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onBack, enabled = !busy) {
-                Icon(painterResource(R.drawable.ic_back), stringResource(R.string.back))
-            }
+            BackButton(onBack, enabled = !busy)
         }
         Text(
             stringResource(R.string.deployment_title), style = type.title,

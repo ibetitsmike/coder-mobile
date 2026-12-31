@@ -175,6 +175,21 @@ class AutomationEditorTest {
         assertEquals(setOf("name"), JSONObject(body(server.requests.single())).keys().asSequence().toSet())
     }
 
+    @Test fun `another project clears only the project's error`() = runTest {
+        val server = Server()
+        server.detailRow = row(project = "old")
+        server.write = {
+            throw HttpFailure(400, "Bad", null, validations = 2, fields = mapOf("project_id" to "not yours", "name" to "bad name"))
+        }
+        val editor = editEditor(server, backgroundScope)
+        editor.form = editor.form.copy(name = "New", project = "new")
+        editor.save()
+        runCurrent()
+        assertEquals(setOf(FormField.Project, FormField.Name), editor.fieldErrors.keys)
+        editor.form = editor.form.copy(project = null)
+        assertEquals(setOf(FormField.Name), editor.fieldErrors.keys)
+    }
+
     @Test fun `field validations and other details are separated`() = runTest {
         val server = Server()
         server.detailRow = row()

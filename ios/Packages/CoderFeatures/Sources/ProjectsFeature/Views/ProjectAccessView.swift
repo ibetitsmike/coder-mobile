@@ -12,12 +12,8 @@ struct ProjectAccessView: View {
         List {
             if model.canManage, model.entries != nil {
                 Section {
-                    NavigationLink {
-                        AccessTargetPicker(model: model)
-                    } label: {
-                        selectionLabel
-                    }
-                    .disabled(model.isChangePending)
+                    ShareTargetLink(options: model.options, excluding: model.excludedTargetIDs, selection: $model.selection, title: L10n.string("access.column.principal"))
+                        .disabled(model.isChangePending)
                     Picker(selection: $model.newRole) {
                         ForEach(ProjectAccessModel.assignableRoles, id: \.self) { option in
                             Text(verbatim: ProjectAccessModel.roleLabel(option)).tag(option)
@@ -82,24 +78,9 @@ struct ProjectAccessView: View {
         .refreshable { await model.retry() }
     }
 
-    @ViewBuilder private var selectionLabel: some View {
-        switch model.selection {
-        case .group(let group):
-            AccessRowLabel(
-                title: group.displayName.isEmpty ? group.name : group.displayName,
-                subtitle: ProjectAccessModel.subtitle(for: group),
-                isGroup: true, picture: group.avatarURL
-            )
-        case .user(let member):
-            AccessRowLabel(title: member.username, subtitle: member.email, isGroup: false, picture: member.avatarURL)
-        case nil:
-            Text(L10n.string("access.placeholder")).foregroundStyle(CoderColor.contentSecondary)
-        }
-    }
-
     private func row(_ entry: ProjectAccessEntry) -> some View {
         HStack {
-            AccessRowLabel(title: entry.name, subtitle: entry.subtitle, isGroup: entry.isGroup, picture: entry.picture)
+            PrincipalLabel(title: entry.name, subtitle: entry.subtitle, isGroup: entry.isGroup, picture: entry.picture)
             Spacer()
             if model.isChangePending, model.pendingPrincipalID == entry.id {
                 ProgressView()
@@ -159,75 +140,5 @@ struct AccessBadge: View {
             .padding(.horizontal, 8)
             .padding(.vertical, 2)
             .background(CoderColor.surfaceTertiary, in: .capsule)
-    }
-}
-
-struct AccessRowLabel: View {
-    let title: String
-    let subtitle: String?
-    let isGroup: Bool
-    let picture: String?
-
-    var body: some View {
-        Label {
-            VStack(alignment: .leading, spacing: 1) {
-                Text(verbatim: title).lineLimit(1).foregroundStyle(CoderColor.contentPrimary)
-                if let subtitle, !subtitle.isEmpty {
-                    Text(verbatim: subtitle)
-                        .coderTextStyle(.caption)
-                        .foregroundStyle(CoderColor.contentSecondary)
-                        .lineLimit(1)
-                }
-            }
-        } icon: {
-            AvatarView(name: title, picture: picture, isGroup: isGroup, size: 32)
-        }
-    }
-}
-
-/// `UserOrGroupAutocomplete.tsx` scoped to the project's organization.
-struct AccessTargetPicker: View {
-    let model: ProjectAccessModel
-    @State private var query = ""
-    @Environment(\.dismiss) private var dismiss
-
-    var body: some View {
-        let options = model.options(matching: query)
-        List {
-            if let error = model.optionsError {
-                Text(verbatim: error).foregroundStyle(CoderColor.destructive)
-            } else if model.memberOptions == nil || model.groupOptions == nil {
-                ProgressView().frame(maxWidth: .infinity)
-            } else if options.isEmpty {
-                Text(L10n.string("access.noResults")).foregroundStyle(CoderColor.contentSecondary)
-            }
-            ForEach(options) { option in
-                Button {
-                    model.selection = option
-                    dismiss()
-                } label: {
-                    HStack {
-                        switch option {
-                        case .group(let group):
-                            AccessRowLabel(
-                                title: group.displayName.isEmpty ? group.name : group.displayName,
-                                subtitle: ProjectAccessModel.subtitle(for: group),
-                                isGroup: true, picture: group.avatarURL
-                            )
-                        case .user(let member):
-                            AccessRowLabel(title: member.username, subtitle: member.email, isGroup: false, picture: member.avatarURL)
-                        }
-                        Spacer()
-                        if option == model.selection {
-                            Image(systemName: "checkmark").foregroundStyle(CoderColor.contentLink)
-                        }
-                    }
-                }
-            }
-        }
-        .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: L10n.string("access.placeholder"))
-        .navigationTitle(L10n.string("access.column.principal"))
-        .navigationBarTitleDisplayMode(.inline)
-        .task { await model.loadOptions() }
     }
 }

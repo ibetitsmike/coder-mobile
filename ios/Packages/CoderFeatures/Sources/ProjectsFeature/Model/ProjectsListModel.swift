@@ -250,8 +250,10 @@ public final class ProjectsListModel {
     }
 
     public func refresh() async {
-        await cache.refetch(.chatProjects)
-        if !summariesUnavailable { await cache.refetch(.chatProjectSummaries) }
+        let hasSummaries = !summariesUnavailable
+        async let projects: Void = cache.refetch(.chatProjects)
+        if hasSummaries { await cache.refetch(.chatProjectSummaries) }
+        await projects
     }
 
     public func retry() {

@@ -257,10 +257,10 @@ internal fun FeedbackPage(
                 color = CoderTheme.colors.contentDestructive)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 TextButton(onClick = {
-                    context.copySensitive(copyAddressLabel, address)
+                    context.copyOrTell(copyAddressLabel, address)
                 }) { Text(copyAddressLabel) }
                 TextButton(onClick = {
-                    context.copySensitive(copyTextLabel, body)
+                    context.copyOrTell(copyTextLabel, body)
                 }) { Text(copyTextLabel) }
             }
         }
