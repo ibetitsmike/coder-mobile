@@ -552,6 +552,8 @@ the same width, with three tabs too, and all labels have one size (product owner
   "Automations" leads to the tab Automate.
 - A second tap on a tab goes to the top of its list. Back from any other tab goes
   to Chats.
+- A tab opens its page, also when a chat is still open below it. A link to the chats
+  opens the tab Chats.
 - The bar is gone in an open chat, a new chat and a project's page, and while the
   keyboard is open.
 - New chat, New project, New automation and New workspace are the button above the
