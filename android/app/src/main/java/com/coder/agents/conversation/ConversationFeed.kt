@@ -385,7 +385,13 @@ internal class ConversationFeed(
     }
 
     fun update(event: ChatWatch) {
-        if (event.kind == "fork_change" || event.chat.id != id) return
+        if (event.kind == "fork_change") {
+            // It comes after the status change, so the read for that can still have the old value.
+            val waits = event.activity?.get(id) ?: return
+            if (waits != state.value.record?.summary?.waitsForAnswer) refresh()
+            return
+        }
+        if (event.chat.id != id) return
         val current = state.value.record
         if (current?.summary != null && (event.kind == "diff_status_change" || event.kind == "summary_change") &&
             event.buildId == current.buildId && event.agentId == current.agent &&

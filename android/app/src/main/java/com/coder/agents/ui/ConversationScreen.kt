@@ -232,7 +232,7 @@ internal fun ConversationScreen(view: ConversationView, onBack: (() -> Unit)?, o
                         Text(view.record?.title.orEmpty(), style = type.barTitle, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                     if (view.status != null || view.wasWorking) {
-                        val status = view.status
+                        val status = view.shownStatus
                         val label = status?.let { chatStatus(it) ?: it.wire }
                             ?: stringResource(R.string.conversation_was_working)
                         val announcement = statusAnnouncement(feed?.id, status)

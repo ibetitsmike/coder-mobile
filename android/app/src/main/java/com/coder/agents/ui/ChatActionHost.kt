@@ -238,7 +238,7 @@ internal fun ChatActionHost(
                 }
             }
             val status = if (!online && chat.status.working) stringResource(R.string.conversation_was_working)
-                else chatStatus(chat.status) ?: chat.status.wire
+                else chatStatus(chat.shownStatus) ?: chat.shownStatus.wire
             val subtitle = listOfNotNull(status, workspace, project).joinToString(" · ")
             val pr = if (links.size > 1) pluralStringResource(R.plurals.action_prs, links.size, links.size)
                 else links.singleOrNull()?.pullNumber?.let { stringResource(R.string.action_pull_number, it) }
