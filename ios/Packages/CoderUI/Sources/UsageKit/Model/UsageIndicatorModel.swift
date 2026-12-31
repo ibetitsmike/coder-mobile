@@ -247,6 +247,14 @@ public struct UsageSummary: Hashable, Sendable {
     public var isExceeded: Bool
 }
 
+public struct UsagePanelRow: Identifiable, Hashable, Sendable {
+    public let id: String
+    public let title: String
+    public let value: String
+    public let percent: Double
+    public let severity: UsageSeverity
+}
+
 /// The usage ring beside the account button (`UsageIndicator.tsx`), on the
 /// regular layout only, and Settings > Usage on every layout (DECISIONS
 /// P1). With more than one organization both show the picked
@@ -309,6 +317,32 @@ public final class UsageIndicatorModel {
     /// show (DECISIONS P1).
     public var hasUsage: Bool { menuSpend != nil || quotaSection != nil }
 
+    /// The account panel's rows (DECISIONS O19): only to read, and AI spend also without a limit.
+    public var panelRows: [UsagePanelRow] {
+        var rows: [UsagePanelRow] = []
+        if let spend = menuSpend?.spend {
+            let limit = spend.spendLimit
+            rows.append(UsagePanelRow(
+                id: "ai-spend",
+                title: L10n.string("usage.aiSpend.title"),
+                value: limit.map { L10n.format("usage.summary.spend", formatBudgetUSD(spend.currentSpend), formatBudgetUSD($0)) }
+                    ?? L10n.format("usage.summary.unlimited", formatBudgetUSD(spend.currentSpend)),
+                percent: limit.map { usageProgressPercentage(used: Double(spend.currentSpend), budget: Double($0)) } ?? 0,
+                severity: limit == nil ? .normal : spend.severity
+            ))
+        }
+        if let quota = quotaData, let section = quotaSection {
+            rows.append(UsagePanelRow(
+                id: "workspace-quota",
+                title: L10n.string("usage.quota.title"),
+                value: quotaSummary(quota),
+                percent: section.percent,
+                severity: section.severity
+            ))
+        }
+        return rows
+    }
+
     /// The Usage row's trailing value (DECISIONS O4): the AI amount, "Limit
     /// exceeded", or without an AI limit the quota.
     public var summary: UsageSummary? {
@@ -317,16 +351,19 @@ public final class UsageIndicatorModel {
             return UsageSummary(text: L10n.format("usage.summary.spend", formatBudgetUSD(spend.currentSpend), formatBudgetUSD(limit)), isExceeded: false)
         }
         if let quota = quotaData {
-            let consumed = formatUsageNumber(quota.creditsConsumed)
-            let text = quota.budget > 0
-                ? L10n.format("usage.summary.quota", consumed, formatUsageNumber(quota.budget))
-                : L10n.format("usage.summary.quotaNoBudget", consumed)
-            return UsageSummary(text: text, isExceeded: false)
+            return UsageSummary(text: quotaSummary(quota), isExceeded: false)
         }
         if let spend = menuSpend?.spend {
             return UsageSummary(text: L10n.format("usage.summary.unlimited", formatBudgetUSD(spend.currentSpend)), isExceeded: false)
         }
         return nil
+    }
+
+    private func quotaSummary(_ quota: WorkspaceQuota) -> String {
+        let consumed = formatUsageNumber(quota.creditsConsumed)
+        return quota.budget > 0
+            ? L10n.format("usage.summary.quota", consumed, formatUsageNumber(quota.budget))
+            : L10n.format("usage.summary.quotaNoBudget", consumed)
     }
 
     private var spendSection: UsageSection? {
