@@ -12,11 +12,14 @@ import com.coder.agents.workspaces.BuildStatus
 import java.io.IOException
 import java.time.Instant
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Semaphore
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicReference
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.cancelAndJoin
@@ -25,6 +28,7 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -1087,6 +1091,71 @@ class ConversationFeedTest : ConversationServer() {
             assertEquals("main", summary.primary?.baseBranch)
             assertEquals(7, summary.primary?.files)
             assertEquals(1, count.get())
+            job.cancelAndJoin()
+        }
+    }
+
+    @Test fun `a chat whose turn ended with a question shows the status of its row`() = runBlocking {
+        val waits = AtomicBoolean()
+        val count = AtomicInteger()
+        val feed = feed(loadRecord = {
+            count.incrementAndGet()
+            200 to """{"id":"c","title":"Chat","status":"waiting","updated_at":"2026-01-01T00:00:00Z",
+                "fork_activity":{"waits_for_answer":${waits.get()}}}"""
+        }) { 200 to newest }
+        fun change(id: String) = decodeWatch("""{"kind":"fork_change","fork_change":{"activity":[
+            {"chat_id":"$id","activity":{"waits_for_answer":${waits.get()}}}]}}""")!!
+        withTimeout(5000) {
+            val job = launch { feed.run() }
+            opened.receive()
+            feed.view.first { it.shownStatus == ChatStatus.Waiting }
+            val reads = count.get()
+            feed.update(change("c"))
+            waits.set(true)
+            feed.update(change("other"))
+            delay(100)
+            assertEquals(reads, count.get())
+            feed.update(change("c"))
+            val asked = feed.view.first { it.shownStatus == ChatStatus.RequiresAction }
+            assertEquals(ChatStatus.Waiting, asked.status)
+            waits.set(false)
+            feed.update(change("c"))
+            feed.view.first { it.shownStatus == ChatStatus.Waiting }
+            job.cancelAndJoin()
+        }
+    }
+
+    @Test fun `a question that is answered during the read for it does not stay open`() = runBlocking {
+        val hold = AtomicBoolean()
+        val held = CountDownLatch(1)
+        val answered = CountDownLatch(1)
+        val waits = AtomicBoolean()
+        val feed = feed(loadRecord = {
+            val value = waits.get()
+            if (hold.getAndSet(false)) {
+                held.countDown()
+                answered.await(5, TimeUnit.SECONDS)
+            }
+            200 to """{"id":"c","title":"Chat","status":"waiting","updated_at":"2026-01-01T00:00:00Z",
+                "fork_activity":{"waits_for_answer":$value}}"""
+        }) { 200 to newest }
+        fun change() = decodeWatch("""{"kind":"fork_change","fork_change":{"activity":[
+            {"chat_id":"c","activity":{"waits_for_answer":${waits.get()}}}]}}""")!!
+        withTimeout(5000) {
+            val shown = CopyOnWriteArrayList<ChatStatus?>()
+            val job = launch { feed.run() }
+            opened.receive()
+            feed.view.first { it.shownStatus == ChatStatus.Waiting }
+            val watch = launch(Dispatchers.Unconfined) { feed.view.collect { shown += it.shownStatus } }
+            hold.set(true)
+            waits.set(true)
+            feed.update(change())
+            withContext(Dispatchers.IO) { held.await() }
+            waits.set(false)
+            feed.update(change())
+            answered.countDown()
+            while (ChatStatus.RequiresAction !in shown || shown.last() != ChatStatus.Waiting) delay(10)
+            watch.cancelAndJoin()
             job.cancelAndJoin()
         }
     }

@@ -88,6 +88,8 @@ internal data class ConversationView(
     /** The turn in the saved copy was not over. Whether it still runs is not known. */
     val wasWorking get() = copiedAt != null && history?.status == null && record?.status?.active == true
     val status get() = history?.status ?: record?.status?.takeUnless { wasWorking }
+    /** The status the row of the chat shows, also when the turn ended with a question. */
+    val shownStatus get() = status?.let { actionSummary(null)?.shownStatus ?: it }
     val active get() = status?.active == true
     // The stream can end the turn before the record is read again.
     val queuedForCapacity get() = record?.queuedForCapacity == true && status == ChatStatus.Running

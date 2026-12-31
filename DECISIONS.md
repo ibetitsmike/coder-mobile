@@ -505,7 +505,8 @@ follow `forkNestedTools.ts` and `askUserQuestionState.ts` in ibetitsmike/coder
   reading its messages: in the row of the list in both apps (product owner,
   2026-12-30), in the widget and in the launcher. Widget and launcher look only
   at the newest idle chats, 50 on Android and 12 on the iPhone, as they did
-  before.
+  before. The header of the open chat has the same status as the row
+  and says "Needs you", like the badge.
 - **A running chat with the flag** stays "Working" in the list, in its group and
   its place, and gets the question card's icon in the quiet color of the row
   (product owner, 2026-12-30). Screen readers say "Working, has a question for
