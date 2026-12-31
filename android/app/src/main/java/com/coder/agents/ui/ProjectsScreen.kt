@@ -34,6 +34,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -73,6 +74,9 @@ internal fun ProjectsScreen(
     onEdit: (ChatProject) -> Unit,
     onDelete: (ChatProject) -> Unit,
     onBack: () -> Unit,
+    // The project whose page or chat shows beside the list. Back belongs to that page.
+    selected: String? = null,
+    beside: Boolean = false,
 ) {
     val colors = CoderTheme.colors
     val type = CoderTheme.type
@@ -83,7 +87,7 @@ internal fun ProjectsScreen(
         refreshProjects()
         scope.loadPins(pins)
     }
-    BackHandler(onBack = onBack)
+    BackHandler(enabled = !beside, onBack = onBack)
     val summaries = pins?.summaries
     val failure = pins?.failure
     val groups = remember(projects, summaries, now) {
@@ -130,7 +134,7 @@ internal fun ProjectsScreen(
                             }
                             val pinnedRows = rows.filter { it.pinned }
                             itemsIndexed(rows, key = { _, row -> "${group.name}-${row.project.id}" }) { index, row ->
-                                ProjectRowCard(row, rows, pinnedRows, index, now, pins, snackbar, onOpen, onEdit, onDelete)
+                                ProjectRowCard(row, rows, pinnedRows, index, now, row.project.id == selected, pins, snackbar, onOpen, onEdit, onDelete)
                             }
                         }
                     }
@@ -151,6 +155,7 @@ private fun ProjectRowCard(
     actionRows: List<ProjectRow>,
     index: Int,
     now: Instant,
+    current: Boolean,
     pins: ProjectPins?,
     snackbar: SnackbarHostState,
     onOpen: (ChatProject) -> Unit,
@@ -166,7 +171,7 @@ private fun ProjectRowCard(
         if (index > 0) HorizontalDivider(
             Modifier.padding(start = 52.dp, end = 16.dp),
             thickness = Dp.Hairline, color = colors.borderDefault)
-        ProjectItem(row, actionRows, now, pins, snackbar, onOpen, onEdit, onDelete)
+        ProjectItem(row, actionRows, now, current, pins, snackbar, onOpen, onEdit, onDelete)
     }
 }
 
@@ -175,6 +180,7 @@ private fun ProjectItem(
     row: ProjectRow,
     rows: List<ProjectRow>,
     now: Instant,
+    current: Boolean,
     pins: ProjectPins?,
     snackbar: SnackbarHostState,
     onOpen: (ChatProject) -> Unit,
@@ -211,10 +217,11 @@ private fun ProjectItem(
         }
     }
     val description = value.ifBlank { row.project.name }
-    Column(Modifier.fillMaxWidth().combinedClickable(onClick = { onOpen(row.project) },
+    Column(Modifier.fillMaxWidth().background(selectionColor(current, colors.surfaceSelected)).combinedClickable(onClick = { onOpen(row.project) },
         onLongClickLabel = menuLabel, onLongClick = { if (actions.isNotEmpty()) menu = true })
         .clearAndSetSemantics {
             contentDescription = "${summary.trimEnd('.')}. $description"
+            if (current) selected = true
         }) {
         Row(Modifier.fillMaxWidth().heightIn(min = 72.dp).padding(start = 16.dp, end = 12.dp, top = 12.dp, bottom = 12.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {

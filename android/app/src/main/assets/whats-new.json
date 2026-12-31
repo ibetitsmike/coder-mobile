@@ -1,5 +1,11 @@
 [
   {
+    "number": 34,
+    "date": "2026-12-31",
+    "text": "On tablets and open foldables, Projects and Automate show the list and the chosen page side by side. Your open chat stays open.",
+    "try": "Open a chat, look at a project, then tap Chats."
+  },
+  {
     "number": 33,
     "date": "2026-12-31",
     "text": "Tablets and open foldables have the places of the phone in the bar at the side: Chats, Projects, Automate and Workspaces.",

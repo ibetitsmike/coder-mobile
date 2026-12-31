@@ -68,7 +68,9 @@ internal val LocalOpenWorkspace = compositionLocalOf<((String) -> Unit)?> { null
 internal fun ConversationRoute(feed: ConversationFeed, onBack: () -> Unit, actions: ChatActionState,
     width: Dp, list: @Composable (Boolean) -> Unit, unread: Int, onChat: (String) -> Unit,
     onOpenWorkspace: (String) -> Unit, speaking: Boolean = false, onSpeaking: () -> Unit = {},
-    onOpenAutomation: (AutomationRef) -> Unit = {}) {
+    onOpenAutomation: (AutomationRef) -> Unit = {},
+    // The page under the chat is not in the list beside it, so the arrow stays.
+    fromPage: Boolean = false) {
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     var opensBeside by remember { mutableStateOf(false) }
     var typingInPanel by remember { mutableStateOf(false) }
@@ -138,7 +140,7 @@ internal fun ConversationRoute(feed: ConversationFeed, onBack: () -> Unit, actio
             AgentPanes(width, true, list, chat = { split ->
                 Box(Modifier.graphicsLayer { alpha = fade.value }) {
                     val showList = LocalShowList.current
-                    ConversationScreen(view, onBack.takeUnless { split || showList != null }, onList = showList, onRetry = { retry++ }, onOlder = feed::older, feed = feed, offline = !online,
+                    ConversationScreen(view, onBack.takeUnless { split && !fromPage || showList != null }, onList = showList, onRetry = { retry++ }, onOlder = feed::older, feed = feed, offline = !online,
                         onPanel = if (chat == null) null else ::togglePanel, panelOpen = panelContent != null, unread = unread,
                         onActions = if (chat != null && feed.id !in actions.pending) ({ actions.show(feed.id) }) else null,
                         onWorkspace = {

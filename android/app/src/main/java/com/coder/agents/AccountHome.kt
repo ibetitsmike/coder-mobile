@@ -1,6 +1,7 @@
 package com.coder.agents
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -14,12 +15,15 @@ import com.coder.agents.ui.DeploymentPicker
 import com.coder.agents.ui.HomeSection
 import com.coder.agents.ui.LinkQuestions
 import com.coder.agents.ui.WhatsNewSheet
+import com.coder.agents.ui.compactWindow
 
 /** An account's screens in one window. [entry] covers them while it opens what another app asked for. */
 @Composable
 internal fun AccountHome(model: SignInModel, signedIn: SignedIn, home: Home, selection: ChatSelection, onLeave: () -> Unit,
     entry: (@Composable () -> Unit)? = null, news: WhatsNew? = null,
     feedbackAddress: String = BuildConfig.FEEDBACK_ADDRESS) {
+    val wide = !compactWindow()
+    SideEffect { selection.wide = wide }
     val session = signedIn.session
     if (session.demo != null) return AttachmentDownloads(session) {
         LinkQuestions {

@@ -93,7 +93,7 @@ class ChatSelectionTest {
 
     @Test fun `managing projects leaves the open chat and returns to the chats`() {
         val selection = ChatSelection().apply { section = HomeSection.Workspaces; open("chat"); projectPage = "page" }
-        selection.manageProjects()
+        selection.show(HomeTab.Projects)
         assertEquals(null, selection.chatId)
         assertEquals(null, selection.projectPage)
         assertTrue(selection.managingProjects)
@@ -192,10 +192,10 @@ class ChatSelectionTest {
         val restored = ChatSelection.saver.restore(strings)!!
         assertEquals("saved-form", restored.automationForm)
         assertEquals("chat-1", restored.automationChatId)
-        val older = ChatSelection.saver.restore(strings.dropLast(4))!!
+        val older = ChatSelection.saver.restore(strings.take(16))!!
         assertEquals("saved-form", older.automationForm)
         assertNull(older.automationChatId)
-        assertNull(ChatSelection.saver.restore(strings.dropLast(5))!!.automationForm)
+        assertNull(ChatSelection.saver.restore(strings.take(15))!!.automationForm)
     }
 
     @Test fun `back from Settings returns to the page that opened the account panel`() {
@@ -294,7 +294,7 @@ class ChatSelectionTest {
         val scope = object : SaverScope { override fun canBeSaved(value: Any): Boolean = true }
         val saved = with(scope) { with(ChatSelection.saver) { save(selection) } }!! as List<*>
         val strings = saved.map { it as String }
-        val restored = ChatSelection.saver.restore(strings.dropLast(2))!!
+        val restored = ChatSelection.saver.restore(strings.take(18))!!
         assertEquals(HomeSection.Settings, restored.section)
         restored.backFromSettings()
         assertEquals(HomeSection.Agents, restored.section)
@@ -497,18 +497,67 @@ class ChatSelectionTest {
         }
     }
 
-    @Test fun `the rail closes what would cover the other list`() {
-        val selection = ChatSelection().apply { open("chat-1") }
+    @Test fun `Chats and Projects of the rail each keep what is open`() {
+        val selection = ChatSelection().apply { open(chat) }
         selection.switchTo(HomeTab.Projects)
         assertEquals(HomeTab.Projects, selection.tab)
         assertNull(selection.chatId)
-        selection.projectPage = "project-1"
-        selection.switchTo(HomeTab.Workspaces)
+        selection.openProject(project)
+        selection.open(other)
+
+        val scope = object : SaverScope { override fun canBeSaved(value: Any): Boolean = true }
+        val saved = with(ChatSelection.saver) { scope.save(selection)!! }
+        for (current in listOf(selection, ChatSelection.saver.restore(saved)!!)) {
+            current.switchTo(HomeTab.Chats)
+            assertEquals(HomeTab.Chats, current.tab)
+            assertEquals(chat, current.chatId)
+            assertNull(current.projectPage)
+            current.switchTo(HomeTab.Workspaces)
+            current.switchTo(HomeTab.Projects)
+            assertEquals(other, current.chatId)
+            assertEquals(project, current.projectPage)
+        }
+    }
+
+    @Test fun `the shown place of the rail goes to its list and leaves the other one alone`() {
+        val selection = ChatSelection().apply { open(chat) }
         selection.switchTo(HomeTab.Projects)
-        assertEquals("project-1", selection.projectPage)
-        selection.switchTo(HomeTab.Chats)
-        assertEquals(HomeTab.Chats, selection.tab)
+        selection.openProject(project)
+        selection.open(other)
+        selection.switchTo(HomeTab.Projects)
+        assertEquals(HomeTab.Projects, selection.tab)
+        assertNull(selection.chatId)
         assertNull(selection.projectPage)
+        selection.switchTo(HomeTab.Chats)
+        assertEquals(chat, selection.chatId)
+    }
+
+    @Test fun `a tab of the bar forgets what the rail kept`() {
+        val selection = ChatSelection().apply { open(chat) }
+        selection.switchTo(HomeTab.Projects)
+        selection.show(HomeTab.Projects)
+        selection.switchTo(HomeTab.Chats)
+        assertNull(selection.chatId)
+    }
+
+    @Test fun `a row of Projects closes the chat over its page`() {
+        val selection = ChatSelection().apply { switchTo(HomeTab.Projects) }
+        selection.openProject(project)
+        selection.open(chat)
+        selection.openProject(project)
+        assertNull(selection.chatId)
+        assertEquals(project, selection.projectPage)
+    }
+
+    @Test fun `Automate of the rail keeps its page until it is chosen again`() {
+        val selection = ChatSelection().apply { switchTo(HomeTab.Automate) }
+        val ref = AutomationRef("org", "auto")
+        selection.automation = ref
+        selection.switchTo(HomeTab.Chats)
+        selection.switchTo(HomeTab.Automate)
+        assertEquals(ref, selection.automation)
+        selection.switchTo(HomeTab.Automate)
+        assertNull(selection.automation)
     }
 
     @Test fun `the rail opens the list of Automate`() {
@@ -523,5 +572,79 @@ class ChatSelectionTest {
         selection.backFromSettings()
         assertEquals(HomeTab.Chats, selection.tab)
         assertEquals("chat-1", selection.chatId)
+    }
+
+    @Test fun `Back out of Projects in a wide window opens what Chats had`() {
+        val selection = ChatSelection().apply { wide = true; open(chat) }
+        selection.switchTo(HomeTab.Projects)
+        // Back out of the list is a tap on Chats, and forgets the rest in a narrow window.
+        selection.switchTo(HomeTab.Chats)
+        assertEquals(chat, selection.chatId)
+        selection.switchTo(HomeTab.Projects)
+        assertNull(selection.chatId)
+        selection.show(HomeTab.Chats)
+        assertNull(selection.chatId)
+        selection.switchTo(HomeTab.Projects)
+        assertNull(selection.chatId)
+    }
+
+    @Test fun `a chat from elsewhere goes to Chats in a wide window and leaves Projects alone`() {
+        val selection = ChatSelection().apply { wide = true; switchTo(HomeTab.Projects) }
+        selection.openProject(project)
+        selection.switchTo(HomeTab.Workspaces)
+        selection.open(chat)
+        assertEquals(HomeTab.Chats, selection.tab)
+        assertEquals(chat, selection.chatId)
+        assertNull(selection.projectPage)
+        selection.close()
+        assertEquals(HomeTab.Workspaces, selection.tab)
+        selection.switchTo(HomeTab.Projects)
+        assertEquals(project, selection.projectPage)
+        assertNull(selection.chatId)
+    }
+
+    @Test fun `a chat of an automation returns to its page in a wide window`() {
+        val ref = AutomationRef("org", "auto")
+        val selection = ChatSelection().apply { wide = true; switchTo(HomeTab.Projects); openProject(project) }
+        selection.switchTo(HomeTab.Automate)
+        selection.automation = ref
+        selection.open(chat)
+        assertEquals(HomeTab.Chats, selection.tab)
+        selection.close()
+        assertEquals(HomeTab.Automate, selection.tab)
+        assertEquals(ref, selection.automation)
+    }
+
+    @Test fun `a chat of a project stays beside the projects`() {
+        val selection = ChatSelection().apply { wide = true; switchTo(HomeTab.Projects); openProject(project) }
+        selection.open(chat, ofProject = true)
+        assertEquals(HomeTab.Projects, selection.tab)
+        selection.close()
+        assertEquals(project, selection.projectPage)
+    }
+
+    @Test fun `a chat in a narrow window opens over Projects as before`() {
+        val selection = ChatSelection().apply { show(HomeTab.Projects); openProject(project) }
+        selection.open(chat)
+        assertEquals(HomeTab.Projects, selection.tab)
+        selection.close()
+        assertEquals(project, selection.projectPage)
+    }
+
+    @Test fun `the list beside an automation from a chat ends the way back to that chat`() {
+        val ref = AutomationRef("org", "auto")
+        for (next in listOf(null, AutomationRef("org", "other"))) {
+            val selection = ChatSelection().apply { open(chat); openAutomation(ref) }
+            selection.leaveChatAutomation(ref)
+            assertEquals(chat, selection.automationChatId)
+            selection.leaveChatAutomation(next)
+            assertNull(selection.automationChatId)
+        }
+    }
+
+    private companion object {
+        const val chat = "11111111-1111-4111-8111-111111111111"
+        const val other = "22222222-2222-4222-8222-222222222222"
+        const val project = "33333333-3333-4333-8333-333333333333"
     }
 }

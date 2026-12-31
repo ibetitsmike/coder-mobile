@@ -37,6 +37,7 @@ internal fun AutomationScreen(
     session: Session,
     viewer: String,
     onBack: () -> Unit,
+    beside: Boolean = false,
     onChat: (String) -> Unit,
     onEdit: (Automation) -> Unit = {},
     form: AutomationEditor? = null,
@@ -71,7 +72,7 @@ internal fun AutomationScreen(
     BackHandler(onBack = back)
     Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            BackButton(back)
+            PaneBackButton(beside, back)
             Text(automation?.name ?: stringResource(R.string.automations_title),
                 Modifier.weight(1f).semantics { heading() }, style = type.heading, maxLines = 2,
                 overflow = TextOverflow.Ellipsis)
