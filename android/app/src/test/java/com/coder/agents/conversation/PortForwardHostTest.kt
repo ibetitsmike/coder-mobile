@@ -2,6 +2,7 @@ package com.coder.agents.conversation
 
 import com.coder.agents.chats.ChatStatus
 import com.coder.agents.workspaces.Region
+import java.time.Instant
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.json.JSONObject
@@ -118,6 +119,14 @@ class PortForwardHostTest {
             assertNull(incomplete.portForwardAgent)
             assertNull(incomplete.copy(region = region("*.apps.example.com")).portForwardHost)
         }
+    }
+
+    @Test fun `a deadline outside the web's dates is no deadline`() {
+        fun deadline(stamp: String) =
+            BoundWorkspace.decode(JSONObject("""{"name":"lab","latest_build":{"deadline":"$stamp"}}""")).deadline
+        assertNull(deadline("-300000-01-01T00:00:00Z"))
+        assertNull(deadline("soon"))
+        assertEquals(Instant.parse("2026-12-30T10:00:00Z"), deadline("2026-12-30T12:00:00+02:00"))
     }
 
     @Test fun `ports need a wildcard host and the agent's forwarding app`() {

@@ -484,6 +484,11 @@ follow `forkNestedTools.ts` and `askUserQuestionState.ts` in ibetitsmike/coder
   from the card, an alert or voice mode, because it would be a chat message.
   Voice mode refuses spoken words only in the turn that asked. An async one can
   stay open for long, and the user must be able to go on.
+  On iOS voice mode also keeps the words until the chat has every message that it
+  missed. After the return to the front an open connection is no proof of that,
+  because one that was lost during the sleep is noticed late. So the app asks the
+  server for a sign of life, reconnects when none comes within 3 seconds, and
+  otherwise waits until no message has come for 0.1 seconds, at most 3 seconds.
 - **`fork_activity.waits_for_answer`** on an idle chat means "Needs you", without
   reading its messages: in the row of the list in both apps (product owner,
   2026-12-30), in the widget and in the launcher. Widget and launcher look only

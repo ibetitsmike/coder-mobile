@@ -368,7 +368,7 @@ internal fun AutomationSheet(
             },
         )
     }
-    val ref = state.ref ?: automation?.let { AutomationRef(it.organizationId, it.id) } ?: return
+    val ref = state.ref ?: automation?.ref ?: return
     val current = automation ?: return
     val currentState = state.copy(ref = ref)
     val running = acts.running[ref]
@@ -459,7 +459,7 @@ private fun AutomationConfirmation(
     viewer: String,
 ) {
     require(act == Act.Run || act == Act.Delete)
-    val ref = AutomationRef(automation.organizationId, automation.id)
+    val ref = automation.ref
     val running = acts.running[ref] != null
     val action = automationActionState(act, automation, access, viewer, online, running, accessFailure)
     val colors = CoderTheme.colors

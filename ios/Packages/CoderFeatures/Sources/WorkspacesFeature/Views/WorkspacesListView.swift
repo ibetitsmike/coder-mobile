@@ -417,7 +417,7 @@ public struct WorkspacesListView: View {
             } else if state.status != .error {
                 Section {
                     ForEach(0..<6, id: \.self) { _ in
-                        WorkspaceRowPlaceholder().surfaceListRow().selectionDisabled()
+                        TileRowPlaceholder().surfaceListRow().selectionDisabled()
                     }
                 }
             }
@@ -871,42 +871,13 @@ struct WorkspaceRowView: View {
     }
 }
 
-struct WorkspaceRowPlaceholder: View {
-    var body: some View {
-        HStack(spacing: CoderMetrics.space12) {
-            RoundedRectangle(cornerRadius: CoderMetrics.tileRadius).fill(CoderColor.surfaceTertiary)
-                .frame(width: CoderMetrics.tileSize, height: CoderMetrics.tileSize)
-            VStack(alignment: .leading, spacing: 6) {
-                Capsule().fill(CoderColor.surfaceTertiary).frame(width: 140, height: 12)
-                Capsule().fill(CoderColor.surfaceTertiary).frame(width: 200, height: 10)
-            }
-            Spacer()
-        }
-        .redacted(reason: .placeholder)
-        .accessibilityHidden(true)
-    }
-}
-
 struct WorkspaceLoadErrorView: View {
     let error: (any Error)?
     let onRetry: () -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: CoderMetrics.space12) {
-            let apiError = error as? APIError
-            Text(apiError?.message ?? L10n.string("error.fallback"))
-                .coderTextStyle(.rowTitle, size: 15)
-                .foregroundStyle(CoderColor.contentPrimary)
-            if let detail = apiError?.detail {
-                Text(verbatim: detail)
-                    .coderTextStyle(.caption)
-                    .foregroundStyle(CoderColor.contentSecondary)
-            }
-            Button(L10n.string("error.retry"), action: onRetry)
-                .secondaryActionStyle()
-                .controlSize(.regular)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        let apiError = error as? APIError
+        RetryNotice(title: apiError?.message ?? L10n.string("error.fallback"), detail: apiError?.detail, retryTitle: L10n.string("error.retry"), onRetry: onRetry)
     }
 }
 
@@ -914,14 +885,6 @@ private struct WorkspacesNeedConnectionView: View {
     let onRetry: () -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: CoderMetrics.space12) {
-            Text(L10n.string("offline.list"))
-                .coderTextStyle(.rowTitle, size: 15)
-                .foregroundStyle(CoderColor.contentPrimary)
-            Button(L10n.string("error.retry"), action: onRetry)
-                .secondaryActionStyle()
-                .controlSize(.regular)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        RetryNotice(title: L10n.string("offline.list"), retryTitle: L10n.string("error.retry"), onRetry: onRetry)
     }
 }

@@ -89,11 +89,7 @@ public final class ChatSummaryModel {
     /// Observes the entitlements while the calling task runs.
     public func observeEntitlements() async {
         let fetchEntitlements = fetchEntitlements
-        cache.observe(QueryDefinition(key: .entitlements) { try await fetchEntitlements() })
-        defer { cache.release(.entitlements) }
-        while !Task.isCancelled {
-            try? await Task.sleep(for: .seconds(3600))
-        }
+        await cache.observeUntilCancelled(QueryDefinition(key: .entitlements) { try await fetchEntitlements() })
     }
 
     /// The cost tree to observe: set only when the feature is visible and
@@ -106,10 +102,6 @@ public final class ChatSummaryModel {
     public func observeCost() async {
         guard let id = observedCostTreeID else { return }
         let fetchCost = fetchCost
-        cache.observe(QueryDefinition.chatCost(rootChatID: id) { try await fetchCost(id) })
-        defer { cache.release(.chatCostTree(rootChatID: id)) }
-        while !Task.isCancelled {
-            try? await Task.sleep(for: .seconds(3600))
-        }
+        await cache.observeUntilCancelled(QueryDefinition.chatCost(rootChatID: id) { try await fetchCost(id) })
     }
 }

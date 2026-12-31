@@ -193,7 +193,7 @@ class AutomationFeedTest {
         assertEquals(setOf("owner-1:o1", "owner-2:o1"), feed.access.keys)
     }
 
-    @Test fun `failed access keeps rows and can be retried`() = runTest {
+    @Test fun `failed access keeps rows and a refresh retries it`() = runTest {
         var failAccess = true
         val send: suspend (Request) -> String = { request ->
             when (request.url.encodedPath) {
@@ -211,7 +211,7 @@ class AutomationFeedTest {
         assertTrue(feed.accessFailure is IOException)
         assertTrue(feed.access.isEmpty())
         failAccess = false
-        feed.retryAccess()
+        feed.refresh()
         assertNull(feed.accessFailure)
         assertEquals(setOf("owner:o1"), feed.access.keys)
         assertEquals(listOf("row"), feed.rows.map { it.id })

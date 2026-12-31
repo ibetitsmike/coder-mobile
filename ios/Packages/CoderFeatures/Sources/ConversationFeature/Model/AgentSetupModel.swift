@@ -65,22 +65,18 @@ public final class AgentSetupModel {
     /// composer shows.
     public func observe() async {
         let service = service
-        if let entitlements = service.entitlements {
-            cache.observe(QueryDefinition(key: .entitlements, fetch: entitlements))
-        }
-        defer { if service.entitlements != nil { cache.release(.entitlements) } }
-        if isAdmin == nil {
-            // The dashboard's permissions never fail the page; a failed
-            // check counts as a member.
-            isAdmin = (try? await service.canConfigure()) ?? false
-        }
-        let observesProviders = isAdmin == true
-        if observesProviders {
-            cache.observe(QueryDefinition(key: .aiProviders, fetch: service.aiProviders))
-        }
-        defer { if observesProviders { cache.release(.aiProviders) } }
-        while !Task.isCancelled {
-            try? await Task.sleep(for: .seconds(3600))
+        await cache.observeUntilCancelled { queries in
+            if let entitlements = service.entitlements {
+                queries.observe(QueryDefinition(key: .entitlements, fetch: entitlements))
+            }
+            if isAdmin == nil {
+                // The dashboard's permissions never fail the page; a failed
+                // check counts as a member.
+                isAdmin = (try? await service.canConfigure()) ?? false
+            }
+            if isAdmin == true {
+                queries.observe(QueryDefinition(key: .aiProviders, fetch: service.aiProviders))
+            }
         }
     }
 

@@ -1,5 +1,6 @@
 package com.coder.agents.conversation
 
+import com.coder.agents.auth.Session
 import com.coder.agents.wire.nilUuid
 import com.coder.agents.wire.optional
 import java.text.Collator
@@ -115,3 +116,6 @@ internal fun modelId(value: String?) = value?.trim()?.takeUnless { it.isEmpty() 
 
 internal fun JSONArray.objects() = List(length()) { getJSONObject(it) }
 internal fun JSONArray.strings() = List(length()) { getString(it) }
+
+internal suspend fun Session.modelCatalog(organization: String, includeUnavailable: Boolean = false): ModelCatalog =
+    ModelCatalog.decode(get(account.origin.models(organization)), organization, includeUnavailable)

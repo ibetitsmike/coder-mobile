@@ -62,9 +62,7 @@ internal fun PortsSheet(model: PortsModel, onDismiss: () -> Unit) {
     AgentSheet(onDismissRequest = onDismiss, modifier = Modifier.semantics { paneTitle = title }) {
         BackHandler(enabled = form) { form = false }
         Row(Modifier.padding(start = if (form) 4.dp else 20.dp, end = 20.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (form) IconButton(onClick = { form = false }) {
-                Icon(painterResource(R.drawable.ic_back), stringResource(R.string.back))
-            }
+            if (form) BackButton({ form = false })
             Column(Modifier.weight(1f)) {
                 Text(title, Modifier.semantics { heading() }, style = CoderTheme.type.heading)
                 Text(model.agent.name, style = CoderTheme.type.mono, color = CoderTheme.colors.contentSecondary,

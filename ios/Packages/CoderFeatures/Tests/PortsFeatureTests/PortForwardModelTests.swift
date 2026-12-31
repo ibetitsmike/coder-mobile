@@ -37,7 +37,7 @@ struct PortForwardModelTests {
         preferences: PortProtocolPreference = PortProtocolPreference(read: { _ in nil }, write: { _, _ in })
     ) throws -> (PortsModel, Requests) {
         let workspace = try Fixture.decode(Workspace.self, "workspace-detail")
-        let agent = try #require(workspace.latestBuild.resources.flatMap { $0.agents ?? [] }.first)
+        let agent = try #require(workspace.latestBuild.agents.first)
         let requests = Requests()
         let listening = try decode(WorkspaceAgentListeningPortsResponse.self, [
             "ports": setup.listening.map { ["process_name": "node", "network": "tcp", "port": $0] },

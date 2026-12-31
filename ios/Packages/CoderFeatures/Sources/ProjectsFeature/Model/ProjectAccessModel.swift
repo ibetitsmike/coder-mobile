@@ -1,5 +1,6 @@
 import CoderAPI
 import CoderModels
+import DesignKit
 import Foundation
 import Observation
 import QueryCache
@@ -10,36 +11,19 @@ import QueryCache
 @MainActor
 @Observable
 public final class ProjectAccessModel: Identifiable {
-    public enum Option: Identifiable, Hashable, Sendable {
-        case group(Group)
-        case user(OrganizationMemberWithUserData)
-
-        public var id: String {
-            switch self {
-            case .group(let group): group.id
-            case .user(let member): member.userID
-            }
-        }
-
-        var isGroup: Bool { if case .group = self { true } else { false } }
-    }
-
     /// The roles a principal can be given; `""` only removes.
     public static let assignableRoles: [ChatProjectRole] = [.use, .admin]
 
     public nonisolated let id = UUID()
     public let project: ChatProject
     public let currentUserID: String
-    public var selection: Option?
+    public var selection: ShareTarget?
     public var newRole: ChatProjectRole = .use
     /// The principal whose change is saving, including one being added.
     public private(set) var pendingPrincipalID: String?
     public private(set) var mutationError: (any Error)?
 
-    public private(set) var memberOptions: [OrganizationMemberWithUserData]?
-    public private(set) var groupOptions: [Group]?
-    public private(set) var optionsError: String?
-
+    @ObservationIgnored let options: ShareTargetOptions
     @ObservationIgnored private let service: ProjectsService
     @ObservationIgnored private let cache: QueryCache
 
@@ -48,6 +32,11 @@ public final class ProjectAccessModel: Identifiable {
         self.service = service
         self.cache = cache
         self.currentUserID = currentUserID
+        options = ShareTargetOptions(
+            members: { [organizationID = project.organizationID] in try await service.members(organizationID) },
+            groups: { [organizationID = project.organizationID] in try await service.groups(organizationID) },
+            describe: { errorMessage($0, fallback: L10n.string("error.generic")) }
+        )
     }
 
     private var aclKey: QueryKey { .chatProjectACL(projectID: project.id) }
@@ -89,32 +78,8 @@ public final class ProjectAccessModel: Identifiable {
 
     // MARK: Picker (`UserOrGroupAutocomplete.tsx`)
 
-    public func loadOptions() async {
-        guard memberOptions == nil || groupOptions == nil else { return }
-        async let members = service.members(project.organizationID)
-        async let groups = service.groups(project.organizationID)
-        do {
-            memberOptions = try await members
-            groupOptions = try await groups
-            optionsError = nil
-        } catch {
-            optionsError = errorMessage(error, fallback: L10n.string("error.generic"))
-        }
-    }
-
-    /// Groups first, then members, by case-insensitive substring, minus
-    /// everyone already listed and the current user.
-    public func options(matching query: String) -> [Option] {
-        let filter = query.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        let excluded = Set((entries ?? []).map(\.id) + [currentUserID])
-        let groups = (groupOptions ?? []).filter { group in
-            filter.isEmpty || "\(group.displayName) \(group.name)".trimmingCharacters(in: .whitespaces).lowercased().contains(filter)
-        }
-        let members = (memberOptions ?? []).filter { member in
-            filter.isEmpty || "\(member.name ?? "") \(member.username) \(member.email)".lowercased().contains(filter)
-        }
-        return (groups.map(Option.group) + members.map(Option.user)).filter { !excluded.contains($0.id) }
-    }
+    /// The picker leaves out everyone already listed and the current user.
+    var excludedTargetIDs: Set<String> { Set((entries ?? []).map(\.id) + [currentUserID]) }
 
     // MARK: Changes
 
@@ -188,10 +153,5 @@ public final class ProjectAccessModel: Identifiable {
 
     public static func roleDescription(_ role: ChatProjectRole) -> String {
         L10n.string(role == .admin ? "access.role.admin.description" : "access.role.member.description")
-    }
-
-    /// The owner's group subtitle helper for picker rows.
-    public static func subtitle(for group: Group) -> String {
-        ProjectAccessEntry.groupSubtitle(id: group.id, organizationID: group.organizationID, total: group.totalMemberCount)
     }
 }

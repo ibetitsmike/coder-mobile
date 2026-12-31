@@ -85,7 +85,6 @@ import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import okhttp3.HttpUrl
 
@@ -421,13 +420,7 @@ private fun Detail(label: Int, value: @Composable () -> Unit) {
 
 @Composable
 internal fun boundStatus(workspace: BoundWorkspace, agent: BoundAgent?): OverviewStatus {
-    var now by remember { mutableStateOf(Instant.now()) }
-    LaunchedEffect(Unit) {
-        while (true) {
-            delay(60_000)
-            now = Instant.now()
-        }
-    }
+    val now = rememberNow()
     // A new deadline can arrive between two ticks.
     return remember(workspace, agent, now) { overviewStatus(workspace, agent, Instant.now()) }
 }
@@ -552,7 +545,7 @@ private fun ColumnScope.Automations(
                     color = CoderTheme.colors.contentWarning)
             }) else null,
             iconDescription = stringResource(row.kindLabel),
-            onClick = { onOpen(AutomationRef(row.automation.organizationId, row.automation.id)) })
+            onClick = { onOpen(row.automation.ref) })
     }
 }
 

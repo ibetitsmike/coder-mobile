@@ -24,10 +24,12 @@ import okhttp3.Protocol
 import okhttp3.Request
 import okhttp3.Response
 import okhttp3.ResponseBody.Companion.toResponseBody
+import org.json.JSONException
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -131,6 +133,14 @@ class SecretsTest {
         assertEquals(R.string.secrets_note_disabled, row.noteRes)
         assertFalse(row.byokEnabled)
         assertTrue(row.hasCentralKey)
+    }
+
+    @Test fun `a provider id that cannot be part of an address is not a row`() {
+        for (id in listOf("", "..", "a/b")) {
+            assertThrows(JSONException::class.java) {
+                decodeProviderKeys("""[{"provider":{"id":"$id","type":"openai","enabled":true},"byok_enabled":true}]""")
+            }
+        }
     }
 
     @Test fun `the status table matches the first condition`() {

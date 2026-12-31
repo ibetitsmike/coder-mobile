@@ -62,6 +62,49 @@ struct WorkspaceQueriesTests {
         }
     }
 
+    @Test("a rollback leaves another restart and what loaded meanwhile alone")
+    func rollbackTouchesOnlyItsRow() throws {
+        let cache = QueryCache()
+        let key = QueryKey.workspacesAll(q: "owner:me")
+        let response = try workspaces()
+        let first = response.workspaces[0], second = response.workspaces[1]
+        cache.setData(key, as: WorkspacesResponse.self) { _ in response }
+        func row(_ workspace: Workspace) -> Workspace? {
+            cache.data(key, as: WorkspacesResponse.self)?.workspaces.first { $0.id == workspace.id }
+        }
+        let undoFirst = cache.setOptimisticWorkspaceListBuildStatus(workspaceID: first.id, status: .stopping, transition: .stop)
+        let undoSecond = cache.setOptimisticWorkspaceListBuildStatus(workspaceID: second.id, status: .stopping, transition: .stop)
+        undoFirst()
+        #expect(row(first)?.latestBuild == first.latestBuild)
+        #expect(row(second)?.latestBuild.status == .stopping)
+
+        // The list loads the build that the second restart started.
+        cache.setData(key, as: WorkspacesResponse.self) { current in
+            var next = current
+            next?.workspaces[1].latestBuild.id = "newer"
+            return next
+        }
+        undoSecond()
+        #expect(row(second)?.latestBuild.id == "newer")
+        #expect(row(second)?.latestBuild.status == .stopping)
+    }
+
+    @Test("a patch keeps the build the watch stream wrote")
+    func patchWorkspace() throws {
+        let cache = QueryCache()
+        let workspace = try workspaces().workspaces[0]
+        let key = QueryKey.workspaceByOwnerAndName(owner: workspace.ownerName, name: workspace.name)
+        cache.patchWorkspace(workspace) { $0.favorite = true }
+        #expect(cache.data(key, as: Workspace.self)?.favorite == true)
+
+        var watched = workspace
+        watched.latestBuild.id = "newer"
+        cache.setWorkspace(watched)
+        cache.patchWorkspace(workspace) { $0.favorite = true }
+        #expect(cache.data(key, as: Workspace.self)?.favorite == true)
+        #expect(cache.data(key, as: Workspace.self)?.latestBuild.id == "newer")
+    }
+
     @Test("the unpaged list and the tab's pages of the same q are separate entries")
     func unpagedListKeepsItsOwnEntry() throws {
         let cache = QueryCache()

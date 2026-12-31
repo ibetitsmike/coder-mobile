@@ -196,8 +196,8 @@ public final class WorkspaceBuildLogStore {
             buildID = self.buildID(for: log)
         }
         guard let buildID else { return }
-        let lastID = LastLogID(builds[buildID]?.logs.last?.id)
-        let events = service.watchLogs(buildID) { lastID.get() ?? -1 }
+        let lastID = LockedValue(builds[buildID]?.logs.last?.id)
+        let events = service.watchLogs(buildID) { lastID.value ?? -1 }
         for await event in events {
             #if DEBUG
             let span = StreamPerfSpans.begin()
@@ -206,7 +206,7 @@ public final class WorkspaceBuildLogStore {
             guard case .frame(let frame) = event,
                   let line = try? WireJSON.decoder.decode(ProvisionerJobLog.self, from: frame.data) else { continue }
             enqueue(line, to: buildID)
-            lastID.set(max(lastID.get() ?? line.id, line.id))
+            lastID.value = max(lastID.value ?? line.id, line.id)
         }
         flush(buildID)
     }
@@ -266,13 +266,13 @@ public final class WorkspaceBuildLogStore {
     /// first connection reads it from the start (`useAgentLogs.ts`); a
     /// reconnect or a reused cell resumes after the last line.
     func followAgent(_ agentID: String) async {
-        let lastID = LastLogID(agentLogs[agentID]?.map(\.id).max())
-        let events = service.watchAgentLogs(agentID) { lastID.get() ?? 0 }
+        let lastID = LockedValue(agentLogs[agentID]?.map(\.id).max())
+        let events = service.watchAgentLogs(agentID) { lastID.value ?? 0 }
         for await event in events {
             guard case .frame(let frame) = event,
                   let lines = try? WireJSON.decoder.decode([WorkspaceAgentLog].self, from: frame.data) else { continue }
             appendAgent(lines, to: agentID)
-            lastID.set(agentLogs[agentID]?.map(\.id).max())
+            lastID.value = agentLogs[agentID]?.map(\.id).max()
         }
     }
 
@@ -301,15 +301,4 @@ public final class WorkspaceBuildLogStore {
         }
         builds[buildID] = state
     }
-}
-
-/// The last log ID, read by the reconnect request off the main actor.
-private final class LastLogID: @unchecked Sendable {
-    private let lock = NSLock()
-    private var value: Int64?
-
-    init(_ value: Int64?) { self.value = value }
-
-    func get() -> Int64? { lock.withLock { value } }
-    func set(_ newValue: Int64?) { lock.withLock { value = newValue } }
 }

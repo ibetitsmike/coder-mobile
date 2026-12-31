@@ -45,10 +45,8 @@ internal class AutomationActs(
     var unsureRuns by mutableStateOf<Set<AutomationRef>>(emptySet())
         private set
 
-    private fun ref(automation: Automation) = AutomationRef(automation.organizationId, automation.id)
-
     internal fun publish(automation: Automation, result: ActResult) {
-        val ref = ref(automation)
+        val ref = automation.ref
         when (result) {
             is ActResult.Ran -> unsureRuns = unsureRuns - ref
             ActResult.MayHaveRun, is ActResult.SeenRun -> unsureRuns = unsureRuns + ref
@@ -64,7 +62,7 @@ internal class AutomationActs(
     }
 
     fun start(automation: Automation, act: Act) {
-        val ref = ref(automation)
+        val ref = automation.ref
         if (ref in running) return
         running = running + (ref to act)
         results = results - ref
@@ -74,7 +72,7 @@ internal class AutomationActs(
     }
 
     private suspend fun read(automation: Automation): AutomationFeed.Found? =
-        readAutomationAgain(feed, ref(automation))
+        readAutomationAgain(feed, automation.ref)?.also { feed.applyAutomationFound(automation.ref, it) }
 
     private suspend fun rejected(
         automation: Automation,
@@ -85,16 +83,12 @@ internal class AutomationActs(
         val notFound = failure.status == 404
         val notDone = ActResult.NotDone(act, failure.apiMessage, failure.detail)
         return when (found) {
-            AutomationFeed.Found.Deleted -> {
-                feed.remove(ref(automation))
-                if (!notFound) notDone
-                else if (act == Act.Delete) ActResult.Did(act)
-                else ActResult.Gone
+            AutomationFeed.Found.Deleted -> when {
+                !notFound -> notDone
+                act == Act.Delete -> ActResult.Did(act)
+                else -> ActResult.Gone
             }
-            is AutomationFeed.Found.Row -> {
-                feed.replace(found.automation)
-                notDone
-            }
+            is AutomationFeed.Found.Row -> notDone
             null -> if (notFound) ActResult.Lost(act) else notDone
             AutomationFeed.Found.Unavailable -> if (notFound) ActResult.Unavailable else notDone
         }
@@ -108,41 +102,18 @@ internal class AutomationActs(
 
     private suspend fun uncertain(automation: Automation, act: Act): ActResult {
         val found = read(automation)
-        val ref = ref(automation)
-        return when (act) {
-            Act.Run -> {
-                val row = found as? AutomationFeed.Found.Row
-                if (row != null) feed.replace(row.automation)
-                else if (found == AutomationFeed.Found.Deleted) feed.remove(ref)
-                val last = row?.automation?.lastRun
-                if (last != null && (automation.lastRun == null || newer(last, automation.lastRun))) {
-                    ActResult.SeenRun(last)
-                } else ActResult.MayHaveRun
-            }
-            Act.Pause, Act.Resume -> when (found) {
-                is AutomationFeed.Found.Row -> {
-                    feed.replace(found.automation)
-                    val wanted = act == Act.Resume
-                    if (found.automation.enabled == wanted) ActResult.Did(act)
-                    else ActResult.StillAs(act)
-                }
-                AutomationFeed.Found.Deleted -> {
-                    feed.remove(ref)
-                    ActResult.Gone
-                }
-                null, AutomationFeed.Found.Unavailable -> ActResult.Lost(act)
-            }
-            Act.Delete -> when (found) {
-                AutomationFeed.Found.Deleted -> {
-                    feed.remove(ref)
-                    ActResult.Did(act)
-                }
-                is AutomationFeed.Found.Row -> {
-                    feed.replace(found.automation)
-                    ActResult.StillAs(act)
-                }
-                null, AutomationFeed.Found.Unavailable -> ActResult.Lost(act)
-            }
+        val row = (found as? AutomationFeed.Found.Row)?.automation
+        if (act == Act.Run) {
+            val last = row?.lastRun
+            return if (last != null && (automation.lastRun == null || newer(last, automation.lastRun))) ActResult.SeenRun(last)
+            else ActResult.MayHaveRun
+        }
+        return when (found) {
+            is AutomationFeed.Found.Row ->
+                if (act != Act.Delete && found.automation.enabled == (act == Act.Resume)) ActResult.Did(act)
+                else ActResult.StillAs(act)
+            AutomationFeed.Found.Deleted -> if (act == Act.Delete) ActResult.Did(act) else ActResult.Gone
+            null, AutomationFeed.Found.Unavailable -> ActResult.Lost(act)
         }
     }
 
@@ -187,7 +158,7 @@ internal class AutomationActs(
                     }
                 }
                 Act.Delete -> {
-                    feed.remove(ref(automation))
+                    feed.remove(automation.ref)
                     publish(automation, ActResult.Did(act))
                 }
             }

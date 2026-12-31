@@ -42,7 +42,7 @@ public final class PortsModel: Identifiable {
     @ObservationIgnored private let cache: QueryCache
     @ObservationIgnored private let sleep: @Sendable (Duration) async throws -> Void
     @ObservationIgnored private var pollTask: Task<Void, Never>?
-    @ObservationIgnored private var isObserving = false
+    @ObservationIgnored private let queries: QueryObservations
 
     public init(
         workspace: Workspace,
@@ -63,9 +63,10 @@ public final class PortsModel: Identifiable {
         self.cache = cache
         self.preferences = preferences
         self.sleep = sleep
+        queries = QueryObservations(cache: cache)
     }
 
-    isolated deinit { stop() }
+    isolated deinit { pollTask?.cancel() }
 
     /// `canShowPortForwarding` (`usePortsData.ts:17-24`): a wildcard host
     /// and the agent's `port_forwarding_helper` display app.
@@ -84,40 +85,34 @@ public final class PortsModel: Identifiable {
     /// through the cache, and the listening ports every 5 s
     /// (`usePortsData.ts:43-60`).
     public func start() {
-        guard !isObserving else { return }
-        isObserving = true
+        guard pollTask == nil else { return }
         let service = service
         let workspace = workspace
-        cache.observe(QueryDefinition(key: sharesKey) { try await service.portShares(workspace.id) })
-        cache.observe(QueryDefinition(key: templateKey) { try await service.template(workspace.templateID) })
+        queries.observe(QueryDefinition(key: sharesKey) { try await service.portShares(workspace.id) })
+        queries.observe(QueryDefinition(key: templateKey) { try await service.template(workspace.templateID) })
         // `staleTime: Infinity` (`queries/workspaces.ts:586`), as the detail screen observes it.
-        cache.observe(QueryDefinition(key: permissionsKey, options: QueryOptions(staleTime: .seconds(Int64.max / 2))) {
+        queries.observe(QueryDefinition(key: permissionsKey, options: QueryOptions(staleTime: .seconds(Int64.max / 2))) {
             try await service.permissions(workspace)
         })
-        cache.observe(QueryDefinition(key: .entitlements) { try await service.entitlements() })
-        pollTask = Task { [weak self] in await self?.pollListeningPorts() }
+        queries.observe(QueryDefinition(key: .entitlements) { try await service.entitlements() })
+        // Holds the sheet's model only while an answer lands.
+        pollTask = Task { [weak self, sleep, agentID = agent.id] in
+            while !Task.isCancelled {
+                if let response = try? await service.listeningPorts(agentID) { self?.show(response) }
+                do { try await sleep(.seconds(5)) } catch { return }
+            }
+        }
     }
 
     public func stop() {
         pollTask?.cancel()
         pollTask = nil
-        guard isObserving else { return }
-        isObserving = false
-        cache.release(sharesKey)
-        cache.release(templateKey)
-        cache.release(permissionsKey)
-        cache.release(.entitlements)
+        queries.releaseAll()
     }
 
-    private func pollListeningPorts() async {
-        let agentID = agent.id
-        while !Task.isCancelled {
-            if let response = try? await service.listeningPorts(agentID) {
-                listeningPorts = response.ports
-                hasLoadedListeningPorts = true
-            }
-            do { try await sleep(.seconds(5)) } catch { return }
-        }
+    private func show(_ response: WorkspaceAgentListeningPortsResponse) {
+        listeningPorts = response.ports
+        hasLoadedListeningPorts = true
     }
 
     public func retryShares() async {

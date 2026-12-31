@@ -14,7 +14,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
@@ -53,7 +52,7 @@ internal fun WorkspaceParametersPage(
             canHide = { !(form.edited && form.submitting == null) }) {
             BackHandler(onBack = ::leave)
             Row(Modifier.padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = ::leave) { Icon(painterResource(R.drawable.ic_back), stringResource(R.string.back)) }
+                BackButton(::leave)
                 Text(title, Modifier.semantics { heading() }, style = CoderTheme.type.heading)
             }
             Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp),

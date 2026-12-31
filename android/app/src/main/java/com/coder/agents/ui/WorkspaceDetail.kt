@@ -115,9 +115,7 @@ internal fun WorkspaceDetail(
     }
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onBack) {
-                Icon(painterResource(R.drawable.ic_back), stringResource(R.string.back))
-            }
+            BackButton(onBack)
             Text(stringResource(R.string.workspaces_title), Modifier.weight(1f), style = type.listTitle,
                 maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (row.ownerId == controller.userId) IconButton(onClick = { controller.submitFavorite(row, detail) }, enabled = !offline) {

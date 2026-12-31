@@ -71,9 +71,7 @@ internal fun AutomationScreen(
     BackHandler(onBack = back)
     Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = back) {
-                Icon(painterResource(R.drawable.ic_back), stringResource(R.string.back))
-            }
+            BackButton(back)
             Text(automation?.name ?: stringResource(R.string.automations_title),
                 Modifier.weight(1f).semantics { heading() }, style = type.heading, maxLines = 2,
                 overflow = TextOverflow.Ellipsis)

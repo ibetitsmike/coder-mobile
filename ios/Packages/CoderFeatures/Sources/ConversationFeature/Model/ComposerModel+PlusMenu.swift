@@ -55,11 +55,7 @@ extension ComposerModel {
         guard let organizationID else { return }
         let key = QueryKey.mcpServerConfigs(organizationID: organizationID)
         let service = service.plusMenu
-        cache.observe(QueryDefinition(key: key) { try await service.mcpServers(organizationID) })
-        defer { cache.release(key) }
-        while !Task.isCancelled {
-            try? await Task.sleep(for: .seconds(3600))
-        }
+        await cache.observeUntilCancelled(QueryDefinition(key: key) { try await service.mcpServers(organizationID) })
     }
 
     // MARK: Workspace
@@ -110,12 +106,7 @@ extension ComposerModel {
     /// Keeps the list observed while the page shows, as the web's page
     /// query does.
     public func observeWorkspaceOptions() async {
-        let key = Self.workspaceOptionsKey
-        cache.observe(QueryDefinition(key: key, fetch: service.plusMenu.workspaces))
-        defer { cache.release(key) }
-        while !Task.isCancelled {
-            try? await Task.sleep(for: .seconds(3600))
-        }
+        await cache.observeUntilCancelled(QueryDefinition(key: Self.workspaceOptionsKey, fetch: service.plusMenu.workspaces))
     }
 
     /// Refetches the page's list, so a success also fills the cache.
@@ -145,31 +136,16 @@ extension ComposerModel {
         cache.cancelChatListRefetches()
         cache.cancelLoadedChatEntityRefetch(chatID)
         let previous = chat
-        setCachedWorkspaceID(workspaceID)
+        cache.patchChat(chatID) { $0.workspaceID = workspaceID }
         do {
             try await service.updateChat(UpdateChatRequest(workspaceID: workspaceID ?? nilUUID))
         } catch {
-            if let previous { setCachedWorkspaceID(previous.workspaceID) }
+            if let previous { cache.patchChat(chatID) { $0.workspaceID = previous.workspaceID } }
             showNotice(errorMessage(error, fallback: L10n.string("composer.error.workspace")), style: .error)
         }
         cache.invalidateChatListQueries()
         cache.invalidateChatEntity(chatID)
         cache.invalidateChatsByWorkspace()
-    }
-
-    private func setCachedWorkspaceID(_ workspaceID: String?) {
-        let chatID = chatID
-        cache.updateInfiniteChatsCache { chats in
-            chats.map { chat in
-                guard chat.id == chatID else { return chat }
-                var updated = chat
-                updated.workspaceID = workspaceID
-                return updated
-            }
-        }
-        cache.setData(.chatEntity(chatID: chatID), as: Chat.self) { chat in
-            chat.map { var updated = $0; updated.workspaceID = workspaceID; return updated }
-        }
     }
 }
 

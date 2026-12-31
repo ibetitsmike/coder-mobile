@@ -1,6 +1,5 @@
 package com.coder.agents.ui
 
-import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -70,9 +69,7 @@ internal fun AgentLogsScreen(agent: WorkspaceAgent, logs: AgentLogsModel, onBack
     Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
         Column(Modifier.fillMaxSize()) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onBack) {
-                    Icon(painterResource(R.drawable.ic_back), stringResource(R.string.back))
-                }
+                BackButton(onBack)
                 Column(Modifier.weight(1f)) {
                     Text(title, style = CoderTheme.type.listTitle, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(agent.name, style = CoderTheme.type.mono, color = CoderTheme.colors.contentSecondary,
@@ -100,7 +97,7 @@ internal fun AgentLogsSheet(agent: WorkspaceAgent, logs: AgentLogsModel, onBack:
     AgentSheet(onDismissRequest = onBack, modifier = Modifier.semantics { paneTitle = title }) {
         Column(Modifier.fillMaxWidth()) {
             Row(Modifier.padding(start = 4.dp, end = 16.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onBack) { Icon(painterResource(R.drawable.ic_back), stringResource(R.string.back)) }
+                BackButton(onBack)
                 Column(Modifier.weight(1f)) {
                     Text(title, style = CoderTheme.type.heading)
                     Text(agent.name, style = CoderTheme.type.mono, color = CoderTheme.colors.contentSecondary,
@@ -142,12 +139,7 @@ private fun LogsActions(view: AgentLogsView, onCopied: () -> Unit) {
     val context = LocalContext.current
     val copy = stringResource(R.string.agent_logs_copy)
     IconButton(enabled = view.lines.isNotEmpty(), onClick = {
-        try {
-            context.copySensitive(copy, agentLogsText(view.lines))
-            onCopied()
-        } catch (_: RuntimeException) {
-            Toast.makeText(context, R.string.action_copy_failed, Toast.LENGTH_SHORT).show()
-        }
+        if (context.copyOrTell(copy, agentLogsText(view.lines))) onCopied()
     }) {
         Icon(painterResource(R.drawable.ic_copy_message), copy, Modifier.size(20.dp),
             tint = CoderTheme.colors.contentSecondary)

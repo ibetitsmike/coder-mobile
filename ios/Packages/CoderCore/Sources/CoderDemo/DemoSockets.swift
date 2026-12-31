@@ -17,6 +17,7 @@ extension DemoServer: WebSocketConnecting {
             let id = UUID()
             continuation.onTermination = { [state] _ in
                 outbox.install(nil)
+                outbox.installPing(nil)
                 state.withLock { $0.sockets[id] = nil }
             }
             let now = now()
@@ -27,6 +28,7 @@ extension DemoServer: WebSocketConnecting {
                 case .success(let opened):
                     // The server reads nothing the client sends on these sockets.
                     outbox.install { _ in }
+                    outbox.installPing { $0(true) }
                     continuation.yield(.open)
                     for frame in opened.frames { continuation.yield(.frame(.text(frame))) }
                     guard let channel = opened.channel else { return SocketClosed(closeCode: 1000) }

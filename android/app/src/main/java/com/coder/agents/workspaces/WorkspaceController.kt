@@ -96,7 +96,7 @@ internal class WorkspaceController(
     }
 
     fun busy(id: String, action: WorkspaceAction? = null): Boolean {
-        if (action == WorkspaceAction.Retry && pendingStartClaims.contains(PendingStartClaim(userId, id))) return true
+        if (action == WorkspaceAction.Retry && pendingStartClaims.contains(builds.retryClaim(userId, id))) return true
         return writes.keys.any {
             it.id == id && (action != WorkspaceAction.Cancel || it.action == WorkspaceAction.Cancel)
         }
@@ -206,7 +206,7 @@ internal class WorkspaceController(
     }
 
     private fun acquireRetryClaim(workspace: String): PendingStartClaim? {
-        val claim = PendingStartClaim(userId, workspace)
+        val claim = builds.retryClaim(userId, workspace)
         return if (pendingStartClaims.add(claim)) claim else null
     }
 

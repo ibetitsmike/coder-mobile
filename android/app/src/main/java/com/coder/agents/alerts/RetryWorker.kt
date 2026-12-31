@@ -15,7 +15,6 @@ import com.coder.agents.R
 import com.coder.agents.auth.SessionExpired
 import com.coder.agents.auth.preferences
 import com.coder.agents.workspaces.BuildStatus
-import com.coder.agents.workspaces.PendingStartClaim
 import com.coder.agents.workspaces.PendingStarts
 import com.coder.agents.workspaces.WorkspaceAction
 import com.coder.agents.workspaces.WorkspaceBuilds
@@ -86,7 +85,7 @@ internal suspend fun retryBuildClaimed(
     workspace: String,
     build: String,
 ): ActionResult? {
-    val claim = PendingStartClaim(userId, workspace)
+    val claim = builds.retryClaim(userId, workspace)
     var waited = false
     while (!pendingStartClaims.add(claim)) {
         waited = true

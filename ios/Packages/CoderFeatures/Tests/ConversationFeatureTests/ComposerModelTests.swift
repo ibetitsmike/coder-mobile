@@ -33,6 +33,8 @@ final class ComposerServer: @unchecked Sendable {
     private var failures: [String: any Error] = [:]
     private var reply: CreateChatMessageResponse?
     private var record: Chat
+    /// Runs while `updateChat` is on its way.
+    @MainActor var duringUpdate: (() -> Void)?
 
     init(chat: Chat) { record = chat }
 
@@ -156,6 +158,7 @@ final class ComposerFixture {
                 promoteQueued: { try server.handle("promoteQueued", .promoteQueued($0)) },
                 editQueued: { id, request in try server.handle("editQueued", .editQueued(id, wireBody(request))) },
                 updateChat: { request in
+                    await MainActor.run { server.duringUpdate?() }
                     try server.handle("updateChat", .updateChat(wireBody(request))) { chat in
                         if let planMode = request.planMode { chat.planMode = planMode == "plan" ? .plan : nil }
                         if let workspaceID = request.workspaceID { chat.workspaceID = workspaceID == nilUUID ? nil : workspaceID }
@@ -426,6 +429,18 @@ func textBody(_ text: String, model: String = glmID, busy: String? = nil, planMo
         await fixture.composer.setPlanMode(true)
         #expect(!fixture.composer.isPlanModeEnabled)
         #expect(fixture.composer.notice?.style == .error)
+    }
+
+    @Test func aFailedPlanModeChangeKeepsWhatChangedMeanwhile() async throws {
+        let fixture = try ComposerFixture()
+        try await fixture.start()
+        defer { fixture.stop() }
+        fixture.server.fail("updateChat", with: APIError.http(status: 500, response: nil, body: nil))
+        let chatID = try #require(fixture.conversation.chat?.id)
+        fixture.server.duringUpdate = { fixture.cache.patchChat(chatID) { $0.title = "Renamed" } }
+        await fixture.composer.setPlanMode(true)
+        #expect(!fixture.composer.isPlanModeEnabled)
+        #expect(fixture.conversation.chat?.title == "Renamed")
     }
 
     @Test func implementingThePlanSendsTheFixedTextAndLeavesPlanMode() async throws {

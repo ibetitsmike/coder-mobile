@@ -137,54 +137,19 @@ public final class MermaidRenderer: NSObject {
         // A web content process that died during the render gets one retry
         // in a new web view.
         for attempt in 0..<2 {
-            switch await withTimeout({ try await self.attempt(key) }) {
+            switch await raceWebRender(timeout, { try await self.attempt(key) }) {
             case .finished(let outcome):
                 return outcome
-            case .webViewLost where attempt == 0:
+            case .failed where attempt == 0:
                 dropWebView()
                 continue
-            case .webViewLost, .timedOut:
+            case .failed, .timedOut:
                 // A hung page cannot be trusted with the next diagram.
                 dropWebView()
                 return .stopped
             }
         }
         return .stopped
-    }
-
-    private enum AttemptResult: Sendable {
-        case finished(MermaidOutcome)
-        case webViewLost
-        case timedOut
-    }
-
-    /// Races `work` against the timeout without waiting for the loser: a
-    /// hung page may never answer.
-    private func withTimeout(_ work: @escaping @MainActor () async throws -> MermaidOutcome) async -> AttemptResult {
-        let timeout = timeout
-        let once = ResumeOnce()
-        return await withCheckedContinuation { (continuation: CheckedContinuation<AttemptResult, Never>) in
-            once.continuation = continuation
-            let worker = Task { @MainActor in
-                let result: AttemptResult
-                do { result = .finished(try await work()) } catch { result = .webViewLost }
-                once.resume(result)
-            }
-            Task { @MainActor in
-                try? await Task.sleep(for: timeout)
-                worker.cancel()
-                once.resume(.timedOut)
-            }
-        }
-    }
-
-    @MainActor
-    private final class ResumeOnce {
-        var continuation: CheckedContinuation<AttemptResult, Never>?
-        func resume(_ result: AttemptResult) {
-            continuation?.resume(returning: result)
-            continuation = nil
-        }
     }
 
     private struct WebViewLost: Error {}

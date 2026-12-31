@@ -3,6 +3,13 @@ package com.coder.agents.conversation
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import com.coder.agents.auth.optionalRequest
 import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
@@ -30,6 +37,47 @@ internal fun List<OverviewSection>.moving(section: OverviewSection, step: Int, s
     if (from < 0 || from + step !in shown.indices) return null
     val moved = shown.toMutableList().apply { add(from + step, removeAt(from)) }.iterator()
     return map { if (it in shown) moved.next() else it }
+}
+
+/** Saves the order of the sections. [send] returns what the server then has. */
+internal class OverviewOrder(
+    private val state: MutableStateFlow<ConversationView>,
+    private val send: suspend (List<OverviewSection>) -> List<OverviewSection>?,
+) {
+    private val writes = Mutex()
+    @Volatile private var unsettled = 0
+    private var latest: List<OverviewSection>? = null
+    // What the server has, which a failed save goes back to.
+    private var saved: List<OverviewSection>? = null
+
+    /** Counts the moves and their ends. */
+    @Volatile var version = 0
+        private set
+
+    /** Whether an order read since [version] is current. A move made meanwhile is newer. */
+    fun accepts(version: Int) = version == this.version && unsettled == 0
+
+    /** False when the server did not take it. */
+    suspend fun save(order: List<OverviewSection>): Boolean {
+        val previous = state.value.preferences.overviewOrder ?: return false
+        if (unsettled++ == 0) saved = previous
+        version++
+        latest = order
+        show(order)
+        return withContext(NonCancellable) {
+            writes.withLock {
+                // A later move sends the whole order.
+                val answer = if (latest !== order) order else optionalRequest { send(order) }?.also { saved = it }
+                version++
+                if (latest === order) show(saved)
+                unsettled--
+                answer != null
+            }
+        }
+    }
+
+    private fun show(order: List<OverviewSection>?) =
+        state.update { it.copy(preferences = it.preferences.copy(overviewOrder = order)) }
 }
 
 private const val collapsedKey = "agents.overview-card-collapsed-sections"

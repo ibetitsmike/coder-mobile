@@ -43,17 +43,9 @@ struct SignedInShell: View {
     @State private var showsNewWorkspace = false
     @State private var workspacesPath: [WorkspaceRoute] = []
     @State private var showsTemplateUnavailable = false
-    /// The workspace "Attach to a new chat" hands to screen 09.
-    @State private var newChatWorkspace: Workspace?
-    /// The project "New Chat in Project" hands to screen 09.
-    @State private var newChatProject: ChatProject?
+    /// What the new chat page opens with.
+    @State private var newChatPage = NewChatPage()
     @State private var newProjectForm: ProjectFormModel?
-    /// The new chat page dictates its prompt and the chat opens in voice
-    /// mode (the Talk to Coder intent and control).
-    @State private var newChatVoiceMode = false
-    /// The failed build "Debug with Coder Agents" hands to screen 09.
-    @State private var newChatDebugBuildID: String?
-    @State private var newChatLinkPrompt: String?
     /// Bumped by each link so a link that arrives while the page shows
     /// builds a new one (the web remounts the form by key).
     @State private var newChatGeneration = 0
@@ -186,11 +178,7 @@ struct SignedInShell: View {
             NewChatScreen(
                 sharesFrom: shares,
                 session: session,
-                workspace: newChatWorkspace,
-                project: newChatProject,
-                startsDictation: newChatVoiceMode,
-                debugBuildID: newChatDebugBuildID,
-                linkPrompt: newChatLinkPrompt,
+                page: newChatPage,
                 onClose: {
                     shares?.discardShares()
                     showsNewChat = false
@@ -199,7 +187,7 @@ struct SignedInShell: View {
                 showsNewChat = false
                 selection = .agents
                 if let firstMessage { chatScreens.showFirstMessage(firstMessage) }
-                if newChatVoiceMode { chatScreens.presentVoiceMode(chat.id) }
+                if newChatPage.voiceMode { chatScreens.presentVoiceMode(chat.id) }
                 // The chat is in place under the cover as it slides down; an
                 // animated push would show the list beside it.
                 var instant = Transaction()
@@ -235,21 +223,14 @@ struct SignedInShell: View {
             }
         }
         .agentsListPresentations(session.agentsList) { chat in
-            selection = .agents
-            agentsPath = [.chat(chat.id)]
+            openChat(chat.id)
         }
         .onChange(of: session.canUseAgents) { _, canUseAgents in
             if canUseAgents == false, selection == .agents { selection = .workspaces }
         }
         .chatActionsPresentations(session.chatActions)
         .onChange(of: showsNewChat) { _, shows in
-            if !shows {
-                newChatWorkspace = nil
-                newChatProject = nil
-                newChatVoiceMode = false
-                newChatDebugBuildID = nil
-                newChatLinkPrompt = nil
-            }
+            if !shows { newChatPage = NewChatPage() }
         }
         .onChange(of: automationForms.draftText) { _, text in
             if automationDraftRestored {
@@ -419,7 +400,7 @@ struct SignedInShell: View {
                 if old == .workspaces && session.workspaceTemplates.canCreate {
                     showsNewWorkspace = true
                 } else {
-                    if old == .agents { newChatProject = session.agentsList.scopedProject }
+                    if old == .agents { newChatPage.project = session.agentsList.scopedProject }
                     showsNewChat = true
                 }
             }
@@ -496,8 +477,7 @@ struct SignedInShell: View {
             workspacesPath = [WorkspaceRoute(owner: owner, name: name)]
         case .chat(let id):
             guard session.canUseAgents != false else { return }
-            selection = .agents
-            agentsPath = [.chat(id)]
+            openChat(id)
         case .agents:
             guard session.canUseAgents != false else { return }
             selection = .agents
@@ -635,7 +615,7 @@ struct SignedInShell: View {
                 projectID: projectID,
                 onOpenChat: { chat in agentsPath.append(.chat(chat.id)) },
                 onNewChat: { project in
-                    newChatProject = project
+                    newChatPage.project = project
                     showsNewChat = true
                 },
                 onDeleted: {
@@ -827,8 +807,7 @@ struct SignedInShell: View {
 
     private func workspaceScreen(_ route: WorkspaceRoute) -> some View {
         WorkspaceScreen(session: session, route: route, onAttachToChat: attachToChat, onDebugBuild: debugBuild) { chat in
-            selection = .agents
-            agentsPath = [.chat(chat.id)]
+            openChat(chat.id)
         } onDeleted: {
             if workspacesPath.first == route { workspacesPath = [] }
         }
@@ -872,9 +851,9 @@ struct SignedInShell: View {
         )
     }
 
-    private func openAutomationChat(_ chatID: String) {
+    private func openChat(_ id: String) {
         selection = .agents
-        agentsPath = [.chat(chatID)]
+        agentsPath = [.chat(id)]
     }
 
     private func automationPage(ref: AutomationRef, known: Automation?) -> AnyView {
@@ -886,7 +865,7 @@ struct SignedInShell: View {
             known: known,
             userID: session.account.userID,
             isOffline: session.agentsList.isOffline,
-            onOpenChat: openAutomationChat
+            onOpenChat: openChat
         ))
     }
 
@@ -899,7 +878,7 @@ struct SignedInShell: View {
                 forms: automationForms,
                 userID: session.account.userID,
                 isOffline: session.agentsList.isOffline,
-                onOpenChat: openAutomationChat
+                onOpenChat: openChat
             ) { ref, known in
                 automationPage(ref: ref, known: known)
             })
@@ -926,7 +905,7 @@ struct SignedInShell: View {
             if voiceMode { chatScreens.presentVoiceMode(id) }
             agentsPath = [.chat(id)]
         case .newChat(let voiceMode):
-            newChatVoiceMode = voiceMode
+            newChatPage.voiceMode = voiceMode
             showsNewChat = true
         case .agents:
             showsNewChat = false
@@ -970,7 +949,7 @@ struct SignedInShell: View {
             return
         }
         // A scoped Agents list creates in its project (SPEC 8.3).
-        if selection == .agents, !isProjectsContext { newChatProject = session.agentsList.scopedProject }
+        if selection == .agents, !isProjectsContext { newChatPage.project = session.agentsList.scopedProject }
         showsNewChat = true
     }
 
@@ -1038,7 +1017,7 @@ struct SignedInShell: View {
     private var attachToChat: ((Workspace) -> Void)? {
         guard session.canUseAgents == true else { return nil }
         return { workspace in
-            newChatWorkspace = workspace
+            newChatPage.workspace = workspace
             showsNewChat = true
         }
     }
@@ -1049,16 +1028,7 @@ struct SignedInShell: View {
         guard let link = pendingLink, !link.needsExperiments || session.areExperimentsSettled else { return }
         pendingLink = nil
         let prefill = link.prefill(debugEnabled: session.experiments.contains(.enableAIWorkspaceDebug))
-        newChatWorkspace = nil
-        newChatProject = nil
-        newChatVoiceMode = false
-        newChatDebugBuildID = nil
-        newChatLinkPrompt = nil
-        switch prefill {
-        case .debugBuild(let id): newChatDebugBuildID = id
-        case .prompt(let text): newChatLinkPrompt = text
-        case nil: break
-        }
+        newChatPage = NewChatPage(prefill: prefill)
         newChatGeneration += 1
         showsNewChat = true
     }
@@ -1068,7 +1038,7 @@ struct SignedInShell: View {
     private var debugBuild: ((WorkspaceBuild) -> Void)? {
         guard session.canDebugBuilds else { return nil }
         return { build in
-            newChatDebugBuildID = build.id
+            newChatPage.prefill = .debugBuild(build.id)
             showsNewChat = true
         }
     }
@@ -1079,253 +1049,5 @@ struct SignedInShell: View {
         guard let activeID = agentsPath.last?.chatID else { return }
         let rootID = cache.data(.chatEntity(chatID: activeID), as: Chat.self)?.rootChatID
         if activeID == archivedID || rootID == archivedID { agentsPath = [] }
-    }
-}
-
-/// One open conversation over models the shell keeps across layouts.
-private struct ChatScreen: View {
-    private struct AutomationLoadKey: Equatable {
-        let chatID: String
-        let organizationID: String?
-        let automationID: String?
-        let isOffline: Bool
-        let isOffered: Bool
-    }
-
-    let session: SignedInSession
-    let models: ChatScreenModels
-    let attachments: AttachmentLoader
-    let actions: ChatActionsModel
-    let onOpenChat: (String) -> Void
-    let onOpenAutomation: (AutomationRef) -> Void
-    let onOpenParent: (String) -> Void
-    let onViewWorkspace: (Workspace) -> Void
-
-    var body: some View {
-        @Bindable var models = models
-        ConversationWithPanel(
-            panel: models.panel,
-            bridge: models.bridge,
-            showsSheet: $models.showsPanelSheet,
-            runsWatchers: false,
-            attachments: models.panelAttachments,
-            overview: models.overview,
-            automations: automations,
-            onOpenChat: onOpenChat,
-            onViewWorkspace: onViewWorkspace
-        ) { isPanelOpen in
-            ConversationView(
-                model: models.conversation,
-                composer: models.composer,
-                attachments: attachments,
-                context: toolContext,
-                workspaceName: models.panel.workspaceName,
-                workspaceMenu: conversationWorkspaceMenu(panel: models.panel, isPanelOpen: isPanelOpen, onViewWorkspace: onViewWorkspace),
-                chatActions: { [actions] chat, status in
-                    AnyView(ChatActionsMenuContent(chat: chat, surface: .topBar, actions: actions, liveStatus: status))
-                },
-                onOpenParent: onOpenParent,
-                unarchive: .actions(actions),
-                isPanelOpen: isPanelOpen,
-                runsModel: false
-            )
-        }
-        .task(id: automationLoadKey) { await loadLinkedAutomations() }
-        .task(id: models.conversation.chat?.organizationID) {
-            if let organizationID = models.conversation.chat?.organizationID {
-                actions.checkShareAuthorization(organizationIDs: [organizationID])
-            }
-        }
-        .environment(\.openToolPreview, OpenToolPreviewAction { [panel = models.panel] target in
-            panel.openPreview(target)
-        })
-    }
-
-    private var offersAutomations: Bool { session.experiments.contains(.chatAutomations) && !session.isDemo }
-
-    private var automations: ChatOverviewAutomations? {
-        guard offersAutomations, let chat = models.conversation.chat else { return nil }
-        let linked = models.linkedAutomations
-        return ChatOverviewAutomations(
-            rows: (linked.rows ?? []).map { row in
-                .init(
-                    id: row.id, name: row.name, isScheduled: row.kind == .schedule,
-                    isPaused: !row.isEnabled, createdChat: row.id == chat.automationID
-                )
-            },
-            failed: linked.failed,
-            isLoading: linked.isLoading,
-            retry: { if !linked.isLoading { Task { await loadLinkedAutomations() } } },
-            open: { id in
-                onOpenAutomation(AutomationRef(organizationID: chat.organizationID, id: id))
-            }
-        )
-    }
-
-    private var automationLoadKey: AutomationLoadKey {
-        AutomationLoadKey(
-            chatID: models.chatID,
-            organizationID: models.conversation.chat?.organizationID,
-            automationID: models.conversation.chat?.automationID,
-            isOffline: session.agentsList.isOffline,
-            isOffered: offersAutomations
-        )
-    }
-
-    private func loadLinkedAutomations() async {
-        guard let chat = models.conversation.chat,
-              offersAutomations,
-              !session.agentsList.isOffline else { return }
-        await models.linkedAutomations.load(
-            chatID: chat.id, organizationID: chat.organizationID, automationID: chat.automationID
-        )
-    }
-
-    private var toolContext: ToolPresentationContext {
-        var context = ToolPresentationContext()
-        context.previewAccess = session.previewAccess(models.panel)
-        return context
-    }
-}
-
-/// Screen 09, built once per presentation.
-private struct NewChatScreen: View {
-    let sharesFrom: AppModel?
-    @State private var model: NewChatModel
-    let startsDictation: Bool
-    @State private var startedDictation = false
-    let onClose: () -> Void
-    let onCreated: (Chat, CreatedFirstMessage?) -> Void
-
-    init(
-        sharesFrom: AppModel?,
-        session: SignedInSession,
-        workspace: Workspace?,
-        project: ChatProject?,
-        startsDictation: Bool = false,
-        debugBuildID: String? = nil,
-        linkPrompt: String? = nil,
-        onClose: @escaping () -> Void,
-        onCreated: @escaping (Chat, CreatedFirstMessage?) -> Void
-    ) {
-        self.sharesFrom = sharesFrom
-        self.startsDictation = startsDictation
-        let model = session.makeNewChat(project: project, debugBuildID: debugBuildID, linkPrompt: linkPrompt)
-        if let workspace, model.selectedWorkspaceID != workspace.id { model.toggleWorkspace(workspace) }
-        _model = State(initialValue: model)
-        self.onClose = onClose
-        self.onCreated = onCreated
-    }
-
-    var body: some View {
-        NewChatView(model: model, onClose: onClose) { chat in
-            onCreated(chat, model.createdFirstMessage.flatMap { $0.chatID == chat.id ? $0 : nil })
-        }
-            .takesShares(from: sharesFrom, into: model)
-            .onChange(of: model.isInputDisabled, initial: true) { _, disabled in
-                // Once the page has loaded, as the mic button allows.
-                guard startsDictation, !startedDictation, !disabled, model.dictation.isSupported else { return }
-                startedDictation = true
-                model.startDictation()
-            }
-    }
-}
-
-/// Screen 16, built once per push.
-private struct ProjectScreen: View {
-    @State private var model: ProjectPageModel
-    private let actions: ChatActionsModel
-    let onOpenChat: (Chat) -> Void
-    let onNewChat: (ChatProject) -> Void
-    let onDeleted: () -> Void
-
-    init(
-        session: SignedInSession,
-        projectID: String,
-        onOpenChat: @escaping (Chat) -> Void,
-        onNewChat: @escaping (ChatProject) -> Void,
-        onDeleted: @escaping () -> Void
-    ) {
-        _model = State(initialValue: ProjectPageModel(
-            projectID: projectID,
-            cache: session.cache,
-            service: session.projectsService,
-            currentUserID: session.account.userID,
-            pins: session.pins
-        ))
-        actions = session.chatActions
-        self.onOpenChat = onOpenChat
-        self.onNewChat = onNewChat
-        self.onDeleted = onDeleted
-    }
-
-    var body: some View {
-        ProjectPageView(
-            model: model,
-            onOpenChat: onOpenChat,
-            onNewChat: onNewChat,
-            chatMenu: { [actions] chat in AnyView(ChatActionsMenuContent(chat: chat, surface: .projectRow, actions: actions)) },
-            onDeleted: onDeleted
-        )
-    }
-}
-
-/// Screen 22, built once per push.
-private struct WorkspaceScreen: View {
-    @State private var model: WorkspaceDetailModel
-    let onAttachToChat: ((Workspace) -> Void)?
-    let onDebugBuild: ((WorkspaceBuild) -> Void)?
-    let onOpenChat: (Chat) -> Void
-    let onDeleted: () -> Void
-
-    init(
-        session: SignedInSession,
-        route: SignedInShell.WorkspaceRoute,
-        onAttachToChat: ((Workspace) -> Void)?,
-        onDebugBuild: ((WorkspaceBuild) -> Void)?,
-        onOpenChat: @escaping (Chat) -> Void,
-        onDeleted: @escaping () -> Void
-    ) {
-        _model = State(initialValue: WorkspaceDetailModel(
-            ownerName: route.owner,
-            workspaceName: route.name,
-            actions: session.workspaceActions,
-            service: session.workspacesService,
-            canUseAgents: session.canUseAgents == true
-        ))
-        self.onAttachToChat = onAttachToChat
-        self.onDebugBuild = onDebugBuild
-        self.onOpenChat = onOpenChat
-        self.onDeleted = onDeleted
-    }
-
-    var body: some View {
-        WorkspaceDetailView(
-            model: model, onAttachToChat: onAttachToChat, onOpenChat: onOpenChat, onDebugBuild: onDebugBuild, onDeleted: onDeleted
-        )
-    }
-}
-
-extension ConversationUnarchive {
-    /// The header menu's rule and mutation (`ChatMenu.showsUnarchive`).
-    static func actions(_ actions: ChatActionsModel) -> ConversationUnarchive {
-        ConversationUnarchive(
-            isAllowed: { actions.menu(for: $0, surface: .topBar).showsUnarchive },
-            perform: { await actions.settleUnarchive($0) }
-        )
-    }
-}
-
-/// The round button beside the tab bar. The system hides its title, VoiceOver
-/// and the large content viewer read it.
-struct ShellActionLabel: View {
-    let createsWorkspace: Bool
-
-    var body: some View {
-        if createsWorkspace {
-            Label("New workspace", image: "coder.workspace.new")
-        } else {
-            Label("New chat", systemImage: "square.and.pencil")
-        }
     }
 }

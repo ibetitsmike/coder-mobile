@@ -33,6 +33,12 @@ import com.coder.agents.ui.theme.CoderTheme
 import com.coder.agents.ui.theme.largeTextScale
 import kotlinx.coroutines.launch
 
+/** The room above a screen's header. Beside the rail the header needs none. */
+private val headerRoom = 44.dp
+
+@Composable
+internal fun Modifier.screenInsets() = windowInsetsPadding(WindowInsets.safeDrawing.union(WindowInsets(top = headerRoom)))
+
 internal enum class HomeSection(val title: Int, val icon: Int) {
     Agents(R.string.toolbar_title, R.drawable.ic_agents_tab),
     Workspaces(R.string.workspaces_title, R.drawable.ic_workspaces),
@@ -121,7 +127,7 @@ internal fun HomeSections(
                 }
             }
             Column(Modifier.weight(1f).padding(end = rail?.endInset ?: 0.dp)) {
-                val body = if (rail != null) Modifier.consumeWindowInsets(WindowInsets(top = 44.dp)) else Modifier
+                val body = if (rail != null) Modifier.consumeWindowInsets(WindowInsets(top = headerRoom)) else Modifier
                 BackReveal(listOf(selection.section, selection.chatId, selection.creating,
                     selection.managingProjects, selection.projectPage), back,
                     animate = selection.backToChats && (rail == null || !detail),

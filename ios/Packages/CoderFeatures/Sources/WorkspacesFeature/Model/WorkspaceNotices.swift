@@ -180,8 +180,7 @@ public enum WorkspaceNotices {
 
     /// `findTroubleshootingURL`: the first agent's that has one.
     private static func troubleshootingURL(_ workspace: Workspace) -> URL? {
-        workspace.latestBuild.resources
-            .flatMap { $0.agents ?? [] }
+        workspace.latestBuild.agents
             .first { !$0.troubleshootingURL.isEmpty }
             .flatMap { URL(string: $0.troubleshootingURL) }
     }
@@ -190,8 +189,7 @@ public enum WorkspaceNotices {
     private static func isStartupScriptFailure(_ workspace: Workspace) -> Bool {
         let failing = Set(workspace.health.failingAgents)
         guard !failing.isEmpty else { return false }
-        return workspace.latestBuild.resources
-            .flatMap { $0.agents ?? [] }
+        return workspace.latestBuild.agents
             .allSatisfy { !failing.contains($0.id) || $0.lifecycleState == .startError }
     }
 }

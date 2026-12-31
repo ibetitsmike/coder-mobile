@@ -249,6 +249,7 @@ public final class ConversationModel {
     @ObservationIgnored private let registry: ChatStoreRegistry
     @ObservationIgnored private let copies: @MainActor () -> SavedCopies?
     @ObservationIgnored private let clock: @MainActor () -> Date
+    @ObservationIgnored private let connectionCheckLimit: Duration
     /// The chat's copy was written. The app adds the chat to the saved list.
     @ObservationIgnored public var onCopySaved: (@Sendable (Chat) async -> Void)?
     /// The chat stream opened (true) or closed (false). The server marks the
@@ -264,9 +265,9 @@ public final class ConversationModel {
     /// Set by the app: the server cannot be reached (DECISIONS.md P82).
     @ObservationIgnored public var isServerUnreachable: @MainActor () -> Bool = { false }
     /// The persisted messages' spawn model IDs, rescanned only when the
-    /// page's message count or end IDs change; a 2,000 message scan takes
+    /// messages change, which unchanged storage answers at once; a 2,000 message scan takes
     /// about 1.5 ms in a debug build and the waiter rechecks on every chunk.
-    @ObservationIgnored private var persistedSpawnModelIDs: (key: [Int64], ids: Set<String>)?
+    @ObservationIgnored private var persistedSpawnModelIDs: (messages: [ChatMessage], ids: Set<String>)?
     private var nestedCalls: [ChatNestedCall] = []
     private var readNestedInputCalls: Set<NestedInputCall> = []
     private var hasNestedCalls = true
@@ -293,6 +294,10 @@ public final class ConversationModel {
 
     @ObservationIgnored private var olderFetch: Task<Void, Never>?
     @ObservationIgnored private var controller: ChatStreamController?
+    @ObservationIgnored private var streamTrigger: ReconnectTrigger?
+    /// The app came back and asked whether the open connection still answers. Until then nothing counts as caught up.
+    @ObservationIgnored private var connectionCheck: Task<Void, Never>? { didSet { oldValue?.cancel() } }
+    @ObservationIgnored private var framesHeard = 0
     @ObservationIgnored private var holdsStore = false
     /// The shown messages are the newest: a page was just loaded, or the open connection has sent all that was missed. Its first status comes after that.
     private(set) var hasCaughtUp = false
@@ -302,7 +307,10 @@ public final class ConversationModel {
     @ObservationIgnored private var isConnected = false {
         didSet {
             if oldValue && !isConnected { confirmedAt = leftFrontAt ?? clock() }
-            if !isConnected { hasCaughtUp = false }
+            if !isConnected {
+                hasCaughtUp = false
+                connectionCheck = nil
+            }
         }
     }
     private var confirmedAt: Date?
@@ -326,7 +334,8 @@ public final class ConversationModel {
     public init(
         chatID: String, service: ConversationService, cache: QueryCache, registry: ChatStoreRegistry,
         copies: @escaping @MainActor () -> SavedCopies? = { nil },
-        clock: @escaping @MainActor () -> Date = Date.init
+        clock: @escaping @MainActor () -> Date = Date.init,
+        connectionCheckLimit: Duration = .seconds(3)
     ) {
         self.chatID = chatID
         self.service = service
@@ -334,6 +343,7 @@ public final class ConversationModel {
         self.registry = registry
         self.copies = copies
         self.clock = clock
+        self.connectionCheckLimit = connectionCheckLimit
     }
 
     private var chatKey: QueryKey { .chatEntity(chatID: chatID) }
@@ -353,7 +363,31 @@ public final class ConversationModel {
 
     func setInFront(_ value: Bool) {
         if !value && isInFront { leftFrontAt = clock() }
+        if value && !isInFront && isConnected, let trigger = streamTrigger {
+            hasCaughtUp = false
+            connectionCheck = Task { [weak self] in await self?.checkConnection(trigger) }
+        }
+        if !value { connectionCheck = nil }
         isInFront = value
+    }
+
+    private func checkConnection(_ trigger: ReconnectTrigger) async {
+        let alive = await trigger.isAlive(within: connectionCheckLimit)
+        guard !Task.isCancelled else { return }
+        if alive {
+            // The answer can overtake messages that already wait on the phone; a chat that streams is never quiet, and after 3 seconds everything from before the answer is through.
+            for _ in 0..<30 {
+                let heard = framesHeard
+                try? await Task.sleep(for: .milliseconds(100))
+                guard !Task.isCancelled else { return }
+                if framesHeard == heard { break }
+            }
+            connectionCheck = nil
+            hasCaughtUp = true
+            heardServer()
+        } else {
+            trigger.reconnect()
+        }
     }
 
     private func heardServer() {
@@ -593,13 +627,12 @@ public final class ConversationModel {
     private var spawnModelKeys: Set<QueryKey> {
         guard let store, let organizationID = chat?.organizationID, !organizationID.isEmpty else { return [] }
         let messages = store.messages
-        let scanKey: [Int64] = [Int64(messages.count), messages.first?.id ?? -1, messages.last?.id ?? -1]
         let persisted: Set<String>
-        if let cached = persistedSpawnModelIDs, cached.key == scanKey {
+        if let cached = persistedSpawnModelIDs, cached.messages == messages {
             persisted = cached.ids
         } else {
             persisted = spawnModelIDs(messages: messages, streamToolCalls: [])
-            persistedSpawnModelIDs = (scanKey, persisted)
+            persistedSpawnModelIDs = (messages, persisted)
         }
         let live = spawnModelIDs(messages: [], streamToolCalls: store.view.streamState.map { Array($0.toolCalls.values) } ?? [])
         return Set(persisted.union(live).map { QueryKey.chatModel(organizationID: organizationID, modelID: $0) })
@@ -801,6 +834,7 @@ public final class ConversationModel {
             next.batch { $0.seed(page) }
             isConfirmed = true
             hasCaughtUp = true
+            connectionCheck = nil
             heardServer()
             confirmedAt = clock()
             registry.insert(next)
@@ -907,6 +941,7 @@ public final class ConversationModel {
         }
         self.controller = controller
         let trigger = ReconnectTrigger()
+        streamTrigger = trigger
         controller.requestReconnect = { trigger.reconnect() }
         controller.requestStop = { [weak self] in self?.isStreamStopped = true }
         var reloadAttempted = false
@@ -931,6 +966,7 @@ public final class ConversationModel {
                         store.batch { $0.replaceHistory(with: page) }
                         isConfirmed = true
                         hasCaughtUp = true
+                        connectionCheck = nil
                         heardServer()
                         confirmedAt = clock()
                         store.isFromAnotherBuild = false
@@ -958,6 +994,7 @@ public final class ConversationModel {
         onStreamConnection?(false)
         controller.dispose()
         self.controller = nil
+        streamTrigger = nil
     }
 
     /// Returns whether the socket opened and whether its resume was rejected.
@@ -980,6 +1017,7 @@ public final class ConversationModel {
             case .frame(let frame):
                 heardServer()
                 controller.handleFrame(frame.data)
+                framesHeard += 1
                 if isStreamStopped { return (opened, false) }
             case .disconnected(let schedule):
                 isConnected = false
@@ -1117,16 +1155,9 @@ extension ConversationModel: ChatStreamEffects {
         let wasActive = isActiveChatStatus(lastStatus)
         lastStatus = status
         isConfirmed = true
-        if chatID == self.chatID { hasCaughtUp = true }
+        if chatID == self.chatID, connectionCheck == nil { hasCaughtUp = true }
         if !hasSaved || (wasActive && !isActiveChatStatus(status)) { saveCopy() }
-        cache.updateInfiniteChatsCache { chats in
-            chats.map { chat in
-                guard chat.id == chatID, chat.status != status else { return chat }
-                var patched = chat
-                patched.status = status
-                return patched
-            }
-        }
+        cache.patchListedChat(chatID) { $0.status = status }
     }
 
     /// A queued prompt joins the history only when it is promoted to a

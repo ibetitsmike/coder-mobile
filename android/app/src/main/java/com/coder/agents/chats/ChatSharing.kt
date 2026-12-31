@@ -6,7 +6,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.coder.agents.auth.Session
 import com.coder.agents.wire.authCheck
-import com.coder.agents.wire.jsonBody
 import com.coder.agents.wire.optional
 import com.coder.agents.wire.organization
 import com.coder.agents.wire.validResourceId
@@ -92,28 +91,6 @@ internal sealed interface ShareOption {
     }
 }
 
-// The picker's options (UserOrGroupAutocomplete.tsx:80-115): groups first,
-// then users, searched by a case-insensitive substring of the display or
-// group name for groups and of name, username or email for users, without
-// the ACL entries or the current user.
-internal fun shareOptions(
-    directory: ShareDirectory,
-    acl: ChatAcl,
-    userId: String,
-    query: String,
-): List<ShareOption> {
-    val filter = query.trim().lowercase()
-    val excluded = buildSet {
-        if (userId.isNotBlank()) add(userId)
-        acl.users.forEach { add(it.id) }
-        acl.groups.forEach { add(it.id) }
-    }
-    fun ShareGroup.matches() = filter.isEmpty() || "${displayName.trim()} ${name}".trim().lowercase().contains(filter)
-    fun ShareMember.matches() = filter.isEmpty() || "${name.orEmpty()} $username ${email.orEmpty()}".lowercase().contains(filter)
-    return (directory.groups.filter { it.matches() }.map { ShareOption.Group(it) } +
-        directory.members.filter { it.matches() }.map { ShareOption.User(it) }).filter { it.id !in excluded }
-}
-
 internal class ChatSharingRequests(private val origin: HttpUrl) {
     fun acl(chatId: String): HttpUrl {
         require(validResourceId(chatId))
@@ -137,10 +114,8 @@ internal class ChatSharingRequests(private val origin: HttpUrl) {
     // PATCH /api/v2/chats/{chat}/acl with one principal; an empty role
     // removes access (ChatSharingPopover.tsx:244-309).
     fun change(chatId: String, target: ShareOption, read: Boolean): Request {
-        require(validResourceId(target.id))
-        val key = if (target is ShareOption.Group) "group_roles" else "user_roles"
-        val body = JSONObject().put(key, JSONObject().put(target.id, if (read) "read" else ""))
-        return Request.Builder().url(acl(chatId)).patch(body.jsonBody()).build()
+        val body = aclChange(target.id, target is ShareOption.Group, if (read) "read" else "")
+        return Request.Builder().url(acl(chatId)).patch(body).build()
     }
 }
 
@@ -149,15 +124,6 @@ internal class ChatSharingRequests(private val origin: HttpUrl) {
 internal fun HttpUrl.shareLink(chatId: String): HttpUrl {
     require(validResourceId(chatId))
     return resolve("/agents")!!.newBuilder().addPathSegment(chatId).build()
-}
-
-// What the user-or-group picker reads and writes.
-internal interface SharePicker {
-    var selection: ShareOption?
-    val directory: ShareDirectory?
-    val directoryFailure: Exception?
-    suspend fun loadOptions()
-    fun options(query: String): List<ShareOption>
 }
 
 // The members and groups the share pickers offer.
@@ -179,7 +145,7 @@ internal interface ChatSharingSource : ShareDirectorySource {
 internal class ChatSharingModel(
     val chat: ChatSummary,
     private val source: ChatSharingSource,
-) : SharePicker {
+) : SharePicker() {
     var acl by mutableStateOf<ChatAcl?>(null)
         private set
     // The ACL load error or the last change's error. Only a load offers Retry.
@@ -187,12 +153,7 @@ internal class ChatSharingModel(
         private set
     var mutating by mutableStateOf(false)
         private set
-    override var selection by mutableStateOf<ShareOption?>(null)
     var copied by mutableStateOf(false)
-        private set
-    override var directory by mutableStateOf<ShareDirectory?>(null)
-        private set
-    override var directoryFailure by mutableStateOf<Exception?>(null)
         private set
     var attempt by mutableIntStateOf(0)
 
@@ -231,25 +192,12 @@ internal class ChatSharingModel(
 
     fun link(): HttpUrl = source.origin.shareLink(chat.id)
 
-    // Members and groups load when the picker opens
-    // (UserOrGroupAutocomplete.tsx:73-78); reopening after a failure retries.
-    override suspend fun loadOptions() {
-        val organization = chat.organizationId ?: return
-        if (directory != null) return
-        directoryFailure = null
-        try {
-            directory = source.shareDirectory(organization)
-            directoryFailure = null
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            directoryFailure = e
-        }
-    }
+    override suspend fun fetchDirectory() = chat.organizationId?.let { source.shareDirectory(it) }
 
-    override fun options(query: String): List<ShareOption> {
-        val current = directory ?: return emptyList()
-        return shareOptions(current, acl ?: ChatAcl(), source.userId, query)
+    override fun excluded() = buildSet {
+        add(source.userId)
+        acl?.users?.mapTo(this) { it.id }
+        acl?.groups?.mapTo(this) { it.id }
     }
 
     // One change at a time; the list changes only after the refetch that

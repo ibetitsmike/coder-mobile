@@ -45,7 +45,7 @@ internal fun ProposedPlan(id: String, output: JSONObject?, running: Boolean, vie
     FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         val copy = stringResource(R.string.plan_copy)
         TextButton(onClick = {
-            context.copySensitive(copy, text)
+            context.copyOrTell(copy, text)
         }) { Text(copy) }
         if (!running && feed != null && view.editable && view.composer.connected && (pending || view.composer.pending == null)) {
             val implement = stringResource(R.string.plan_implement_label)

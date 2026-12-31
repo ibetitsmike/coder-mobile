@@ -3,7 +3,7 @@ package com.coder.agents.ui
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
-import com.coder.agents.conversation.textParts
+import com.coder.agents.conversation.textRanges
 import com.coder.agents.conversation.textRanges
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -14,7 +14,7 @@ class AttachmentViewerTextTest {
             append("abc\ndef")
             addStyle(SpanStyle(color = Color.Red), 4, 7)
         }.toAnnotatedString()
-        val parts = textParts(source.text, limit = 4)
+        val parts = textRanges(source.text, limit = 4).map(source.text::substring)
         val cut = cutAnnotatedString(source, textRanges(source.text, limit = 4))
         assertEquals(parts, cut.map { it.text })
         assertEquals(source.text, cut.joinToString("\n"))
@@ -28,7 +28,7 @@ class AttachmentViewerTextTest {
             append("abcdef")
             addStyle(SpanStyle(color = Color.Red), 2, 5)
         }.toAnnotatedString()
-        val parts = textParts(source.text, limit = 3)
+        val parts = textRanges(source.text, limit = 3).map(source.text::substring)
         val cut = cutAnnotatedString(source, textRanges(source.text, limit = 3))
         assertEquals(parts, cut.map { it.text })
         assertEquals(source.text, cut.joinToString(""))

@@ -68,7 +68,9 @@ internal data class Automation(
     val lastRun: AutomationRun? = null,
     val createdAt: Instant? = null,
     val updatedAt: Instant? = null,
-)
+) {
+    val ref get() = AutomationRef(organizationId, id)
+}
 
 internal fun Automation.detail(): AutomationDetail? {
     if (kind == AutomationKind.Unknown) return null
