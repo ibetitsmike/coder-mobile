@@ -222,21 +222,10 @@ internal fun SettingsScreen(account: SignedIn, savedCount: Int, scroll: ScrollSt
     val host = if (demo) stringResource(R.string.demo_deployment) else account.session.account.host
     val exit = if (demo) R.string.demo_exit else R.string.sign_out
     var confirm by remember(account) { mutableStateOf(false) }
-    if (confirm) {
-        if (demo) AlertDialog(
-            onDismissRequest = { confirm = false },
-            title = { Text(stringResource(exit)) },
-            confirmButton = {
-                TextButton(onClick = { confirm = false; onSignOut() }) { Text(stringResource(exit)) }
-            },
-            dismissButton = {
-                TextButton(onClick = { confirm = false }) { Text(stringResource(android.R.string.cancel)) }
-            },
-        ) else SignOutDialog(host, onSignOut = {
-            confirm = false
-            onSignOut()
-        }, onDismiss = { confirm = false })
-    }
+    if (confirm) SignOutConfirmation(host, demo, onSignOut = {
+        confirm = false
+        onSignOut()
+    }, onDismiss = { confirm = false })
     val context = LocalContext.current
     var secure by remember { mutableStateOf(false) }
     fun enabledNotifications() = context.getSystemService(NotificationManager::class.java).let { manager ->
@@ -363,6 +352,22 @@ internal fun SettingsScreen(account: SignedIn, savedCount: Int, scroll: ScrollSt
             SettingsLink(exit, destructive = true) { confirm = true }
         }
     }
+}
+
+@Composable
+internal fun SignOutConfirmation(host: String, demo: Boolean, onSignOut: () -> Unit, onDismiss: () -> Unit) {
+    if (!demo) return SignOutDialog(host, onSignOut, onDismiss)
+    val exit = R.string.demo_exit
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(exit)) },
+        confirmButton = {
+            TextButton(onClick = onSignOut) { Text(stringResource(exit)) }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(android.R.string.cancel)) }
+        },
+    )
 }
 
 @Composable

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="account_panel_title">Account</string>
+    <string name="account_panel_deployment">Deployment</string>
+    <string name="account_panel_close">Close account panel</string>
+</resources>
