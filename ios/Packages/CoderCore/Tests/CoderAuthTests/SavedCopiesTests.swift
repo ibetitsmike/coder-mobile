@@ -479,14 +479,166 @@ private func putBigEndian<T: FixedWidthInteger>(_ value: T, in data: inout Data,
         let oldFile = try #require(fixture.dataFiles().first)
         fixture.setNow(base + 100)
         #expect(await copies.write("chat:fresh", Data("fresh".utf8)))
-        fixture.setNow(base + SavedCopies.maxAge)
+        fixture.setNow(base + SavedCopies.maxAge - 1)
         #expect((await copies.read("chat:old"))?.confirmedAt == Date(timeIntervalSince1970: base))
         let attributes = try FileManager.default.attributesOfItem(atPath: oldFile.path)
-        #expect(attributes[.modificationDate] as? Date == Date(timeIntervalSince1970: base + SavedCopies.maxAge))
-        fixture.setNow(base + SavedCopies.maxAge + 1)
+        #expect(attributes[.modificationDate] as? Date == Date(timeIntervalSince1970: base + SavedCopies.maxAge - 1))
+        fixture.setNow(base + SavedCopies.maxAge)
         await copies.prune()
         #expect(await copies.read("chat:old") == nil)
         #expect((await copies.read("chat:fresh"))?.data == Data("fresh".utf8))
+    }
+
+    @Test func copyIsGoneWhenTheClockGoesBackAfterThirtyDays() async throws {
+        let fixture = try SavedCopiesFixture()
+        let day = 24.0 * 60 * 60
+        fixture.setNow(0)
+        let copies = fixture.store()
+        copies.open()
+        #expect(await copies.write("chat:secret", Data("payload".utf8)))
+        fixture.setNow(31 * day)
+        #expect(await copies.read("chat:secret") == nil)
+        fixture.setNow(day)
+        await copies.close().value
+        let restarted = fixture.store()
+        restarted.open()
+        #expect(await restarted.read("chat:secret") == nil)
+    }
+
+    @Test func timeSeenCountsAfterARestart() async throws {
+        let fixture = try SavedCopiesFixture()
+        let day = 24.0 * 60 * 60
+        let payload = Data("payload".utf8)
+        fixture.setNow(0)
+        let copies = fixture.store()
+        copies.open()
+        #expect(await copies.write("chat:secret", payload))
+        fixture.setNow(20 * day)
+        #expect((await copies.read("chat:secret"))?.data == payload)
+        fixture.setNow(19.5 * day)
+        await copies.close().value
+        let restarted = fixture.store()
+        restarted.open()
+        #expect((await restarted.read("chat:secret"))?.data == payload)
+        fixture.setNow(30.1 * day)
+        #expect(await restarted.read("chat:secret") == nil)
+    }
+
+    @Test func aClockLessThanADayBehindReads() async throws {
+        let fixture = try SavedCopiesFixture()
+        let day = 24.0 * 60 * 60
+        let payload = Data("payload".utf8)
+        fixture.setNow(day)
+        let copies = fixture.store()
+        copies.open()
+        #expect(await copies.write("chat:secret", payload))
+        fixture.setNow(day - 23 * 60.0 * 60)
+        #expect((await copies.read("chat:secret"))?.data == payload)
+    }
+
+    @Test func aClockDaysBehindHides() async throws {
+        let fixture = try SavedCopiesFixture()
+        let day = 24.0 * 60 * 60
+        let payload = Data("payload".utf8)
+        fixture.setNow(10 * day)
+        let copies = fixture.store()
+        copies.open()
+        #expect(await copies.write("chat:secret", payload))
+        let file = try #require(fixture.dataFiles().first)
+        fixture.setNow(8 * day)
+        #expect(await copies.read("chat:secret") == nil)
+        #expect((await copies.kept(["chat:secret"])).isEmpty)
+        await copies.prune()
+        #expect(FileManager.default.fileExists(atPath: file.path))
+        fixture.setNow(10 * day)
+        #expect((await copies.read("chat:secret"))?.confirmedAt == Date(timeIntervalSince1970: 10 * day))
+        fixture.setNow(8 * day)
+        await copies.close().value
+        let restarted = fixture.store()
+        restarted.open()
+        #expect(await restarted.read("chat:secret") == nil)
+        #expect((await restarted.kept(["chat:secret"])).isEmpty)
+        await restarted.prune()
+        #expect(FileManager.default.fileExists(atPath: file.path))
+        fixture.setNow(10 * day)
+        #expect((await restarted.read("chat:secret"))?.confirmedAt == Date(timeIntervalSince1970: 10 * day))
+    }
+
+    @Test func anOldCopyDoesNotSetTheTimeBack() async throws {
+        let fixture = try SavedCopiesFixture()
+        let day = 24.0 * 60 * 60
+        fixture.setNow(10 * day)
+        let copies = fixture.store()
+        copies.open()
+        #expect(await copies.write("chat:secret", Data("payload".utf8)))
+        fixture.setNow(8 * day)
+        #expect(!(await copies.write("chat:secret", Data("new".utf8), confirmedAt: Date(timeIntervalSince1970: 8 * day))))
+        #expect(await copies.read("chat:secret") == nil)
+        fixture.setNow(10 * day)
+        #expect((await copies.read("chat:secret"))?.confirmedAt == Date(timeIntervalSince1970: 10 * day))
+    }
+
+    @Test func freshDataRepairsAFutureDate() async throws {
+        let fixture = try SavedCopiesFixture()
+        let day = 24.0 * 60 * 60
+        fixture.setNow(0)
+        let copies = fixture.store()
+        copies.open()
+        #expect(await copies.write("a", Data("a".utf8)))
+        let aFile = try #require(fixture.dataFiles().first)
+        fixture.setNow(400 * day)
+        #expect(await copies.write("b", Data("b".utf8)))
+        #expect(!FileManager.default.fileExists(atPath: aFile.path))
+        let bFile = try #require(fixture.dataFiles().first)
+        fixture.setNow(day)
+        #expect(await copies.read("b") == nil)
+        #expect(await copies.write("c", Data("c".utf8)))
+        #expect((await copies.read("c"))?.data == Data("c".utf8))
+        #expect(!FileManager.default.fileExists(atPath: bFile.path))
+    }
+
+    @Test func aBrokenSeenFileIsNoTimeYet() async throws {
+        let fixture = try SavedCopiesFixture()
+        let payload = Data("payload".utf8)
+        fixture.setNow(0)
+        let copies = fixture.store()
+        copies.open()
+        #expect(await copies.write("chat:secret", payload))
+        await copies.close().value
+        let seen = fixture.accountDir().appendingPathComponent(".seen")
+        try Data([1, 2, 3]).write(to: seen)
+        let restarted = fixture.store()
+        restarted.open()
+        #expect((await restarted.read("chat:secret"))?.data == payload)
+        #expect(try Data(contentsOf: seen).count == 8)
+    }
+
+    @Test func deleteAllRemovesSeen() async throws {
+        let fixture = try SavedCopiesFixture()
+        fixture.setNow(0)
+        let copies = fixture.store()
+        copies.open()
+        #expect(await copies.write("chat:secret", Data("payload".utf8)))
+        let seen = fixture.accountDir().appendingPathComponent(".seen")
+        #expect(FileManager.default.fileExists(atPath: seen.path))
+        await copies.deleteAll(isFinal: false).value
+        #expect(!FileManager.default.fileExists(atPath: seen.path))
+    }
+
+    @Test func theTimeIsStoredAtMostOnceAnHour() async throws {
+        let fixture = try SavedCopiesFixture()
+        fixture.setNow(0)
+        let copies = fixture.store()
+        copies.open()
+        #expect(await copies.write("chat:secret", Data("payload".utf8)))
+        let seen = fixture.accountDir().appendingPathComponent(".seen")
+        let initial = try Data(contentsOf: seen)
+        fixture.setNow(10 * 60.0)
+        _ = await copies.read("chat:secret")
+        #expect(try Data(contentsOf: seen) == initial)
+        fixture.setNow(61 * 60.0)
+        _ = await copies.read("chat:secret")
+        #expect(try Data(contentsOf: seen) != initial)
     }
 
     @Test func anUnreadableFileDoesNotDeleteTheOthers() async throws {

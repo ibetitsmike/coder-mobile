@@ -14,6 +14,7 @@ public actor SavedCopies {
     static let maxFiles = 100
     static let maxBytes = 50 * 1024 * 1024
     static let maxAge: TimeInterval = 30 * 24 * 60 * 60
+    static let clockTolerance: TimeInterval = 24 * 60 * 60
 
     private nonisolated let state = Mutex((
         isOpen: false, isFinal: false, opens: 0, isUnavailable: false,
@@ -28,6 +29,9 @@ public actor SavedCopies {
     // A new sign-in must not have its files deleted by the old session.
     private let predecessor: Task<Void, Never>?
     private var dataKey: SymmetricKey?
+    // The latest time that the app has seen. The age of a copy counts from it, so a clock that was set back makes no copy younger.
+    private var seenAt: Date?
+    private var storedSeenAt: Date?
     private var triedOpen = 0
     private var undeleted: Set<String> = []
 
@@ -127,8 +131,21 @@ public actor SavedCopies {
     private func writeStoredCopy(_ name: String, _ data: Data, confirmedAt: Date?, build: String?) -> Bool {
         guard ready(), let key = dataKey else { return false }
         let timestamp = now()
+        if ageTime() == nil {
+            guard confirmedAt == nil else {
+                return false
+            }
+            seenAt = timestamp
+            storedSeenAt = nil
+            storeSeen(timestamp)
+            for entry in copyEntries() where entry.confirmedAt.timeIntervalSince(timestamp) > Self.clockTolerance {
+                try? FileManager.default.removeItem(at: entry.url)
+            }
+        }
         let build = Data((build ?? self.build).utf8)
-        let header = bigEndian(UInt32(1)) + bigEndian(Int64(((confirmedAt ?? timestamp).timeIntervalSince1970 * 1000).rounded())) + bigEndian(UInt16(build.count)) + build
+        // Only data that the server has just confirmed sets the time back.
+        let confirmedAt = min(confirmedAt ?? timestamp, timestamp)
+        let header = bigEndian(UInt32(1)) + bigEndian(Int64((confirmedAt.timeIntervalSince1970 * 1000).rounded())) + bigEndian(UInt16(build.count)) + build
         let url = fileURL(name, key: key)
         do {
             let box = try AES.GCM.seal(data, using: key, authenticating: additionalData(name, header: header))
@@ -148,7 +165,9 @@ public actor SavedCopies {
     }
 
     private func keptCopies(_ names: Set<String>) -> Set<String> {
-        guard ready(), let key = dataKey else { return [] }
+        guard ready(), let key = dataKey, ageTime() != nil else {
+            return []
+        }
         return Set(names.filter { (try? fileURL($0, key: key).resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) == true })
     }
 
@@ -173,8 +192,30 @@ public actor SavedCopies {
     }
 
     private func pruneCopies() {
+        var entries = copyEntries()
+        let cutoff = ageTime()?.addingTimeInterval(-Self.maxAge)
+        entries.removeAll { entry in
+            guard let cutoff, entry.confirmedAt <= cutoff else {
+                return false
+            }
+            try? FileManager.default.removeItem(at: entry.url)
+            return true
+        }
+        var count = entries.count
+        var bytes = entries.reduce(0) { $0 + $1.size }
+        for entry in entries.sorted(by: { $0.modificationDate < $1.modificationDate }) {
+            guard count > Self.maxFiles || bytes > Self.maxBytes else {
+                break
+            }
+            try? FileManager.default.removeItem(at: entry.url)
+            count -= 1
+            bytes -= entry.size
+        }
+    }
+
+    private func copyEntries() -> [(url: URL, confirmedAt: Date, size: Int, modificationDate: Date)] {
         let urls = (try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)) ?? []
-        var entries: [(url: URL, confirmedAt: Date, size: Int, modificationDate: Date)] = urls.filter { url in
+        return urls.filter { url in
             url.lastPathComponent != "key" && !url.lastPathComponent.hasPrefix(".")
                 && (try? url.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) == true
         }.compactMap { url -> (url: URL, confirmedAt: Date, size: Int, modificationDate: Date)? in
@@ -189,20 +230,6 @@ public actor SavedCopies {
             let confirmed = Int64(bitPattern: readBigEndian(UInt64.self, from: bytes, at: 4))
             guard let values = try? url.resourceValues(forKeys: [.fileSizeKey, .contentModificationDateKey]), let size = values.fileSize, let modificationDate = values.contentModificationDate else { return nil }
             return (url: url, confirmedAt: Date(timeIntervalSince1970: Double(confirmed) / 1000), size: size, modificationDate: modificationDate)
-        }
-        let cutoff = now().addingTimeInterval(-Self.maxAge)
-        entries.removeAll { entry in
-            guard entry.confirmedAt <= cutoff else { return false }
-            try? FileManager.default.removeItem(at: entry.url)
-            return true
-        }
-        var count = entries.count
-        var bytes = entries.reduce(0) { $0 + $1.size }
-        for entry in entries.sorted(by: { $0.modificationDate < $1.modificationDate }) {
-            guard count > Self.maxFiles || bytes > Self.maxBytes else { break }
-            try? FileManager.default.removeItem(at: entry.url)
-            count -= 1
-            bytes -= entry.size
         }
     }
 
@@ -255,6 +282,7 @@ public actor SavedCopies {
             let raw = try keyStore.unwrap(wrapped, folder: folder)
             guard raw.count == 32 else { throw CopyKeyError.lost }
             dataKey = SymmetricKey(data: raw)
+            loadSeen()
             state.withLock { $0.isUnavailable = false }
             pruneCopies()
         } catch CopyKeyError.lost {
@@ -273,6 +301,7 @@ public actor SavedCopies {
             let wrapped = try keyStore.wrap(raw, folder: folder)
             try writeFile(wrapped, to: directory.appendingPathComponent("key"))
             dataKey = key
+            loadSeen()
             state.withLock { $0.isUnavailable = false }
             pruneCopies()
         } catch {
@@ -288,14 +317,54 @@ public actor SavedCopies {
 
     private func deleteEverything() {
         dataKey = nil
+        seenAt = nil
+        storedSeenAt = nil
         undeleted.removeAll()
         try? keyStore.delete(folder: folder)
         try? FileManager.default.removeItem(at: directory.appendingPathComponent("key"))
         try? FileManager.default.removeItem(at: directory)
     }
 
+    private func loadSeen() {
+        guard let bytes = try? Data(contentsOf: directory.appendingPathComponent(".seen")), bytes.count == 8 else {
+            seenAt = nil
+            storedSeenAt = nil
+            return
+        }
+        let milliseconds = Int64(bitPattern: readBigEndian(UInt64.self, from: bytes, at: 0))
+        seenAt = Date(timeIntervalSince1970: Double(milliseconds) / 1000)
+        storedSeenAt = seenAt
+    }
+
+    private func storeSeen(_ date: Date) {
+        do {
+            try writeFile(
+                bigEndian(Int64((date.timeIntervalSince1970 * 1000).rounded())),
+                to: directory.appendingPathComponent(".seen")
+            )
+            storedSeenAt = date
+        } catch {}
+    }
+
+    private func ageTime() -> Date? {
+        let time = now()
+        if let seenAt, seenAt.timeIntervalSince(time) > Self.clockTolerance {
+            // The clock is behind: the copies are hidden until it is right again.
+            return nil
+        }
+        let seen = max(seenAt ?? time, time)
+        seenAt = seen
+        if storedSeenAt == nil || seen.timeIntervalSince(storedSeenAt!) >= 60 * 60 {
+            storeSeen(seen)
+        }
+        return seen
+    }
+
     private func readCopy(_ name: String) -> SavedCopy? {
         guard ready(), let key = dataKey else { return nil }
+        guard let time = ageTime() else {
+            return nil
+        }
         let url = fileURL(name, key: key)
         guard let bytes = try? Data(contentsOf: url), bytes.count >= 4 else { return nil }
         if readBigEndian(UInt32.self, from: bytes, at: 0) != 1 {
@@ -307,12 +376,17 @@ public actor SavedCopies {
         guard bytes.count >= headerCount else { return nil }
         let header = bytes.subdata(in: 0..<headerCount)
         let confirmed = Int64(bitPattern: readBigEndian(UInt64.self, from: bytes, at: 4))
+        let confirmedAt = Date(timeIntervalSince1970: Double(confirmed) / 1000)
+        if confirmedAt <= time.addingTimeInterval(-Self.maxAge) {
+            try? FileManager.default.removeItem(at: url)
+            return nil
+        }
         do {
             let box = try AES.GCM.SealedBox(combined: bytes.subdata(in: headerCount..<bytes.count))
             let plain = try AES.GCM.open(box, using: key, authenticating: additionalData(name, header: header))
             try? FileManager.default.setAttributes([.modificationDate: now()], ofItemAtPath: url.path)
             let buildData = bytes.subdata(in: 14..<headerCount)
-            return SavedCopy(data: plain, confirmedAt: Date(timeIntervalSince1970: Double(confirmed) / 1000), build: String(decoding: buildData, as: UTF8.self))
+            return SavedCopy(data: plain, confirmedAt: confirmedAt, build: String(decoding: buildData, as: UTF8.self))
         } catch {
             deleteEverything()
             triedOpen = 0
