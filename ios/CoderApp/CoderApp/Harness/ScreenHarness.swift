@@ -93,9 +93,6 @@ enum ScreenHarness {
                 spendMicros: 18_420_000, quota: WorkspaceQuota(creditsConsumed: 112, budget: 120)
             )))
         },
-        Route(ids: ["Debug-Agents-UsageSpend"]) { _ in
-            AnyView(HarnessAgents(usage: UsageHarness.model(spendMicros: 18_420_000)))
-        },
         Route(ids: ["Debug-AgentsPaging"]) { _ in
             AnyView(HarnessAgents(paging: true))
         },
@@ -104,15 +101,6 @@ enum ScreenHarness {
         },
         Route(ids: ["Agents-ChatsFilter"]) { _ in
             AnyView(HarnessAgents(presentsFilter: true))
-        },
-        Route(ids: ["Debug-AgentsProjectScope"]) { _ in
-            AnyView(HarnessAgents(scoped: true))
-        },
-        Route(ids: ["Debug-ScopeSwitch"]) { _ in
-            AnyView(HarnessScopeSwitch())
-        },
-        Route(ids: ["Agents-AllProjects"]) { _ in
-            AnyView(HarnessAgents(presentsAllProjects: true))
         },
         Route(ids: ["Debug-AgentsLoading"]) { _ in
             AnyView(HarnessAgents(loads: false))
@@ -370,7 +358,7 @@ enum ScreenHarness {
             AnyView(HarnessRegular(variant: .chats))
         },
         Route(ids: ["Debug-RegularScopeSwitch"]) { _ in
-            AnyView(HarnessRegular(variant: .chats, agents: ScopeSwitchHarness.model()))
+            AnyView(HarnessRegular(variant: .chats, agents: ScopeSwitchHarness.model()).remoteIconStore(HarnessIcons.store))
         },
         Route(ids: ["Debug-RegularAgentsOffline"]) { _ in
             AnyView(HarnessRegular(variant: .chats, agents: AgentsHarness.model(connected: false)))
@@ -582,9 +570,6 @@ enum ScreenHarness {
         },
         Route(ids: ["Debug-Workspace-Restarting"]) { _ in
             AnyView(HarnessWorkspaces(variant: .restarting("coder-dev-jordan")))
-        },
-        Route(ids: ["Debug-Workspaces-LongQuery"]) { _ in
-            AnyView(HarnessWorkspaces(variant: .query("user:me status:running uat-r5")))
         },
         Route(ids: ["Debug-WorkspaceTerminal"]) { _ in
             AnyView(HarnessWorkspaces(variant: .terminal("coder-dev-jordan")))

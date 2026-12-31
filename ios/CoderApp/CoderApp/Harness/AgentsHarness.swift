@@ -36,11 +36,10 @@ enum AgentsHarness {
     /// false` does the same for search. `paging` serves four pages whose
     /// middle two are in a project, and prints each fetch as
     /// `PAGING offset=<n>`. `unreadFiled` opens on the Unread filter with
-    /// every unread chat in a project. `scoped` opens scoped to the first
-    /// project.
+    /// every unread chat in a project.
     static func model(
         connected: Bool = true, loads: Bool = true, searchLoads: Bool = true, paging: Bool = false,
-        unreadFiled: Bool = false, scoped: Bool = false, pinsThree: Bool = false
+        unreadFiled: Bool = false, pinsThree: Bool = false
     ) -> AgentsListModel {
         // Noon today, so the design's "6h" row is still in Today at any hour.
         let now = Calendar.current.date(bySettingHour: 12, minute: 0, second: 0, of: Date()) ?? Date()
@@ -106,7 +105,7 @@ enum AgentsHarness {
         )
         let model = AgentsListModel(cache: QueryCache(), service: service, currentUserID: userID, clock: { now })
         if unreadFiled { model.selectQuickFilter(.unread) }
-        if scoped || scopedArgument { model.selectScope(projectIDs[0]) }
+        if scopedArgument { model.selectScope(projectIDs[0]) }
         if scopedEmpty { model.selectScope(projectIDs[2]) }
         return model
     }
@@ -288,21 +287,19 @@ struct HarnessAgents: View {
     var presentsMenu = false
     var presentsSearch = false
     var presentsFilter = false
-    var presentsAllProjects = false
     var usage: UsageIndicatorModel? = nil
     /// The row whose menu opens, counted in the chat sections (Pinned is
     /// section 0). By default "Add workspace quota endpoint", the second
     /// row of Today.
     var menuRow = IndexPath(item: 1, section: 1)
-    /// The sections `AgentsListView.list` puts before the chat sections:
-    /// the scroll target row and the header-only title and quick filters.
-    static let listLeadingSections = 2
+    /// The section `AgentsListView` puts before the chat sections: the
+    /// scroll target row.
+    static let listLeadingSections = 1
     @State private var model: AgentsListModel
 
     init(
         presentsMenu: Bool = false, presentsSearch: Bool = false, presentsFilter: Bool = false,
-        presentsAllProjects: Bool = false, connected: Bool = true,
-        loads: Bool = true, searchLoads: Bool = true, paging: Bool = false, unreadFiled: Bool = false, scoped: Bool = false,
+        connected: Bool = true, loads: Bool = true, searchLoads: Bool = true, paging: Bool = false, unreadFiled: Bool = false,
         pinsThree: Bool = false, menuRow: IndexPath = IndexPath(item: 1, section: 1),
         usage: UsageIndicatorModel? = nil
     ) {
@@ -310,11 +307,10 @@ struct HarnessAgents: View {
         self.menuRow = menuRow
         self.presentsSearch = presentsSearch
         self.presentsFilter = presentsFilter
-        self.presentsAllProjects = presentsAllProjects
         self.usage = usage
         _model = State(initialValue: AgentsHarness.model(
             connected: connected, loads: loads, searchLoads: searchLoads, paging: paging, unreadFiled: unreadFiled,
-            scoped: scoped, pinsThree: pinsThree
+            pinsThree: pinsThree
         ))
     }
     @State private var actions: ChatActionsModel?
@@ -342,10 +338,6 @@ struct HarnessAgents: View {
         .task {
             if presentsSearch { model.isSearchPresented = true }
             if presentsFilter { model.isFilterPresented = true }
-            if presentsAllProjects {
-                try? await Task.sleep(for: .seconds(0.5))
-                model.isAllProjectsPresented = true
-            }
             guard presentsMenu else { return }
             try? await Task.sleep(for: .seconds(1.5))
             ContextMenuPresenter.present(at: IndexPath(item: menuRow.item, section: menuRow.section + Self.listLeadingSections))
