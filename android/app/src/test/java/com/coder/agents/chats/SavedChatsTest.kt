@@ -193,6 +193,18 @@ class SavedChatsTest {
         assertEquals(listOf("second"), saved.load()!!.rows.map { it.id })
     }
 
+    @Test fun `savePage writes again after the clock was set back`() = runBlocking {
+        now = 10_000_000L
+        saved.savePage(page(chat("first")))
+        now += 30_000
+        saved.savePage(page(chat("early")))
+        assertEquals(listOf("first"), saved.load()!!.rows.map { it.id })
+
+        now -= 3_600_000
+        saved.savePage(page(chat("second")))
+        assertEquals(listOf("second"), saved.load()!!.rows.map { it.id })
+    }
+
     @Test fun `a closed savePage does not start the throttle`() = runBlocking {
         val closing = SavedChats(copies, clock = { now })
         copies.close()

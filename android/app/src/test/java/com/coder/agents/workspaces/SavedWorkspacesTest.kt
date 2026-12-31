@@ -94,6 +94,15 @@ class SavedWorkspacesTest {
         assertEquals("first", saved.load()!!.page.rows.single().name)
     }
 
+    @Test fun `a save after the clock was set back writes`() = runBlocking {
+        now = 10_000_000L
+        saved.save(body(workspace("first")).toString())
+        now -= 3_600_000
+        saved.save(body(workspace("second")).toString())
+
+        assertEquals("second", saved.load()!!.page.rows.single().name)
+    }
+
     @Test fun `invalid stored text is deleted`() = runBlocking {
         copies.write("workspaces", "not json".toByteArray(Charsets.UTF_8))
 
