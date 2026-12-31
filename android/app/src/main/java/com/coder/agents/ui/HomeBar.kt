@@ -35,11 +35,11 @@ import com.coder.agents.ui.theme.CoderTheme
 private val barEnd = 8.dp
 private val labelGap = 4.dp
 
-internal enum class HomeTab(val label: Int, val icon: Int, val look: Float) {
-    Chats(R.string.home_chats, R.drawable.ic_tab_chats, 0.4f),
-    Projects(R.string.projects_title, R.drawable.ic_tab_projects, 0.6f),
-    Automate(R.string.home_automate, R.drawable.ic_tab_automate, 0.8f),
-    Workspaces(R.string.workspaces_title, R.drawable.ic_workspaces, 1f),
+internal enum class HomeTab(val label: Int, val icon: Int) {
+    Chats(R.string.home_chats, R.drawable.ic_tab_chats),
+    Projects(R.string.projects_title, R.drawable.ic_tab_projects),
+    Automate(R.string.home_automate, R.drawable.ic_tab_automate),
+    Workspaces(R.string.workspaces_title, R.drawable.ic_workspaces),
 }
 
 /** Where the tabs start, how wide each one is, and how much smaller all labels are than their full size. */
@@ -102,7 +102,7 @@ internal fun HomeBar(
                     .padding(start = layout.start, end = barEnd).selectableGroup(),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                tabs.forEach { tab ->
+                tabs.forEachIndexed { index, tab ->
                     HomeBarItem(
                         tab = tab,
                         selected = selected == tab,
@@ -110,7 +110,7 @@ internal fun HomeBar(
                         style = style,
                         scale = layout.scale,
                         onSelect = {
-                            motion.taps.trySend(FigureTap.Tab(tab.look))
+                            motion.taps.trySend(FigureTap.Tab(lookAt(index, tabs.size)))
                             onSelect(tab)
                         },
                         description = if (tab == HomeTab.Chats && needsYou > 0) {

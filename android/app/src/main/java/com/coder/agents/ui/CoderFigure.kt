@@ -49,7 +49,10 @@ import kotlinx.coroutines.withContext
 private data class FigureCorner(val a: Offset, val b: Offset)
 private data class FigureShape(val corners: List<FigureCorner>)
 
-private val lookAtChats = 0.4f
+internal val lookAtChats = 0.4f
+
+internal fun lookAt(index: Int, tabs: Int): Float =
+    lookAtChats + 0.6f * index / (tabs - 1).coerceAtLeast(1)
 
 private val sideShape = FigureShape(listOf(
     FigureCorner(Offset(6f, 13.57f), Offset(2.64f, 68.76f)),
