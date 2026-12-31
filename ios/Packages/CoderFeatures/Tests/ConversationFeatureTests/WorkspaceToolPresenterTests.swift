@@ -241,7 +241,7 @@ struct WorkspaceToolPresenterTests {
             "templates": .array([]),
             "count": .number(1e300),
         ])))
-        #expect(card.label == "Listed \(Int.max.formatted(.number.locale(Locale(identifier: "en_US")))) templates")
+        #expect(card.label == String(format: "Listed %lld templates", locale: .current, Int.max))
     }
 
     // MARK: list_agents
@@ -280,7 +280,7 @@ struct WorkspaceToolPresenterTests {
             "agents": .array([.object(["title": .string("Reviewer")])]),
             "total": .number(1e300),
         ])))
-        #expect(card.label == "Listed 1 of \(Int.max.formatted(.number.locale(Locale(identifier: "en_US")))) agents")
+        #expect(card.label == String(format: "Listed 1 of %lld agents", locale: .current, Int.max))
     }
 
     @Test("list_agents surfaces a plain string error result")
