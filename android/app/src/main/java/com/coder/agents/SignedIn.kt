@@ -239,7 +239,8 @@ internal class SignedIn(
         onWatch = { alerts?.watch(it) },
         waiting = { flags, live -> alerts?.waiting(flags, live) },
         savedChats = savedChats,
-        onArchived = { shares.forget(session.account.windowKey, it) })
+        onArchived = { shares.forget(session.account.windowKey, it) },
+        knownWaiting = { id -> Launcher.updates.value?.waiting.orEmpty().any { it.id == id } })
     val automationForms: AutomationForms? = automations?.let { feed ->
         val origin = session.account.origin
         val viewer = session.account.id

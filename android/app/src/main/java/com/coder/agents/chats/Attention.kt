@@ -21,7 +21,7 @@ internal fun attentionRows(chats: List<ChatSummary>, userId: String): List<ChatS
 }
 
 /** Waits for the user, or ended with an error. */
-private val ChatSummary.waitsForUser get() = !archived &&
+internal val ChatSummary.waitsForUser get() = !archived &&
     (hasOpenQuestion || shownStatus == ChatStatus.RequiresAction || shownStatus == ChatStatus.Error)
 
 /** A chat or subagent that waits for the user, and the chat of the list that it belongs to. */

@@ -570,8 +570,9 @@ owner.
   answer or an approval, or ended with an error. Agents that work or have finished
   change nothing.
 - The number does not depend on the search and the filters of the list. It comes from
-  what the widget and the launcher have loaded and from the rows of the list, without
-  a request of its own. With the app lock on and in the demo only the rows count.
+  what the widget and the launcher have loaded and from the rows of the list. They
+  load once more only when a subagent starts or stops to wait for the user. With the
+  app lock on and in the demo only the rows count.
 - Only the user's own chats count, as in the widget. A subagent that needs the user
   counts for its chat, once. Opening a chat, "Mark as read" and "Mark as unread"
   change the number at once, also for a chat that the list does not show.

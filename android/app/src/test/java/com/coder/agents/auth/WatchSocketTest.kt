@@ -162,7 +162,7 @@ class WatchSocketTest {
         assertEquals(listOf("open", "one", "two"), received)
     }
 
-    @Test fun `launcher refreshes on open and root attention changes but not child or unrelated events`() = runBlocking {
+    @Test fun `launcher refreshes on open and root attention changes but not for the turns of subagents or unrelated events`() = runBlocking {
         val kinds = listOf("created", "deleted", "status_change", "title_change", "action_required",
             "summary_change", "project_change", "diff_status_change")
         val sockets = object : WebSocket.Factory {
@@ -193,8 +193,43 @@ class WatchSocketTest {
         withTimeout(3000) { done.await() }
         job.cancelAndJoin()
         assertEquals(listOf("open") + kinds + kinds.map { "child:$it" }, events)
-        assertEquals(listOf("open", "created", "deleted", "status_change", "title_change", "action_required"), refreshes)
+        assertEquals(listOf("open", "created", "deleted", "status_change", "title_change", "action_required", "child:action_required"), refreshes)
         assertEquals("a root chat and a child", 2, archived.size)
+    }
+
+    @Test fun `launcher refreshes when a subagent starts or stops to wait`() = runBlocking {
+        // The chat, its status, and whether that is worth a refresh.
+        val steps = listOf(
+            Triple("a", "running", false), Triple("a", "requires_action", true), Triple("a", "requires_action", false),
+            Triple("a", "running", true), Triple("a", "waiting", false), Triple("a", "error", true),
+            // The snapshot knew before the first event that this one waits.
+            Triple("known", "running", true),
+        )
+        val sockets = object : WebSocket.Factory {
+            override fun newWebSocket(request: Request, listener: WebSocketListener): WebSocket {
+                val socket = TestSocket(request)
+                listener.onOpen(socket, Response.Builder().request(request).protocol(Protocol.HTTP_1_1).code(101).message("").build())
+                val frame = requireNotNull(javaClass.getResourceAsStream("/chat-watch/created.json"))
+                    .bufferedReader().use { JSONObject(it.readText()) }.put("kind", "status_change")
+                for ((id, status) in steps) {
+                    frame.getJSONObject("chat").put("id", id).put("parent_chat_id", "parent").put("status", status)
+                    listener.onMessage(socket, frame.toString())
+                }
+                return socket
+            }
+        }
+        val chats = DeploymentChats(session, { _, _ -> }, sockets, knownWaiting = { it == "known" })
+        val refreshed = mutableListOf<Boolean>()
+        val done = CompletableDeferred<Unit>()
+        val job = launch {
+            chats.watch(onOpen = { chats.attentionChanges.tryReceive() }, onUpdate = {
+                refreshed.add(chats.attentionChanges.tryReceive().isSuccess)
+                if (refreshed.size == steps.size) done.complete(Unit)
+            })
+        }
+        withTimeout(3000) { done.await() }
+        job.cancelAndJoin()
+        assertEquals(steps.map { it.third }, refreshed)
     }
 
     @Test fun `a stream that cannot connect means offline`() {
