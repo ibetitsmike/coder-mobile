@@ -36,6 +36,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.IntOffset
@@ -319,6 +320,7 @@ private fun AccountPanelContent(
                                 stringResource(exit),
                                 color = CoderTheme.colors.contentDestructive,
                                 style = CoderTheme.type.button,
+                                textAlign = TextAlign.Center,
                             )
                         }
                     }
@@ -341,17 +343,20 @@ private fun AccountUsageRow(section: AccountUsage) {
         Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        FlowRow(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+            itemVerticalAlignment = Alignment.CenterVertically,
+        ) {
             Text(
                 section.label,
-                Modifier.weight(1f),
                 style = CoderTheme.type.listTitle,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
                 section.value,
-                Modifier.padding(start = 8.dp),
                 style = CoderTheme.type.caption,
                 color = if (section.severity == UsageSeverity.Normal) CoderTheme.colors.contentPrimary
                 else section.severity.color(),
