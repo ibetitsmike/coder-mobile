@@ -30,6 +30,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -43,6 +44,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.DialogWindowProvider
 import com.coder.agents.R
 import com.coder.agents.SignedIn
 import com.coder.agents.conversation.UsageSeverity
@@ -107,6 +109,8 @@ internal fun AccountPanel(
                 decorFitsSystemWindows = false,
             ),
         ) {
+            val window = (LocalView.current.parent as? DialogWindowProvider)?.window
+            LaunchedEffect(window) { window?.setDimAmount(0f) }
             BoxWithConstraints(Modifier.fillMaxSize()) {
                 val density = LocalDensity.current
                 val panelWidth = with(density) {

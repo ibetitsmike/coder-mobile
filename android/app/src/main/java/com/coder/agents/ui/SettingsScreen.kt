@@ -104,13 +104,17 @@ internal fun SettingsScreen(account: SignedIn, savedCount: Int, scroll: ScrollSt
     feedbackAddress: String) {
     val online by account.session.online.collectAsState()
     var route by rememberSaveable { mutableStateOf<SettingsRoute?>(null) }
+    var feedbackFromPanel by rememberSaveable { mutableStateOf(false) }
     if (selection.feedback) {
         LaunchedEffect(Unit) {
             selection.feedback = false
             selection.automations = false
             selection.automation = null
             selection.automationChatId = null
-            if (feedbackAddress.isNotEmpty()) route = SettingsRoute.Feedback
+            if (feedbackAddress.isNotEmpty()) {
+                feedbackFromPanel = selection.settingsFromPanel
+                route = SettingsRoute.Feedback
+            }
         }
         return
     }
@@ -187,7 +191,13 @@ internal fun SettingsScreen(account: SignedIn, savedCount: Int, scroll: ScrollSt
         }
     }
     route?.let { page ->
-        val back = { route = null }
+        val back = {
+            route = null
+            if (page == SettingsRoute.Feedback && feedbackFromPanel) {
+                feedbackFromPanel = false
+                selection.backFromSettings()
+            }
+        }
         if (page != SettingsRoute.Feedback) BackHandler(onBack = back)
         when (page) {
             SettingsRoute.General -> PersonalSettings(account.session, back)
@@ -207,7 +217,10 @@ internal fun SettingsScreen(account: SignedIn, savedCount: Int, scroll: ScrollSt
             SettingsRoute.Voice -> VoiceSettingsPage(back)
             SettingsRoute.Schedule -> DefaultSchedulePage(account.defaultSchedule, back)
             SettingsRoute.News -> SettingsPage(R.string.whats_new_title, back) {
-                NewsSettingsPage(feedbackAddress, onFeedback = { route = SettingsRoute.Feedback })
+                NewsSettingsPage(feedbackAddress, onFeedback = {
+                    feedbackFromPanel = false
+                    route = SettingsRoute.Feedback
+                })
             }
             SettingsRoute.Feedback -> if (feedbackAddress.isNotEmpty()) {
                 FeedbackPage(feedbackAddress, back)
@@ -345,7 +358,10 @@ internal fun SettingsScreen(account: SignedIn, savedCount: Int, scroll: ScrollSt
             SettingsGroup {
                 SettingsLink(R.string.whats_new_title) { route = SettingsRoute.News }
                 if (feedbackAddress.isNotEmpty()) {
-                    SettingsLink(R.string.feedback_title) { route = SettingsRoute.Feedback }
+                    SettingsLink(R.string.feedback_title) {
+                        feedbackFromPanel = false
+                        route = SettingsRoute.Feedback
+                    }
                 }
                 VersionRow()
             }

@@ -215,6 +215,22 @@ class ChatSelectionTest {
         }
     }
 
+    @Test fun `account panel Settings origin is cleared when Settings is left`() {
+        val selection = ChatSelection().apply { openSettingsFromPanel() }
+        assertTrue(selection.settingsFromPanel)
+        selection.backFromSettings()
+        assertFalse(selection.settingsFromPanel)
+
+        selection.section = HomeSection.Workspaces
+        selection.openSettingsFromPanel()
+        assertTrue(selection.settingsFromPanel)
+        selection.section = HomeSection.Agents
+        assertFalse(selection.settingsFromPanel)
+
+        val withoutPanel = ChatSelection().apply { showSettings() }
+        assertFalse(withoutPanel.settingsFromPanel)
+    }
+
     @Test fun `the account panel Settings back gesture follows the page that opened it`() {
         val chats = ChatSelection().apply { openSettingsFromPanel() }
         assertTrue(chats.backToChats)
