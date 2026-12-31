@@ -540,8 +540,8 @@ rule 1 of `handoff/docs/01`. Browser sign-in stays the first choice.
 
 The product owner chose this after trying it on his phone, and then the same for
 wide windows on Android. "The bar" below is the one of a narrow window, below 600 dp.
-What differs in a wide window is at the end. iOS has the panel on the iPhone and the
-closed Duo; the bar, the figure and the header follow.
+What differs in a wide window is at the end. iOS has the bar, the
+figure and the panel on the iPhone and the closed Duo; the header follows.
 
 **The bar** floats 16 dp from the sides above the system's bar and has Chats,
 Projects, Automate and Workspaces. It takes the place of the tabs. Every tab has
@@ -618,7 +618,16 @@ On iOS:
 - Send feedback is not in the panel. It is only on Android (P86, product owner,
   2026-12-31).
 - Settings lies over the tab where it was opened, with its own back button and the
-  swipe from the edge. Until the bar comes, Agents and Workspaces are the tabs.
+  swipe from the edge.
+- Every tab keeps its own pages, as tabs do on iOS. A project or a chat that is open
+  in a tab is still there after another tab.
+- The bar is also gone in an open workspace and while workspaces are selected. It
+  stays on the page of an automation, where a tap on Automate goes to the list.
+- The figure's number comes from the user's unfiltered chat list, which stays loaded
+  under a filter. It takes no other request, so it knows the chats of the loaded pages.
+- When a Duo opens, the page on screen stays: a project in Agents, an automation in
+  Agents, and the list of automations in Settings. What was open in the other tabs is
+  given up, because wide windows have one path. Closing it leads back to the tab.
 - Notifications opens the inbox as a sheet, so closing it returns to the page before.
 - iPad and the open Duo keep Settings in the top bar, and the picture opens the
   switcher there. When the Duo opens or closes, Settings stays on its page. The panel
@@ -2847,7 +2856,8 @@ commit. Android leads. The shared cases are in
 - `*/1` shows as "Every minute".
 - The search, the filters and the organization stay while the app runs, also
   when Settings is left. A restart clears them.
-- A chat that is opened from an automation opens in the Agents tab.
+- A chat that is opened from an automation opens over it in the tab Automate (O19),
+  and in Agents in wide windows.
 
 ### P86 What's new and feedback on Android (2026-12-28)
 
@@ -2990,7 +3000,7 @@ stay. Their buttons then did nothing. They follow P55 now:
 - The first list is quiet, also after "Needs you" was off, so that old messages
   do not arrive all at once.
 - A tap opens the inbox of that account. The message has no link of its own. iOS
-  opens the Agents tab instead.
+  opens the chats instead.
 - With the app lock on there is no title and no text (P94).
 
 ### P92 Android: buttons on alerts from a check (2026-12-29)
