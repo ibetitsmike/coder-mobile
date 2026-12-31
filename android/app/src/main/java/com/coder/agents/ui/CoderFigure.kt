@@ -197,7 +197,9 @@ private suspend fun standUp(motion: FigureMotionState) {
 
 private suspend fun answer(motion: FigureMotionState, tap: FigureTap, restLook: () -> Float) {
     when (tap) {
-        FigureTap.Figure -> {
+        FigureTap.Figure -> coroutineScope {
+            // This tap can have cancelled the look to a tab, which would have turned the eyes back.
+            if (motion.look.value != restLook()) launch { motion.look.animateTo(restLook(), tween(durationMillis = 120)) }
             motion.press.animateTo(1f, tween(durationMillis = 90, easing = EaseOut))
             motion.press.animateTo(0f, tween(durationMillis = 200))
             blink(motion)

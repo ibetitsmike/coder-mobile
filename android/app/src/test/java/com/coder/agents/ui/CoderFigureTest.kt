@@ -32,6 +32,38 @@ class CoderFigureTest {
         move.cancel()
     }
 
+    @Test fun `a figure tap restores the resting look after a tab tap`() = runTest {
+        val motion = FigureMotionState(0f)
+        val move = startMove(motion) { false }
+        runCurrent()
+        motion.taps.trySend(FigureTap.Tab(1f))
+        runCurrent()
+        advanceTimeBy(300)
+        runCurrent()
+        motion.taps.trySend(FigureTap.Figure)
+        runCurrent()
+        advanceTimeBy(1_000)
+        runCurrent()
+        assertEquals(0f, motion.look.value, 0.01f)
+        move.cancel()
+    }
+
+    @Test fun `a figure tap restores the needed look after a tab tap`() = runTest {
+        val motion = FigureMotionState(0f)
+        val move = startMove(motion) { true }
+        runCurrent()
+        motion.taps.trySend(FigureTap.Tab(1f))
+        runCurrent()
+        advanceTimeBy(300)
+        runCurrent()
+        motion.taps.trySend(FigureTap.Figure)
+        runCurrent()
+        advanceTimeBy(1_000)
+        runCurrent()
+        assertEquals(lookAtChats, motion.look.value, 0.01f)
+        move.cancel()
+    }
+
     @Test fun `a cancelled blink leaves the eyes open`() = runTest {
         val needsYou = mutableStateOf(false)
         val motion = FigureMotionState(0f)
