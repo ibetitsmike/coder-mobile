@@ -125,6 +125,7 @@ struct BottomBar: View {
             .foregroundStyle(selected ? CoderColor.contentPrimary : CoderColor.contentSecondary)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .contentShape(Rectangle())
+            .accessibilityHidden(true)
         }
         .buttonStyle(.plain)
         .dynamicTypeSize(.large)
