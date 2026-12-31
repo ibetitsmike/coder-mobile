@@ -514,7 +514,7 @@ internal fun AgentsScreen(
         onDispose { if (open != null) source.writes.marked(open, read = true) }
     }
     val needsYou by remember(attentionSnapshot, feed, source) {
-        derivedStateOf { chatsThatNeedUser(attentionSnapshot, feed.rows.orEmpty(), source.writes.readMarks, readId) }
+        derivedStateOf { chatsThatNeedUser(attentionSnapshot, feed.rows.orEmpty(), source.userId, source.writes.readMarks, readId) }
     }
     LaunchedEffect(feed, readId) { feed.viewing(readId) }
     var loadedProjects by retain(source) { mutableStateOf<List<ChatProject>?>(null) }

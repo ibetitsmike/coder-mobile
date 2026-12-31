@@ -572,9 +572,9 @@ owner.
 - The number does not depend on the search and the filters of the list. It comes from
   what the widget and the launcher have loaded and from the rows of the list, without
   a request of its own. With the app lock on and in the demo only the rows count.
-- A subagent that needs the user counts for its chat, once. Opening a chat and "Mark
-  as read" or "Mark as unread" change the number at once, also for a chat that the
-  list does not show.
+- Only the user's own chats count, as in the widget. A subagent that needs the user
+  counts for its chat, once. Opening a chat, "Mark as read" and "Mark as unread"
+  change the number at once, also for a chat that the list does not show.
 - Screen readers skip the figure. The tab Chats says the number, as in "Chats, 1 needs
   you".
 - With the system's setting for less motion it stands still with open eyes, and stands
