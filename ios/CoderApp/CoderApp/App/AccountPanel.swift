@@ -58,7 +58,7 @@ struct AccountPanel: View {
             VStack(alignment: .leading, spacing: 0) {
                 header
                 card
-                if !isDemo { inboxRow }
+                inboxRow
                 row("Settings", systemImage: "slider.horizontal.3", action: actions.openSettings) { EmptyView() }
                 Spacer(minLength: CoderMetrics.space16)
                 Rectangle().fill(CoderColor.border).frame(height: 1)
@@ -178,7 +178,7 @@ struct AccountPanel: View {
         Button(action: action) {
             HStack(spacing: CoderMetrics.space12) {
                 Image(systemName: systemImage)
-                    .frame(width: 20)
+                    .frame(minWidth: 20)
                     .foregroundStyle(CoderColor.contentSecondary)
                 Text(title)
                     .coderTextStyle(.rowTitle, size: 15)

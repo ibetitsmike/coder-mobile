@@ -542,6 +542,7 @@ struct SignedInShell: View {
     }
 
     private func openSettings() {
+        showsInbox = false
         if layout == .compact {
             if !place.showsSettings { settingsNavigation.compactPath = [] }
             endEditing()
@@ -553,7 +554,6 @@ struct SignedInShell: View {
     private var openNotificationSettings: (() -> Void)? {
         guard !session.isDemo else { return nil }
         return {
-            showsInbox = false
             openSettings()
             switch layout {
             case .compact: settingsNavigation.compactPath.append(.notifications)
@@ -958,6 +958,7 @@ struct SignedInShell: View {
         default: true
         }
         guard !needsAgents || session.canUseAgents != false else { return }
+        showsInbox = false
         switch route {
         case .chat(let id, let voiceMode):
             showsNewChat = false

@@ -12,6 +12,7 @@ struct AccountPanelTests {
     @Test func panelHidesTheTabs() async throws {
         let labels = try await labels(argument: "CoderOpenAccountPanel", value: true, until: "Exit Demo")
         #expect(labels.contains("Settings"))
+        #expect(labels.contains { $0.hasPrefix("Notifications") })
         #expect(!labels.contains("Search chats"))
     }
 
