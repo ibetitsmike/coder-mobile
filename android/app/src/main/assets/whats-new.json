@@ -1,5 +1,11 @@
 [
   {
+    "number": 32,
+    "date": "2026-12-31",
+    "text": "An opened tool card now names the tool and the MCP server that ran it, such as \"Delete branch, through GitHub\".",
+    "try": "Open a step of an agent that used an MCP server."
+  },
+  {
     "number": 31,
     "date": "2026-12-31",
     "text": "The figure in the bar at the bottom stands up and looks to Chats when a chat needs you.",

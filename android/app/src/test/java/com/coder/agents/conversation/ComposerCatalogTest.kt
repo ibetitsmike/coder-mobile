@@ -96,6 +96,7 @@ class ComposerCatalogTest {
             {"id":"c","enabled":true,"availability":"default_off"},
             {"id":"d","enabled":true,"availability":"default_on"}]"""
         assertEquals(listOf("a", "d"), McpServers.decode(servers, null).defaults)
+        assertEquals(McpServers(loaded = true), McpServers.decode("[]", null))
     }
 
     @Test fun `MCP servers keep their icon and own the tools named after their slug`() {
