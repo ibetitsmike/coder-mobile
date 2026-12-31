@@ -587,6 +587,15 @@ class ChatFeedTest {
         assertTrue(writes.pending.isEmpty())
     }
 
+    @Test fun `only an accepted read change leaves a mark`() = runBlocking {
+        val writes = ChatWrites { id, _ -> if (id == "refused") throw IOException("Refused") }
+        writes.submit(this, "refused", ChatEdit.Read(true))
+        writes.submit(this, "pinned", ChatEdit.Pin(true))
+        writes.submit(this, "read", ChatEdit.Read(true))
+        writes.submit(this, "unread", ChatEdit.Read(false))
+        assertEquals(mapOf("read" to true, "unread" to false), writes.readMarks.mapValues { it.value.read })
+    }
+
     @Test fun `pins count as moving until every pin, move or archive write settles`() = runBlocking {
         val gate = CompletableDeferred<Unit>()
         val writes = ChatWrites { _, _ -> gate.await() }
