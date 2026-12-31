@@ -34,7 +34,6 @@ import com.coder.agents.SignedIn
 import com.coder.agents.auth.HttpFailure
 import com.coder.agents.ui.theme.CoderTheme
 import com.coder.agents.workspaces.*
-import java.time.Instant
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.drop
@@ -134,7 +133,7 @@ internal fun WorkspaceScreen(
         }
         onRequested()
     }
-    var now by remember { mutableStateOf(Instant.now()) }
+    val now = rememberNow()
     fun apply(next: WorkspaceQuery) {
         if (next != query) {
             list.requestScrollToItem(0)
@@ -153,12 +152,6 @@ internal fun WorkspaceScreen(
     }
     LaunchedEffect(lifecycle, feed) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
-            launch {
-                while (true) {
-                    now = Instant.now()
-                    delay(60_000)
-                }
-            }
             feed.run {
                 val visible = list.layoutInfo.visibleItemsInfo.mapNotNull { it.key as? String }
                 selection.page ?: selection.actions ?: feed.page?.rows?.firstOrNull { it.build.active && it.id in visible }?.id ?: visible.firstOrNull()
@@ -286,7 +279,7 @@ internal fun WorkspaceScreen(
     if (!batch.selecting) KeyShortcuts { shortcut ->
         (shortcut == KeyShortcut.Find).also { if (it) field.requestFocus() }
     }
-    Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.union(WindowInsets(top = 44.dp)))) {
+    Column(Modifier.fillMaxSize().screenInsets()) {
         if (batch.selecting) BatchHeader(batch)
         else SearchField(controller.search, { controller.search = it }, stringResource(R.string.ws_search),
             Modifier.padding(horizontal = 16.dp).padding(top = 8.dp), requester = field) {

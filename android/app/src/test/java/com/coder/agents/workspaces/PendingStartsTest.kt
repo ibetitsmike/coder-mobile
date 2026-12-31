@@ -23,6 +23,9 @@ import org.junit.After
 import org.junit.Assert.*
 import org.junit.Test
 
+private fun retryClaim(user: String = "u", origin: String = "https://coder.example.com") =
+    PendingStartClaim(origin.toHttpUrl(), user, "w")
+
 @OptIn(ExperimentalCoroutinesApi::class)
 class PendingStartsTest {
     private val dispatcher = StandardTestDispatcher()
@@ -41,7 +44,7 @@ class PendingStartsTest {
     }
 
     @After fun clearClaims() {
-        pendingStartClaims.remove(PendingStartClaim("u", "w"))
+        pendingStartClaims.remove(retryClaim())
     }
 
     private fun build(id: String, number: Int, transition: String, status: String, job: String = "succeeded") {
@@ -96,15 +99,12 @@ class PendingStartsTest {
         assertEquals(listOf(secondStart), third.all())
     }
 
-    @Test fun `claims distinguish accounts with the same workspace`() {
-        val first = PendingStartClaim("u", "w")
-        val second = PendingStartClaim("other", "w")
-        assertTrue(pendingStartClaims.add(first))
+    @Test fun `claims distinguish accounts and deployments with the same workspace`() {
+        val claims = listOf(retryClaim(), retryClaim(user = "other"), retryClaim(origin = "https://copy.example.com"))
         try {
-            assertTrue(pendingStartClaims.add(second))
+            assertEquals(claims.map { true }, claims.map(pendingStartClaims::add))
         } finally {
-            pendingStartClaims.remove(first)
-            pendingStartClaims.remove(second)
+            pendingStartClaims.removeAll(claims.toSet())
         }
     }
 
@@ -134,7 +134,7 @@ class PendingStartsTest {
             assertEquals(listOf("stop", "start"), sent)
             assertNull(controller.failure)
             assertFalse(controller.busy("w"))
-            assertFalse(pendingStartClaims.contains(PendingStartClaim("u", "w")))
+            assertFalse(pendingStartClaims.contains(retryClaim()))
             assertTrue(entries().isEmpty())
             resume()
             assertEquals(2, sent.size)
@@ -146,7 +146,7 @@ class PendingStartsTest {
         build("b", 7, "start", "failed")
         stopJob = "running"
         closeDuring(WorkspaceAction.Retry)
-        val claim = PendingStartClaim("u", "w")
+        val claim = retryClaim()
         assertTrue(pendingStartClaims.add(claim))
         try {
             val controller = open()
@@ -216,7 +216,7 @@ class PendingStartsTest {
         val controller = resume()
         assertEquals("dev", controller.failure?.row?.name)
         assertEquals(403, (controller.failure?.error as HttpFailure).status)
-        assertFalse(pendingStartClaims.contains(PendingStartClaim("u", "w")))
+        assertFalse(pendingStartClaims.contains(retryClaim()))
         assertTrue(entries().isEmpty())
     }
 
@@ -268,7 +268,7 @@ class PendingStartsTest {
     }
 
     @Test fun `cancelling a resume before its write runs releases the claim`() = runTest(dispatcher) {
-        val claim = PendingStartClaim("u", "w")
+        val claim = retryClaim()
         try {
             build("b", 7, "start", "failed")
             stopJob = "running"
@@ -291,7 +291,7 @@ class PendingStartsTest {
     }
 
     @Test fun `cancelling a running resume releases the claim`() = runTest(dispatcher) {
-        val claim = PendingStartClaim("u", "w")
+        val claim = retryClaim()
         try {
             build("b", 7, "start", "failed")
             stopJob = "running"
@@ -316,7 +316,7 @@ class PendingStartsTest {
         onStop = { gate.await() }
         val controller = open()
         val job = requireNotNull(controller.submit(decodeWorkspace(workspace), WorkspaceAction.Retry))
-        val claim = PendingStartClaim("u", "w")
+        val claim = retryClaim()
         testScheduler.runCurrent()
         assertTrue(pendingStartClaims.contains(claim))
         assertEquals(listOf("stop"), sent)
@@ -336,7 +336,7 @@ class PendingStartsTest {
         testScheduler.advanceTimeBy(20_000)
         job.join()
         assertTrue(job.isCompleted)
-        assertFalse(pendingStartClaims.contains(PendingStartClaim("u", "w")))
+        assertFalse(pendingStartClaims.contains(retryClaim()))
         assertEquals(listOf("stop", "start"), sent)
         assertEquals(403, (controller.failure?.error as HttpFailure).status)
     }
@@ -347,10 +347,10 @@ class PendingStartsTest {
         val controller = open()
         val job = requireNotNull(controller.submit(decodeWorkspace(workspace), WorkspaceAction.Retry))
         testScheduler.runCurrent()
-        assertTrue(pendingStartClaims.contains(PendingStartClaim("u", "w")))
+        assertTrue(pendingStartClaims.contains(retryClaim()))
         controller.cancel()
         job.join()
-        assertFalse(pendingStartClaims.contains(PendingStartClaim("u", "w")))
+        assertFalse(pendingStartClaims.contains(retryClaim()))
     }
 
     @Test fun `cancelling an app retry before it runs releases its claim`() = runTest(dispatcher) {
@@ -359,12 +359,12 @@ class PendingStartsTest {
         val job = requireNotNull(controller.submit(decodeWorkspace(workspace), WorkspaceAction.Retry))
         controller.cancel()
         job.join()
-        assertFalse(pendingStartClaims.contains(PendingStartClaim("u", "w")))
+        assertFalse(pendingStartClaims.contains(retryClaim()))
         assertTrue(sent.isEmpty())
     }
 
     @Test fun `a claimed retry rejects only a retry`() = runTest(dispatcher) {
-        val claim = PendingStartClaim("u", "w")
+        val claim = retryClaim()
         assertTrue(pendingStartClaims.add(claim))
         try {
             build("b", 7, "start", "failed")

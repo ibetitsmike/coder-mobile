@@ -114,6 +114,32 @@ struct QueryCacheTests {
         #expect(cache.keys(matching: .key(key)).isEmpty)
     }
 
+    @Test("A fetch that outlives its collected entry does not write into the key's next one")
+    func lateCancelledFetch() async {
+        let cache = makeCache()
+        let (gate, open) = AsyncStream<Void>.makeStream()
+        var ended = false
+        let immediate = QueryOptions(gcTime: .zero)
+        cache.observe(QueryDefinition(key: key, options: immediate) {
+            // Ignores cancellation, as a server that has already answered does.
+            await Task.detached { for await _ in gate { break } }.value
+            await MainActor.run { ended = true }
+            return 1
+        })
+        await Task.yield()
+        cache.release(key)
+        await waitUntil { !cache.keys(matching: .key(key)).contains(key) }
+        cache.observe(QueryDefinition(key: key, options: immediate) { 2 })
+        await settle(cache, key)
+        #expect(cache.data(key, as: Int.self) == 2)
+
+        open.yield()
+        while !ended { await Task.yield() }
+        for _ in 0..<10 { await Task.yield() }
+        #expect(cache.data(key, as: Int.self) == 2)
+        #expect(cache.state(key).fetchStatus == .idle)
+    }
+
     @Test("Cancelling refetches drops the in-flight response but keeps first loads")
     func cancelRefetches() async {
         let cache = makeCache()

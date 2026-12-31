@@ -41,9 +41,6 @@ internal fun textRanges(text: String, limit: Int = 4096): List<IntRange> = build
     }
 }
 
-internal fun textParts(text: String, limit: Int = 4096): List<String> =
-    textRanges(text, limit).map { text.substring(it) }
-
 private val extensions = mapOf(
     "application/json" to "json", unknownMedia to "bin", "application/pdf" to "pdf",
     "application/vnd.openxmlformats-officedocument.presentationml.presentation" to "pptx",

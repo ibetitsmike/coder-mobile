@@ -35,7 +35,7 @@ struct WorkspaceNoticesTests {
     /// A running workspace whose only agent fails with `lifecycle`.
     func unhealthy(lifecycle: WorkspaceAgentLifecycle, troubleshooting: String = "") throws -> Workspace {
         try Fixture.workspace {
-            let agentID = $0.latestBuild.resources.flatMap { $0.agents ?? [] }[0].id
+            let agentID = $0.latestBuild.agents[0].id
             $0.health = try! decodeJSON(WorkspaceHealth.self, ["healthy": false, "failing_agents": [agentID]])
             for r in $0.latestBuild.resources.indices {
                 for a in ($0.latestBuild.resources[r].agents ?? []).indices {

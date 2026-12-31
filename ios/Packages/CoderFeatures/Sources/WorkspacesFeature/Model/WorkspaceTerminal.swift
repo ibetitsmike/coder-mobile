@@ -19,7 +19,7 @@ public struct WorkspaceTerminalRequest: Identifiable, Sendable {
     /// The terminal page's agent: the first top-level agent
     /// (`WorkspacesTable.tsx:738-741`, `getMatchingAgentOrFirst`).
     public static func agent(of workspace: Workspace) -> WorkspaceAgent? {
-        let agents = workspace.latestBuild.resources.flatMap { $0.agents ?? [] }
+        let agents = workspace.latestBuild.agents
         return agents.first { $0.parentID == nil } ?? agents.first
     }
 

@@ -45,6 +45,7 @@ public final class WorkspaceDetailModel {
     public let portPreferences: PortProtocolPreference
 
     @ObservationIgnored let service: WorkspacesService
+    @ObservationIgnored private let queries: QueryObservations
     @ObservationIgnored private let canUseAgents: Bool
     @ObservationIgnored private let sleep: @Sendable (Duration) async throws -> Void
     @ObservationIgnored private let now: @Sendable () -> Date
@@ -58,7 +59,6 @@ public final class WorkspaceDetailModel {
     @ObservationIgnored private var extendTask: Task<Void, Never>?
     @ObservationIgnored private var deadlineBeforeExtend: Timestamp??
     @ObservationIgnored private var changeBeforeExtend: WorkspaceDeadlineChange?
-    @ObservationIgnored private var sharingSettingsKey: QueryKey?
     /// The latest version and `resolve-autostart`, observed only while a
     /// notice needs them.
     @ObservationIgnored private var noticeKeys: Set<QueryKey> = []
@@ -79,6 +79,7 @@ public final class WorkspaceDetailModel {
         self.workspaceName = workspaceName
         self.actions = actions
         self.service = service
+        queries = QueryObservations(cache: actions.cache)
         self.canUseAgents = canUseAgents
         self.sleep = sleep
         self.now = now
@@ -217,7 +218,7 @@ public final class WorkspaceDetailModel {
         let fetch = service.workspace
         let owner = ownerName
         let name = workspaceName
-        cache.observe(QueryDefinition(key: key) {
+        queries.observe(QueryDefinition(key: key) {
             try await fetch(owner, name)
         })
         showListed()
@@ -237,20 +238,11 @@ public final class WorkspaceDetailModel {
         timings.stop()
         buildHistory?.openBuild?.stop()
         buildHistory?.stop()
-        cache.release(key)
-        if let workspace {
-            cache.release(.template(templateID: workspace.templateID))
-            cache.release(.workspacePermissions(workspaceID: workspace.id))
-        }
-        if let sharingSettingsKey { cache.release(sharingSettingsKey) }
-        sharingSettingsKey = nil
-        if dependentsLoaded { cache.release(.entitlements) }
-        noticeKeys.forEach(cache.release)
-        noticeKeys = []
         pendingNoticeTask?.cancel()
         pendingNoticeTask = nil
-        observeChat(nil)
-        if let chatLookupKey { cache.release(chatLookupKey) }
+        queries.releaseAll()
+        noticeKeys = []
+        observedChatID = nil
         chatLookupKey = nil
         dependentsLoaded = false
     }
@@ -270,20 +262,24 @@ public final class WorkspaceDetailModel {
         guard !dependentsLoaded else { return }
         dependentsLoaded = true
         let service = service
-        cache.observe(QueryDefinition(key: .template(templateID: workspace.templateID)) {
+        queries.observe(QueryDefinition(key: .template(templateID: workspace.templateID)) {
             try await service.template(workspace.templateID)
         })
         // `staleTime: Infinity` (`queries/workspaces.ts:586`).
-        cache.observe(QueryDefinition(
+        queries.observe(QueryDefinition(
             key: .workspacePermissions(workspaceID: workspace.id),
             options: QueryOptions(staleTime: .seconds(Int64.max / 2))
         ) {
             try await service.permissions(workspace)
         })
         // The dormant notice needs `advanced_template_scheduling`.
-        cache.observe(QueryDefinition(key: .entitlements) { try await service.ports.entitlements() })
+        queries.observe(QueryDefinition(key: .entitlements) { try await service.ports.entitlements() })
         tasks.append(Task { [proxies = actions.proxies] in await proxies.load() })
-        tasks.append(Task { [weak self] in await self?.watch(workspace.id) })
+        // The loops hold the model only while they handle something, so one
+        // that goes away without `stop` still ends them.
+        tasks.append(Task { [weak self] in
+            for await event in service.watchWorkspace(workspace.id) { self?.handle(event) }
+        })
         tasks.append(Task { [weak self] in
             await waitUntil { [weak self] in self.map { $0.permissions != nil } ?? true }
             guard let self, !Task.isCancelled else { return }
@@ -292,7 +288,7 @@ public final class WorkspaceDetailModel {
         if canUseAgents {
             let key = QueryKey.chatsByWorkspace(workspaceIDs: [workspace.id])
             chatLookupKey = key
-            cache.observe(QueryDefinition(key: key) { try await service.chatsByWorkspace([workspace.id]) })
+            queries.observe(QueryDefinition(key: key) { try await service.chatsByWorkspace([workspace.id]) })
             tasks.append(Task { [weak self] in
                 for await chatID in Observations({ [weak self] in self?.linkedChatID }) {
                     guard !Task.isCancelled else { break }
@@ -306,47 +302,43 @@ public final class WorkspaceDetailModel {
     /// Only a reader who cannot share needs the setting before the sheet
     /// opens; the sheet loads it for a sharer.
     private func observeSharingSettingsForReader(_ workspace: Workspace) {
-        guard let permissions, sharingSettingsKey == nil,
+        guard let permissions,
               permissions[AuthorizationRequest.WorkspacePermission.shareWorkspace] != true,
               permissions[AuthorizationRequest.WorkspacePermission.readWorkspace] == true else { return }
         let key = QueryKey.workspaceSharingSettings(organizationID: workspace.organizationID)
-        sharingSettingsKey = key
         let service = service
         let organizationID = workspace.organizationID
-        cache.observe(QueryDefinition(key: key) { try await service.sharingSettings(organizationID) })
+        queries.observe(QueryDefinition(key: key) { try await service.sharingSettings(organizationID) })
     }
 
     private func observeChat(_ chatID: String?) {
         guard chatID != observedChatID else { return }
-        if let observedChatID { cache.release(.chatEntity(chatID: observedChatID)) }
+        if let observedChatID { queries.release(.chatEntity(chatID: observedChatID)) }
         observedChatID = chatID
         guard let chatID else { return }
         let fetch = service.chat
-        cache.observe(QueryDefinition(key: .chatEntity(chatID: chatID)) { try await fetch(chatID) })
+        queries.observe(QueryDefinition(key: .chatEntity(chatID: chatID)) { try await fetch(chatID) })
     }
 
     // MARK: Watch (docs/08 section 4.2)
 
-    private func watch(_ workspaceID: String) async {
-        for await event in service.watchWorkspace(workspaceID) {
-            switch event {
-            case .open:
-                // Covers events missed while disconnected.
-                Task { await self.refresh() }
-            case .frame(let frame):
-                do {
-                    let message = try WireJSON.decoder.decode(WatchMessage.self, from: frame.data)
-                    if message.type == "data", let next = message.data { apply(next) }
-                } catch {
-                    actions.show(
-                        .error,
-                        L10n.format("watch.parseError", workspaceName),
-                        description: L10n.string("watch.parseError.detail")
-                    )
-                }
-            case .disconnected, .unauthorized, .closed:
-                break
+    private func handle(_ event: RealtimeEvent) {
+        switch event {
+        case .open:
+            // Covers events missed while disconnected.
+            Task { await self.refresh() }
+        case .frame(let frame):
+            do {
+                if let next = try WireJSON.decoder.decode(ServerSentEvent<Workspace>.self, from: frame.data).data { apply(next) }
+            } catch {
+                actions.show(
+                    .error,
+                    L10n.format("watch.parseError", workspaceName),
+                    description: L10n.string("watch.parseError.detail")
+                )
             }
+        case .disconnected, .unauthorized, .closed:
+            break
         }
     }
 
@@ -360,19 +352,6 @@ public final class WorkspaceDetailModel {
             cache.invalidateWorkspaceListQueries()
         }
         changed()
-    }
-
-    private struct WatchMessage: Decodable {
-        var type: String
-        var data: Workspace?
-
-        enum CodingKeys: CodingKey { case type, data }
-
-        init(from decoder: any Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
-            type = try container.decode(String.self, forKey: .type)
-            data = type == "data" ? try container.decodeIfPresent(Workspace.self, forKey: .data) : nil
-        }
     }
 
     // MARK: Following the workspace
@@ -425,14 +404,14 @@ public final class WorkspaceDetailModel {
         var wanted: Set<QueryKey> = []
         if workspace.outdated { wanted.insert(.templateVersion(versionID: workspace.templateActiveVersionID)) }
         if WorkspaceNotices.needsResolveAutostart(workspace) { wanted.insert(.workspaceResolveAutostart(workspaceID: workspace.id)) }
-        noticeKeys.subtracting(wanted).forEach(cache.release)
+        noticeKeys.subtracting(wanted).forEach(queries.release)
         let service = service
         for key in wanted.subtracting(noticeKeys) {
             switch key {
             case .templateVersion(let versionID):
-                cache.observe(QueryDefinition(key: key) { try await service.templateVersion(versionID) })
+                queries.observe(QueryDefinition(key: key) { try await service.templateVersion(versionID) })
             case .workspaceResolveAutostart(let workspaceID):
-                cache.observe(QueryDefinition(key: key) { try await service.resolveAutostart(workspaceID) })
+                queries.observe(QueryDefinition(key: key) { try await service.resolveAutostart(workspaceID) })
             default:
                 break
             }
@@ -462,7 +441,7 @@ public final class WorkspaceDetailModel {
     /// One metadata socket per agent, and the listening ports polled every
     /// 5 seconds while the agent is connected (docs/08 sections 4.6 and 4.8).
     private func syncAgents(_ workspace: Workspace) {
-        let agents = workspaceAgents(workspace)
+        let agents = workspace.latestBuild.agents
         let connected = Set(agents.filter { $0.status == .connected }.map(\.id))
         for (id, running) in agentTasks where !connected.contains(id) {
             running.forEach { $0.cancel() }
@@ -470,41 +449,26 @@ public final class WorkspaceDetailModel {
             ports[id] = nil
         }
         for agent in agents where connected.contains(agent.id) && agentTasks[agent.id] == nil {
-            agentTasks[agent.id] = [
-                Task { [weak self] in await self?.watchMetadata(agent.id) },
-                Task { [weak self] in await self?.pollPorts(agent.id) },
-            ]
+            agentTasks[agent.id] = [watchMetadata(agent.id), pollPorts(agent.id)]
         }
     }
 
-    private func watchMetadata(_ agentID: String) async {
-        for await event in service.watchAgentMetadata(agentID) {
-            guard case .frame(let frame) = event,
-                  let message = try? WireJSON.decoder.decode(MetadataMessage.self, from: frame.data),
-                  message.type == "data", let items = message.data else { continue }
-            metadata[agentID] = items.map(AgentMetadataItem.init)
-        }
-    }
-
-    private struct MetadataMessage: Decodable {
-        var type: String
-        var data: [WorkspaceAgentMetadata]?
-
-        enum CodingKeys: CodingKey { case type, data }
-
-        init(from decoder: any Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
-            type = try container.decode(String.self, forKey: .type)
-            data = type == "data" ? try container.decodeIfPresent([WorkspaceAgentMetadata].self, forKey: .data) : nil
-        }
-    }
-
-    private func pollPorts(_ agentID: String) async {
-        while !Task.isCancelled {
-            if let response = try? await service.listeningPorts(agentID) {
-                ports[agentID] = response.ports
+    private func watchMetadata(_ agentID: String) -> Task<Void, Never> {
+        Task { [weak self, service] in
+            for await event in service.watchAgentMetadata(agentID) {
+                guard case .frame(let frame) = event,
+                      let items = try? WireJSON.decoder.decode(ServerSentEvent<[WorkspaceAgentMetadata]>.self, from: frame.data).data else { continue }
+                self?.metadata[agentID] = items.map(AgentMetadataItem.init)
             }
-            do { try await sleep(.seconds(5)) } catch { return }
+        }
+    }
+
+    private func pollPorts(_ agentID: String) -> Task<Void, Never> {
+        Task { [weak self, service, sleep] in
+            while !Task.isCancelled {
+                if let response = try? await service.listeningPorts(agentID) { self?.ports[agentID] = response.ports }
+                do { try await sleep(.seconds(5)) } catch { return }
+            }
         }
     }
 
@@ -549,7 +513,7 @@ public final class WorkspaceDetailModel {
 
     /// The open startup logs' agent as the workspace has it now.
     public func agent(_ agentID: String) -> WorkspaceAgent? {
-        workspace.flatMap { workspaceAgents($0).first { $0.id == agentID } }
+        workspace.flatMap { $0.latestBuild.agents.first { $0.id == agentID } }
     }
 
     /// Opening the build log of a running workspace reads it once.

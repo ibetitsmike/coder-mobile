@@ -1,3 +1,4 @@
+import CoderAPI
 import CoderModels
 import Foundation
 import Observation
@@ -63,7 +64,7 @@ public final class AutomationChoices {
             settled = true
         } catch {
             guard organizationsNumber == number else { return }
-            if Task.isCancelled || isAutomationCancellation(error) { return }
+            if Task.isCancelled || isCancellation(error) { return }
             organizations = .failed
             settled = true
         }
@@ -107,11 +108,11 @@ public final class AutomationChoices {
                 switch result {
                 case .models(.success(let rows)): models = .loaded(rows)
                 case .models(.failure(let error)):
-                    if isAutomationCancellation(error) { models = previous.2 } else { models = .failed }
+                    if isCancellation(error) { models = previous.2 } else { models = .failed }
                 case .projects(.success(let rows)):
                     projects = .loaded(rows.filter { $0.organizationID == organizationID })
                 case .projects(.failure(let error)):
-                    if isAutomationCancellation(error) { projects = previous.3 } else { projects = .failed }
+                    if isCancellation(error) { projects = previous.3 } else { projects = .failed }
                 }
             }
             return true
@@ -163,7 +164,7 @@ public final class AutomationChoices {
             settled = true
         } catch {
             guard chatsNumber == number else { return }
-            if Task.isCancelled || isAutomationCancellation(error) { return }
+            if Task.isCancelled || isCancellation(error) { return }
             chats = .failed
             hasMoreChats = false
             moreChatsFailed = false
@@ -195,7 +196,7 @@ public final class AutomationChoices {
             moreChatsFailed = false
         } catch {
             guard chatsNumber == number else { return }
-            if Task.isCancelled || isAutomationCancellation(error) { return }
+            if Task.isCancelled || isCancellation(error) { return }
             moreChatsFailed = true
         }
     }

@@ -12,7 +12,7 @@ struct AgentLogsModelTests {
 
     /// The captured agent with four sources, `failing` naming the scripts that failed.
     static func agent(failing: Set<String> = [], lifecycle: WorkspaceAgentLifecycle = .ready, running: Set<String> = []) throws -> WorkspaceAgent {
-        var agent = try #require(workspaceAgents(try Fixture.workspace()).first)
+        var agent = try #require(Fixture.workspace().latestBuild.agents.first)
         agent.name = "main"
         agent.lifecycleState = lifecycle
         let sources = [(script, "Startup Script"), (codeServer, "code-server"), (dotfiles, "Install dotfiles"), (silent, "Personalize")]

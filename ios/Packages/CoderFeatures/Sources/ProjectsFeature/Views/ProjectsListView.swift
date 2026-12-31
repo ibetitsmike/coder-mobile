@@ -95,7 +95,7 @@ public struct ProjectsListView: View {
             }
         } else if model.isLoading {
             Section {
-                ForEach(0..<3, id: \.self) { _ in ProjectRowPlaceholder().surfaceListRow() }
+                ForEach(0..<3, id: \.self) { _ in TileRowPlaceholder().surfaceListRow() }
             }
         } else if sections.isEmpty {
             Section {
@@ -328,42 +328,13 @@ struct ProjectRowMetadata: View {
     }
 }
 
-struct ProjectRowPlaceholder: View {
-    var body: some View {
-        HStack(spacing: CoderMetrics.space12) {
-            RoundedRectangle(cornerRadius: CoderMetrics.tileRadius).fill(CoderColor.surfaceTertiary)
-                .frame(width: CoderMetrics.tileSize, height: CoderMetrics.tileSize)
-            VStack(alignment: .leading, spacing: 6) {
-                Capsule().fill(CoderColor.surfaceTertiary).frame(width: 140, height: 12)
-                Capsule().fill(CoderColor.surfaceTertiary).frame(width: 200, height: 10)
-            }
-            Spacer()
-        }
-        .redacted(reason: .placeholder)
-        .accessibilityHidden(true)
-    }
-}
-
 struct ProjectLoadErrorView: View {
     let error: (any Error)?
     var fallback: String = L10n.string("error.generic")
     let onRetry: () -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: CoderMetrics.space12) {
-            let apiError = error as? APIError
-            Text(verbatim: apiError?.message ?? fallback)
-                .coderTextStyle(.rowTitle, size: 15)
-                .foregroundStyle(CoderColor.contentPrimary)
-            if let detail = apiError?.detail {
-                Text(verbatim: detail)
-                    .coderTextStyle(.caption)
-                    .foregroundStyle(CoderColor.contentSecondary)
-            }
-            Button(L10n.string("error.retry"), action: onRetry)
-                .secondaryActionStyle()
-                .controlSize(.regular)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        let apiError = error as? APIError
+        RetryNotice(title: apiError?.message ?? fallback, detail: apiError?.detail, retryTitle: L10n.string("error.retry"), onRetry: onRetry)
     }
 }

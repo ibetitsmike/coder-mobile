@@ -419,6 +419,24 @@ class NewChatTest {
         assertEquals(ComposerDraft(), form.state.draft)
     }
 
+    @Test fun `leaving a project's or a failed build's form brings the general one back`() = runBlocking {
+        val form = form()
+        form.load()
+        form.edit { it.changed("general") }
+        form.leave()
+        assertEquals("general", form.state.draft.text)
+        form.enter(ChatProject("project-b", "B", "b"))
+        form.load()
+        form.edit { it.changed("for the project") }
+        form.leave()
+        assertEquals("a", form.state.organization)
+        assertEquals("general", form.state.draft.text)
+        form.enter("b1")
+        form.leave()
+        assertNull(form.debug)
+        assertEquals("general", form.state.draft.text)
+    }
+
     @Test fun `a failed build fills the form and leaves the saved draft alone`() = runBlocking {
         store().save("new-chat", ComposerDraft("saved"), "a")
         refuse = false

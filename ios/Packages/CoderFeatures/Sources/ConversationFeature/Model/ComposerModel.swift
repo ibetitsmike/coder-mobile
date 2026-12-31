@@ -286,14 +286,6 @@ public final class ComposerModel {
 
     public var hasModelOptions: Bool { !modelOptions.isEmpty }
 
-    /// The notice above the composer; `modelCount` waits for the catalog
-    /// (`AgentChatPage.tsx:234-247`).
-    public var setupNotice: AgentSetupNotice? {
-        guard !isOffline else { return nil }
-        let catalog = modelCatalog
-        return setup.notice(catalog: catalog, modelCount: catalog == nil ? nil : modelOptions.count)
-    }
-
     /// The models page's `org` parameter: the chat organization's name.
     public var organizationName: String? {
         guard let organizationID else { return nil }
@@ -347,16 +339,10 @@ public final class ComposerModel {
         let key = QueryKey.organizationChatModels(organizationID: organizationID)
         let overridesKey = QueryKey.organizationChatModelOverrides(organizationID: organizationID)
         let service = service
-        cache.observe(QueryDefinition(key: key) { try await service.getModels(organizationID) })
-        cache.observe(QueryDefinition(key: .userCompactionThresholds, fetch: service.getCompactionThresholds))
-        cache.observe(QueryDefinition(key: overridesKey) { try await service.getModelOverrides(organizationID) })
-        defer {
-            cache.release(key)
-            cache.release(.userCompactionThresholds)
-            cache.release(overridesKey)
-        }
-        while !Task.isCancelled {
-            try? await Task.sleep(for: .seconds(3600))
+        await cache.observeUntilCancelled { queries in
+            queries.observe(QueryDefinition(key: key) { try await service.getModels(organizationID) })
+            queries.observe(QueryDefinition(key: .userCompactionThresholds, fetch: service.getCompactionThresholds))
+            queries.observe(QueryDefinition(key: overridesKey) { try await service.getModelOverrides(organizationID) })
         }
     }
 
@@ -365,36 +351,14 @@ public final class ComposerModel {
     /// Keeps the send key preference observed while the page shows
     /// (`ChatPageContent.tsx:447-450`).
     public func observeKeyboardQueries() async {
-        let service = service
-        cache.observe(QueryDefinition(key: .preferenceSettings, fetch: service.getPreferences))
-        defer {
-            cache.release(.preferenceSettings)
-        }
-        while !Task.isCancelled {
-            try? await Task.sleep(for: .seconds(3600))
-        }
+        await cache.observeUntilCancelled(QueryDefinition(key: .preferenceSettings, fetch: service.getPreferences))
     }
 
     /// Only the up arrow of a hardware keyboard uses the prompt history.
     public func observePromptHistory() async {
-        let service = service
-        let promptsKey = QueryKey.chatPrompts(chatID: chatID)
         // PROMPTS_STALE_MS (`queries/chats.ts:1538`).
-        cache.observe(QueryDefinition(key: promptsKey, options: QueryOptions(staleTime: .seconds(30)), fetch: service.getPrompts))
-        defer {
-            cache.release(promptsKey)
-        }
-        while !Task.isCancelled {
-            try? await Task.sleep(for: .seconds(3600))
-        }
-    }
-
-    /// `agent_chat_send_shortcut`, `modifier_enter` until it loads.
-    public var sendShortcut: AgentChatSendShortcut {
-        effectiveSendShortcut(
-            stored: cache.data(.preferenceSettings, as: UserPreferenceSettings.self)?.agentChatSendShortcut,
-            isLoading: cache.state(.preferenceSettings).status == .pending
-        )
+        let options = QueryOptions(staleTime: .seconds(30))
+        await cache.observeUntilCancelled(QueryDefinition(key: .chatPrompts(chatID: chatID), options: options, fetch: service.getPrompts))
     }
 
     private var promptHistory: [String] {
@@ -805,15 +769,7 @@ public final class ComposerModel {
         let requestTarget = target
         let isEditing = isEditingMessage
         let shown = attachments
-        let failedUploads = shown.filter { $0.isFailed }
-        let chatFiles = failedUploads.filter { $0.route == .chatFile }.count
-        let workspaceFiles = failedUploads.filter { $0.route == .workspace }.count
-        if chatFiles > 0 {
-            showNotice(L10n.format(chatFiles == 1 ? "composer.attachmentsSkipped.one" : "composer.attachmentsSkipped.other", chatFiles), style: .warning)
-        }
-        if workspaceFiles > 0 {
-            showNotice(L10n.format(workspaceFiles == 1 ? "composer.workspaceFilesSkipped.one" : "composer.workspaceFilesSkipped.other", workspaceFiles), style: .warning)
-        }
+        warnAboutSkippedUploads(shown)
         let uploaded = shown.filter { $0.isUploaded }
         let turn = ComposerTurn(message: message, chips: chips, attachments: uploaded, target: requestTarget, busyBehavior: busyBehavior)
 
@@ -931,10 +887,7 @@ public final class ComposerModel {
         guard !content.isEmpty, !isSubmissionPending, !isOffline, hasModelOptions, let store else {
             return Task { throw SubmissionNotStartedError() }
         }
-        let mediaTypes = Dictionary(
-            turn.attachments.compactMap { attachment in attachment.fileID.map { ($0, attachment.mediaType) } },
-            uniquingKeysWith: { first, _ in first }
-        )
+        let mediaTypes = mediaTypes(of: turn.attachments)
         let service = service
         let selectedModelID = nonEmpty(self.selectedModelID)
         let reasoningEffort = self.reasoningEffort
@@ -1028,7 +981,7 @@ public final class ComposerModel {
                 self.recordRecentModel(request.modelConfigID)
                 self.cache.invalidateChatEntity(self.chatID)
                 self.cache.invalidate(.key(.chatPrompts(chatID: self.chatID)))
-                if turn.clearPlanMode { self.setCachedPlanMode(nil) }
+                if turn.clearPlanMode { self.cache.patchChat(self.chatID) { $0.planMode = nil } }
             } onError: {}
         }
     }
@@ -1110,19 +1063,10 @@ public final class ComposerModel {
 
     /// `handleRequestError` (`AgentChatPage.tsx:530-553`).
     private func reportRequestError(_ error: any Error, on store: ChatStore) {
-        guard let apiError = error as? APIError, case .http(_, let response?, _) = apiError else { return }
+        guard case .http(_, _?, _) = error as? APIError else { return }
         // The request may have invoked a project skill removed elsewhere.
         if let projectID = chat?.projectID { cache.invalidate(.key(.chatProjectSkills(projectID: projectID))) }
-        let kind: ChatErrorKind = switch response.kind {
-        case "hook_denied": .hookDenied
-        case "hook_dispatch_failed": .hookDispatchFailed
-        default: .generic
-        }
-        let reason = ChatDetailError(
-            message: errorMessage(error, fallback: L10n.string("composer.error.unexpected")),
-            detail: nonEmpty(response.detail?.trimmingCharacters(in: .whitespacesAndNewlines)),
-            kind: kind
-        )
+        let reason = chatDetailError(error)
         store.batch { $0.clientError = reason }
         store.cachedErrorReason = reason
     }
@@ -1274,39 +1218,14 @@ public final class ComposerModel {
         cache.cancelChatListRefetches()
         cache.cancelLoadedChatEntityRefetch(chatID)
         let previous = chat
-        setCachedPlanMode(enabled ? .plan : nil)
+        // `setCachedChatPlanMode` (`AgentChatPage.tsx:376-388`).
+        cache.patchChat(chatID) { $0.planMode = enabled ? .plan : nil }
         do {
             try await service.updateChat(UpdateChatRequest(planMode: enabled ? "plan" : ""))
         } catch {
             cache.invalidateChatListQueries()
-            if let previous {
-                cache.updateInfiniteChatsCache { chats in
-                    chats.map { chat in
-                        guard chat.id == previous.id else { return chat }
-                        var restored = chat
-                        restored.planMode = previous.planMode
-                        return restored
-                    }
-                }
-                cache.setData(.chatEntity(chatID: chatID), as: Chat.self) { _ in previous }
-            }
+            if let previous { cache.patchChat(chatID) { $0.planMode = previous.planMode } }
             showNotice(errorMessage(error, fallback: L10n.string("composer.error.planMode")), style: .error)
-        }
-    }
-
-    /// `setCachedChatPlanMode` (`AgentChatPage.tsx:376-388`).
-    private func setCachedPlanMode(_ planMode: ChatPlanMode?) {
-        let chatID = chatID
-        cache.updateInfiniteChatsCache { chats in
-            chats.map { chat in
-                guard chat.id == chatID else { return chat }
-                var updated = chat
-                updated.planMode = planMode
-                return updated
-            }
-        }
-        cache.setData(.chatEntity(chatID: chatID), as: Chat.self) { chat in
-            chat.map { var updated = $0; updated.planMode = planMode; return updated }
         }
     }
 }

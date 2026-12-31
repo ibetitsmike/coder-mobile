@@ -233,14 +233,7 @@ public struct DraftStorage: Sendable {
     )
 
     public static func inMemory() -> DraftStorage {
-        let box = DraftBox()
-        return DraftStorage(read: { box.get($0) }, write: { box.set($0, $1) })
+        let box = LockedValue<[String: String]>([:])
+        return DraftStorage(read: { box.value[$0] }, write: { key, value in box.withLock { $0[key] = value } })
     }
-}
-
-private final class DraftBox: @unchecked Sendable {
-    private let lock = NSLock()
-    private var values: [String: String] = [:]
-    func get(_ key: String) -> String? { lock.withLock { values[key] } }
-    func set(_ key: String, _ value: String?) { lock.withLock { values[key] = value } }
 }

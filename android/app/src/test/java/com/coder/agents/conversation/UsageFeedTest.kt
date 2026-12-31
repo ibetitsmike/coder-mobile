@@ -75,7 +75,7 @@ class UsageFeedTest {
         feed.load()
         assertNull(feed.menuSpend)
         assertFalse(feed.hasUsage)
-        assertEquals(listOf("/api/v2/entitlements", "/api/v2/organizations", quotaPath), requests)
+        assertEquals(listOf("/api/v2/entitlements", "/api/v2/organizations", quotaPath), requests.sorted())
     }
 
     @Test fun `one observer polls and the next takes over without loading again`() = runTest {

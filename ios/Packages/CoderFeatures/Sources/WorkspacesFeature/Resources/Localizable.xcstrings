@@ -6986,61 +6986,6 @@
         }
       }
     },
-    "sharing.group.everyone": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "All users"
-          }
-        }
-      }
-    },
-    "sharing.group.members": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%d members"
-          }
-        }
-      }
-    },
-    "sharing.group.oneMember": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "1 member"
-          }
-        }
-      }
-    },
-    "sharing.noResults": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "No users or groups found"
-          }
-        }
-      }
-    },
-    "sharing.placeholder": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Search for user or group"
-          }
-        }
-      }
-    },
     "sharing.remove": {
       "extractionState": "manual",
       "localizations": {

@@ -47,7 +47,7 @@ public final class LinkedAutomations {
             failed = false
         } catch {
             guard number == loadNumber, !Task.isCancelled else { return }
-            if isAutomationCancellation(error) { return }
+            if isCancellation(error) { return }
             if (error as? APIError)?.status == 404 {
                 rows = []
                 failed = false

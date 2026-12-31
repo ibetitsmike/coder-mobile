@@ -188,7 +188,7 @@ internal fun ConversationScreen(view: ConversationView, onBack: (() -> Unit)?, o
     // Keep composition in reading order. LazyColumn clamps the initial index to the last item.
     val thread = rememberLazyListState(initialFirstVisibleItemIndex = Int.MAX_VALUE)
     val threadState = rememberSaveableStateHolder()
-    Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.union(WindowInsets(top = 44.dp)))) {
+    Column(Modifier.fillMaxSize().screenInsets()) {
         TopAppBar(
             windowInsets = WindowInsets(0),
             navigationIcon = {
@@ -203,9 +203,7 @@ internal fun ConversationScreen(view: ConversationView, onBack: (() -> Unit)?, o
                             }
                         }
                     }) { Icon(painterResource(R.drawable.ic_chat_list), stringResource(R.string.git_show_list)) }
-                } else if (onBack != null) IconButton(onClick = onBack) {
-                    Icon(painterResource(R.drawable.ic_back), stringResource(R.string.back))
-                }
+                } else if (onBack != null) BackButton(onBack)
             },
             actions = {
                 if (onPanel != null) IconToggleButton(checked = panelOpen, onCheckedChange = { onPanel() },
@@ -669,12 +667,13 @@ private fun ConversationBlock(group: List<MessageBlock>, messageId: Long?, endsL
     }
 }
 
-internal fun Context.copyOrTell(label: String, text: String) {
-    try {
-        copySensitive(label, text)
-    } catch (_: RuntimeException) {
-        Toast.makeText(this, R.string.action_copy_failed, Toast.LENGTH_SHORT).show()
-    }
+/** Copies [text], or says that it did not work, as with a text too large for the clipboard. */
+internal fun Context.copyOrTell(label: String, text: String): Boolean = try {
+    copySensitive(label, text)
+    true
+} catch (_: RuntimeException) {
+    Toast.makeText(this, R.string.action_copy_failed, Toast.LENGTH_SHORT).show()
+    false
 }
 
 @Composable

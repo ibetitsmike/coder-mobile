@@ -51,12 +51,7 @@ internal class AutomationForms(
             send,
             scope,
             AutomationForm.of(automation),
-            Edited(
-                AutomationRef(automation.organizationId, automation.id),
-                automation.kind,
-                automation.enabled,
-                automation.ownerId,
-            ),
+            automation.asEdited(),
         ))
     }
 

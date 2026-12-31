@@ -471,11 +471,7 @@ struct WorkspacePillTests {
             lifecycle: lifecycle, queue: queue
         )
         let workspace = decodeFixture(Workspace.self, object)
-        return WorkspacePillStatus(workspace: workspace, agent: workspaceAgents(workspace).first)
-    }
-
-    private func workspaceAgents(_ workspace: Workspace) -> [WorkspaceAgent] {
-        workspace.latestBuild.resources.flatMap { $0.agents ?? [] }
+        return WorkspacePillStatus(workspace: workspace, agent: workspace.latestBuild.agents.first)
     }
 
     @Test("The status follows the build, then the agent's lifecycle, then health")
@@ -502,7 +498,7 @@ struct WorkspacePillTests {
             status: "running", transition: "start", extra: ["health": ["healthy": false, "failing_agents": [agentID]]],
             agentStatus: "connecting"
         ))
-        var agent = workspaceAgents(workspace)[0]
+        var agent = workspace.latestBuild.agents[0]
         func text() -> String { WorkspacePillStatus.overview(workspace: workspace, agent: agent, now: now).text }
         #expect(text() == "Preparing")
         workspace.latestBuild.deadline = Timestamp(date: now.addingTimeInterval(3600))

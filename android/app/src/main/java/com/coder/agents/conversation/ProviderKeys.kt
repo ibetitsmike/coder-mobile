@@ -19,6 +19,7 @@ import kotlinx.coroutines.coroutineScope
 import okhttp3.HttpUrl
 import okhttp3.Request
 import org.json.JSONArray
+import org.json.JSONException
 import org.json.JSONObject
 
 /** Runs provider key and model override writes that outlive the page that started them. [version] counts the successful ones. */
@@ -66,7 +67,7 @@ internal fun decodeProviderKeys(body: String): List<ProviderKeyRow> {
         val row = rows.getJSONObject(index)
         val provider = row.getJSONObject("provider")
         ProviderKeyRow(
-            provider.getString("id"),
+            provider.getString("id").takeIf(::validResourceId) ?: throw JSONException("Invalid provider id"),
             provider.optional("type").orEmpty().trim(),
             provider.optional("display_name").orEmpty().trim(),
             provider.optBoolean("enabled"),
@@ -98,6 +99,6 @@ internal data class OrgModels(val organization: Organization, val catalog: Model
 internal suspend fun Session.providerKeyModels(organizations: List<Organization>): List<OrgModels> = coroutineScope {
     val origin = account.origin
     organizations.map { org -> async {
-        OrgModels(org, optionalRequest { ModelCatalog.decode(get(origin.models(org.id)), org.id, includeUnavailable = true) })
+        OrgModels(org, optionalRequest { modelCatalog(org.id, includeUnavailable = true) })
     } }.awaitAll()
 }

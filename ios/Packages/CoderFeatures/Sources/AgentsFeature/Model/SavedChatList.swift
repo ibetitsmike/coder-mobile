@@ -67,12 +67,13 @@ public actor SavedChatList {
     public func openedChats(besides rows: [Chat]) async -> [Chat] {
         await copies.opened()
         guard let opened = await readList("opened") else { return [] }
-        let chats = opened.chats
+        return Self.added(opened.chats, to: rows, kept: await copied(Set(opened.chats.map(\.id))))
+    }
+
+    /// The `opened` chats with a copy that `rows` do not show.
+    private static func added(_ opened: [Chat], to rows: [Chat], kept: Set<String>) -> [Chat] {
         let ids = Set(rows.flatMap { [$0.id] + $0.children.map(\.id) })
-        let keptIDs = await copied(Set(chats.map(\.id)))
-        let added = chats.filter {
-            !$0.archived && !ids.contains($0.id) && keptIDs.contains($0.id)
-        }
+        let added = opened.filter { !$0.archived && !ids.contains($0.id) && kept.contains($0.id) }
         // Two levels are shown, so a parent that is only a child inside a row cannot nest a row.
         let rowIDs = Set(rows.map(\.id)).union(added.map(\.id))
         return added.map { chat -> Chat in
@@ -90,15 +91,11 @@ public actor SavedChatList {
         let opened = await readList("opened")
         guard let confirmedAt = page?.confirmedAt ?? opened?.confirmedAt else { return nil }
         let pageChats = page?.chats ?? []
-        let storedOpened = opened?.chats ?? []
-        let all = pageChats + storedOpened
-        let ids = Set(all.flatMap { [$0.id] + $0.children.map(\.id) })
-        let keptIDs = await copied(ids)
-        let added = await openedChats(besides: pageChats)
-        let chats = pageChats + added
-        let kept = Set(chats.flatMap { [$0.id] + $0.children.map(\.id) }
-            .filter { keptIDs.contains($0) })
-        return Rows(chats: chats, kept: kept, confirmedAt: confirmedAt)
+        let openedChats = opened?.chats ?? []
+        let kept = await copied(Set((pageChats + openedChats).flatMap { [$0.id] + $0.children.map(\.id) }))
+        let chats = pageChats + Self.added(openedChats, to: pageChats, kept: kept)
+        let shown = Set(chats.flatMap { [$0.id] + $0.children.map(\.id) })
+        return Rows(chats: chats, kept: shown.intersection(kept), confirmedAt: confirmedAt)
     }
 
     private func readList(_ name: String) async -> (chats: [Chat], confirmedAt: Date)? {

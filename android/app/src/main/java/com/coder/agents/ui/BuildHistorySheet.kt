@@ -16,7 +16,6 @@ import androidx.compose.runtime.retain.retain
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
@@ -90,7 +89,7 @@ internal fun BuildHistorySheet(builds: WorkspaceBuilds, row: Workspace, now: Ins
 @Composable
 internal fun SheetHeader(title: String, subtitle: String, onBack: () -> Unit, actions: @Composable RowScope.() -> Unit = {}) {
     Row(Modifier.padding(start = 4.dp, end = 16.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        IconButton(onClick = onBack) { Icon(painterResource(R.drawable.ic_back), stringResource(R.string.back)) }
+        BackButton(onBack)
         Column(Modifier.weight(1f)) {
             Text(title, Modifier.semantics { heading() }, style = CoderTheme.type.heading)
             Text(subtitle, style = CoderTheme.type.mono, color = CoderTheme.colors.contentSecondary,

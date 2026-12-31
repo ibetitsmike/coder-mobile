@@ -171,7 +171,7 @@ class RetryWorkerTest {
     }
 
     @Test fun `a waiting worker resumes a retry the app left behind`() = runTest {
-        val claim = PendingStartClaim("u", "w")
+        val claim = PendingStartClaim(origin, "u", "w")
         assertTrue(pendingStartClaims.add(claim))
         starts.put(PendingStart("w", WorkspaceAction.Retry, "v1", 7, "stop"))
         latestBuild("stop", 8, "stop", "stopped", "succeeded")
@@ -196,8 +196,18 @@ class RetryWorkerTest {
         }
     }
 
+    @Test fun `a retry on a copy of the deployment does not hold the worker back`() {
+        val claim = PendingStartClaim("https://copy.example.com".toHttpUrl(), "u", "w")
+        assertTrue(pendingStartClaims.add(claim))
+        try {
+            assertEquals(ActionResult.Sent, retryClaimed())
+        } finally {
+            pendingStartClaims.remove(claim)
+        }
+    }
+
     @Test fun `a waiting worker does nothing when the app finished its retry`() = runTest {
-        val claim = PendingStartClaim("u", "w")
+        val claim = PendingStartClaim(origin, "u", "w")
         assertTrue(pendingStartClaims.add(claim))
         var result: ActionResult? = null
         val job = launch {
@@ -218,7 +228,7 @@ class RetryWorkerTest {
     }
 
     @Test fun `cancelling a wait leaves the app claim in place`() = runTest {
-        val claim = PendingStartClaim("u", "w")
+        val claim = PendingStartClaim(origin, "u", "w")
         assertTrue(pendingStartClaims.add(claim))
         val job = launch {
             retryBuildClaimed(builds(StandardTestDispatcher(testScheduler)), "u", "w", "b")
@@ -237,7 +247,7 @@ class RetryWorkerTest {
 
     @Test fun `a claimed retry releases its claim after failure`() {
         sendError = HttpFailure(403, "Denied")
-        val claim = PendingStartClaim("u", "w")
+        val claim = PendingStartClaim(origin, "u", "w")
         try {
             assertEquals(ActionResult.Failed, retryClaimed())
             assertFalse(pendingStartClaims.contains(claim))
@@ -248,7 +258,7 @@ class RetryWorkerTest {
 
     @Test fun `a claimed retry releases its claim after cancellation`() {
         readError = CancellationException()
-        val claim = PendingStartClaim("u", "w")
+        val claim = PendingStartClaim(origin, "u", "w")
         try {
             assertThrows(CancellationException::class.java) { retryClaimed() }
             assertFalse(pendingStartClaims.contains(claim))

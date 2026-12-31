@@ -29,7 +29,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.coder.agents.R
 import com.coder.agents.auth.HttpFailure
 import com.coder.agents.chats.ProjectSkill
@@ -46,7 +45,6 @@ import java.time.Instant
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -57,16 +55,7 @@ internal fun ProjectSkillsScreen(model: ProjectSkillsModel, onBack: () -> Unit) 
     val colors = CoderTheme.colors
     val type = CoderTheme.type
     val scope = rememberCoroutineScope()
-    var now by remember { mutableStateOf(Instant.now()) }
-    val lifecycle = LocalLifecycleOwner.current.lifecycle
-    LaunchedEffect(lifecycle) {
-        lifecycle.repeatOnStart {
-            while (true) {
-                now = Instant.now()
-                delay(30_000)
-            }
-        }
-    }
+    val now = rememberNow(30_000)
     var creating by rememberSaveable { mutableStateOf(false) }
     var editing by rememberSaveable { mutableStateOf<String?>(null) }
     var removing by rememberSaveable { mutableStateOf<String?>(null) }

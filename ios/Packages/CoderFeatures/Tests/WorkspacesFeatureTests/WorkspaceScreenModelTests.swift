@@ -459,7 +459,7 @@ struct WorkspaceDetailModelTests {
         await until { h.detail.workspace?.latestBuild.status == .running }
         #expect(h.detail.notices.isEmpty)
 
-        let agentID = try #require(workspaceAgents(running).first).id
+        let agentID = try #require(running.latestBuild.agents.first).id
         running.health = try decodeJSON(WorkspaceHealth.self, ["healthy": false, "failing_agents": [agentID]])
         h.watch.yield(try frame(running))
         await until { h.detail.notices.map(\.kind) == [.agentsNeedAttention] }
@@ -469,7 +469,7 @@ struct WorkspaceDetailModelTests {
     @Test("Connected agents stream metadata and poll ports")
     func agents() async throws {
         let workspace = try Fixture.workspace()
-        let agent = try #require(workspaceAgents(workspace).first)
+        let agent = try #require(workspace.latestBuild.agents.first)
         let h = harness(workspace)
         h.detail.start()
         await until { h.detail.ports[agent.id] != nil }
@@ -644,7 +644,7 @@ struct WorkspaceDetailModelTests {
     @Test("The port rows and the Ports row need a wildcard host, the agent's port forwarding app and a connection")
     func portsEntryNeedsWildcardAndHelper() async throws {
         let workspace = try Fixture.workspace()
-        let agent = try #require(workspaceAgents(workspace).first)
+        let agent = try #require(workspace.latestBuild.agents.first)
         let h = harness(workspace, wildcard: "*.apps.example.com")
         h.detail.start()
         await until { h.detail.region != nil && h.detail.workspace != nil }
@@ -667,7 +667,7 @@ struct WorkspaceDetailModelTests {
     @Test("App and port links go through the chosen region")
     func appAndPortLinksFollowRegion() async throws {
         let workspace = try Fixture.workspace()
-        let agent = try #require(workspaceAgents(workspace).first)
+        let agent = try #require(workspace.latestBuild.agents.first)
         let h = harness(workspace, wildcard: "*.apps.example.com", savedRegion: ProxyChoice(id: "r-2", auto: false)) { service, _ in
             service.regions = {
                 try decodeJSON(RegionsResponse.self, ["regions": [
@@ -687,7 +687,7 @@ struct WorkspaceDetailModelTests {
     @Test("The Ports row opens the agent's sheet with the ports already polled and the listening protocol")
     func portsSheetOpensForConnectedAgent() async throws {
         let workspace = try Fixture.workspace()
-        let agent = try #require(workspaceAgents(workspace).first)
+        let agent = try #require(workspace.latestBuild.agents.first)
         let h = harness(workspace, wildcard: "*.apps.example.com")
         h.detail.start()
         await until { h.detail.region != nil && h.detail.ports[agent.id] != nil }

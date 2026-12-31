@@ -265,9 +265,9 @@ public final class ConversationModel {
     /// Set by the app: the server cannot be reached (DECISIONS.md P82).
     @ObservationIgnored public var isServerUnreachable: @MainActor () -> Bool = { false }
     /// The persisted messages' spawn model IDs, rescanned only when the
-    /// page's message count or end IDs change; a 2,000 message scan takes
+    /// messages change, which unchanged storage answers at once; a 2,000 message scan takes
     /// about 1.5 ms in a debug build and the waiter rechecks on every chunk.
-    @ObservationIgnored private var persistedSpawnModelIDs: (key: [Int64], ids: Set<String>)?
+    @ObservationIgnored private var persistedSpawnModelIDs: (messages: [ChatMessage], ids: Set<String>)?
     private var nestedCalls: [ChatNestedCall] = []
     private var readNestedInputCalls: Set<NestedInputCall> = []
     private var hasNestedCalls = true
@@ -627,13 +627,12 @@ public final class ConversationModel {
     private var spawnModelKeys: Set<QueryKey> {
         guard let store, let organizationID = chat?.organizationID, !organizationID.isEmpty else { return [] }
         let messages = store.messages
-        let scanKey: [Int64] = [Int64(messages.count), messages.first?.id ?? -1, messages.last?.id ?? -1]
         let persisted: Set<String>
-        if let cached = persistedSpawnModelIDs, cached.key == scanKey {
+        if let cached = persistedSpawnModelIDs, cached.messages == messages {
             persisted = cached.ids
         } else {
             persisted = spawnModelIDs(messages: messages, streamToolCalls: [])
-            persistedSpawnModelIDs = (scanKey, persisted)
+            persistedSpawnModelIDs = (messages, persisted)
         }
         let live = spawnModelIDs(messages: [], streamToolCalls: store.view.streamState.map { Array($0.toolCalls.values) } ?? [])
         return Set(persisted.union(live).map { QueryKey.chatModel(organizationID: organizationID, modelID: $0) })
@@ -1158,14 +1157,7 @@ extension ConversationModel: ChatStreamEffects {
         isConfirmed = true
         if chatID == self.chatID, connectionCheck == nil { hasCaughtUp = true }
         if !hasSaved || (wasActive && !isActiveChatStatus(status)) { saveCopy() }
-        cache.updateInfiniteChatsCache { chats in
-            chats.map { chat in
-                guard chat.id == chatID, chat.status != status else { return chat }
-                var patched = chat
-                patched.status = status
-                return patched
-            }
-        }
+        cache.patchListedChat(chatID) { $0.status = status }
     }
 
     /// A queued prompt joins the history only when it is promoted to a

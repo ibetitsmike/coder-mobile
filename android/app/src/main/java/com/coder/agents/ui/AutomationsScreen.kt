@@ -122,11 +122,9 @@ internal fun AutomationsScreen(
         if (sheetRef != null && loaded && sheetAutomation == null) sheetState = AutomationSheetState()
     }
 
-    Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.union(WindowInsets(top = 44.dp)))) {
+    Column(Modifier.fillMaxSize().screenInsets()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = back) {
-                Icon(painterResource(R.drawable.ic_back), stringResource(R.string.back))
-            }
+            BackButton(back)
             Text(stringResource(R.string.automations_title), Modifier.weight(1f).semantics { heading() },
                 style = type.heading)
             if (canCreate) IconButton(onClick = onCreate) {
@@ -257,7 +255,7 @@ internal fun AutomationsScreen(
                                 Instant.now(),
                                 onOpen,
                             ) { automation ->
-                                sheetState = AutomationSheetState(AutomationRef(automation.organizationId, automation.id))
+                                sheetState = AutomationSheetState(automation.ref)
                             }
                         }
                     }
@@ -329,7 +327,7 @@ private fun AutomationRow(
     }
     val description = listOfNotNull(automation.name, schedule, detail, runLine, reason, owner).joinToString("\n")
     val warning = automation.detail() == AutomationDetail.Paused || automation.detail() == AutomationDetail.Ended
-    val ref = AutomationRef(automation.organizationId, automation.id)
+    val ref = automation.ref
     val running = acts.running[ref]
     Column(Modifier.fillMaxWidth().combinedClickable(role = Role.Button,
         onClick = { onOpen(automation) },

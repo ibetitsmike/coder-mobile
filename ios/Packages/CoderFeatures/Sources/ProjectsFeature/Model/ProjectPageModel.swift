@@ -162,11 +162,7 @@ public final class ProjectPageModel {
         guard showsCost else { return }
         let id = chat.costTreeID
         let cost = service.cost
-        cache.observe(QueryDefinition.chatCost(rootChatID: id) { try await cost(id) })
-        defer { cache.release(.chatCostTree(rootChatID: id)) }
-        while !Task.isCancelled {
-            try? await Task.sleep(for: .seconds(3600))
-        }
+        await cache.observeUntilCancelled(QueryDefinition.chatCost(rootChatID: id) { try await cost(id) })
     }
 
     /// `showOrganizations` (`DashboardProvider.tsx:72-76`).

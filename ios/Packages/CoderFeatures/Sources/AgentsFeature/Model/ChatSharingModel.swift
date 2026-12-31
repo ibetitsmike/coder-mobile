@@ -1,5 +1,6 @@
 import CoderAPI
 import CoderModels
+import DesignKit
 import Foundation
 import Observation
 import UIKit
@@ -9,31 +10,16 @@ import UIKit
 @MainActor
 @Observable
 public final class ChatSharingModel: Identifiable {
-    public enum Option: Identifiable, Hashable, Sendable {
-        case group(Group)
-        case user(OrganizationMemberWithUserData)
-
-        public var id: String {
-            switch self {
-            case .group(let group): group.id
-            case .user(let member): member.userID
-            }
-        }
-    }
-
     public let chat: Chat
     public private(set) var acl: ChatACL?
     public private(set) var isLoading = true
     /// The load error or the last change's error, shown at the top.
     public private(set) var errorText: String?
     public private(set) var isMutating = false
-    public var selection: Option?
+    public var selection: ShareTarget?
     public private(set) var copiedLink = false
 
-    public private(set) var memberOptions: [OrganizationMemberWithUserData]?
-    public private(set) var groupOptions: [Group]?
-    public private(set) var optionsError: String?
-
+    @ObservationIgnored let options: ShareTargetOptions
     @ObservationIgnored private let service: ChatActionsService
     @ObservationIgnored private let currentUserID: String
     @ObservationIgnored private let deploymentURL: URL
@@ -47,6 +33,11 @@ public final class ChatSharingModel: Identifiable {
         self.currentUserID = currentUserID
         self.deploymentURL = deploymentURL
         self.actions = actions
+        options = ShareTargetOptions(
+            members: { [organizationID = chat.organizationID] in try await service.members(organizationID) },
+            groups: { [organizationID = chat.organizationID] in try await service.groups(organizationID) },
+            describe: { errorMessage($0, fallback: L10n.string("error.generic")) }
+        )
     }
 
     /// Groups first, then users without the current user (`:239-241`).
@@ -80,33 +71,8 @@ public final class ChatSharingModel: Identifiable {
 
     // MARK: Picker (`UserOrGroupAutocomplete.tsx`)
 
-    /// Members and groups load when the picker opens.
-    public func loadOptions() async {
-        guard memberOptions == nil || groupOptions == nil else { return }
-        async let members = service.members(chat.organizationID)
-        async let groups = service.groups(chat.organizationID)
-        do {
-            memberOptions = try await members
-            groupOptions = try await groups
-            optionsError = nil
-        } catch {
-            optionsError = errorMessage(error, fallback: L10n.string("error.generic"))
-        }
-    }
-
-    /// Client-side, case-insensitive substring search, groups first, minus
-    /// the ACL entries and the current user (`:80-115`).
-    public func options(matching query: String) -> [Option] {
-        let filter = query.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        let excluded = Set(users.map(\.id) + groups.map(\.id) + [currentUserID])
-        let groups = (groupOptions ?? []).filter { group in
-            filter.isEmpty || "\(group.displayName) \(group.name)".trimmingCharacters(in: .whitespaces).lowercased().contains(filter)
-        }
-        let members = (memberOptions ?? []).filter { member in
-            filter.isEmpty || "\(member.name ?? "") \(member.username) \(member.email)".lowercased().contains(filter)
-        }
-        return (groups.map(Option.group) + members.map(Option.user)).filter { !excluded.contains($0.id) }
-    }
+    /// The picker leaves out the ACL entries and the current user (`:80-115`).
+    var excludedTargetIDs: Set<String> { Set(users.map(\.id) + groups.map(\.id) + [currentUserID]) }
 
     // MARK: Changes
 
@@ -151,19 +117,5 @@ public final class ChatSharingModel: Identifiable {
                 errorText = errorMessage(error, fallback: L10n.string("error.generic"))
             }
         }
-    }
-
-    /// `getGroupSubtitle` (`site/src/modules/groups/index.ts:46-59`).
-    public static func subtitle(for group: Group) -> String {
-        subtitle(id: group.id, organizationID: group.organizationID, total: group.totalMemberCount)
-    }
-
-    public static func subtitle(for group: ChatGroup) -> String {
-        subtitle(id: group.id, organizationID: group.organizationID, total: group.totalMemberCount)
-    }
-
-    private static func subtitle(id: String, organizationID: String, total: Int) -> String {
-        if id == organizationID { return L10n.string("share.group.everyone") }
-        return total == 1 ? L10n.string("share.group.oneMember") : L10n.format("share.group.members", total)
     }
 }

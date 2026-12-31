@@ -102,7 +102,6 @@ internal class FileTransfer(
     }
 }
 
-internal typealias FileTransferState = FileTransfer.State
 
 private data class ChangeListener(
     val workspaceId: String,

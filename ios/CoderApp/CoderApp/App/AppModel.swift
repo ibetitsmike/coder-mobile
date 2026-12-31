@@ -909,12 +909,12 @@ final class AppModel {
             onForget: { [weak self] in
                 self?.forgetNotifications($0)
                 self?.copies?.end(Self.copiesFolder($0))
+                self?.purgeAccountData($0)
                 self?.forgetKeepsChats($0)
-                self?.defaults.removeObject(forKey: SignedInSession.createsWorkspacesKey($0))
             },
             onSessionEnded: { [weak self] in
                 self?.copies?.end(Self.copiesFolder($0))
-                self?.defaults.removeObject(forKey: SignedInSession.createsWorkspacesKey($0))
+                self?.purgeAccountData($0)
             },
             onOpenSaved: { [weak self] in self?.openSaved($0) ?? false },
             onSessionExpired: { [weak self] deployment in await self?.sessionExpired(deployment) },
