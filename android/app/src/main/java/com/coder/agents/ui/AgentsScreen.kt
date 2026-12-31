@@ -237,7 +237,7 @@ private const val FORM_CREATE = "create"
 
 internal class ChatSelection {
     /** The page that the account panel opened Settings from, and whether it was Automations. */
-    private var settingsFrom: Pair<HomeSection, Boolean>? = null
+    private var settingsFrom by mutableStateOf<Pair<HomeSection, Boolean>?>(null)
     private val sectionState = mutableStateOf(HomeSection.Agents)
     var section: HomeSection
         get() = sectionState.value
@@ -275,7 +275,8 @@ internal class ChatSelection {
 
     val backToChats: Boolean
         get() = when {
-            section != HomeSection.Agents -> chatId == null && !creating
+            section != HomeSection.Agents -> chatId == null && !creating && !managingProjects && projectPage == null &&
+                settingsFrom.let { it == null || it.first == HomeSection.Agents }
             managingProjects -> projectPage == null && chatId == null && !creating
             projectPage != null -> false
             creating -> chatId == null

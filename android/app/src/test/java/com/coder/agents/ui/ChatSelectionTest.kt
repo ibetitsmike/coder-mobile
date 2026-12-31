@@ -215,6 +215,30 @@ class ChatSelectionTest {
         }
     }
 
+    @Test fun `the account panel Settings back gesture follows the page that opened it`() {
+        val chats = ChatSelection().apply { openSettingsFromPanel() }
+        assertTrue(chats.backToChats)
+
+        val workspaces = ChatSelection().apply {
+            section = HomeSection.Workspaces
+            openSettingsFromPanel()
+        }
+        assertFalse(workspaces.backToChats)
+
+        val automations = ChatSelection().apply {
+            section = HomeSection.Settings
+            automations = true
+            openSettingsFromPanel()
+        }
+        assertFalse(automations.backToChats)
+
+        val projects = ChatSelection().apply {
+            managingProjects = true
+            openSettingsFromPanel()
+        }
+        assertFalse(projects.backToChats)
+    }
+
     @Test fun `leaving Settings forgets the account panel return page`() {
         val selection = ChatSelection().apply { section = HomeSection.Workspaces }
         selection.openSettingsFromPanel()
