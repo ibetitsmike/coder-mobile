@@ -35,6 +35,7 @@ import kotlin.math.PI
 import kotlin.math.pow
 import kotlin.math.roundToInt
 import kotlin.random.Random
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
@@ -43,6 +44,7 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 
 private data class FigureCorner(val a: Offset, val b: Offset)
 private data class FigureShape(val corners: List<FigureCorner>)
@@ -79,8 +81,10 @@ internal sealed interface FigureTap {
     data class Tab(val look: Float) : FigureTap
 }
 
-internal class FigureMotionState {
-    val pose = Animatable(if (ValueAnimator.areAnimatorsEnabled()) 0f else 1f)
+internal class FigureMotionState(
+    initialPose: Float = if (ValueAnimator.areAnimatorsEnabled()) 0f else 1f,
+) {
+    val pose = Animatable(initialPose)
     val press = Animatable(0f)
     val look = Animatable(0f)
     val rise = Animatable(0f)
@@ -105,36 +109,17 @@ internal fun rememberFigureMotion(needsYou: Boolean, moves: Boolean = true): Fig
     LaunchedEffect(lifecycle, moves) {
         if (!moves) return@LaunchedEffect
         motion.rest()
-        if (!ValueAnimator.areAnimatorsEnabled()) {
-            lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            motion.press.snapTo(0f)
+            motion.eyes.withLock { motion.open.snapTo(1f) }
+            if (!ValueAnimator.areAnimatorsEnabled()) {
+                motion.pose.snapTo(1f)
                 snapshotFlow { currentNeedsYou.value }.collectLatest { needs ->
                     motion.rise.snapTo(if (needs) 1f else 0f)
                     motion.look.snapTo(if (needs) lookAtChats else 0f)
                 }
-            }
-        } else {
-            lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
-                coroutineScope {
-                    launch { standUp(motion) }
-                    launch { blinkLoop(motion) }
-                    launch {
-                        motion.taps.receiveAsFlow().collectLatest { tap ->
-                            answer(motion, tap, { if (currentNeedsYou.value) lookAtChats else 0f })
-                        }
-                    }
-                    launch {
-                        var first = true
-                        snapshotFlow { currentNeedsYou.value }.collectLatest { needs ->
-                            val shouldBlink = needs && !first
-                            first = false
-                            coroutineScope {
-                                launch { motion.rise.animateTo(if (needs) 1f else 0f, figureSpring()) }
-                                launch { motion.look.animateTo(if (needs) lookAtChats else 0f, tween(200)) }
-                                if (shouldBlink) launch { blink(motion) }
-                            }
-                        }
-                    }
-                }
+            } else {
+                motion.move { currentNeedsYou.value }
             }
         }
     }
@@ -146,10 +131,40 @@ private fun figureSpring(): SpringSpec<Float> = spring(
     stiffness = (2 * PI / 0.65).pow(2).toFloat(),
 )
 
+internal suspend fun FigureMotionState.move(needsYou: () -> Boolean) {
+    coroutineScope {
+        launch { standUp(this@move) }
+        launch { blinkLoop(this@move) }
+        launch {
+            taps.receiveAsFlow().collectLatest { tap ->
+                answer(this@move, tap, { if (needsYou()) lookAtChats else 0f })
+            }
+        }
+        launch {
+            var first = true
+            snapshotFlow { needsYou() }.collectLatest { needs ->
+                val shouldBlink = needs && !first
+                first = false
+                coroutineScope {
+                    launch { rise.animateTo(if (needs) 1f else 0f, figureSpring()) }
+                    launch { look.animateTo(if (needs) lookAtChats else 0f, tween(200)) }
+                    if (shouldBlink) launch { blink(this@move) }
+                }
+            }
+        }
+    }
+}
+
 private suspend fun blink(motion: FigureMotionState) {
     motion.eyes.withLock {
-        motion.open.animateTo(0.08f, tween(durationMillis = 100, easing = LinearEasing))
-        motion.open.animateTo(1f, tween(durationMillis = 160, easing = LinearEasing))
+        try {
+            motion.open.animateTo(0.08f, tween(durationMillis = 100, easing = LinearEasing))
+            motion.open.animateTo(1f, tween(durationMillis = 160, easing = LinearEasing))
+        } finally {
+            if (motion.open.value != 1f) withContext(NonCancellable) {
+                motion.open.snapTo(1f)
+            }
+        }
     }
 }
 
@@ -185,6 +200,7 @@ private suspend fun answer(motion: FigureMotionState, tap: FigureTap, restLook: 
             blink(motion)
         }
         is FigureTap.Tab -> {
+            if (motion.press.value != 0f) motion.press.animateTo(0f, tween(durationMillis = 100))
             motion.look.animateTo(tap.look, tween(durationMillis = 120))
             blink(motion)
             delay(500)
