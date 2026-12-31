@@ -297,8 +297,8 @@ limit the choices.
 
 ### O9 The account button is on every tab root; one top-bar control size (2026-12-10)
 
-On phones with Android the picture is on the four pages of the bar and opens a
-panel instead of the switcher (O19).
+On phones the picture opens a panel instead of the switcher (O19). With Android it
+is on the four pages of the bar.
 
 The handoff puts the avatar on the Agents screens only (screens 15 and 29).
 The account and deployment switcher is now on the root of every tab,
@@ -538,8 +538,8 @@ rule 1 of `handoff/docs/01`. Browser sign-in stays the first choice.
 ### O19 Phones: a floating bar, one header and a panel behind the profile picture (2026-12-31)
 
 The product owner chose this after trying it on his phone. It holds for narrow
-windows, below 600 dp. Wide layouts do not change yet. Android has it, iOS
-follows.
+windows, below 600 dp. Wide layouts do not change yet. Android has it. iOS has the
+panel on the iPhone and the closed Duo; the bar, the figure and the header follow.
 
 **The bar** floats 16 dp from the sides above the system's bar and has Chats,
 Projects, Automate and Workspaces. It takes the place of the tabs. Every tab has
@@ -611,6 +611,17 @@ switcher (O9).
 - Back from Settings returns to the page where the panel was opened, also after
   Android ended the app in the background.
 - In the demo the deployment is plain text, because there is nothing to switch to.
+
+On iOS:
+
+- Send feedback is not in the panel. It is only on Android (P86, product owner,
+  2026-12-31).
+- Settings lies over the tab where it was opened, with its own back button and the
+  swipe from the edge. Until the bar comes, Agents and Workspaces are the tabs.
+- Notifications opens the inbox as a sheet, so closing it returns to the page before.
+- iPad and the open Duo keep Settings in the top bar, and the picture opens the
+  switcher there. When the Duo opens or closes, Settings stays on its page. The panel
+  closes when the Duo opens.
 
 ## Parity choices
 

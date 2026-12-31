@@ -442,6 +442,16 @@ public final class ConversationModel {
         return isStale && (status == .running || status == .interrupting)
     }
 
+    /// The header's status, the same as the chat's row shows. An idle chat shows none.
+    var headerStatus: ChatStatus? {
+        guard !wasWorking, var chat else { return nil }
+        if let status = transcript?.chatStatus { chat.status = status }
+        switch chat.shownStatus {
+        case .waiting, .unknown: return nil
+        case let status: return status
+        }
+    }
+
     /// `getParentChatID`: a chat never parents itself.
     var parentChatID: String? {
         guard let id = chat?.parentChatID, !id.isEmpty, id != chatID else { return nil }

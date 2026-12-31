@@ -55,12 +55,13 @@ public struct SettingsView: View {
     let onSignOut: () async -> Void
     /// Set for the built-in demo: "Exit Demo" stands where "Sign Out" is.
     let onExitDemo: (() -> Void)?
+    /// Set where Settings lies over the tabs: the root has a back button and the account button moves to the trailing side.
+    let onClose: (() -> Void)?
     /// Set on the regular layout, where a row selects the detail pane's
     /// section instead of pushing it.
     private let selection: Binding<Route?>?
 
     @State private var confirmingSignOut = false
-    @State private var confirmingExitDemo = false
     @State private var signingOut = false
     @State private var voice = VoiceSettingsModel()
     @AppStorage(Appearance.key) private var appearance = Appearance.system
@@ -91,6 +92,7 @@ public struct SettingsView: View {
         onRemoveAccount: @escaping (SavedAccount) -> Void,
         onSignOut: @escaping () async -> Void,
         onExitDemo: (() -> Void)? = nil,
+        onClose: (() -> Void)? = nil,
         selection: Binding<Route?>? = nil
     ) {
         self.account = account
@@ -114,10 +116,13 @@ public struct SettingsView: View {
         self.onRemoveAccount = onRemoveAccount
         self.onSignOut = onSignOut
         self.onExitDemo = onExitDemo
+        self.onClose = onClose
         self.selection = selection
     }
 
     private func dashboardURL(_ path: String) -> URL { account.deployment.baseURL.appending(path: path) }
+
+    public static func signOutTitle(isDemo: Bool) -> String { L10n.string(isDemo ? "settings.exit_demo" : "settings.sign_out") }
 
     public var body: some View {
         List {
@@ -157,10 +162,10 @@ public struct SettingsView: View {
                     DashboardLinkRow(title: L10n.string("settings.dashboard.security"), url: dashboardURL("settings/security"))
                 }
                 Button {
-                    if onExitDemo == nil { confirmingSignOut = true } else { confirmingExitDemo = true }
+                    confirmingSignOut = true
                 } label: {
                     HStack {
-                        Text(L10n.string(onExitDemo == nil ? "settings.sign_out" : "settings.exit_demo"))
+                        Text(Self.signOutTitle(isDemo: onExitDemo != nil))
                             .coderTextStyle(.rowTitle, size: 15)
                             .foregroundStyle(CoderColor.destructive)
                         Spacer(minLength: 0)
@@ -301,7 +306,15 @@ public struct SettingsView: View {
         .toolbar(selection == nil ? .automatic : .hidden, for: .navigationBar)
         .toolbar {
             // Every tab root has the account button (DECISIONS O9).
-            ToolbarItem(placement: .topBarLeading) {
+            if let onClose {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button(action: onClose) {
+                        Image(systemName: "chevron.backward")
+                    }
+                    .accessibilityLabel(L10n.string("settings.back"))
+                }
+            }
+            ToolbarItem(placement: onClose == nil ? .topBarLeading : .topBarTrailing) {
                 AccountButton(detail: isShortCompact ? .avatar : .host)
             }
             .sharedBackgroundVisibility(.visible)
@@ -321,24 +334,16 @@ public struct SettingsView: View {
         // The overrides flag is read through an organization, so it can
         // only be requested once the organizations are known.
         .onChange(of: agents?.organizations?.map(\.id)) { agents?.start() }
-        .confirmationDialog(
-            L10n.format("settings.sign_out.confirm.title", account.deployment.displayHost),
+        .signOutConfirmation(
             isPresented: $confirmingSignOut,
-            titleVisibility: .visible
-        ) {
-            Button(L10n.string("settings.sign_out.confirm.action"), role: .destructive) {
-                Task {
-                    signingOut = true
-                    await onSignOut()
-                    signingOut = false
-                }
-            }
-        } message: {
-            Text(L10n.device("settings.sign_out.confirm.message"))
-        }
-        .confirmationDialog(L10n.string("settings.exit_demo"), isPresented: $confirmingExitDemo) {
-            Button(L10n.string("settings.exit_demo"), role: .destructive) { onExitDemo?() }
-        }
+            host: account.deployment.displayHost,
+            onSignOut: {
+                signingOut = true
+                await onSignOut()
+                signingOut = false
+            },
+            onExitDemo: onExitDemo
+        )
     }
 
     /// The screen a row opens: pushed on compact, the detail pane on regular.
@@ -627,6 +632,32 @@ private struct ConnectedBadge: View {
 }
 
 extension View {
+    @ViewBuilder
+    public func signOutConfirmation(
+        isPresented: Binding<Bool>,
+        host: String,
+        onSignOut: @escaping () async -> Void,
+        onExitDemo: (() -> Void)?
+    ) -> some View {
+        if let onExitDemo {
+            confirmationDialog(L10n.string("settings.exit_demo"), isPresented: isPresented) {
+                Button(L10n.string("settings.exit_demo"), role: .destructive) { onExitDemo() }
+            }
+        } else {
+            confirmationDialog(
+                L10n.format("settings.sign_out.confirm.title", host),
+                isPresented: isPresented,
+                titleVisibility: .visible
+            ) {
+                Button(L10n.string("settings.sign_out.confirm.action"), role: .destructive) {
+                    Task { await onSignOut() }
+                }
+            } message: {
+                Text(L10n.device("settings.sign_out.confirm.message"))
+            }
+        }
+    }
+
     /// Shown after sign out when the deployment did not confirm revocation
     /// (docs/03 section 2.8): local deletion happened anyway.
     public func revocationUnconfirmedAlert(isPresented: Binding<Bool>) -> some View {

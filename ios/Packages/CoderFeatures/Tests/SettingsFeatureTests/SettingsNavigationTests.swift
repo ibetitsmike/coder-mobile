@@ -22,4 +22,23 @@ struct SettingsNavigationTests {
         #expect(navigation.compactPath.isEmpty)
         #expect(navigation.regularRoute == .agents(.general))
     }
+
+    @Test("The page stays when the layout folds both ways")
+    func thePageStaysBothWays() {
+        let navigation = SettingsNavigation()
+        navigation.compactPath = [.inbox, .notifications]
+        navigation.regularRoute = .voice
+        navigation.fold(into: .regular)
+        #expect(navigation.regularRoute == .notifications)
+        navigation.fold(into: .compact)
+        #expect(navigation.compactPath == [.notifications])
+    }
+
+    @Test("The root keeps the section of the wide layout")
+    func theRootKeepsTheSectionOfTheWideLayout() {
+        let navigation = SettingsNavigation()
+        navigation.regularRoute = .voice
+        navigation.fold(into: .regular)
+        #expect(navigation.regularRoute == .voice)
+    }
 }
