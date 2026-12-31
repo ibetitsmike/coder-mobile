@@ -617,7 +617,7 @@ public struct ConversationView: View {
                 if layout == .regular {
                     if let status = model.headerStatus {
                         ChatStatusGlyph(status, size: 16)
-                            .help(ChatStatusAppearance(status).label)
+                            .help(statusText(status))
                     } else if model.wasWorking {
                         Text(L10n.string("conversation.wasWorking"))
                             .coderTextStyle(.caption)
@@ -703,7 +703,7 @@ public struct ConversationView: View {
         .buttonStyle(.plain)
         .menuOrder(.fixed)
         .accessibilityLabel(L10n.format("conversation.workspaceMenu", menu.name))
-        .accessibilityValue(status.map { "\(ChatStatusAppearance($0).label), \(menu.statusLabel)" } ?? menu.statusLabel)
+        .accessibilityValue(status.map { "\(statusText($0)), \(menu.statusLabel)" } ?? menu.statusLabel)
         .confirmationDialog(
             L10n.format("conversation.detachWorkspace.title", menu.name),
             isPresented: $confirmsDetach,
@@ -748,6 +748,11 @@ public struct ConversationView: View {
         model.transcript?.chatStatus ?? model.chat?.status
     }
 
+    /// The words of the row's badge, also for screen readers.
+    private func statusText(_ status: ChatStatus) -> String {
+        status == .requiresAction ? NeedsYouBadge.label : ChatStatusAppearance(status).label
+    }
+
     private static let subtitleFont = CoderTextStyle.caption.font(size: 12)
 
     private func wasWorkingLabel(isLast: Bool = false) -> some View {
@@ -767,12 +772,8 @@ public struct ConversationView: View {
             ChatStatusGlyph(status, size: 11)
                 .accessibilityHidden(true)
                 .padding(.trailing, 4)
-            if status == .requiresAction {
-                Text(verbatim: NeedsYouBadge.label).foregroundStyle(CoderColor.warning)
-            } else {
-                Text(verbatim: appearance.label)
-                    .foregroundStyle(status == .running ? CoderColor.contentSecondary : appearance.color)
-            }
+            Text(verbatim: statusText(status))
+                .foregroundStyle(status == .requiresAction ? CoderColor.warning : status == .running ? CoderColor.contentSecondary : appearance.color)
             if !isLast { Text(verbatim: " \u{00B7} ") }
         }
         .fixedSize()
