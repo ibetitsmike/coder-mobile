@@ -13,7 +13,7 @@ import com.coder.agents.auth.appLockKey
 import com.coder.agents.auth.configuredKey
 import com.coder.agents.auth.preferences
 import com.coder.agents.chats.AttentionSnapshot
-import com.coder.agents.chats.loadAttention
+import com.coder.agents.chats.loadAttentionSnapshot
 import java.io.IOException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -67,10 +67,7 @@ internal object Launcher {
                 val prefs = context.preferences(account)
                 if (!prefs.getBoolean(configuredKey, false) || prefs.getBoolean(appLockKey, false)) return@withContext null
                 val oauth = OAuth()
-                val rows = loadAttention(account.origin, account.id) { url ->
-                    oauth.request(Request.Builder().url(url).build(), account.tokens.access)
-                }
-                AttentionSnapshot.create(account.preferenceKey, account.host, rows)
+                loadAttentionSnapshot(account) { url -> oauth.request(Request.Builder().url(url).build(), account.tokens.access) }
             }
         } catch (e: CancellationException) {
             throw e
@@ -95,9 +92,7 @@ internal object Launcher {
 
     private suspend fun fetch(signedIn: SignedIn): AttentionSnapshot? = try {
         withContext(Dispatchers.Default) {
-            val account = signedIn.session.account
-            val rows = loadAttention(account.origin, account.id, signedIn.session::get)
-            AttentionSnapshot.create(account.preferenceKey, account.host, rows)
+            loadAttentionSnapshot(signedIn.session.account, signedIn.session::get)
         }
     } catch (e: CancellationException) {
         throw e

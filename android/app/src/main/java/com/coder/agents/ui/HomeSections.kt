@@ -66,6 +66,7 @@ internal fun HomeSections(
     usage: @Composable () -> Unit,
     offersAutomations: Boolean = false,
     onShow: (HomeTab) -> Unit = selection::show,
+    needsYou: Int = 0,
     agents: @Composable (Dp) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
@@ -102,11 +103,13 @@ internal fun HomeSections(
             (!detail || projectsShown) && !(hidesTabs && current == HomeSection.Workspaces)
         val insets = if (rail != null) WindowInsets.safeDrawing.union(WindowInsets(top = 28.dp, bottom = 16.dp))
             else WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom)
-        val bottomBar: @Composable () -> Unit = {
+        val bottomBar: @Composable (Boolean) -> Unit = { moves ->
             if (!WindowInsets.isImeVisible) {
                 HomeBar(
                     tabs = tabs,
                     selected = selection.tab,
+                    needsYou = needsYou,
+                    moves = moves,
                     onSelect = { tab ->
                         val pageOpen = tab == HomeTab.Automate && selection.automation != null
                         if (selection.tab == tab && !pageOpen) {
@@ -160,7 +163,7 @@ internal fun HomeSections(
                         modifier = Modifier.weight(1f).then(body).clipToBounds(), destination = {
                             Column(Modifier.fillMaxSize()) {
                                 Box(Modifier.weight(1f)) { previewChats(width) }
-                                if (rail == null && detail && !projectsShown) bottomBar()
+                                if (rail == null && detail && !projectsShown) bottomBar(false)
                             }
                         }) { foreground ->
                         Box(foreground) {
@@ -180,7 +183,7 @@ internal fun HomeSections(
                         }
                     }
                 }
-                if (homeBarVisible) bottomBar()
+                if (homeBarVisible) bottomBar(true)
             }
         }
     }

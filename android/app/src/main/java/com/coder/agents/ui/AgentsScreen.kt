@@ -40,6 +40,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import com.coder.agents.Home
 import com.coder.agents.JumpResult
+import com.coder.agents.Launcher
 import com.coder.agents.R
 import com.coder.agents.SignedIn
 import com.coder.agents.WindowTarget
@@ -163,6 +164,7 @@ internal fun AgentsHome(signedIn: SignedIn, home: Home, savedCount: Int, selecti
     ) {
         val inbox = rememberInboxButton(session, selection, signedIn.alerts)
         AgentsScreen(host, signedIn.chats, selection, signedIn = signedIn, pins = signedIn.pins,
+            onShow = ::show,
             // Another window has its own project, which it does not keep.
             scopes = signedIn.projectScope.takeIf { home === signedIn.home },
             onSkillsChanged = signedIn.skills::invalidate,
@@ -200,7 +202,7 @@ internal fun AgentsHome(signedIn: SignedIn, home: Home, savedCount: Int, selecti
                     }))
             },
             workspacesHideTabs = home.workspaces.terminal != null || home.workspaces.batch.selecting,
-            settings = { SettingsScreen(signedIn, savedCount, it, selection, onSwitch, onSignOut, ::open, feedbackAddress, compact) })
+            settings = { SettingsScreen(signedIn, savedCount, it, selection, onSwitch, onSignOut, ::open, feedbackAddress, compact, ::show) })
         AccountPanel(
             open = compact && accountPanelOpen,
             signedIn = signedIn,
@@ -470,7 +472,12 @@ internal fun AgentsScreen(
     settings: (@Composable (ScrollState) -> Unit)? = null,
     detail: (@Composable (Dp, @Composable (Boolean) -> Unit) -> Unit)? = null,
     signedIn: SignedIn? = null,
+    onShow: (HomeTab) -> Unit = selection::show,
 ) {
+    val snapshot by Launcher.updates.collectAsState()
+    val attentionSnapshot = signedIn?.let { signed ->
+        snapshot?.takeIf { it.account == signed.session.account.preferenceKey }
+    }
     var input by retain(source) { mutableStateOf("") }
     var searching by retain(source) { mutableStateOf(input.isNotEmpty()) }
     var search by retain(source) { mutableStateOf(input) }
@@ -501,6 +508,13 @@ internal fun AgentsScreen(
         value = null
         visible?.view?.first { it.record != null && it.copiedAt == null }
         value = visible?.id
+    }
+    DisposableEffect(readId, source) {
+        val open = readId
+        onDispose { if (open != null) source.writes.marked(open, read = true) }
+    }
+    val needsYou by remember(attentionSnapshot, feed, source) {
+        derivedStateOf { chatsThatNeedUser(attentionSnapshot, feed.rows.orEmpty(), source.userId, source.writes.readMarks, readId) }
     }
     LaunchedEffect(feed, readId) { feed.viewing(readId) }
     var loadedProjects by retain(source) { mutableStateOf<List<ChatProject>?>(null) }
@@ -694,8 +708,9 @@ internal fun AgentsScreen(
         hidesTabs = workspacesHideTabs,
         previewChats = { emptySelection(it, preview = true) },
         account = account, usage = usage,
+        needsYou = needsYou,
         offersAutomations = signedIn?.showsAutomations == true,
-        onShow = { conversation?.endVisit(); selection.show(it) }) { width ->
+        onShow = onShow) { width ->
         val list: @Composable (Boolean) -> Unit = { pane -> chats(pane, preview = false) }
         Box(Modifier.fillMaxSize()) {
             when {

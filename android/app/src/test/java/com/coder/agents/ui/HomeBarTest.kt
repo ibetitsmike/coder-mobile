@@ -42,4 +42,24 @@ class HomeBarTest {
         assertTrue(grown.scale < normal.scale)
         assertTrue(grown.scale <= 1f)
     }
+
+    @Test fun `tab looks follow their even places`() {
+        assertEquals(0.4f, lookAt(0, 4), 0.0001f)
+        assertEquals(0.6f, lookAt(1, 4), 0.0001f)
+        assertEquals(0.8f, lookAt(2, 4), 0.0001f)
+        assertEquals(1f, lookAt(3, 4), 0.0001f)
+        assertEquals(0.4f, lookAt(0, 3), 0.0001f)
+        assertEquals(0.7f, lookAt(1, 3), 0.0001f)
+        assertEquals(1f, lookAt(2, 3), 0.0001f)
+    }
+
+    @Test fun `the figure inset gives way before the labels shrink`() {
+        val wide = layout(380, label = 62.dp, start = 96.dp, leastStart = 76.dp)
+        assertEquals(96.dp, wide.start)
+        assertEquals(1f, wide.scale)
+
+        val narrow = layout(328, label = 62.dp, start = 96.dp, leastStart = 76.dp)
+        assertTrue(narrow.start < wide.start)
+        assertTrue(narrow.start >= 76.dp)
+    }
 }

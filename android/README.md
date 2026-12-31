@@ -46,6 +46,9 @@ notifications, **Settings** and sign out. An orange mark on it says that AI
 spend or the workspace quota is near its limit. On wide screens Settings is in
 the bar at the side, and the picture opens the saved deployments at once.
 
+The figure at the left of the bar stands higher and looks to Chats while a chat needs
+you. With Android's setting for less motion it does not move.
+
 Tap the deployment in that panel or **Settings > Switch deployment** to see
 saved deployments. Choose **Add Deployment** to connect to another one,
 **Edit** to start with a saved address, or **Remove** to sign out of a

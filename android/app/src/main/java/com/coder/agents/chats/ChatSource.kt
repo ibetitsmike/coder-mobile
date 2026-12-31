@@ -48,6 +48,8 @@ internal class DeploymentChats(
     private val savedChats: SavedChats? = null,
     private val onWatch: (Boolean) -> Unit = {},
     private val waiting: (Map<String, Boolean>, Boolean) -> Unit = { _, _ -> },
+    /** The snapshot of the launcher has this chat as one that waits for the user. */
+    private val knownWaiting: (String) -> Boolean = { false },
     private val onArchived: suspend (String) -> Unit = {},
 ) : ChatSource {
     override val origin = session.account.origin
@@ -55,6 +57,8 @@ internal class DeploymentChats(
     override val userId = session.account.id
     private val builds = WorkspaceBuilds(origin, send = session::request)
     val attentionChanges = Channel<Unit>(Channel.CONFLATED)
+    // Subagents that started to wait, which a refresh on its way may not know yet.
+    private val waitingSubagents = mutableSetOf<String>()
 
     override val writes = ChatWrites { id, change ->
         session.request(ConversationRequests(origin, id).change(change))
@@ -182,6 +186,15 @@ internal class DeploymentChats(
         session.request(ProjectAccessRequests(origin, project).change(id, group, role))
     }
 
+    /** Every turn of a subagent sends events. Only the start and the end of waiting for the user are worth a refresh. */
+    private fun changesWaitingSubagent(event: ChatWatch): Boolean {
+        val id = event.chat.id
+        val known = id in waitingSubagents || knownWaiting(id)
+        val waits = event.kind != "deleted" && (event.kind == "action_required" || event.chat.waitsForUser)
+        if (waits) waitingSubagents.add(id) else waitingSubagents.remove(id)
+        return waits != known
+    }
+
     override suspend fun watch(onOpen: () -> Unit, onUpdate: (ChatWatch) -> Unit) {
         var live = false
         try {
@@ -205,8 +218,9 @@ internal class DeploymentChats(
                         waiting(event.activity, true)
                     }
                 } else {
-                    if (event.parentId == null) when (event.kind) {
-                        "created", "deleted", "status_change", "title_change", "action_required" -> attentionChanges.trySend(Unit)
+                    when (event.kind) {
+                        "created", "deleted", "status_change", "title_change", "action_required" ->
+                            if (event.parentId == null || changesWaitingSubagent(event)) attentionChanges.trySend(Unit)
                     }
                     observe(event.chat, event.kind)
                     event.waitsForAnswer?.let { waiting(mapOf(event.chat.id to it), true) }
