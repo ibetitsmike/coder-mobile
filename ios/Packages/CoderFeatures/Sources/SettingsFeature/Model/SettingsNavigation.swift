@@ -1,3 +1,4 @@
+import DesignKit
 import Observation
 
 /// Where the Settings tab stands, so another screen can open a section:
@@ -17,5 +18,15 @@ public final class SettingsNavigation {
         let route: SettingsView.Route? = sections.contains(.secrets) ? .agents(.secrets) : nil
         compactPath = route.map { [$0] } ?? []
         regularRoute = route ?? defaultRoute
+    }
+
+    /// The page on screen stays when a Duo opens or closes.
+    public func fold(into layout: ShellLayout) {
+        switch layout {
+        case .regular:
+            if let page = compactPath.last { regularRoute = page }
+        case .compact:
+            compactPath = regularRoute.map { [$0] } ?? []
+        }
     }
 }
