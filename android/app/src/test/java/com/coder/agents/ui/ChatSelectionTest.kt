@@ -482,6 +482,14 @@ class ChatSelectionTest {
         assertTrue(selection.managingProjects)
     }
 
+    @Test fun `show chats leaves Projects`() {
+        val selection = ChatSelection().apply { managingProjects = true; projectPage = "page" }
+        selection.show(HomeTab.Chats)
+        assertEquals(HomeTab.Chats, selection.tab)
+        assertFalse(selection.managingProjects)
+        assertNull(selection.projectPage)
+    }
+
     @Test fun `back after showing Workspaces from Projects returns to Chats`() {
         val selection = ChatSelection().apply { managingProjects = true }
         selection.show(HomeTab.Workspaces)
