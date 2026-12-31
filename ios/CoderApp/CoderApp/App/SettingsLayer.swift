@@ -9,6 +9,7 @@ struct SettingsLayer<Page: View>: View {
     @ViewBuilder var page: Page
 
     @State private var drag: CGFloat = 0
+    @GestureState private var isDragging = false
     @State private var width: CGFloat = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -32,20 +33,21 @@ struct SettingsLayer<Page: View>: View {
                     .accessibilityHidden(true)
                     .gesture(
                         DragGesture(minimumDistance: 10, coordinateSpace: .global)
+                            .updating($isDragging) { _, dragging, _ in dragging = true }
                             .onChanged { value in
                                 drag = max(0, value.translation.width)
                             }
                             .onEnded { value in
-                                if value.predictedEndTranslation.width > width / 2 {
-                                    onClose()
-                                } else {
-                                    withAnimation(.snappy) { drag = 0 }
-                                }
+                                if value.predictedEndTranslation.width > width / 2 { onClose() }
                             }
                     )
             }
         }
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+        // Also when the system cancels the swipe, which ends without `onEnded`.
+        .onChange(of: isDragging) { _, dragging in
+            if !dragging, isShown { withAnimation(reduceMotion ? nil : .snappy) { drag = 0 } }
+        }
         .onChange(of: isShown) { _, shown in
             if shown { drag = 0 }
         }

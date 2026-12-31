@@ -174,6 +174,9 @@ struct SignedInShell: View {
             workspacesPath = []
             showsTemplateUnavailable = true
         }
+        .onChange(of: showsNewChat) { _, shown in
+            if shown { place.showsPanel = false }
+        }
         .fullScreenCover(isPresented: $showsNewChat, onDismiss: {
             // One that came in while the page was sending.
             if shares?.hasShares == true { showsNewChat = true }
@@ -1041,6 +1044,7 @@ struct SignedInShell: View {
         switch action {
         case .newChat: newChat()
         case .jump:
+            place.showsPanel = false
             if layout == .regular { showsJump.toggle() } else { toggleSearch() }
         case .settings: openSettings()
         case .agents: if session.canUseAgents != false { place.show(.agents) }

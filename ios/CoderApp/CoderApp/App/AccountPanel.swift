@@ -26,6 +26,8 @@ struct AccountPanel: View {
 
     @State private var size = CGSize.zero
     @State private var confirmingSignOut = false
+    @State private var signingOut = false
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var isDemo: Bool { actions.exitDemo != nil }
@@ -63,22 +65,33 @@ struct AccountPanel: View {
                 Spacer(minLength: CoderMetrics.space16)
                 Rectangle().fill(CoderColor.border).frame(height: 1)
                 Button { confirmingSignOut = true } label: {
-                    Text(verbatim: SettingsView.signOutTitle(isDemo: isDemo))
-                        .coderTextStyle(.rowTitle, size: 15)
-                        .foregroundStyle(CoderColor.destructive)
-                        .frame(maxWidth: .infinity, minHeight: 48)
-                        .contentShape(Rectangle())
+                    HStack(spacing: CoderMetrics.space8) {
+                        Text(verbatim: SettingsView.signOutTitle(isDemo: isDemo))
+                            .coderTextStyle(.rowTitle, size: 15)
+                            .foregroundStyle(CoderColor.destructive)
+                        if signingOut { ProgressView() }
+                    }
+                    .frame(maxWidth: .infinity, minHeight: 48)
+                    .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+                .disabled(signingOut)
                 .signOutConfirmation(
-                    isPresented: $confirmingSignOut, host: host, onSignOut: actions.signOut, onExitDemo: actions.exitDemo
+                    isPresented: $confirmingSignOut,
+                    host: host,
+                    onSignOut: {
+                        signingOut = true
+                        await actions.signOut()
+                        signingOut = false
+                    },
+                    onExitDemo: actions.exitDemo
                 )
             }
             // Sign out stands at the bottom until large text needs the room.
             .frame(minHeight: size.height, alignment: .top)
         }
         .scrollBounceBehavior(.basedOnSize)
-        .frame(width: min(size.width * 0.85, 320))
+        .frame(width: dynamicTypeSize.isAccessibilitySize ? max(0, size.width - 48) : min(size.width * 0.85, 320))
         .background {
             UnevenRoundedRectangle(topLeadingRadius: 16, style: .continuous)
                 .fill(CoderColor.surfaceSecondary)
@@ -180,11 +193,22 @@ struct AccountPanel: View {
                 Image(systemName: systemImage)
                     .frame(minWidth: 20)
                     .foregroundStyle(CoderColor.contentSecondary)
-                Text(title)
+                let text = Text(title)
                     .coderTextStyle(.rowTitle, size: 15)
                     .foregroundStyle(CoderColor.contentPrimary)
-                Spacer(minLength: 0)
-                trailing()
+                    .lineLimit(1)
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: CoderMetrics.space12) {
+                        text
+                        Spacer(minLength: 0)
+                        trailing()
+                    }
+                    VStack(alignment: .leading, spacing: 4) {
+                        // One word: it shrinks rather than breaks at the largest size.
+                        text.minimumScaleFactor(0.5)
+                        HStack(spacing: CoderMetrics.space12) { trailing() }
+                    }
+                }
             }
             .padding(.horizontal, 20)
             .frame(minHeight: 48)
