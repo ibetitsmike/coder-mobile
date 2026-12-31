@@ -1,6 +1,5 @@
 package com.coder.agents.conversation
 
-import androidx.compose.runtime.Immutable
 import com.coder.agents.automations.LinkedAutomations
 import com.coder.agents.auth.HttpFailure
 import com.coder.agents.auth.SavedCopies
@@ -10,7 +9,6 @@ import com.coder.agents.auth.optionalRequest
 import com.coder.agents.auth.watch
 import com.coder.agents.chats.ChatCost
 import com.coder.agents.chats.ChatStatus
-import com.coder.agents.chats.ChatSummary
 import com.coder.agents.chats.ChatWatch
 import com.coder.agents.chats.toChatSummary
 import com.coder.agents.git.DiffStyle
@@ -22,7 +20,6 @@ import com.coder.agents.wire.validResourceId
 import com.coder.agents.workspaces.BuildRequests
 import com.coder.agents.workspaces.decodeListeningPorts
 import com.coder.agents.workspaces.PortProtocolPreference
-import com.coder.agents.workspaces.Region
 import com.coder.agents.workspaces.WorkspaceDetailFeed
 import com.coder.agents.workspaces.WorkspaceProxies
 import com.coder.agents.workspaces.validWorkspaceId
@@ -31,7 +28,6 @@ import java.io.OutputStream
 import java.time.Instant
 import java.time.format.DateTimeParseException
 import java.util.concurrent.ConcurrentHashMap
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -47,7 +43,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
@@ -56,9 +51,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
-import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.WebSocket
@@ -67,110 +60,6 @@ import org.json.JSONException
 import org.json.JSONObject
 
 private const val chatCopyBytes = 2 * 1024 * 1024
-private val nestedRetryDelays = listOf(2_000L, 5_000L, 15_000L)
-
-internal data class DisplayPreferences(
-    val thinking: String = Auto,
-    val shell: String = Collapsed,
-    val diff: String = Auto,
-    val modifierEnter: Boolean = true,
-    /** Null on a server that does not save it. */
-    val overviewOrder: List<OverviewSection>? = null,
-) {
-    companion object {
-        const val Auto = "auto"
-        const val Preview = "preview"
-        const val Expanded = "always_expanded"
-        const val Collapsed = "always_collapsed"
-    }
-}
-
-internal data class ChatRecord(
-    val title: String,
-    val status: ChatStatus,
-    val archived: Boolean,
-    val workspaceId: String?,
-    val error: String?,
-    val settings: ChatSettings? = null,
-    val owned: Boolean = false,
-    val titleUpdatedAt: Instant? = null,
-    val agent: String? = null,
-    val context: PinnedContext? = null,
-    val summary: ChatSummary? = null,
-    val linkedFiles: Set<String>? = null,
-    val buildId: String? = null,
-    val queuedForCapacity: Boolean = false,
-    val server: ServerRow? = null,
-)
-
-internal enum class LoadFailure { Missing, Failed }
-internal enum class StreamNotice { Reconnecting, Malformed }
-internal enum class ContextRefresh { Idle, Refreshing, Done, Failed }
-internal enum class Paging { Ready, Loading, Failed }
-
-
-// A 400 with validations means the version needs parameters first.
-internal class StartError(val message: String?, val parameters: Boolean = false) {
-    companion object {
-        fun of(error: IOException) = (error as? HttpFailure).let { StartError(it?.apiMessage, it?.status == 400 && it.validations > 0) }
-    }
-}
-
-@Immutable
-internal data class ConversationView(
-    val history: ConversationState? = null,
-    val record: ChatRecord? = null,
-    val workspace: BoundWorkspace? = null,
-    val preferences: DisplayPreferences = DisplayPreferences(),
-    val failure: LoadFailure? = null,
-    val paging: Paging = Paging.Ready,
-    val notice: StreamNotice? = null,
-    val composer: Composer = Composer(),
-    val parentTitle: String? = null,
-    val spawnModels: Map<Pair<String, String>, SpawnModel?> = emptyMap(),
-    val plans: Map<String, String?> = emptyMap(),
-    val skills: Skills? = null,
-    val prompts: List<String> = emptyList(),
-    val contextSettings: ContextSettings? = null,
-    val contextRefresh: ContextRefresh = ContextRefresh.Idle,
-    val workspaces: List<ChatWorkspace>? = null,
-    val workspaceListFailed: Boolean = false,
-    val workspaceFailed: Boolean = false,
-    val region: Region? = null,
-    val starting: Boolean = false,
-    val startError: StartError? = null,
-    val capacity: CapacityNotice? = null,
-    /** When the server last confirmed what is on screen, while it may be old. Null once the chat was read again. */
-    val copiedAt: Instant? = null,
-) {
-    fun actionSummary(row: ChatSummary?): ChatSummary? {
-        val record = record ?: return null
-        val snapshot = record.summary ?: return null
-        return snapshot.copy(title = record.title, status = status ?: record.status, archived = record.archived,
-            children = row?.children ?: snapshot.children)
-    }
-
-    val workspaceName get() = workspace?.name
-    val workspaceConnected get() = workspace?.uploads(record?.agent) == true
-    /** Null while no workspace is attached. */
-    val uploadGate get() = record?.workspaceId?.let {
-        workspace?.uploadGate(record.agent, starting) ?: if (workspaceFailed) UploadGate.Closed else UploadGate.Starting
-    }
-    /** The turn in the saved copy was not over. Whether it still runs is not known. */
-    val wasWorking get() = copiedAt != null && history?.status == null && record?.status?.active == true
-    val status get() = history?.status ?: record?.status?.takeUnless { wasWorking }
-    val active get() = status?.active == true
-    // The stream can end the turn before the record is read again.
-    val queuedForCapacity get() = record?.queuedForCapacity == true && status == ChatStatus.Running
-}
-
-// Nothing goes up without a model or while another request is pending, so the files wait for that too.
-private fun ConversationView.withWaitingFiles(): ConversationView {
-    val gate = uploadGate ?: UploadGate.Closed
-    if (gate == UploadGate.Connected && !(editable && canAttach)) return this
-    val draft = composer.draft.passed(gate) { DraftFile(it.source, it.info) }
-    return if (draft == composer.draft) this else copy(composer = composer.copy(draft = draft))
-}
 
 internal class ConversationFeed(
     internal val session: Session,
@@ -239,15 +128,11 @@ internal class ConversationFeed(
         val workspaceId = before.record?.workspaceId ?: return
         val action = before.workspace?.startAction() ?: return
         if (before.starting) return
-        val update = action == StartAction.Update
-        val version = before.workspace.run { if (update) activeVersion else templateVersion }
-        if (version == null) return state.update { it.copy(startError = StartError(null)) }
         state.update { it.copy(starting = true, startError = null) }
         scope.launch {
             try {
-                session.request(builds.start(workspaceId, version, update))
-            } catch (e: IOException) {
-                state.update { it.copy(startError = StartError.of(e)) }
+                val error = session.startWorkspace(builds, workspaceId, before.workspace, action)
+                state.update { it.copy(startError = error) }
             } finally {
                 state.update { it.copy(starting = false) }
             }
@@ -259,24 +144,29 @@ internal class ConversationFeed(
     suspend fun listeningPorts(agentId: String) = decodeListeningPorts(session.get(builds.listeningPorts(agentId)))
 
     private val visit = Mutex()
-    private val promptsLock = Mutex()
-    private var recentPrompts: CachedPrompts? = null
-    // Only the up arrow uses the prompts; some on-screen keyboards have one too, and its first press loads them.
-    private val promptsAhead = MutableStateFlow(false)
+    private val prompts = RecentPrompts(state) { parsePrompts(session.get(requests.prompts())) }
+    private val nestedCalls = NestedCallReader(state) { message -> requests.readNestedCalls(message, session::get) }
+    private val overviewOrder = OverviewOrder(state) { order ->
+        parsePreferences(JSONObject(session.request(PersonalSettingsRequests(origin).overviewOrder(order)))).overviewOrder
+    }
     private val refreshes = Channel<Unit>(Channel.CONFLATED)
     private val pages = Channel<Long>(Channel.CONFLATED)
     private val permissions = Channel<Unit>(Channel.CONFLATED)
     private val catalogs = Channel<Unit>(Channel.CONFLATED)
     private val workspaceMenus = Channel<Unit>(Channel.CONFLATED)
     private val workspaceRetries = Channel<Unit>(Channel.CONFLATED)
-    private val nestedRetries = MutableStateFlow(0)
     private val skillMenus = Channel<Unit>(Channel.CONFLATED)
     @Volatile private var visitScope: CoroutineScope? = null
     // Loads the transcript asks for once. They stay here until they finish, so one that the end
     // of a visit cuts off runs again in the next.
     private val loads = MutableStateFlow(emptyList<suspend () -> Unit>())
 
-    fun loadPromptsAhead(on: Boolean) { promptsAhead.value = on }
+    fun loadPromptsAhead(on: Boolean) = prompts.loadAhead(on)
+
+    suspend fun earlierPrompts(): List<String>? = withContext(Dispatchers.Default) { prompts.earlier() }
+
+    /** Shows and saves the order of the overview's sections. False when the server did not take it. */
+    suspend fun saveOverviewOrder(order: List<OverviewSection>): Boolean = overviewOrder.save(order)
 
     tailrec fun refreshContext() {
         val scope = visitScope?.takeIf { it.isActive } ?: return
@@ -425,7 +315,7 @@ internal class ConversationFeed(
 
     fun retryWorkspace() { workspaceRetries.trySend(Unit) }
 
-    fun retryNestedCalls() { nestedRetries.update { it + 1 } }
+    fun retryNestedCalls() = nestedCalls.retry()
 
     fun reloadSkills() { skillMenus.trySend(Unit) }
 
@@ -541,7 +431,7 @@ internal class ConversationFeed(
             // A visit ends by cancellation, which would cut this short once it suspends.
             withContext(NonCancellable) {
                 if (state.value.failure == LoadFailure.Missing) {
-                    promptsLock.withLock { recentPrompts = null }
+                    prompts.forget()
                     copies?.delete(copyName)
                 }
                 keepDraft()
@@ -584,78 +474,6 @@ internal class ConversationFeed(
         composer = composer.copy(draft = composer.draft.withoutUploadedBytes(), connected = false, pending = null,
             sendingDraft = null, stopRequested = false,
             editing = composer.editing?.let { it.copy(previous = it.previous.withoutUploadedBytes()) }))
-
-    private suspend fun readNestedCalls() = coroutineScope {
-        val started = mutableSetOf<NestedRead>()
-        var olderStarted = 0
-        val slots = Semaphore(2)
-        val reads = Job(coroutineContext[Job])
-        val scope = CoroutineScope(coroutineContext + reads)
-        val collector = scope.launch {
-            state.map { view -> view.history }
-                .distinctUntilChanged { a, b ->
-                    a?.messages === b?.messages && a?.nested === b?.nested
-                }
-                .map { history -> history?.let { current ->
-                    current.nestedReads().map { read -> read to current.isLastTurn(read.messageId) }
-                }.orEmpty() }
-                .distinctUntilChanged()
-                .collect { wanted ->
-                    for ((read, lastTurn) in wanted) {
-                        if (read in started) continue
-                        if (!lastTurn && olderStarted >= 50) continue
-                        started += read
-                        if (!lastTurn) olderStarted++
-                        scope.launch(start = CoroutineStart.UNDISPATCHED) {
-                            var failures = 0
-                            while (true) {
-                                val retry = nestedRetries.value
-                                try {
-                                    val calls = slots.withPermit {
-                                        requests.readNestedCalls(read.messageId, session::get)
-                                    }
-                                    if (!reads.isActive) return@launch
-                                    state.update { view ->
-                                        val history = view.history ?: return@update view
-                                        view.copy(history = history.withNested(read, calls))
-                                    }
-                                    return@launch
-                                } catch (e: Exception) {
-                                    if (e is CancellationException) throw e
-                                    if (e !is IOException && e !is JSONException) throw e
-                                    if (e is HttpFailure && (e.status == 403 || e.status == 404)) {
-                                        state.update { view ->
-                                            val history = view.history ?: return@update view
-                                            view.copy(history = history.copy(nestedUnavailable = true))
-                                        }
-                                        reads.cancel()
-                                        return@launch
-                                    }
-                                    val lastTurn = state.value.history?.isLastTurn(read.messageId) == true
-                                    val wait = nestedRetryDelays.getOrNull(failures)
-                                    if (!lastTurn && wait == null) return@launch
-                                    failures++
-                                    when {
-                                        wait == null -> {
-                                            nestedRetries.first { it != retry }
-                                            failures = 0
-                                        }
-                                        lastTurn -> withTimeoutOrNull(wait) { nestedRetries.first { it != retry } }
-                                        else -> delay(wait)
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-        }
-        try {
-            collector.join()
-        } finally {
-            reads.cancel()
-            reads.join()
-        }
-    }
 
     private suspend fun observe() = coroutineScope {
         refreshes.tryReceive()
@@ -733,7 +551,7 @@ internal class ConversationFeed(
         launch { fetchPages() }
         launch {
             fresh.await()
-            readNestedCalls()
+            nestedCalls.observe()
         }
         launch { refreshRecord(fresh) }
         launch { state.watchWorkspace(session, requests, sockets, workspaceRetries, ::refresh) }
@@ -744,9 +562,9 @@ internal class ConversationFeed(
             launch { loadCatalog() }
             launch { loadContextSettings() }
             launch { loadSkills() }
-            launch { loadPrompts() }
+            launch { prompts.observe() }
             launch { queuePermissions() }
-            launch { loadCapacity() }
+            launch { state.watchCapacity(session) }
             launch { previews?.load() }
             if (returning) launch {
                 val history = state.value.history
@@ -754,12 +572,10 @@ internal class ConversationFeed(
                 val first = history?.messages?.firstOrNull()
                 // The size limit can cut a copy inside its last turn.
                 if (turnStart != null && first != null && turnStart < first.id) older()
-                val version = orderVersion
+                val version = overviewOrder.version
                 val preferences = preferences() ?: return@launch
                 state.update { view ->
-                    // A move made meanwhile is newer than this answer.
-                    val current = version == orderVersion && unsettledOrders == 0
-                    view.copy(preferences = if (current) preferences else preferences.copy(overviewOrder = view.preferences.overviewOrder))
+                    view.copy(preferences = if (overviewOrder.accepts(version)) preferences else preferences.copy(overviewOrder = view.preferences.overviewOrder))
                 }
             }
             state.first { it.portForwardAgent != null }
@@ -870,36 +686,6 @@ internal class ConversationFeed(
         parsePreferences(JSONObject(session.get(requests.preferences)), defaultShell = DisplayPreferences().shell)
     }
 
-    private val orderWrites = Mutex()
-    @Volatile private var unsettledOrders = 0
-    // Counts the moves and their ends.
-    @Volatile private var orderVersion = 0
-    private var latestOrder: List<OverviewSection>? = null
-    // What the server has, which a failed save goes back to.
-    private var savedOrder: List<OverviewSection>? = null
-
-    /** Shows and saves the order of the overview's sections. False when the server did not take it. */
-    suspend fun saveOverviewOrder(order: List<OverviewSection>): Boolean {
-        fun show(next: List<OverviewSection>?) = state.update { it.copy(preferences = it.preferences.copy(overviewOrder = next)) }
-        val previous = state.value.preferences.overviewOrder ?: return false
-        if (unsettledOrders++ == 0) savedOrder = previous
-        orderVersion++
-        latestOrder = order
-        show(order)
-        return withContext(NonCancellable) {
-            orderWrites.withLock {
-                // A later move sends the whole order.
-                val saved = if (latestOrder !== order) order else optionalRequest {
-                    parsePreferences(JSONObject(session.request(PersonalSettingsRequests(origin).overviewOrder(order)))).overviewOrder
-                }?.also { savedOrder = it }
-                orderVersion++
-                if (latestOrder === order) show(savedOrder)
-                unsettledOrders--
-                saved != null
-            }
-        }
-    }
-
     private fun ConversationView.reconnecting() =
         if (notice != null || history?.error != null || status == ChatStatus.Error) this else copy(notice = StreamNotice.Reconnecting)
 
@@ -972,77 +758,6 @@ internal class ConversationFeed(
         }
     }
 
-    private suspend fun loadCapacity() {
-        state.map { it.queuedForCapacity }.distinctUntilChanged().collectLatest { queued ->
-            if (!queued) return@collectLatest
-            val origin = session.account.origin
-            val licenses = optionalRequest { JSONObject(session.request(origin.licensePermission())).optBoolean(viewLicenses) } ?: false
-            while (true) {
-                val notice = optionalRequest {
-                    val entitlements = try {
-                        session.get(NewChatRequests(origin).entitlements)
-                    } catch (e: HttpFailure) {
-                        // A Community build has no entitlements route (getEntitlements, api.ts).
-                        if (e.status != 404) throw e
-                        "{}"
-                    }
-                    CapacityNotice.decode(JSONObject(entitlements), licenses)
-                }
-                if (notice != null) {
-                    state.update { it.copy(capacity = notice) }
-                    break
-                }
-                delay(5000)
-            }
-        }
-    }
-
-    private fun revision(view: ConversationView) = if (view.owned) view.history?.promptRevision else null
-
-    private suspend fun readPrompts(current: Long): List<String>? = promptsLock.withLock {
-        val cached = recentPrompts
-        val loaded = if (cached?.fresh(current, System.nanoTime()) == true) cached else {
-            if (revision(state.value) != current) return@withLock null
-            optionalRequest {
-                val texts = parsePrompts(session.get(requests.prompts()))
-                CachedPrompts(current, System.nanoTime(), texts)
-            }
-        }
-        if (revision(state.value) != current) return@withLock null
-        recentPrompts = loaded
-        val texts = loaded?.texts
-        state.update { view ->
-            if (revision(view) == current) view.copy(prompts = texts.orEmpty()) else view
-        }
-        texts
-    }
-
-    suspend fun earlierPrompts(): List<String>? = withContext(Dispatchers.Default) {
-        val current = revision(state.value) ?: return@withContext null
-        val texts = readPrompts(current)
-        if (texts != null) promptsAhead.value = true
-        texts
-    }
-
-    private suspend fun loadPrompts() {
-        state.map(::revision)
-            .combine(promptsAhead) { current, ahead -> current to ahead }
-            .distinctUntilChanged()
-            .collectLatest { (current, ahead) ->
-                if (ahead && current != null) {
-                    readPrompts(current)
-                } else promptsLock.withLock {
-                    val cached = recentPrompts
-                    if (current == null || cached?.revision != current) {
-                        recentPrompts = null
-                        state.update { view ->
-                            if (revision(view) == current) view.copy(prompts = emptyList()) else view
-                        }
-                    }
-                }
-            }
-    }
-
     private suspend fun loadSkills() {
         state.map { view -> view.skillScope?.takeIf { view.owned } }.distinctUntilChanged().collectLatest { scope ->
             skillMenus.tryReceive()
@@ -1071,7 +786,7 @@ internal class ConversationFeed(
         while (true) {
             val record = state.value.record ?: return@coroutineScope
             val org = record.settings?.organization?.takeIf(::validResourceId) ?: return@coroutineScope
-            val models = async { optionalRequest { ModelCatalog.decode(session.get(session.account.origin.models(org)), org) } }
+            val models = async { optionalRequest { session.modelCatalog(org) } }
             val mcp = optionalRequest {
                 McpServers.decode(session.get(session.account.origin.mcpServers(org)), preference(mcpKey(org)))
             }

@@ -47,11 +47,9 @@ internal fun NewChatLayout(
     workspace: String?,
     content: @Composable () -> Unit,
 ) {
-    Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.union(WindowInsets(top = 44.dp)))) {
+    Column(Modifier.fillMaxSize().screenInsets()) {
         TopAppBar(windowInsets = WindowInsets(0), navigationIcon = {
-            IconButton(onClick = onBack, enabled = backEnabled) {
-                Icon(painterResource(R.drawable.ic_back), stringResource(R.string.back))
-            }
+            BackButton(onBack, enabled = backEnabled)
         }, title = {
             Column {
                 Text(stringResource(R.string.new_chat), style = CoderTheme.type.barTitle)

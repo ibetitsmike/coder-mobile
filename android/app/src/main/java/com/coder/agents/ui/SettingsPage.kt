@@ -35,9 +35,7 @@ internal fun SettingsPage(
     )
     Column(frame) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onBack) {
-                Icon(painterResource(R.drawable.ic_back), stringResource(R.string.back))
-            }
+            BackButton(onBack)
             Text(stringResource(title), Modifier.weight(1f).semantics { heading() }, style = CoderTheme.type.heading)
             if (help != null) SettingsHelp(title, help)
             actions()

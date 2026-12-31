@@ -391,9 +391,6 @@ func renamed(_ name: String, forMediaType mediaType: String) -> String {
 }
 
 extension ComposerModel {
-    /// The inline image budget of the selected model's provider.
-    public var imageBudgetBytes: Int { imageBudgetForProvider(selectedModel?.provider) }
-
     /// Whether `attach` takes a file of this media type, without its
     /// notice: a paste falls back to its text when no file is taken
     /// (`routeFiles`, `AgentChatInput.tsx:610-655`).

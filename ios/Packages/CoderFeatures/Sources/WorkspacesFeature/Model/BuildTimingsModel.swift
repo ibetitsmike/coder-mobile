@@ -13,7 +13,7 @@ struct ExpectedTimings: Hashable, Sendable {
     var scripts: Int
 
     init(_ build: WorkspaceBuild, isLatest: Bool) {
-        self.init(agents: build.resources.flatMap { $0.agents ?? [] }, isLatest: isLatest)
+        self.init(agents: build.agents, isLatest: isLatest)
     }
 
     init(agents: [WorkspaceAgent], isLatest: Bool) {

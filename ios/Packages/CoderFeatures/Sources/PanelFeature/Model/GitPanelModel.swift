@@ -34,18 +34,11 @@ public struct PanelPreferences: Sendable {
     }
 
     public static func inMemory() -> PanelPreferences {
-        let box = PreferenceBox()
-        return PanelPreferences(read: { box.get($0) }, write: { box.set($0, $1) })
+        let box = LockedValue<[String: String]>([:])
+        return PanelPreferences(read: { box.value[$0] }, write: { key, value in box.withLock { $0[key] = value } })
     }
 
     static let diffStyleKey = "agents.diff-view-style"
-}
-
-private final class PreferenceBox: @unchecked Sendable {
-    private let lock = NSLock()
-    private var values: [String: String] = [:]
-    func get(_ key: String) -> String? { lock.withLock { values[key] } }
-    func set(_ key: String, _ value: String?) { lock.withLock { values[key] = value } }
 }
 
 /// The Git tab (`AP/components/GitPanel/GitPanel.tsx`, docs/07 section 7.4).
@@ -364,11 +357,7 @@ public final class GitPanelModel {
         let selector = GitViews.refSelector(for: status)
         let chatID = chatID
         let fetchDiff = fetchDiff
-        cache.observe(QueryDefinition(key: key) { try await fetchDiff(chatID, selector) })
-        defer { cache.release(key) }
-        while !Task.isCancelled {
-            try? await Task.sleep(for: .seconds(3600))
-        }
+        await cache.observeUntilCancelled(QueryDefinition(key: key) { try await fetchDiff(chatID, selector) })
     }
 
     public struct ExternalAuthPrompt: Equatable {

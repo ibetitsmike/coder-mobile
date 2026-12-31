@@ -89,7 +89,7 @@ public final class ChatWorkspaceWatch {
     /// The workspace agent with this ID (`findWorkspaceAgent`, `site/src/utils/workspace.tsx:276-281`).
     public func agent(id: String?) -> WorkspaceAgent? {
         guard let id, let workspace else { return nil }
-        return workspace.latestBuild.resources.lazy.flatMap { $0.agents ?? [] }.first { $0.id == id }
+        return workspace.latestBuild.agents.first { $0.id == id }
     }
 
     /// The region the app and port links go through (`useAppLink.ts:40-70`).
@@ -115,8 +115,7 @@ public final class ChatWorkspaceWatch {
                 fetch?.cancel()
                 fetch = Task { await self.fetch(workspaceID) }
             case .frame(let frame):
-                guard let message = try? JSONDecoder().decode(WatchMessage.self, from: frame.data),
-                      message.type == "data", let next = message.data else { continue }
+                guard let next = try? WireJSON.decoder.decode(ServerSentEvent<Workspace>.self, from: frame.data).data else { continue }
                 fetch?.cancel()
                 apply(next)
             case .disconnected, .unauthorized, .closed:
@@ -198,19 +197,5 @@ public final class ChatWorkspaceWatch {
     private func apply(_ next: Workspace) {
         failedWorkspaceID = nil
         if workspace != next { workspace = next }
-    }
-
-    /// `ServerSentEvent` with the workspace as `data` (`codersdk/serversentevents.go`).
-    private struct WatchMessage: Decodable {
-        var type: String
-        var data: Workspace?
-
-        enum CodingKeys: CodingKey { case type, data }
-
-        init(from decoder: any Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
-            type = try container.decode(String.self, forKey: .type)
-            data = type == "data" ? try container.decodeIfPresent(Workspace.self, forKey: .data) : nil
-        }
     }
 }

@@ -49,7 +49,7 @@ public final class AutomationPageModel {
                 failed = false
             }
         } catch {
-            guard !Task.isCancelled, !isAutomationCancellation(error) else { return }
+            guard !Task.isCancelled, !isCancellation(error) else { return }
             guard accept(number) else { return }
             failed = true
         }
@@ -83,7 +83,7 @@ public final class AutomationPageModel {
                 guard !Task.isCancelled, namesTarget == loaded.target else { return }
                 modelName = name.map(ResolvedName.name) ?? .missing
             } catch {
-                guard !Task.isCancelled, !isAutomationCancellation(error) else { return }
+                guard !Task.isCancelled, !isCancellation(error) else { return }
             }
         } else if modelID == nil {
             modelName = .missing
@@ -95,7 +95,7 @@ public final class AutomationPageModel {
             guard !Task.isCancelled, namesTarget == loaded.target else { return }
             projectName = name.map(ResolvedName.name) ?? .missing
         } catch {
-            guard !Task.isCancelled, !isAutomationCancellation(error) else { return }
+            guard !Task.isCancelled, !isCancellation(error) else { return }
         }
     }
 

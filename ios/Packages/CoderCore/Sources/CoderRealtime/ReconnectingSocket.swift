@@ -142,7 +142,8 @@ public struct ReconnectingSocket: Sendable {
                 continuation.yield(.unauthorized)
                 return
             }
-            let connection = Task { [connector, outbox] () -> (opened: Bool, closed: SocketClosed?) in
+            let connectionOutbox = trigger == nil ? outbox : outbox ?? SocketOutbox()
+            let connection = Task { [connector, outbox = connectionOutbox] () -> (opened: Bool, closed: SocketClosed?) in
                 var opened = false
                 let signals = outbox.map { connector.connect(handshake.request, outbox: $0) } ?? connector.connect(handshake.request)
                 do {
@@ -160,7 +161,7 @@ public struct ReconnectingSocket: Sendable {
                     return (opened, error as? SocketClosed)
                 }
             }
-            trigger?.install { connection.cancel() }
+            trigger?.install({ connection.cancel() }, ping: connectionOutbox?.ping)
             let (opened, closed) = await withTaskCancellationHandler {
                 await connection.value
             } onCancel: {
@@ -203,6 +204,7 @@ extension Logger {
 /// frame it could not parse, so the loop reconnects with fresh state.
 public final class ReconnectTrigger: Sendable {
     private let handler = Mutex<(@Sendable () -> Void)?>(nil)
+    private let pinger = Mutex<(@Sendable () async -> Bool)?>(nil)
 
     public init() {}
 
@@ -210,7 +212,31 @@ public final class ReconnectTrigger: Sendable {
         handler.withLock { $0 }?()
     }
 
-    func install(_ next: (@Sendable () -> Void)?) {
+    func install(
+        _ next: (@Sendable () -> Void)?,
+        ping: (@Sendable () async -> Bool)? = nil
+    ) {
         handler.withLock { $0 = next }
+        pinger.withLock { $0 = ping }
+    }
+
+    public func isAlive(within limit: Duration) async -> Bool {
+        guard let ping = pinger.withLock({ $0 }) else { return false }
+        return await withCheckedContinuation { continuation in
+            let resumed = Mutex(false)
+            let resume: @Sendable (Bool) -> Void = { value in
+                let first = resumed.withLock { didResume in
+                    if didResume { return false }
+                    didResume = true
+                    return true
+                }
+                if first { continuation.resume(returning: value) }
+            }
+            Task { resume(await ping()) }
+            Task {
+                try? await Task.sleep(for: limit)
+                resume(false)
+            }
+        }
     }
 }

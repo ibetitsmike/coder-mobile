@@ -418,7 +418,8 @@ final class NestedCallGate: @unchecked Sendable {
         let model = voiceMode(fixture, hears: "Postgres", speech: speech, audio: audio)
         let run = Task { await model.run() }
         defer { run.cancel() }
-        try await Task.sleep(for: .seconds(7))
+        // The waits before this add up to about 7 seconds, and to much more when the whole suite runs beside it.
+        for _ in 0..<2_000 where !model.machine.sendFailed { try await Task.sleep(for: .milliseconds(10)) }
         #expect(fixture.server.calls.isEmpty)
         #expect(model.machine.sendFailed)
         #expect(model.isChatLoading)
@@ -456,7 +457,7 @@ final class NestedCallGate: @unchecked Sendable {
         let model = voiceMode(fixture, hears: "Postgres", speech: speech, audio: audio)
         let run = Task { await model.run() }
         defer { run.cancel() }
-        try await Task.sleep(for: .seconds(7))
+        for _ in 0..<2_000 where !model.machine.sendFailed { try await Task.sleep(for: .milliseconds(10)) }
         #expect(fixture.server.calls.isEmpty)
         #expect(model.machine.sendFailed)
         gate.release(snapshot)

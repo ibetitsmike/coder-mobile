@@ -450,7 +450,7 @@ public final class ChatPanelModel {
     /// (`isChatAgentBindingUnresolved`, `watchedWorkspace.ts:63-73`).
     var agentBindingRepairKey: String? {
         guard let current = workspace.workspace, current.latestBuild.status == .running else { return nil }
-        let agents = current.latestBuild.resources.flatMap { $0.agents ?? [] }
+        let agents = current.latestBuild.agents
         guard !agents.isEmpty, !agents.contains(where: { $0.id == chat?.agentID }) else { return nil }
         return "\(current.latestBuild.id):\(chat?.agentID ?? "")"
     }

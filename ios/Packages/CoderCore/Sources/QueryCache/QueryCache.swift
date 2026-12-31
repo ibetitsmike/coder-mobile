@@ -525,6 +525,8 @@ public final class QueryCache {
             while true {
                 do {
                     let value = try await run(mode, current)
+                    // A fetch can end well after its cancellation, and the key's next entry counts from zero again.
+                    if Task.isCancelled { return }
                     self?.finish(key, generation: generation, result: .success(value))
                     return
                 } catch {

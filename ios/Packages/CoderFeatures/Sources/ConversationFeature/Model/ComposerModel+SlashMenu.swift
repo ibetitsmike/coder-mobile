@@ -159,7 +159,7 @@ protocol SlashMenuHost: AnyObject {
     func requestFocus()
 }
 
-extension ComposerModel: SlashMenuHost {
+extension ComposerModel: ComposerHost {
     var slashService: ComposerSlashService { service.slash }
     var skillProjectID: String? { chat?.projectID }
     var hasSkillWorkspace: Bool { chat?.workspaceID != nil }
@@ -189,32 +189,27 @@ extension SlashMenuHost {
     func observeSlashQueries() async {
         let slash = slashService
         let staleTime = QueryOptions(staleTime: .seconds(60))
-        var keys: [QueryKey] = [.userSkills]
         skillsObservedSince = Date()
-        cache.observe(QueryDefinition(key: .userSkills, options: staleTime, fetch: slash.userSkills))
-        if let organizationID {
-            let skillsKey = QueryKey.organizationSkills(organizationID: organizationID)
-            let preferencesKey = QueryKey.organizationSkillPreferences(organizationID: organizationID)
-            cache.observe(QueryDefinition(key: skillsKey, options: staleTime) { try await slash.organizationSkills(organizationID) })
-            cache.observe(QueryDefinition(key: preferencesKey, options: staleTime) { try await slash.skillPreferences(organizationID) })
-            keys += [skillsKey, preferencesKey]
-            if let projectID {
-                let projectKey = QueryKey.chatProjectSkills(projectID: projectID)
-                // The actions refetch on focus, since another device may
-                // change them (`ProjectSkillActions.tsx:53-56`).
-                let projectOptions = QueryOptions(
-                    shouldRetry: retriesProjectSkills,
-                    staleTime: .seconds(60),
-                    refetchOnForeground: offersProjectActions
-                )
-                cache.observe(QueryDefinition(key: projectKey, options: projectOptions) { try await slash.projectSkills(organizationID, projectID) })
-                cache.observe(QueryDefinition(key: .chatProjects, fetch: slash.projects))
-                keys += [projectKey, .chatProjects]
+        await cache.observeUntilCancelled { queries in
+            queries.observe(QueryDefinition(key: .userSkills, options: staleTime, fetch: slash.userSkills))
+            if let organizationID {
+                let skillsKey = QueryKey.organizationSkills(organizationID: organizationID)
+                let preferencesKey = QueryKey.organizationSkillPreferences(organizationID: organizationID)
+                queries.observe(QueryDefinition(key: skillsKey, options: staleTime) { try await slash.organizationSkills(organizationID) })
+                queries.observe(QueryDefinition(key: preferencesKey, options: staleTime) { try await slash.skillPreferences(organizationID) })
+                if let projectID {
+                    let projectKey = QueryKey.chatProjectSkills(projectID: projectID)
+                    // The actions refetch on focus, since another device may
+                    // change them (`ProjectSkillActions.tsx:53-56`).
+                    let projectOptions = QueryOptions(
+                        shouldRetry: retriesProjectSkills,
+                        staleTime: .seconds(60),
+                        refetchOnForeground: offersProjectActions
+                    )
+                    queries.observe(QueryDefinition(key: projectKey, options: projectOptions) { try await slash.projectSkills(organizationID, projectID) })
+                    queries.observe(QueryDefinition(key: .chatProjects, fetch: slash.projects))
+                }
             }
-        }
-        defer { keys.forEach(cache.release) }
-        while !Task.isCancelled {
-            try? await Task.sleep(for: .seconds(3600))
         }
     }
 

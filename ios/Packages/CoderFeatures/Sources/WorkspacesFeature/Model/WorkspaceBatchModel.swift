@@ -357,8 +357,8 @@ public final class WorkspaceBatchModel {
                 try await actions.batchDelete(workspace)
             case .start: try await actions.batchBuild(.start, workspace)
             case .stop: try await actions.batchBuild(.stop, workspace)
-            case .favorite: try await actions.batchSetFavorite(workspace, true)
-            case .unfavorite: try await actions.batchSetFavorite(workspace, false)
+            case .favorite: try await actions.setFavorite(workspace, true)
+            case .unfavorite: try await actions.setFavorite(workspace, false)
             case .update: return await update(workspace)
             }
             return .succeeded

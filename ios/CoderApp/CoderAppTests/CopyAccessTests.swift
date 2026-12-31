@@ -404,6 +404,20 @@ struct CopyAccessTests {
         #expect(h.defaults.object(forKey: key) == nil)
     }
 
+    @Test func forgettingASavedDeploymentClosesItsAutomationDraft() async throws {
+        let h = try await CopyAppHarness()
+        defer { h.fixture.cleanUp() }
+        await h.settleBootstrap()
+        let draft = AutomationDraftStore.seal("draft", for: h.account, defaults: h.defaults)
+        h.app.switchDeployment()
+        #expect(AutomationDraftStore.open(draft, for: h.account, defaults: h.defaults) == "draft")
+        let onboardingModel: OnboardingFlowModel? = if case .onboarding(let model) = h.app.phase { model } else { nil }
+        let onboarding = try #require(onboardingModel)
+        onboarding.urlModel.remove(try #require(onboarding.urlModel.recents.first))
+        await waitFor { AutomationDraftStore.open(draft, for: h.account, defaults: h.defaults) == nil }
+        #expect(AutomationDraftStore.open(draft, for: h.account, defaults: h.defaults) == nil)
+    }
+
     @Test func anExpiredSessionDeletesTheCopies() async throws {
         let h = try await CopyAppHarness()
         defer { h.fixture.cleanUp() }

@@ -12,8 +12,8 @@ import com.coder.agents.conversation.ModelCatalog
 import com.coder.agents.wire.Organization
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineStart
-import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
 
 internal sealed interface Choices<out T> {
     data object Loading : Choices<Nothing>
@@ -21,25 +21,51 @@ internal sealed interface Choices<out T> {
     data class Loaded<T>(val items: List<T>) : Choices<T>
 }
 
-internal class AutomationChoices(
-    viewer: String,
-    canCreate: suspend () -> List<Organization>,
-    models: suspend (organization: String) -> ModelCatalog,
-    projects: suspend () -> List<ChatProject>,
-    chats: suspend (organization: String, offset: Int, search: String) -> ChatPage,
-) {
-    private val viewerId = viewer
-    private val organizationLoader = canCreate
-    private val modelLoader = models
-    private val projectLoader = projects
-    private val chatLoader = chats
+/** One list to choose from. A load that [clear] overtook changes nothing. */
+private class ChoiceLoad<T> {
+    var state by mutableStateOf<Choices<T>>(Choices.Loading)
+        private set
+    private var running: Any? = null
 
-    var organizations by mutableStateOf<Choices<Organization>>(Choices.Loading)
-        private set
-    var models by mutableStateOf<Choices<ChatModel>>(Choices.Loading)
-        private set
-    var projects by mutableStateOf<Choices<ChatProject>>(Choices.Loading)
-        private set
+    fun clear() {
+        running = null
+        state = Choices.Loading
+    }
+
+    suspend fun load(fetch: suspend () -> List<T>) {
+        if (running != null || state is Choices.Loaded) return
+        val mine = Any()
+        running = mine
+        state = Choices.Loading
+        try {
+            val loaded = try {
+                Choices.Loaded(fetch())
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Choices.Failed(e)
+            }
+            if (running === mine) state = loaded
+        } finally {
+            if (running === mine) running = null
+        }
+    }
+}
+
+internal class AutomationChoices(
+    private val viewer: String,
+    private val canCreate: suspend () -> List<Organization>,
+    private val loadCatalog: suspend (organization: String) -> ModelCatalog,
+    private val loadAllProjects: suspend () -> List<ChatProject>,
+    private val loadChatPage: suspend (organization: String, offset: Int, search: String) -> ChatPage,
+) {
+    private val organizationLoad = ChoiceLoad<Organization>()
+    private val modelLoad = ChoiceLoad<ChatModel>()
+    private val projectLoad = ChoiceLoad<ChatProject>()
+
+    val organizations get() = organizationLoad.state
+    val models get() = modelLoad.state
+    val projects get() = projectLoad.state
     var chats by mutableStateOf<Choices<ChatSummary>>(Choices.Loading)
         private set
     var moreChats by mutableStateOf(false)
@@ -49,16 +75,10 @@ internal class AutomationChoices(
     var moreFailed by mutableStateOf(false)
         private set
 
+    private var targetOrganization: String? = null
     private var chatVersion = 0
-    private var chatOrganization = ""
     private var chatSearch = ""
     private var nextChatOffset = 0
-    private var targetOrganization: String? = null
-    private var modelsVersion = 0
-    private var projectsVersion = 0
-    private var organizationsLoading = false
-    private var modelsLoading = false
-    private var projectsLoading = false
 
     private data class ChatBatch(
         val items: List<ChatSummary>,
@@ -66,87 +86,38 @@ internal class AutomationChoices(
         val more: Boolean,
     )
 
-    private suspend fun <T> choice(block: suspend () -> List<T>): Choices<T> = try {
-        Choices.Loaded(block())
-    } catch (e: CancellationException) {
-        throw e
-    } catch (e: Exception) {
-        Choices.Failed(e)
-    }
+    suspend fun loadOrganizations() = organizationLoad.load(canCreate)
 
-    suspend fun loadOrganizations() {
-        if (organizations is Choices.Loaded || organizationsLoading) return
-        organizationsLoading = true
-        organizations = Choices.Loading
-        try {
-            organizations = choice { organizationLoader() }
-        } finally {
-            organizationsLoading = false
-        }
+    /** Drops what another organization offered. Needs no connection. */
+    fun selectOrganization(organization: String) {
+        if (targetOrganization == organization) return
+        targetOrganization = organization
+        modelLoad.clear()
+        projectLoad.clear()
+        clearChats()
     }
 
     suspend fun loadTarget(organization: String) {
-        if (targetOrganization != organization) {
-            targetOrganization = organization
-            modelsVersion++
-            projectsVersion++
-            modelsLoading = false
-            projectsLoading = false
-            models = Choices.Loading
-            projects = Choices.Loading
-        }
+        selectOrganization(organization)
         coroutineScope {
-            val requests = buildList {
-                if (!modelsLoading && models !is Choices.Loaded) {
-                    add(async(start = CoroutineStart.UNDISPATCHED) { loadModels(organization) })
-                }
-                if (!projectsLoading && projects !is Choices.Loaded) {
-                    add(async(start = CoroutineStart.UNDISPATCHED) { loadProjects(organization) })
-                }
-            }
-            requests.forEach { it.await() }
+            launch(start = CoroutineStart.UNDISPATCHED) { retryModels() }
+            launch(start = CoroutineStart.UNDISPATCHED) { retryProjects() }
         }
     }
 
     suspend fun retryModels() {
         val organization = targetOrganization ?: return
-        if (modelsLoading || models is Choices.Loaded) return
-        loadModels(organization)
+        // The source decodes the catalog with includeUnavailable = false.
+        modelLoad.load { loadCatalog(organization).options }
     }
 
     suspend fun retryProjects() {
         val organization = targetOrganization ?: return
-        if (projectsLoading || projects is Choices.Loaded) return
-        loadProjects(organization)
-    }
-
-    private suspend fun loadModels(organization: String) {
-        val version = ++modelsVersion
-        modelsLoading = true
-        models = Choices.Loading
-        try {
-            // The source decodes the catalog with includeUnavailable = false.
-            val loaded = choice { modelLoader(organization).options }
-            if (version == modelsVersion && targetOrganization == organization) models = loaded
-        } finally {
-            if (version == modelsVersion) modelsLoading = false
-        }
-    }
-
-    private suspend fun loadProjects(organization: String) {
-        val version = ++projectsVersion
-        projectsLoading = true
-        projects = Choices.Loading
-        try {
-            val loaded = choice { projectLoader().filter { it.organization == organization } }
-            if (version == projectsVersion && targetOrganization == organization) projects = loaded
-        } finally {
-            if (version == projectsVersion) projectsLoading = false
-        }
+        projectLoad.load { loadAllProjects().filter { it.organization == organization } }
     }
 
     private fun fits(chat: ChatSummary, organization: String): Boolean =
-        chat.ownerId == viewerId && chat.organizationId == organization &&
+        chat.ownerId == viewer && chat.organizationId == organization &&
             chat.parentId.isNullOrEmpty() && !chat.archived
 
     private suspend fun readChats(
@@ -162,7 +133,7 @@ internal class AutomationChoices(
         var pages = 0
         while (pages < 5) {
             if (version != chatVersion) return ChatBatch(rows.values.sortedByDescending { it.updatedAt }, offset, more)
-            val page = chatLoader(organization, offset, search)
+            val page = loadChatPage(organization, offset, search)
             pages++
             offset += page.rawCount
             more = page.rawCount >= pageLimit
@@ -175,21 +146,29 @@ internal class AutomationChoices(
         return ChatBatch(rows.values.sortedByDescending { it.updatedAt }, offset, more)
     }
 
-    suspend fun loadChats(organization: String, search: String) {
-        val mine = ++chatVersion
-        chatOrganization = organization
-        chatSearch = search
+    private fun clearChats() {
+        chatVersion++
         nextChatOffset = 0
         moreChats = false
         moreFailed = false
         loadingMore = false
         chats = Choices.Loading
+    }
+
+    private fun show(batch: ChatBatch) {
+        chats = Choices.Loaded(batch.items)
+        nextChatOffset = batch.offset
+        moreChats = batch.more
+    }
+
+    suspend fun loadChats(organization: String, search: String) {
+        selectOrganization(organization)
+        clearChats()
+        chatSearch = search
+        val mine = chatVersion
         try {
             val batch = readChats(organization, search, 0, emptyList(), mine)
-            if (mine != chatVersion) return
-            chats = Choices.Loaded(batch.items)
-            nextChatOffset = batch.offset
-            moreChats = batch.more
+            if (mine == chatVersion) show(batch)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -199,18 +178,14 @@ internal class AutomationChoices(
 
     suspend fun loadMoreChats() {
         if (loadingMore || !moreChats) return
+        val organization = targetOrganization ?: return
         val loaded = chats as? Choices.Loaded ?: return
         val mine = chatVersion
-        val organization = chatOrganization
-        val search = chatSearch
         loadingMore = true
         moreFailed = false
         try {
-            val batch = readChats(organization, search, nextChatOffset, loaded.items, mine)
-            if (mine != chatVersion) return
-            chats = Choices.Loaded(batch.items)
-            nextChatOffset = batch.offset
-            moreChats = batch.more
+            val batch = readChats(organization, chatSearch, nextChatOffset, loaded.items, mine)
+            if (mine == chatVersion) show(batch)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {

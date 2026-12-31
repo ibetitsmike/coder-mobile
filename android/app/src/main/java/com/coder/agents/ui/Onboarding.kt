@@ -34,7 +34,7 @@ import com.coder.agents.ui.theme.CoderTheme
 @Composable
 fun OnboardingPage(sidePadding: Dp = 24.dp, content: @Composable ColumnScope.() -> Unit) {
     BoxWithConstraints(
-        Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.union(WindowInsets(top = 44.dp))),
+        Modifier.fillMaxSize().screenInsets(),
         contentAlignment = Alignment.TopCenter,
     ) {
         Column(

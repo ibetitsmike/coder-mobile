@@ -104,20 +104,16 @@ class ChatSharingTest {
                 ShareGroup("g2", "platform", "Platform team", 7, "org"),
             ),
         )
-        val acl = ChatAcl(
-            users = listOf(ShareMember("u", "sam", "Sam Ortiz", null)),
-            groups = listOf(ShareGroup("g2", "platform", "Platform team", 7, "org")),
-        )
-        assertEquals(listOf("g", "u2"), shareOptions(directory, acl, "me", "").map { it.id })
+        val listed = setOf("u", "g2")
+        assertEquals(listOf("g", "u2"), shareOptions(directory, listed + "me", "").map { it.id })
         // Users match on name, username or email; groups on display or group name.
-        assertEquals(listOf("u2"), shareOptions(directory, acl, "me", "LENA").map { it.id })
+        assertEquals(listOf("u2"), shareOptions(directory, listed + "me", "LENA").map { it.id })
         // A shared entry never reappears, even when the query matches it.
-        assertEquals(emptyList<String>(), shareOptions(directory, acl, "me", "ortiz").map { it.id })
-        assertEquals(listOf("u2"), shareOptions(directory, acl, "other", "example").map { it.id })
-        assertEquals(listOf("g"), shareOptions(directory, acl, "me", "release").map { it.id })
-        assertEquals(listOf("g", "u2"), shareOptions(directory, acl, "me", "  ").map { it.id })
-        // A blank user id excludes nobody extra.
-        assertEquals(listOf("g", "me", "u2"), shareOptions(directory, acl, "", "").map { it.id })
+        assertEquals(emptyList<String>(), shareOptions(directory, listed + "me", "ortiz").map { it.id })
+        assertEquals(listOf("u2"), shareOptions(directory, listed + "other", "example").map { it.id })
+        assertEquals(listOf("g"), shareOptions(directory, listed + "me", "release").map { it.id })
+        assertEquals(listOf("g", "u2"), shareOptions(directory, listed + "me", "  ").map { it.id })
+        assertEquals(listOf("g", "me", "u2"), shareOptions(directory, listed, "").map { it.id })
     }
 
     @Test fun `requests hit the acl and directory routes with exact bodies`() {

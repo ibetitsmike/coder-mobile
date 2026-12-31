@@ -45,7 +45,7 @@ public final class WorkspaceStartModel {
         if let own, build.buildNumber < own.buildNumber { return .starting }
         switch build.status {
         case .running:
-            let agents = build.resources.flatMap { $0.agents ?? [] }.filter { $0.parentID == nil }
+            let agents = build.agents.filter { $0.parentID == nil }
             // An agent that timed out or dropped may never return, so it
             // does not hold the message back.
             let isWaiting = !agents.contains { $0.status == .connected } && agents.contains { $0.status == .connecting }

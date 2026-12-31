@@ -89,12 +89,8 @@ struct WorkspaceSharingSheet: View {
                     ForEach(acl.groups) { group in
                         row(
                             id: group.id,
-                            label: SharingRowLabel(
-                                title: WorkspaceSharingModel.title(for: group),
-                                subtitle: WorkspaceSharingModel.subtitle(for: group),
-                                isGroup: true, picture: group.avatarURL
-                            ),
-                            name: WorkspaceSharingModel.title(for: group),
+                            label: PrincipalLabel(group: group),
+                            name: group.title,
                             role: group.role,
                             setRole: { role in Task { await model.setRole(role, for: group) } },
                             remove: { Task { await model.remove(group) } }
@@ -103,7 +99,7 @@ struct WorkspaceSharingSheet: View {
                     ForEach(acl.users) { user in
                         row(
                             id: user.id,
-                            label: SharingRowLabel(title: user.username, subtitle: user.name, isGroup: false, picture: user.avatarURL),
+                            label: PrincipalLabel(title: user.username, subtitle: user.name, isGroup: false, picture: user.avatarURL),
                             name: user.username,
                             role: user.role,
                             setRole: { role in Task { await model.setRole(role, for: user) } },
@@ -131,12 +127,8 @@ struct WorkspaceSharingSheet: View {
 
     private var addSection: some View {
         Section {
-            NavigationLink {
-                SharingTargetPicker(model: model)
-            } label: {
-                selectionLabel
-            }
-            .disabled(model.isChangePending)
+            ShareTargetLink(options: model.options, excluding: model.excludedTargetIDs, selection: $model.selection, title: L10n.string("sharing.add"))
+                .disabled(model.isChangePending)
             Picker(selection: $model.newRole) {
                 ForEach(WorkspaceSharingModel.assignableRoles, id: \.self) { option in
                     Text(verbatim: WorkspaceSharingModel.roleLabel(option)).tag(option)
@@ -166,18 +158,6 @@ struct WorkspaceSharingSheet: View {
         }
     }
 
-    @ViewBuilder
-    private var selectionLabel: some View {
-        switch model.selection {
-        case .group(let group):
-            SharingRowLabel(title: WorkspaceSharingModel.title(for: group), subtitle: WorkspaceSharingModel.subtitle(for: group), isGroup: true, picture: group.avatarURL)
-        case .user(let member):
-            SharingRowLabel(title: member.username, subtitle: member.email, isGroup: false, picture: member.avatarURL)
-        case nil:
-            Text(L10n.string("sharing.placeholder")).foregroundStyle(CoderColor.contentSecondary)
-        }
-    }
-
     private func message(_ title: String, detail: String?) -> some View {
         VStack(alignment: .leading, spacing: CoderMetrics.space4) {
             Text(verbatim: title).coderTextStyle(.rowTitle)
@@ -194,7 +174,7 @@ struct WorkspaceSharingSheet: View {
     @ViewBuilder
     private func row(
         id: String,
-        label: SharingRowLabel,
+        label: PrincipalLabel,
         name: String,
         role: WorkspaceRole,
         setRole: @escaping (WorkspaceRole) -> Void,
@@ -276,72 +256,5 @@ private struct RoleMenu: View {
         }
         .disabled(isDisabled)
         .accessibilityLabel(L10n.format("sharing.roleFor", name, WorkspaceSharingModel.roleLabel(role)))
-    }
-}
-
-struct SharingRowLabel: View {
-    let title: String
-    let subtitle: String?
-    let isGroup: Bool
-    let picture: String?
-
-    var body: some View {
-        Label {
-            VStack(alignment: .leading, spacing: 1) {
-                Text(verbatim: title).lineLimit(1, atAccessibilitySizes: nil).foregroundStyle(CoderColor.contentPrimary)
-                if let subtitle, !subtitle.isEmpty {
-                    Text(verbatim: subtitle)
-                        .coderTextStyle(.caption)
-                        .foregroundStyle(CoderColor.contentSecondary)
-                        .lineLimit(1, atAccessibilitySizes: nil)
-                }
-            }
-        } icon: {
-            AvatarView(name: title, picture: picture, isGroup: isGroup, size: 32)
-        }
-    }
-}
-
-/// `UserOrGroupAutocomplete.tsx` scoped to the workspace's organization.
-struct SharingTargetPicker: View {
-    let model: WorkspaceSharingModel
-    @State private var query = ""
-    @Environment(\.dismiss) private var dismiss
-
-    var body: some View {
-        let options = model.options(matching: query)
-        List {
-            if let error = model.optionsError {
-                Text(verbatim: error).foregroundStyle(CoderColor.destructive)
-            } else if model.memberOptions == nil || model.groupOptions == nil {
-                ProgressView().frame(maxWidth: .infinity)
-            } else if options.isEmpty {
-                Text(L10n.string("sharing.noResults")).foregroundStyle(CoderColor.contentSecondary)
-            }
-            ForEach(options) { option in
-                Button {
-                    model.selection = option
-                    dismiss()
-                } label: {
-                    HStack {
-                        switch option {
-                        case .group(let group):
-                            SharingRowLabel(title: WorkspaceSharingModel.title(for: group), subtitle: WorkspaceSharingModel.subtitle(for: group), isGroup: true, picture: group.avatarURL)
-                        case .user(let member):
-                            SharingRowLabel(title: member.username, subtitle: member.email, isGroup: false, picture: member.avatarURL)
-                        }
-                        Spacer()
-                        if option == model.selection {
-                            Image(systemName: "checkmark").foregroundStyle(CoderColor.contentLink)
-                        }
-                    }
-                }
-                .accessibilityAddTraits(option == model.selection ? .isSelected : [])
-            }
-        }
-        .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: L10n.string("sharing.placeholder"))
-        .navigationTitle(L10n.string("sharing.add"))
-        .navigationBarTitleDisplayMode(.inline)
-        .task { await model.loadOptions() }
     }
 }

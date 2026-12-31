@@ -48,7 +48,6 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
 import com.coder.agents.R
-import com.coder.agents.SignedIn
 import com.coder.agents.auth.Session
 import com.coder.agents.auth.HttpFailure
 import com.coder.agents.auth.optionalRequest
@@ -70,6 +69,7 @@ import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import okhttp3.Request
 import org.json.JSONException
 
 // "Secrets (API keys)" (handoff/docs/06 section 9.6). One card per provider;
@@ -86,7 +86,7 @@ internal class SecretsState(
         private set
     var organizations by mutableStateOf<List<Organization>>(emptyList())
         private set
-    private val catalogs = mutableStateMapOf<String, Pair<ModelCatalog?, Boolean>>()
+    private val catalogs = mutableStateMapOf<String, ModelCatalog?>()
     val drafts = mutableStateMapOf<String, String>()
     private val busy = mutableStateMapOf<String, Boolean>()
     private val errors = mutableStateMapOf<String, String?>()
@@ -100,7 +100,7 @@ internal class SecretsState(
     val isModelsLoading: Boolean
         get() = keys.orEmpty().isNotEmpty() && organizations.any { !catalogs.containsKey(it.id) }
     val areModelsUnavailable: Boolean
-        get() = catalogs.values.any { it.second }
+        get() = catalogs.values.any { it == null }
 
     fun draft(providerId: String) = drafts[providerId].orEmpty()
 
@@ -113,7 +113,7 @@ internal class SecretsState(
     fun canRemove(row: ProviderKeyRow) = row.hasUserKey && !busy(row.providerId)
 
     fun enabledModels(row: ProviderKeyRow): List<ChatModel> = organizations
-        .flatMap { catalogs[it.id]?.first?.options.orEmpty() }
+        .flatMap { catalogs[it.id]?.options.orEmpty() }
         .filter { it.providerId == row.providerId }
 
     // The web refetches the key list and all model lists after a write
@@ -134,65 +134,41 @@ internal class SecretsState(
                 for (result in session.providerKeyModels(organizations)) {
                     // A failed organization reports unavailable while the
                     // others keep their chips (useOrganizationChatModels.ts).
-                    catalogs[result.organization.id] = Pair(result.catalog, result.catalog == null)
+                    catalogs[result.organization.id] = result.catalog
                 }
             }
         }
     }
 
     fun save(providerId: String) {
-        val row = keys?.find { it.providerId == providerId } ?: return
-        val apiKey = draft(providerId).trim()
-        if (!row.byokEnabled || apiKey.isEmpty() || busy(providerId)) return
-        busy[providerId] = true
-        errors[providerId] = null
-        writes.launch {
-            try {
-                session.request(origin.saveProviderKey(providerId, apiKey))
-                done(providerId, text(R.string.secrets_saved))
-            } catch (failure: HttpFailure) {
-                fail(providerId, failure, R.string.secrets_save_failed)
-            } catch (_: IOException) {
-                fail(providerId, null, R.string.secrets_save_failed)
-            } catch (_: JSONException) {
-                fail(providerId, null, R.string.secrets_save_failed)
-            } finally {
-                busy[providerId] = false
-            }
-        }
+        val row = keys?.find { it.providerId == providerId }?.takeIf(::canSave) ?: return
+        write(row, origin.saveProviderKey(providerId, draft(providerId).trim()), R.string.secrets_saved, R.string.secrets_save_failed)
     }
 
     fun remove(providerId: String) {
-        val row = keys?.find { it.providerId == providerId } ?: return
-        if (!row.hasUserKey || busy(providerId)) return
-        busy[providerId] = true
-        errors[providerId] = null
+        val row = keys?.find { it.providerId == providerId }?.takeIf(::canRemove) ?: return
+        write(row, origin.removeProviderKey(providerId), R.string.secrets_removed, R.string.secrets_remove_failed)
+    }
+
+    private fun write(row: ProviderKeyRow, request: Request, saved: Int, failed: Int) {
+        val id = row.providerId
+        busy[id] = true
+        errors[id] = null
         writes.launch {
             try {
-                session.request(origin.removeProviderKey(providerId))
-                done(providerId, text(R.string.secrets_removed))
-            } catch (failure: HttpFailure) {
-                fail(providerId, failure, R.string.secrets_remove_failed)
-            } catch (_: IOException) {
-                fail(providerId, null, R.string.secrets_remove_failed)
+                session.request(request)
+                drafts.remove(id)
+                toast = text(saved)
+                writes.version++
+                refresh()
+            } catch (e: IOException) {
+                errors[id] = (e as? HttpFailure)?.apiMessage ?: text(failed)
             } catch (_: JSONException) {
-                fail(providerId, null, R.string.secrets_remove_failed)
+                errors[id] = text(failed)
             } finally {
-                busy[providerId] = false
+                busy[id] = false
             }
         }
-    }
-
-    private suspend fun done(providerId: String, message: String) {
-        drafts.remove(providerId)
-        errors[providerId] = null
-        toast = message
-        writes.version++
-        refresh()
-    }
-
-    private fun fail(providerId: String, failure: HttpFailure?, fallback: Int) {
-        errors[providerId] = failure?.apiMessage ?: text(fallback)
     }
 
     // The key lives only in the open page's memory: leaving the page, saving
@@ -205,11 +181,6 @@ internal class SecretsState(
         drafts.clear()
         errors.clear()
     }
-}
-
-@Composable
-internal fun SecretsSettings(account: SignedIn, onBack: () -> Unit) {
-    SecretsPage(account.session, account.writes, onBack)
 }
 
 @Composable

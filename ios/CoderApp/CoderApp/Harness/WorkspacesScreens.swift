@@ -325,7 +325,7 @@ struct HarnessWorkspaceDetail: View {
                 if let ports, ports.opens {
                     for _ in 0..<50 where model.workspace == nil || model.regions.isEmpty { try? await Task.sleep(for: .milliseconds(100)) }
                     try? await Task.sleep(for: .seconds(0.5))
-                    let agents = model.workspace?.latestBuild.resources.flatMap { $0.agents ?? [] } ?? []
+                    let agents = model.workspace?.latestBuild.agents ?? []
                     if let agent = agents.first(where: model.showsPorts) {
                         model.showPorts(agent)
                         model.portsSheet?.query = ports.query

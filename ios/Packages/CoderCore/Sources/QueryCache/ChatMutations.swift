@@ -353,15 +353,6 @@ extension QueryCache {
     /// `cancelChatEntity`.
     public func cancelChatEntity(_ chatID: String) { cancel(.key(.chatEntity(chatID: chatID))) }
 
-    /// `readInfiniteChatsCache`: the flat rows of the first sidebar list
-    /// with data. The app observes one sidebar list at a time.
-    public func readInfiniteChatsCache() -> [Chat]? {
-        for key in keys(matching: .chatLists) {
-            if let data = data(key, as: ChatPages.self) { return data.pages.flatMap { $0 } }
-        }
-        return nil
-    }
-
     /// The unarchived pins of the chat's owner in the lists on screen, in
     /// the server's order. Lists left behind by earlier filters and scopes
     /// can still hold chats unpinned since. Where two lists differ, the
@@ -380,14 +371,7 @@ extension QueryCache {
 
     /// `setListedChatPinOrder`.
     func setListedChatPinOrder(_ chatID: String, _ pinOrder: Int) {
-        updateInfiniteChatsCache { chats in
-            chats.map { chat in
-                guard chat.id == chatID else { return chat }
-                var chat = chat
-                chat.pinOrder = Int32(clamping: pinOrder)
-                return chat
-            }
-        }
+        patchListedChat(chatID) { $0.pinOrder = Int32(clamping: pinOrder) }
     }
 
     /// `getNextOptimisticPinOrder`: one past the highest cached pin in the
@@ -420,13 +404,7 @@ extension QueryCache {
 
     /// `setCachedChatProjectId`.
     func setCachedChatProjectID(_ chatID: String, _ projectID: String?) {
-        let patch = { (chat: Chat) -> Chat in
-            var chat = chat
-            chat.projectID = projectID
-            return chat
-        }
-        updateInfiniteChatsCache { chats in chats.map { $0.id == chatID ? patch($0) : $0 } }
-        setData(.chatEntity(chatID: chatID), as: Chat.self) { $0.map(patch) }
+        patchChat(chatID) { $0.projectID = projectID }
     }
 
     /// `applyChatReadStateToLists`: patches roots and nested children in

@@ -113,8 +113,8 @@ struct WorkspaceSharingModelTests {
         #expect(model.hasRemovedMember)
         #expect(model.announcement?.text == "Group \"g-ops\" removed successfully.")
 
-        await model.loadOptions()
-        let eng = try #require(model.options(matching: "").first { $0.id == "g-eng" })
+        await model.options.load()
+        let eng = try #require(model.options.matching("", excluding: model.excludedTargetIDs).first { $0.id == "g-eng" })
         model.selection = eng
         model.newRole = .admin
         await model.add()
@@ -132,11 +132,11 @@ struct WorkspaceSharingModelTests {
         let server = ServerACL(WorkspaceACL(users: [ada], groups: [sharingGroup("g-ops")]))
         let model = try sharing(server)
         await until { model.acl != nil }
-        await model.loadOptions()
+        await model.options.load()
 
-        #expect(model.options(matching: "").map(\.id) == ["g-eng", "u-bob"])
-        #expect(model.options(matching: " ENGIN ").map(\.id) == ["g-eng"])
-        #expect(model.options(matching: "bob@example").map(\.id) == ["u-bob"])
+        #expect(model.options.matching("", excluding: model.excludedTargetIDs).map(\.id) == ["g-eng", "u-bob"])
+        #expect(model.options.matching(" ENGIN ", excluding: model.excludedTargetIDs).map(\.id) == ["g-eng"])
+        #expect(model.options.matching("bob@example", excluding: model.excludedTargetIDs).map(\.id) == ["u-bob"])
     }
 
     @Test("A role change announces the member, a group's names the role")
@@ -208,8 +208,8 @@ struct WorkspaceSharingModelTests {
         let server = ServerACL(WorkspaceACL(users: [], groups: []))
         let model = try sharing(server, log: log)
         await until { model.acl != nil }
-        await model.loadOptions()
-        model.selection = model.options(matching: "bob").first
+        await model.options.load()
+        model.selection = model.options.matching("bob", excluding: model.excludedTargetIDs).first
         model.newRole = .admin
 
         await model.add()
@@ -265,8 +265,8 @@ struct WorkspaceSharingModelTests {
         let server = ServerACL(WorkspaceACL(users: [ada], groups: []))
         let model = try sharing(server, access: .view)
         await until { model.acl != nil }
-        await model.loadOptions()
-        model.selection = model.options(matching: "").first
+        await model.options.load()
+        model.selection = model.options.matching("", excluding: model.excludedTargetIDs).first
 
         #expect(!model.canAdd)
         await model.add()

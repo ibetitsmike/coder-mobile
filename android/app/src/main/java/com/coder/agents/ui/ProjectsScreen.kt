@@ -19,7 +19,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -41,7 +40,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.coder.agents.R
 import com.coder.agents.chats.ChatFeed
 import com.coder.agents.chats.ChatProject
@@ -56,7 +54,6 @@ import com.coder.agents.chats.projectSections
 import com.coder.agents.ui.theme.CoderTheme
 import java.time.Instant
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
@@ -83,27 +80,16 @@ internal fun ProjectsScreen(
     val type = CoderTheme.type
     val scope = rememberCoroutineScope()
     var tab by rememberSaveable { mutableIntStateOf(0) }
-    var now by remember { mutableStateOf(Instant.now()) }
+    val now = rememberNow(30_000)
     val snackbar = remember { SnackbarHostState() }
-    val lifecycle = LocalLifecycleOwner.current.lifecycle
     fun reload() {
         refreshProjects()
         scope.loadPins(pins)
     }
-    LaunchedEffect(pins) {
-        lifecycle.repeatOnStart {
-            while (true) {
-                delay(30_000)
-                now = Instant.now()
-            }
-        }
-    }
     BackHandler(onBack = onBack)
-    Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.union(WindowInsets(top = 44.dp)))) {
+    Column(Modifier.fillMaxSize().screenInsets()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onBack) {
-                Icon(painterResource(R.drawable.ic_back), stringResource(R.string.back))
-            }
+            BackButton(onBack)
             Text(stringResource(R.string.projects_title), Modifier.weight(1f).semantics { heading() }, style = type.heading)
             IconButton(onClick = onCreate, enabled = canCreate) {
                 Icon(painterResource(R.drawable.ic_plus), stringResource(R.string.projects_new))

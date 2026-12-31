@@ -34,3 +34,18 @@ public final class QueryObservations {
         keys = []
     }
 }
+
+extension QueryCache {
+    /// Observes what `register` adds until the calling task is cancelled.
+    public func observeUntilCancelled(_ register: (QueryObservations) async -> Void) async {
+        let queries = QueryObservations(cache: self)
+        defer { queries.releaseAll() }
+        await register(queries)
+        await waitUntilCancelled()
+    }
+
+    /// Observes one query until the calling task is cancelled.
+    public func observeUntilCancelled<Value: Sendable>(_ definition: QueryDefinition<Value>) async {
+        await observeUntilCancelled { $0.observe(definition) }
+    }
+}

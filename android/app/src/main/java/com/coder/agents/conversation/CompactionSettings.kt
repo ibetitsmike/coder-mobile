@@ -44,7 +44,7 @@ internal suspend fun Session.compactionGroups(): Map<Organization, CompactionGro
         val overrides = async { optionalRequest { JSONObject(get(origin.contextOverrides(org.id))) } }
         // Settings lists every enabled model, even those awaiting a personal provider key.
         val catalog = optionalRequest {
-            val all = ModelCatalog.decode(get(origin.models(org.id)), org.id, includeUnavailable = true)
+            val all = modelCatalog(org.id, includeUnavailable = true)
             all.copy(options = all.options.filter { validResourceId(it.id) })
         }
         org to catalog?.let { CompactionGroup(it, ContextSettings.decode(thresholds.await(), overrides.await())) }

@@ -1,3 +1,4 @@
+import CoderAPI
 import CoderModels
 import CoderRealtime
 import Foundation
@@ -27,7 +28,7 @@ public final class BuildLogModel {
     @ObservationIgnored private let sleep: @Sendable (Duration) async throws -> Void
     @ObservationIgnored private var streamTask: Task<Void, Never>?
     @ObservationIgnored private var streaming = false
-    @ObservationIgnored private let lastID = LockedID()
+    @ObservationIgnored private let lastID = LockedValue<Int64?>(nil)
     @ObservationIgnored private var tally = StageTally()
     /// Streamed lines waiting for the next flush.
     @ObservationIgnored private var pending: [ProvisionerJobLog] = []
@@ -76,7 +77,7 @@ public final class BuildLogModel {
         hasLogs = false
         tally = StageTally()
         stageParts = []
-        lastID.set(nil)
+        lastID.value = nil
         failed = false
         if jobFinished { read() } else { stream() }
     }
@@ -102,7 +103,7 @@ public final class BuildLogModel {
         let lastID = lastID
         // `after: -1` retrieves all the logs (`useWorkspaceBuildLogs.ts:23-25`);
         // a reconnect resumes after the last line received.
-        let events = service.watchBuildLogs(buildID) { lastID.get() ?? -1 }
+        let events = service.watchBuildLogs(buildID) { lastID.value ?? -1 }
         streamTask = Task { [weak self] in
             for await event in events {
                 guard let self else { return }
@@ -122,7 +123,7 @@ public final class BuildLogModel {
 
     private func enqueue(_ line: ProvisionerJobLog) {
         pending.append(line)
-        lastID.set(max(lastID.get() ?? line.id, line.id))
+        lastID.value = max(lastID.value ?? line.id, line.id)
         guard flushTask == nil else { return }
         let sleep = sleep
         flushTask = Task { [weak self] in
@@ -185,7 +186,7 @@ public final class BuildLogModel {
             for line in logs { BuildLogChunk.append(line, to: &chunks) }
             self.chunks = chunks
         }
-        lastID.set(logs.last?.id)
+        lastID.value = logs.last?.id
         let parts = tally.parts
         if parts != stageParts { stageParts = parts }
         if !hasLogs { hasLogs = true }
@@ -262,13 +263,4 @@ struct StageTally {
             )
         }
     }
-}
-
-/// The last log ID, read by the reconnect request off the main actor.
-final class LockedID: @unchecked Sendable {
-    private let lock = NSLock()
-    private var value: Int64?
-
-    func get() -> Int64? { lock.withLock { value } }
-    func set(_ newValue: Int64?) { lock.withLock { value = newValue } }
 }

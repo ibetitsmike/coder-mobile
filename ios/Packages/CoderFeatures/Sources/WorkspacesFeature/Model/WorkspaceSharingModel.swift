@@ -1,5 +1,6 @@
 import CoderAPI
 import CoderModels
+import DesignKit
 import Foundation
 import Observation
 import QueryCache
@@ -16,18 +17,6 @@ public enum WorkspaceSharingAccess: Sendable {
 @MainActor
 @Observable
 public final class WorkspaceSharingModel: Identifiable {
-    public enum Option: Identifiable, Hashable, Sendable {
-        case group(Group)
-        case user(OrganizationMemberWithUserData)
-
-        public var id: String {
-            switch self {
-            case .group(let group): group.id
-            case .user(let member): member.userID
-            }
-        }
-    }
-
     /// A success message for VoiceOver, in the web's toast wording; the ID
     /// makes a repeated message post again.
     public struct Announcement: Equatable, Sendable {
@@ -41,7 +30,7 @@ public final class WorkspaceSharingModel: Identifiable {
     public let workspaceID: String
     public let organizationID: String
     public let canManage: Bool
-    public var selection: Option?
+    public var selection: ShareTarget?
     public var newRole: WorkspaceRole = .use
     /// The principal whose change is saving, including one being added.
     public private(set) var pendingPrincipalID: String?
@@ -51,13 +40,10 @@ public final class WorkspaceSharingModel: Identifiable {
     public private(set) var hasRemovedMember = false
     public private(set) var announcement: Announcement?
 
-    public private(set) var memberOptions: [OrganizationMemberWithUserData]?
-    public private(set) var groupOptions: [Group]?
-    public private(set) var optionsError: String?
-
+    @ObservationIgnored let options: ShareTargetOptions
     @ObservationIgnored private let service: WorkspacesService
     @ObservationIgnored private let cache: QueryCache
-    @ObservationIgnored private var isObserving = false
+    @ObservationIgnored private let queries: QueryObservations
 
     public init(workspace: Workspace, access: WorkspaceSharingAccess, service: WorkspacesService, cache: QueryCache) {
         workspaceID = workspace.id
@@ -65,9 +51,13 @@ public final class WorkspaceSharingModel: Identifiable {
         canManage = access == .manage
         self.service = service
         self.cache = cache
+        queries = QueryObservations(cache: cache)
+        options = ShareTargetOptions(
+            members: { [organizationID = workspace.organizationID] in try await service.members(organizationID) },
+            groups: { [organizationID = workspace.organizationID] in try await service.groups(organizationID) },
+            describe: { errorMessage($0, fallback: L10n.string("error.fallback")) }
+        )
     }
-
-    isolated deinit { stop() }
 
     private var aclKey: QueryKey { .workspaceACL(workspaceID: workspaceID) }
     private var settingsKey: QueryKey { .workspaceSharingSettings(organizationID: organizationID) }
@@ -75,21 +65,14 @@ public final class WorkspaceSharingModel: Identifiable {
     // MARK: Loading
 
     public func start() {
-        guard !isObserving else { return }
-        isObserving = true
         let service = service
         let organizationID = organizationID
         let workspaceID = workspaceID
-        cache.observe(QueryDefinition(key: settingsKey) { try await service.sharingSettings(organizationID) })
-        cache.observe(QueryDefinition(key: aclKey) { try await service.acl(workspaceID) })
+        queries.observe(QueryDefinition(key: settingsKey) { try await service.sharingSettings(organizationID) })
+        queries.observe(QueryDefinition(key: aclKey) { try await service.acl(workspaceID) })
     }
 
-    public func stop() {
-        guard isObserving else { return }
-        isObserving = false
-        cache.release(settingsKey)
-        cache.release(aclKey)
-    }
+    public func stop() { queries.releaseAll() }
 
     public var settings: WorkspaceSharingSettings? { cache.data(settingsKey, as: WorkspaceSharingSettings.self) }
     public var settingsState: QueryState { cache.state(settingsKey) }
@@ -108,32 +91,9 @@ public final class WorkspaceSharingModel: Identifiable {
 
     // MARK: Picker (`UserOrGroupAutocomplete.tsx`)
 
-    public func loadOptions() async {
-        guard memberOptions == nil || groupOptions == nil else { return }
-        async let members = service.members(organizationID)
-        async let groups = service.groups(organizationID)
-        do {
-            memberOptions = try await members
-            groupOptions = try await groups
-            optionsError = nil
-        } catch {
-            optionsError = errorMessage(error, fallback: L10n.string("error.fallback"))
-        }
-    }
-
-    /// Groups first, then members, by case-insensitive substring, minus
-    /// everyone already shared with (`AddWorkspaceUserOrGroup.tsx:35-37`).
-    public func options(matching query: String) -> [Option] {
-        let filter = query.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        let excluded = Set((acl?.groups.map(\.id) ?? []) + (acl?.users.map(\.id) ?? []))
-        let groups = (groupOptions ?? []).filter { group in
-            filter.isEmpty || "\(group.displayName) \(group.name)".trimmingCharacters(in: .whitespaces).lowercased().contains(filter)
-        }
-        let members = (memberOptions ?? []).filter { member in
-            filter.isEmpty || "\(member.name ?? "") \(member.username) \(member.email)".lowercased().contains(filter)
-        }
-        return (groups.map(Option.group) + members.map(Option.user)).filter { !excluded.contains($0.id) }
-    }
+    /// The picker leaves out everyone already shared with, but offers the
+    /// current user (`AddWorkspaceUserOrGroup.tsx:35-37`).
+    var excludedTargetIDs: Set<String> { Set((acl?.groups.map(\.id) ?? []) + (acl?.users.map(\.id) ?? [])) }
 
     // MARK: Changes
 
@@ -236,27 +196,5 @@ public final class WorkspaceSharingModel: Identifiable {
         case .admin: L10n.string("sharing.role.admin.description")
         case .none, .unknown: nil
         }
-    }
-
-    public static func title(for group: Group) -> String {
-        group.displayName.isEmpty ? group.name : group.displayName
-    }
-
-    public static func title(for group: WorkspaceGroup) -> String {
-        group.displayName.isEmpty ? group.name : group.displayName
-    }
-
-    /// `getGroupSubtitle` (`modules/groups/index.ts`).
-    public static func subtitle(for group: Group) -> String {
-        subtitle(id: group.id, organizationID: group.organizationID, total: group.totalMemberCount)
-    }
-
-    public static func subtitle(for group: WorkspaceGroup) -> String {
-        subtitle(id: group.id, organizationID: group.organizationID, total: group.totalMemberCount)
-    }
-
-    private static func subtitle(id: String, organizationID: String, total: Int) -> String {
-        if id == organizationID { return L10n.string("sharing.group.everyone") }
-        return total == 1 ? L10n.string("sharing.group.oneMember") : L10n.format("sharing.group.members", total)
     }
 }

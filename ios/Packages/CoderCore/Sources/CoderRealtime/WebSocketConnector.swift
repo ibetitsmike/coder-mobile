@@ -56,6 +56,7 @@ extension WebSocketConnecting {
 /// docs/08 section 6.2).
 public final class SocketOutbox: Sendable {
     private let sender = Mutex<(@Sendable (SocketFrame) -> Void)?>(nil)
+    private let pinger = Mutex<(@Sendable (@escaping @Sendable (Bool) -> Void) -> Void)?>(nil)
 
     public init() {}
 
@@ -75,6 +76,17 @@ public final class SocketOutbox: Sendable {
 
     public func install(_ next: (@Sendable (SocketFrame) -> Void)?) {
         sender.withLock { $0 = next }
+    }
+
+    public func installPing(_ next: (@Sendable (@escaping @Sendable (Bool) -> Void) -> Void)?) {
+        pinger.withLock { $0 = next }
+    }
+
+    public func ping() async -> Bool {
+        guard let ping = pinger.withLock({ $0 }) else { return false }
+        return await withCheckedContinuation { continuation in
+            ping { continuation.resume(returning: $0) }
+        }
     }
 }
 
@@ -101,6 +113,7 @@ public struct URLSessionWebSocketConnector: WebSocketConnecting {
             task.maximumMessageSize = maximumMessageSize
             continuation.onTermination = { _ in
                 outbox.install(nil)
+                outbox.installPing(nil)
                 task.cancel(with: .normalClosure, reason: nil)
                 session.invalidateAndCancel()
             }
@@ -123,6 +136,17 @@ private final class SocketDelegate: NSObject, URLSessionWebSocketDelegate, Senda
             switch frame {
             case .text(let text): webSocketTask.send(.string(text)) { _ in }
             case .binary(let data): webSocketTask.send(.data(data)) { _ in }
+            }
+        }
+        outbox.installPing { report in
+            let pingResumed = Mutex(false)
+            webSocketTask.sendPing { error in
+                let first = pingResumed.withLock { resumed in
+                    if resumed { return false }
+                    resumed = true
+                    return true
+                }
+                if first { report(error == nil) }
             }
         }
         continuation.yield(.open)

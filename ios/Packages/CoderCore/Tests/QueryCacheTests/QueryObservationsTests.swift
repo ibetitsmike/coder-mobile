@@ -42,4 +42,23 @@ struct QueryObservationsTests {
         await settle(cache, key)
         #expect(log.count == 1)
     }
+
+    @Test("Observing until cancelled holds every query it registered and then releases them")
+    func observeUntilCancelled() async {
+        let cache = QueryCache(sleep: { _ in })
+        let log = FetchLog()
+        let other = QueryKey.organizations
+        let task = Task {
+            await cache.observeUntilCancelled { queries in
+                queries.observe(plain(log))
+                await waitUntil { cache.data(key, as: Int.self) != nil }
+                queries.observe(QueryDefinition(key: other) { 7 })
+            }
+        }
+        await waitUntil { cache.data(other, as: Int.self) != nil }
+        #expect(cache.isObserved(key) && cache.isObserved(other))
+        task.cancel()
+        await task.value
+        #expect(!cache.isObserved(key) && !cache.isObserved(other))
+    }
 }

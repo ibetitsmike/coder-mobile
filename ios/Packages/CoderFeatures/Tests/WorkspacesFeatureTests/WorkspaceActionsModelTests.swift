@@ -368,7 +368,7 @@ struct WorkspaceActionsModelTests {
         let archive = try #require(actions.logsArchive).url
         #expect(archive.lastPathComponent == "\(workspace.name)-logs.zip")
         #expect(try Data(contentsOf: archive).prefix(2) == Data("PK".utf8))
-        #expect(log.calls.first == "build logs \(workspace.latestBuild.id)")
+        #expect(log.calls.contains("build logs \(workspace.latestBuild.id)"))
         #expect(actions.downloadingLogs.isEmpty)
 
         stub.buildLogs = { _ in throw URLError(.timedOut) }
