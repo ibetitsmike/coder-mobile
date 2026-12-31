@@ -315,12 +315,28 @@ enum AutomationsHarness {
                 onOpenChat: { _ in }
             ) { ref, known in makePage(ref, known) })
         }
-        return AnyView(HarnessSettings(
-            route: id == rowID ? nil : .automations,
-            automations: automations
+        return AnyView(HarnessAutomations(
+            settings: HarnessSettings(route: id == rowID ? nil : .automations, automations: automations),
+            tab: id == rowID || isPage ? nil : automations
         ).automationFormSheet(forms: forms, isOffline: fixture == .offline).task {
             if id == rowID || isPage { await feed.refresh() }
         })
+    }
+}
+
+/// The list is a tab on phones and a page of Settings in wide windows.
+private struct HarnessAutomations: View {
+    let settings: HarnessSettings
+    let tab: (() -> AnyView)?
+    @Environment(\.shellLayout) private var layout
+
+    var body: some View {
+        if layout == .compact, let tab {
+            NavigationStack { tab().bottomBarRoom(withButton: true) }
+                .harnessBottomBar(.automations, create: "New automation")
+        } else {
+            settings
+        }
     }
 }
 #endif

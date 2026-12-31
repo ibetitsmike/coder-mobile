@@ -90,7 +90,7 @@ enum ScreenHarness {
         },
         Route(ids: ["Debug-Agents-UsageBoth"]) { _ in
             AnyView(HarnessAgents(usage: UsageHarness.model(
-                spendMicros: 18_420_000, quota: WorkspaceQuota(creditsConsumed: 24, budget: 120)
+                spendMicros: 18_420_000, quota: WorkspaceQuota(creditsConsumed: 112, budget: 120)
             )))
         },
         Route(ids: ["Debug-Agents-UsageSpend"]) { _ in

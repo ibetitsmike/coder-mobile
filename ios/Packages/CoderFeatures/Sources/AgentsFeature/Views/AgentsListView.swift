@@ -3,7 +3,6 @@ import CoderModels
 import DesignKit
 import QueryCache
 import SwiftUI
-import UsageKit
 
 /// Screen 07, the Agents tab root (docs/10, docs/06 sections 2 and 3).
 public struct AgentsListView: View {
@@ -14,8 +13,6 @@ public struct AgentsListView: View {
     let onOpenProject: (ChatProject) -> Void
     let onNewProject: () -> Void
     let onManageProjects: () -> Void
-    let usage: UsageIndicatorModel?
-    let username: String
 
     @State private var search: ChatSearchModel
     @State private var cursor: String?
@@ -28,15 +25,12 @@ public struct AgentsListView: View {
     @Environment(\.selectedChatID) private var selectedChatID
     @Environment(\.openChatWindow) private var openChatWindow
     @Environment(\.showsDeploymentLinks) private var showsDeploymentLinks
-    @State private var isTitleCollapsed = false
     /// "Change order" is on: the pinned rows show drag handles and nothing
     /// else in the list responds.
     @State private var isReordering = false
     @AccessibilityFocusState private var isTitleFocused: Bool
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.shellLayout) private var layout
-    @Environment(\.isShortCompact) private var isShortCompact
-    @Environment(\.sharesBarRowWithStatusBar) private var sharesBarRowWithStatusBar
     @Environment(\.windowHeight) private var windowHeight
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.remoteIcons) private var icons
@@ -48,9 +42,7 @@ public struct AgentsListView: View {
         onOpenChat: @escaping (Chat) -> Void,
         onOpenProject: @escaping (ChatProject) -> Void,
         onNewProject: @escaping () -> Void = {},
-        onManageProjects: @escaping () -> Void = {},
-        usage: UsageIndicatorModel? = nil,
-        username: String = ""
+        onManageProjects: @escaping () -> Void = {}
     ) {
         self.model = model
         _search = State(initialValue: ChatSearchModel(list: model))
@@ -60,8 +52,6 @@ public struct AgentsListView: View {
         self.onOpenProject = onOpenProject
         self.onNewProject = onNewProject
         self.onManageProjects = onManageProjects
-        self.usage = usage
-        self.username = username
     }
 
     public var body: some View {
@@ -71,15 +61,10 @@ public struct AgentsListView: View {
         let menu = model.scopeMenu(capacity: ProjectScopeRules.menuCapacity(
             windowHeight: windowHeight,
             isAccessibilitySize: dynamicTypeSize.isAccessibilitySize,
-            showsProjectSettings: (usesInlineTitle || layout == .regular) && model.projectID != nil
+            showsProjectSettings: model.projectID != nil
         ))
         TimelineView(.periodic(from: .now, by: 30)) { _ in
             list(now: model.clock(), menu: menu)
-                .onScrollGeometryChange(for: Bool.self) { geometry in
-                    geometry.contentOffset.y + geometry.contentInsets.top > CoderMetrics.touchTarget
-                } action: { _, collapsed in
-                    isTitleCollapsed = collapsed
-                }
         }
         .listStyle(.insetGrouped)
         .scrollContentBackground(.hidden)
@@ -88,11 +73,8 @@ public struct AgentsListView: View {
         .contentMargins(.top, 0, for: .scrollContent)
         .environment(\.defaultMinListRowHeight, 0)
         .background(CoderColor.surfacePrimary.ignoresSafeArea())
-        .navigationTitle(menu.title)
-        // The title is the list's first row, which the system large title
-        // cannot hold: it carries the project menu (DECISIONS.md O8).
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar { toolbar(menu) }
+        .pageHeaderTitle(L10n.string("chats.title"))
+        .toolbar { toolbar }
         .popover(
             isPresented: $model.isAllProjectsPresented,
             attachmentAnchor: .rect(.rect(CGRect(x: 0, y: 0, width: 280, height: 56))),
@@ -117,14 +99,11 @@ public struct AgentsListView: View {
             }
         }
         .onAppear {
+            model.showsAllChats = layout == .compact
             model.start()
             checkShareAuthorization()
         }
-        .task(id: layout) {
-            if layout == .compact, let usage {
-                await usage.observe(username: username)
-            }
-        }
+        .onChange(of: layout) { model.showsAllChats = layout == .compact }
         .onChange(of: model.projects?.map(\.id), initial: true) {
             if let lost = model.reconcileScope() {
                 actions.toast = CoderToast(style: .info, text: L10n.format("scope.lost", lost))
@@ -144,24 +123,6 @@ public struct AgentsListView: View {
         }
         .onChange(of: model.listKey) { isReordering = false }
         .onDisappear { isReordering = false }
-    }
-
-    /// docs/11: short screens start with the inline title to save height,
-    /// except where the bar row has no room for it (Duo closed portrait).
-    private var usesInlineTitle: Bool {
-        layout == .compact && isShortCompact && !sharesBarRowWithStatusBar
-    }
-
-    /// The title menu sits in the bar on inline screens and once the list
-    /// has scrolled its title row away.
-    private var showsInlineTitle: Bool {
-        layout == .compact && !sharesBarRowWithStatusBar && (usesInlineTitle || isTitleCollapsed)
-    }
-
-    // Old numbers would look current, and the title takes the place of the rings.
-    static func ringLimit(showsTitle: Bool, isOffline: Bool, sharesBarRow: Bool) -> Int {
-        if showsTitle || isOffline { return 0 }
-        return sharesBarRow ? 1 : 2
     }
 
     private var menuActions: ScopeMenuActions {
@@ -187,72 +148,29 @@ public struct AgentsListView: View {
     }
 
     @ToolbarContentBuilder
-    private func toolbar(_ menu: ScopeMenu) -> some ToolbarContent {
-        // The account and action buttons leave the bar little room, so the
-        // title sits there only where the list's title row is not shown.
-        ToolbarItem(placement: .principal) {
-            if isReordering {
+    private var toolbar: some ToolbarContent {
+        if isReordering {
+            ToolbarItem(placement: .principal) {
                 Text(L10n.string("actions.changeOrder"))
                     .coderTextStyle(.rowTitle)
                     .foregroundStyle(CoderColor.contentPrimary)
                     .accessibilityAddTraits(.isHeader)
-            } else if showsInlineTitle {
-                ScopeTitleButton(menu: menu, style: .inline, showsProjectSettingsInMenu: usesInlineTitle, actions: menuActions)
-                    .accessibilityFocused($isTitleFocused)
-            } else {
-                Color.clear.frame(width: 1, height: 1).accessibilityHidden(true)
             }
-        }
-        if isReordering {
             ToolbarItem(placement: .confirmationAction) { doneReordering }
         } else {
-            listToolbar
+            PageHeader(
+                title: L10n.string("chats.title"),
+                search: .init(label: L10n.string("agents.search")) { model.isSearchPresented = true },
+                filter: .init(
+                    label: L10n.string("agents.filter"), isActive: model.filterCount > 0,
+                    value: model.filterCount > 0 ? "\(model.filterCount)" : ""
+                ) { model.isFilterPresented = true }
+            )
         }
     }
 
     private var doneReordering: some View {
         Button(role: .confirm) { withAnimation { isReordering = false } }
-    }
-
-    @ToolbarContentBuilder
-    private var listToolbar: some ToolbarContent {
-        let ringLimit = Self.ringLimit(
-            showsTitle: showsInlineTitle,
-            isOffline: model.isOffline,
-            sharesBarRow: sharesBarRowWithStatusBar
-        )
-        ToolbarItem(placement: .topBarLeading) {
-            // Where the status bar shares this row (Duo closed), search and
-            // filter fit only beside the avatar; beside more they fall into
-            // the system overflow button, whose menu opens empty.
-            AccountButton(detail: isShortCompact ? .avatar : .badge)
-        }
-        .sharedBackgroundVisibility(.visible)
-        if ringLimit > 0, let usage, !usage.sections.isEmpty {
-            ToolbarItem(placement: .topBarLeading) {
-                UsageIndicatorButton(model: usage, limit: ringLimit)
-            }
-            .sharedBackgroundVisibility(.hidden)
-        }
-        // Titled, so an overflow menu would list them.
-        ToolbarItem(placement: .topBarTrailing) {
-            Button(L10n.string("agents.search"), systemImage: "magnifyingglass") { model.isSearchPresented = true }
-                .foregroundStyle(CoderColor.contentPrimary)
-        }
-        ToolbarSpacer(.fixed, placement: .topBarTrailing)
-        ToolbarItem(placement: .topBarTrailing) {
-            // The bar's badge grows with Dynamic Type and its button does
-            // not: at accessibility sizes the count covered the button and
-            // the status bar, so a filled glyph marks the filters there.
-            let marksFilters = dynamicTypeSize.isAccessibilitySize && model.filterCount > 0
-            Button(
-                L10n.string("agents.filter"),
-                systemImage: marksFilters ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease"
-            ) { model.isFilterPresented = true }
-                .foregroundStyle(CoderColor.contentPrimary)
-                .badge(dynamicTypeSize.isAccessibilitySize ? 0 : model.filterCount)
-                .accessibilityValue(marksFilters ? Text(verbatim: "\(model.filterCount)") : Text(verbatim: ""))
-        }
     }
 
     @ViewBuilder
@@ -262,8 +180,7 @@ public struct AgentsListView: View {
             if layout == .regular {
                 sidebar(menu: menu, now: now, content: content, proxy: proxy)
             } else {
-                chatList(now: now, menu: menu, content: content)
-                    .onChange(of: model.projectID) { proxy.scrollTo(Self.topID, anchor: .top) }
+                chatList(now: now, content: content)
             }
         }
     }
@@ -290,7 +207,7 @@ public struct AgentsListView: View {
             .modifier(ChatPinDrop(list: dragListID, showsHint: true) { id in
                 if let content { pin(id, in: content) }
             })
-            chatList(now: now, menu: menu, content: content)
+            chatList(now: now, content: content)
                 .listStyle(.plain)
                 .contentMargins(.horizontal, CoderMetrics.space12, for: .scrollContent)
                 .listSectionSpacing(0)
@@ -352,18 +269,20 @@ public struct AgentsListView: View {
         return forward ? rows.first : rows.last
     }
 
-    private func chatList(now: Date, menu: ScopeMenu, content: ChatListContent?) -> some View {
+    private func chatList(now: Date, content: ChatListContent?) -> some View {
         List {
             // The scroll target for a scope change, as List scrolls only to
             // rows. It holds the top margin so the scroll lands at the top.
-            Color.clear
-                .frame(height: layout == .regular ? 1 : CoderMetrics.space8)
-                .listRowInsets(EdgeInsets())
-                .listRowBackground(Color.clear)
-                .listRowSeparator(.hidden)
-                .accessibilityHidden(true)
-                .id(Self.topID)
-            if layout == .compact { compactHeader(menu) }
+            Section {
+                Color.clear
+                    .frame(height: 1)
+                    .listRowInsets(EdgeInsets())
+                    .listRowBackground(Color.clear)
+                    .listRowSeparator(.hidden)
+                    .accessibilityHidden(true)
+                    .id(Self.topID)
+            }
+            .listSectionSpacing(0)
             if let content {
                 loaded(content, now: now)
             } else if model.isOffline {
@@ -388,45 +307,6 @@ public struct AgentsListView: View {
         }
         .environment(\.editMode, .constant(isReordering ? .active : .inactive))
         .scrollTopFade()
-    }
-
-    private func compactHeader(_ menu: ScopeMenu) -> some View {
-        // A header, not a row: a grouped list clips its first row to the
-        // section's rounded corner, which cut the title's first glyph.
-        Section {} header: {
-            VStack(alignment: .leading, spacing: CoderMetrics.space8) {
-                if !usesInlineTitle {
-                    VStack(alignment: .leading, spacing: 0) {
-                        HStack(spacing: CoderMetrics.space4) {
-                            ScopeTitleButton(menu: menu, style: .large, showsProjectSettingsInMenu: false, actions: menuActions)
-                                .accessibilityFocused($isTitleFocused)
-                            Spacer(minLength: 0)
-                            if let project = model.scopedProject {
-                                ProjectSettingsButton { onOpenProject(project) }
-                            }
-                        }
-                        if let project = model.scopedProject, !project.description.isEmpty {
-                            Text(verbatim: project.description)
-                                .coderTextStyle(.caption)
-                                .foregroundStyle(CoderColor.contentSecondary)
-                                .lineLimit(1, atAccessibilitySizes: 3)
-                                // Matches the slack the 44 pt title row leaves under a
-                                // bare title; at accessibility sizes it has none.
-                                .padding(.bottom, dynamicTypeSize.isAccessibilitySize ? 0 : 6)
-                        }
-                    }
-                }
-                QuickFilterBar(
-                    selection: model.quickFilter,
-                    hasUnread: (model.chats ?? []).contains(where: \.hasUnread),
-                    onSelect: model.selectQuickFilter
-                )
-            }
-            .textCase(nil)
-            .modifier(ReorderDimmed(isOn: isReordering))
-            .listRowInsets(EdgeInsets())
-        }
-        .listSectionSpacing(0)
     }
 
     private static let topID = "list-top"

@@ -42,7 +42,20 @@ public final class AgentsListModel {
     public private(set) var params: ChatListParams
     /// The project the list is scoped to, picked in the title menu
     /// (DECISIONS.md O8). Nil lists every chat.
-    public private(set) var projectID: String?
+    public var projectID: String? { showsAllChats ? nil : chosenProjectID }
+    private var chosenProjectID: String?
+    /// Phones have no project choice (DECISIONS O19). The one of the wide
+    /// layout is kept for when a Duo opens again.
+    public var showsAllChats = false {
+        didSet {
+            guard showsAllChats != oldValue, isStarted, let chosenProjectID else { return }
+            if showsAllChats {
+                cache.release(.chatProjectList(projectID: chosenProjectID, params: params))
+            } else {
+                observeProjectList(chosenProjectID)
+            }
+        }
+    }
     /// The stored scope's label, the title until the project list loads.
     public private(set) var storedScopeLabel: String?
     /// Projects recently chosen as the scope on this device, newest first.
@@ -203,7 +216,7 @@ public final class AgentsListModel {
         self.savedList = savedList
         params = Self.defaultParams
         if let scope = scopeStore?.scope {
-            projectID = scope.projectID
+            chosenProjectID = scope.projectID
             storedScopeLabel = scope.label
         }
         recentProjectIDs = scopeStore?.recentIDs ?? []
@@ -391,6 +404,7 @@ public final class AgentsListModel {
     /// `label` names a project the project list does not have yet, as
     /// right after it is created.
     public func selectScope(_ projectID: String?, label knownLabel: String? = nil) {
+        guard !showsAllChats else { return }
         if let projectID {
             scopeStore?.recordChosen(projectID)
             recentProjectIDs = Array(([projectID] + recentProjectIDs.filter { $0 != projectID }).prefix(ProjectScopeStore.recentLimit))
@@ -401,7 +415,7 @@ public final class AgentsListModel {
         scopeStore?.setScope(projectID.map { ProjectScopeStore.Scope(projectID: $0, label: label ?? "") })
         // The unscoped list stays observed, so a switch does not refetch it.
         if isStarted, self.projectID != nil { cache.release(listKey) }
-        self.projectID = projectID
+        chosenProjectID = projectID
         if isStarted, let projectID { observeProjectList(projectID) }
     }
 

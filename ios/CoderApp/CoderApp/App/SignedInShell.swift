@@ -417,13 +417,13 @@ struct SignedInShell: View {
                     }
                     Tab(value: TabID.projects) {
                         stack(\.projects) {
-                            projectsRoot.bottomBarRoom(withButton: true).toolbar { accountItem }
+                            projectsRoot.bottomBarRoom(withButton: true)
                         }
                     }
                     if let automationsPage = automationsPage(in: \.automations) {
                         Tab(value: TabID.automations) {
                             stack(\.automations) {
-                                automationsPage().bottomBarRoom(withButton: true).toolbar { accountItem }
+                                automationsPage().bottomBarRoom(withButton: true)
                             }
                         }
                     }
@@ -456,6 +456,9 @@ struct SignedInShell: View {
             .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in showsKeyboard = false }
             .onAppear {
                 if session.canUseAgents != false { session.agentsList.start() }
+            }
+            .task(id: session.account.username) {
+                if !session.isDemo { await session.usageIndicator.observe(username: session.account.username) }
             }
             .onChange(of: session.offersAutomations) { _, offers in
                 if !offers, place.tab == .automations { place.tab = .agents }
@@ -493,11 +496,6 @@ struct SignedInShell: View {
         }
     }
 
-    private var accountItem: some ToolbarContent {
-        ToolbarItem(placement: .topBarLeading) { AccountButton(detail: .badge) }
-            .sharedBackgroundVisibility(.visible)
-    }
-
     private func stack(_ stack: ShellPlace.Stack, @ViewBuilder root: () -> some View) -> some View {
         NavigationStack(path: Binding { place[keyPath: stack] } set: { place[keyPath: stack] = $0 }) {
             root().navigationDestination(for: AgentsRoute.self) { agentsDestination($0, in: stack) }
@@ -510,7 +508,8 @@ struct SignedInShell: View {
 
     private func accountButton(open: @escaping @MainActor () -> Void) -> AccountButtonContext {
         AccountButtonContext(
-            name: accountName, host: session.account.deployment.displayHost, picture: session.account.picture, open: open
+            name: accountName, host: session.account.deployment.displayHost, picture: session.account.picture,
+            isNearLimit: !session.isDemo && !session.agentsList.isOffline && session.usageIndicator.isNearLimit, open: open
         )
     }
 
@@ -713,15 +712,8 @@ struct SignedInShell: View {
             onOpenProject: { project in place.agents = [.project(project.id)] },
             onNewProject: { newProjectForm = session.projectsList.makeCreateForm() },
             onManageProjects: {
-                switch layout {
-                case .compact:
-                    place.show(.projects)
-                    place.projects = []
-                case .regular: place.agents = [.projects]
-                }
-            },
-            usage: session.isDemo ? nil : session.usageIndicator,
-            username: session.account.username
+                place.agents = [.projects]
+            }
         )
     }
 

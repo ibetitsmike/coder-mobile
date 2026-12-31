@@ -12,6 +12,17 @@
         }
       }
     },
+    "account.nearLimit": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Near or over a limit"
+          }
+        }
+      }
+    },
     "chat.status.asks": {
       "extractionState": "manual",
       "localizations": {

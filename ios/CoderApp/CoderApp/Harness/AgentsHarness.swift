@@ -324,9 +324,12 @@ struct HarnessAgents: View {
             if let actions {
                 AgentsListView(
                     model: model, actions: actions,
-                    onNewChat: {}, onOpenChat: { _ in }, onOpenProject: { _ in },
-                    usage: usage, username: UsageHarness.username
+                    onNewChat: {}, onOpenChat: { _ in }, onOpenProject: { _ in }
                 )
+                .task { await usage?.observe(username: UsageHarness.username) }
+                .environment(\.accountButton, AccountButtonContext(
+                    name: "Jordan Lee", host: "coder.example.com", isNearLimit: usage?.isNearLimit == true, open: {}
+                ))
                 .bottomBarRoom(withButton: true)
             }
         }

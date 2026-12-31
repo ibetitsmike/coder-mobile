@@ -149,6 +149,26 @@ struct AgentsListScopeTests {
         #expect(model.scopedProject?.name == "Platform")
     }
 
+    @Test("Phones show all chats and leave the wide layout's project choice alone (DECISIONS O19)")
+    func phonesShowAllChats() async throws {
+        let plain = makeChat(id: "plain", updatedAt: "2026-06-15T11:00:00Z")
+        let inProject = makeChat(id: "c1", updatedAt: "2026-06-15T10:00:00Z", extra: ["project_id": "p1"])
+        let model = makeModel(listed: [plain, inProject], projectChats: [inProject])
+        model.start()
+        model.selectScope("p1")
+        try await waitFor { model.chats?.map(\.id) == ["c1"] }
+
+        model.showsAllChats = true
+        #expect(model.projectID == nil)
+        try await waitFor { model.chats?.count == 2 }
+        model.selectScope("p2")
+        #expect(model.reconcileScope() == nil)
+
+        model.showsAllChats = false
+        #expect(model.projectID == "p1")
+        try await waitFor { model.chats?.map(\.id) == ["c1"] }
+    }
+
     @Test("Switching scope shows the project's loaded chats at once (SPEC 8.1)")
     func scopedListStartsFromLoadedChats() async throws {
         let inProject = makeChat(id: "c1", updatedAt: "2026-06-15T10:00:00Z", extra: ["project_id": "p1"])

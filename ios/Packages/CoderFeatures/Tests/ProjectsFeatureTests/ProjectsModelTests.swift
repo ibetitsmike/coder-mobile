@@ -73,6 +73,11 @@ struct ProjectsListSectionsTests {
 
         list.tab = .shared
         #expect(list.sections == shared)
+
+        #expect(list.groups.map(\.title) == ["My projects", "Shared with me"])
+        #expect(list.groups.map { $0.rows.map(\.id) } == [
+            ["p-pin-1", "p-pin-2", "p-new", "p-old", "p-idle-a", "p-idle-b"], ["p-hers-pin", "p-hers"],
+        ])
     }
 
     @Test("A project is in the tab of its owner only, and in none until the list loads")

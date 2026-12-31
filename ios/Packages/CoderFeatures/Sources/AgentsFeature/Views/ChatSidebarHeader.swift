@@ -62,7 +62,7 @@ struct ChatSidebarHeader: View {
 
     private var titleRow: some View {
         HStack {
-            ScopeTitleButton(menu: menu, style: .sidebar, showsProjectSettingsInMenu: true, actions: actions)
+            ScopeTitleButton(menu: menu, actions: actions)
                 .accessibilityFocused(titleFocus)
                 .hoverEffectDisabled()
             Spacer(minLength: 0)
