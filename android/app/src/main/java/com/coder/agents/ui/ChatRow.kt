@@ -47,7 +47,7 @@ internal data class ChatRowData(
     val hasOpenQuestion: Boolean = false,
 ) {
     @Composable
-    fun badge(): String? = if (status == ChatStatus.RequiresAction) stringResource(R.string.widget_needs_you) else null
+    fun badge(): String? = if (status == ChatStatus.RequiresAction) shownChatStatus(status) else null
 
     @Composable
     fun description(): String {
@@ -172,6 +172,11 @@ internal fun chatStatus(status: ChatStatus): String? {
         is ChatStatus.Unknown -> null
     }
 }
+
+/** The status of one chat. Filters and headings use the web's "Requires action" instead. */
+@Composable
+internal fun shownChatStatus(status: ChatStatus): String? =
+    if (status == ChatStatus.RequiresAction) stringResource(R.string.widget_needs_you) else chatStatus(status)
 
 @Composable
 internal fun ChatStatusSlot(status: ChatStatus) {
