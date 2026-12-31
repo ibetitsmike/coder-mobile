@@ -39,7 +39,11 @@ Keystore protects the key used to encrypt registrations and saved sessions.
 **Use a Session Token** is the backup, also for a deployment without OAuth.
 Open the token page, copy the token and paste it. Signing out revokes it.
 
-Tap the avatar in the chat list or **Settings > Switch deployment** to see
+On a phone the picture in the chat list opens a panel from the right with
+your usage, notifications, **Settings** and sign out. On wide screens it
+opens the saved deployments at once.
+
+Tap the deployment in that panel or **Settings > Switch deployment** to see
 saved deployments. Choose **Add Deployment** to connect to another one,
 **Edit** to start with a saved address, or **Remove** to sign out of a
 deployment that is not open. Changing the origin requires

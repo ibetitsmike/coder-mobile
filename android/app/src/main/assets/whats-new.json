@@ -1,5 +1,11 @@
 [
   {
+    "number": 29,
+    "date": "2026-12-31",
+    "text": "Your profile picture now opens a panel with your usage, notifications, Settings and sign out.",
+    "try": "Tap your picture in the chat list. A swipe to the right closes the panel."
+  },
+  {
     "number": 28,
     "date": "2026-12-31",
     "text": "Hidden characters in code, changes and paths now show as a replacement mark. Uploads with a hidden or unusual name ask first.",
