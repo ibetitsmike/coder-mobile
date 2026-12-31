@@ -26,6 +26,7 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
+import androidx.core.graphics.withTranslation
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
@@ -285,16 +286,14 @@ internal fun CoderFigure(
 
                     val canvas = drawContext.canvas.nativeCanvas
                     if (glow > 0f) {
-                        canvas.save()
-                        canvas.translate(-3f * density, 0f)
-                        canvas.drawPath(sidePath, nearGlow)
-                        canvas.drawPath(frontPath, nearGlow)
-                        canvas.restore()
-                        canvas.save()
-                        canvas.translate(-14f * density, -10f * density)
-                        canvas.drawPath(sidePath, farGlow)
-                        canvas.drawPath(frontPath, farGlow)
-                        canvas.restore()
+                        canvas.withTranslation(-3f * density, 0f) {
+                            drawPath(sidePath, nearGlow)
+                            drawPath(frontPath, nearGlow)
+                        }
+                        canvas.withTranslation(-14f * density, -10f * density) {
+                            drawPath(sidePath, farGlow)
+                            drawPath(frontPath, farGlow)
+                        }
                     }
                     canvas.drawPath(sidePath, sideFill)
                     canvas.drawPath(frontPath, frontFill)
