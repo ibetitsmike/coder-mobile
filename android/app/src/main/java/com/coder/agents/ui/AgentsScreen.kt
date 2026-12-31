@@ -164,6 +164,7 @@ internal fun AgentsHome(signedIn: SignedIn, home: Home, savedCount: Int, selecti
     ) {
         val inbox = rememberInboxButton(session, selection, signedIn.alerts)
         AgentsScreen(host, signedIn.chats, selection, signedIn = signedIn, pins = signedIn.pins,
+            onShow = ::show,
             // Another window has its own project, which it does not keep.
             scopes = signedIn.projectScope.takeIf { home === signedIn.home },
             onSkillsChanged = signedIn.skills::invalidate,
@@ -201,7 +202,7 @@ internal fun AgentsHome(signedIn: SignedIn, home: Home, savedCount: Int, selecti
                     }))
             },
             workspacesHideTabs = home.workspaces.terminal != null || home.workspaces.batch.selecting,
-            settings = { SettingsScreen(signedIn, savedCount, it, selection, onSwitch, onSignOut, ::open, feedbackAddress, compact) })
+            settings = { SettingsScreen(signedIn, savedCount, it, selection, onSwitch, onSignOut, ::open, feedbackAddress, compact, ::show) })
         AccountPanel(
             open = compact && accountPanelOpen,
             signedIn = signedIn,
@@ -471,6 +472,7 @@ internal fun AgentsScreen(
     settings: (@Composable (ScrollState) -> Unit)? = null,
     detail: (@Composable (Dp, @Composable (Boolean) -> Unit) -> Unit)? = null,
     signedIn: SignedIn? = null,
+    onShow: (HomeTab) -> Unit = selection::show,
 ) {
     val snapshot by Launcher.updates.collectAsState()
     val attentionSnapshot = signedIn?.let { signed ->
@@ -709,7 +711,7 @@ internal fun AgentsScreen(
         account = account, usage = usage,
         needsYou = needsYou,
         offersAutomations = signedIn?.showsAutomations == true,
-        onShow = { conversation?.endVisit(); selection.show(it) }) { width ->
+        onShow = onShow) { width ->
         val list: @Composable (Boolean) -> Unit = { pane -> chats(pane, preview = false) }
         Box(Modifier.fillMaxSize()) {
             when {
