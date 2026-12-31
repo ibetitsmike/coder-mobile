@@ -134,6 +134,9 @@ struct SignedInShell: View {
             case .regular: regularShell
             }
         }
+        // Here and not on the tabs, because a keyboard can close after the layout changed.
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in showsKeyboard = true }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in showsKeyboard = false }
         .focusedSceneValue(\.shellCommands, ShellActions(perform: perform))
         // iPadOS routes view shortcuts even when a UIKit editor has focus
         // and the scene menu has no focused SwiftUI value.
@@ -453,8 +456,6 @@ struct SignedInShell: View {
             }
             .animation(reduceMotion ? nil : .snappy(duration: 0.3), value: showsBar)
             .accessibilityHidden(place.showsSettings || place.showsPanel)
-            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in showsKeyboard = true }
-            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in showsKeyboard = false }
             .onAppear {
                 if session.canUseAgents != false { session.agentsList.start() }
             }
