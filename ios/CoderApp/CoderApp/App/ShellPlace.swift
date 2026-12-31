@@ -104,15 +104,13 @@ struct ShellPlace: Equatable {
             if tab == .projects {
                 agents = [.projects] + projects
                 tab = .agents
-            } else if tab == .automations {
-                if automations.isEmpty, !showedSettings {
-                    settings.regularRoute = .automations
-                    tab = .settings
-                    tabBeforeSettings = .agents
-                } else {
-                    if !automations.isEmpty { agents = automations }
-                    tab = .agents
-                }
+            } else if tab == .automations, !automations.isEmpty {
+                agents = automations
+                tab = .agents
+            } else if tab == .automations, !showedSettings {
+                settings.regularRoute = .automations
+                tab = .settings
+                tabBeforeSettings = .agents
             }
             projects = []
             automations = []

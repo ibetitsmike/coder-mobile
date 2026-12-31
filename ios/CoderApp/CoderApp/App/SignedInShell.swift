@@ -73,6 +73,7 @@ struct SignedInShell: View {
     @Environment(\.shellLayout) private var layout
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var showsKeyboard = false
+    @State private var barAnchor = BarAnchor()
 
     init(app: AppModel, session: SignedInSession) {
         self.app = app
@@ -404,7 +405,7 @@ struct SignedInShell: View {
         } else if tab == .automations, !place.automations.isEmpty {
             place.automations = []
         } else {
-            scrollVisibleListToTop(animated: !reduceMotion)
+            scrollVisibleListToTop(in: barAnchor.view?.window, animated: !reduceMotion)
         }
     }
 
@@ -444,7 +445,7 @@ struct SignedInShell: View {
                 if showsBar {
                     ShellBottomBar(
                         tabs: barTabs, selection: BottomBarTab.allCases.first { $0.id == place.tab } ?? .chats,
-                        needsYou: session.agentsList.needsYouCount, create: create, onSelect: select
+                        needsYou: session.agentsList.needsYouCount, create: create, anchor: barAnchor, onSelect: select
                     )
                     .ignoresSafeArea(.keyboard)
                     .transition(reduceMotion ? .identity : .move(edge: .bottom).combined(with: .opacity))
@@ -723,7 +724,9 @@ struct SignedInShell: View {
         case .chat(let chatID):
             chatScreen(chatID, in: stack)
         case .automation(let ref):
-            automationPage(ref: ref, known: session.automations.rows.first { $0.ref == ref }, in: stack)
+            let page = automationPage(ref: ref, known: session.automations.rows.first { $0.ref == ref }, in: stack)
+            // The bar stays on this page in its own tab only.
+            if stack == \.automations { page.bottomBarRoom(withButton: false) } else { page }
         case .projects:
             projectsRoot
         case .project(let projectID):

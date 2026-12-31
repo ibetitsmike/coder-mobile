@@ -121,6 +121,22 @@ struct ShellPlaceTests {
         #expect(!place.showsSettings)
     }
 
+    @Test func settingsOverTheAutomationsListStayBothWays() {
+        var place = ShellPlace()
+        place.tab = .automations
+        place.openSettings(in: .compact)
+        settings.compactPath = [.notifications]
+        let start = place
+        place.fold(into: .regular, settings: settings)
+        #expect(place.tab == .settings)
+        #expect(settings.regularRoute == .notifications)
+        place.fold(into: .compact, settings: settings)
+        #expect(place.tab == start.tab)
+        #expect(place.showsSettings)
+        place.closeSettings()
+        #expect(place.tab == .automations)
+    }
+
     @Test func settingsOverAProjectStayBothWays() {
         var place = ShellPlace()
         place.tab = .projects
