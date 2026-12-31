@@ -49,6 +49,10 @@ func mergeACPTranscriptDelta(
     pending: String?,
     delta: String
 ) -> (value: JSONValue?, rawText: String?) {
+    // A transcript of an agent has far fewer messages; every free position
+    // before the index is filled. A record outside is skipped as the other
+    // records that do not fit.
+    let acpTranscriptLimit = 10_000
     var messages = transcriptMessages(existingValue?.objectValue?["messages"])
     var records = ((pending ?? "") + delta).components(separatedBy: "\n")
     let rawText = records.popLast() ?? ""
@@ -56,7 +60,7 @@ func mergeACPTranscriptDelta(
         guard let data = line.data(using: .utf8),
               let record = (try? JSONDecoder().decode(JSONValue.self, from: data))?.objectValue,
               let indexValue = record["message_index"]?.doubleValue,
-              let index = Int(exactly: indexValue), index >= 0,
+              let index = Int(exactly: indexValue), (0..<acpTranscriptLimit).contains(index),
               isTranscriptRole(record["role"]),
               isTranscriptPart(record["part"]),
               let role = record["role"],
