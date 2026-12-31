@@ -23,6 +23,7 @@ struct ShellBottomBar: View {
     let selection: BottomBarTab
     let needsYou: Int
     let create: Create?
+    var anchor: BarAnchor?
     let onSelect: (BottomBarTab) -> Void
     @State private var motion = CoderFigureMotion()
 
@@ -46,6 +47,7 @@ struct ShellBottomBar: View {
             BottomBar(tabs: tabs, selection: selection, needsYou: needsYou, motion: motion, onSelect: onSelect)
                 .padding(.bottom, Self.bottomGap)
                 .background(alignment: .bottom) { backdrop }
+                .background { if let anchor { BarAnchorView(anchor: anchor) } }
         }
     }
 
@@ -72,10 +74,28 @@ extension View {
     }
 }
 
+/// The bar's place in its window. An iPad can show the bar in several windows.
+@MainActor
+final class BarAnchor {
+    fileprivate(set) weak var view: UIView?
+}
+
+private struct BarAnchorView: UIViewRepresentable {
+    let anchor: BarAnchor
+
+    func makeUIView(context: Context) -> UIView {
+        let view = UIView()
+        view.isUserInteractionEnabled = false
+        anchor.view = view
+        return view
+    }
+
+    func updateUIView(_ view: UIView, context: Context) {}
+}
+
 /// The list of the selected tab goes back to its top, as a second tap on a system tab does.
 @MainActor
-func scrollVisibleListToTop(animated: Bool) {
-    let window = UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow }.first
+func scrollVisibleListToTop(in window: UIWindow?, animated: Bool) {
     func list(in view: UIView) -> UICollectionView? {
         guard !view.isHidden else { return nil }
         if let list = view as? UICollectionView { return list }
