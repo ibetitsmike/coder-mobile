@@ -1,8 +1,8 @@
 import DesignKit
 import Observation
 
-/// Where the Settings tab stands, so another screen can open a section:
-/// the compact tab's stack and the regular layout's selected section.
+/// Where Settings stands, so another screen can open a section:
+/// the compact stack and the regular layout's selected section.
 @MainActor
 @Observable
 public final class SettingsNavigation {

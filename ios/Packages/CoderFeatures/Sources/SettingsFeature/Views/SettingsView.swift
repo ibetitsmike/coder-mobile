@@ -55,6 +55,8 @@ public struct SettingsView: View {
     let onSignOut: () async -> Void
     /// Set for the built-in demo: "Exit Demo" stands where "Sign Out" is.
     let onExitDemo: (() -> Void)?
+    /// Set where Settings lies over the tabs: the root has a back button and the account button moves to the trailing side.
+    let onClose: (() -> Void)?
     /// Set on the regular layout, where a row selects the detail pane's
     /// section instead of pushing it.
     private let selection: Binding<Route?>?
@@ -91,6 +93,7 @@ public struct SettingsView: View {
         onRemoveAccount: @escaping (SavedAccount) -> Void,
         onSignOut: @escaping () async -> Void,
         onExitDemo: (() -> Void)? = nil,
+        onClose: (() -> Void)? = nil,
         selection: Binding<Route?>? = nil
     ) {
         self.account = account
@@ -114,6 +117,7 @@ public struct SettingsView: View {
         self.onRemoveAccount = onRemoveAccount
         self.onSignOut = onSignOut
         self.onExitDemo = onExitDemo
+        self.onClose = onClose
         self.selection = selection
     }
 
@@ -301,7 +305,15 @@ public struct SettingsView: View {
         .toolbar(selection == nil ? .automatic : .hidden, for: .navigationBar)
         .toolbar {
             // Every tab root has the account button (DECISIONS O9).
-            ToolbarItem(placement: .topBarLeading) {
+            if let onClose {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button(action: onClose) {
+                        Image(systemName: "chevron.backward")
+                    }
+                    .accessibilityLabel(L10n.string("settings.back"))
+                }
+            }
+            ToolbarItem(placement: onClose == nil ? .topBarLeading : .topBarTrailing) {
                 AccountButton(detail: isShortCompact ? .avatar : .host)
             }
             .sharedBackgroundVisibility(.visible)

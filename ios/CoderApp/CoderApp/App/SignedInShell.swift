@@ -14,7 +14,8 @@ import SwiftUI
 import UsageKit
 import WorkspacesFeature
 
-/// The three tabs (docs/10). Agents and Workspaces fill in with their
+/// Phones have Agents and Workspaces, with Settings over them; wide layouts
+/// have all three (docs/10). Agents and Workspaces fill in with their
 /// milestones; when the user may not use Agents the app opens on Workspaces
 /// (docs/10 screen 06).
 struct SignedInShell: View {
@@ -36,7 +37,7 @@ struct SignedInShell: View {
 
     @Bindable var app: AppModel
     let session: SignedInSession
-    @State private var selection: TabID = .agents
+    @State private var place = ShellPlace()
     @State private var showingSwitcher = false
     @State private var agentsPath: [AgentsRoute] = []
     @State private var showsNewChat = false
@@ -94,7 +95,9 @@ struct SignedInShell: View {
         // `-CoderOpenNewProject YES` and `-CoderOpenInbox YES` reach screens
         // that HID taps cannot, such as the closed Duo's.
         if let tab = UserDefaults.standard.string(forKey: "CoderInitialTab").flatMap(TabID.init) {
-            _selection = State(initialValue: tab)
+            var initialPlace = ShellPlace()
+            initialPlace.tab = tab
+            _place = State(initialValue: initialPlace)
         }
         _showingSwitcher = State(initialValue: UserDefaults.standard.bool(forKey: "CoderOpenSwitcher"))
         _showsInbox = State(initialValue: UserDefaults.standard.bool(forKey: "CoderOpenInbox"))
@@ -157,7 +160,7 @@ struct SignedInShell: View {
                 follow(.chat(id: id, voiceMode: false))
             }, openWorkspace: { workspace in
                 showsJump = false
-                selection = .workspaces
+                place.show(.workspaces)
                 openWorkspace(workspace)
             }, newChat: {
                 showsJump = false
@@ -185,7 +188,7 @@ struct SignedInShell: View {
                 }
             ) { chat, firstMessage in
                 showsNewChat = false
-                selection = .agents
+                place.show(.agents)
                 if let firstMessage { chatScreens.showFirstMessage(firstMessage) }
                 if newChatPage.voiceMode { chatScreens.presentVoiceMode(chat.id) }
                 // The chat is in place under the cover as it slides down; an
@@ -226,7 +229,7 @@ struct SignedInShell: View {
             openChat(chat.id)
         }
         .onChange(of: session.canUseAgents) { _, canUseAgents in
-            if canUseAgents == false, selection == .agents { selection = .workspaces }
+            if canUseAgents == false { place.leaveAgents() }
         }
         .chatActionsPresentations(session.chatActions)
         .onChange(of: showsNewChat) { _, shows in
@@ -276,16 +279,19 @@ struct SignedInShell: View {
         // takes the request and opens the form.
         .onChange(of: session.workspaceActions.parametersRequest) { _, request in
             guard let request else { return }
-            selection = .workspaces
+            place.show(.workspaces)
             let route = WorkspaceRoute(owner: request.ownerName, name: request.workspaceName)
             if workspacesPath.first != route { workspacesPath = [route] }
         }
         // Leaving the tab leaves Select mode (a run keeps going).
-        .onChange(of: selection) { _, tab in
-            if tab != .workspaces { session.workspaceBatch.end() }
+        .onChange(of: place) { _, place in
+            if place.tab != .workspaces || place.showsSettings { session.workspaceBatch.end() }
         }
-        .onChange(of: layout) { _, layout in
-            foldPanel(into: layout)
+        .onChange(of: layout, initial: true) { old, new in
+            let inSettings = place.showsSettings || place.tab == .settings
+            place.fold(into: new)
+            if inSettings && old != new { settingsNavigation.fold(into: new) }
+            foldPanel(into: new)
         }
         .onChange(of: scenePhase) { old, new in
             // A restart or update suspended between its stop and its start
@@ -362,46 +368,47 @@ struct SignedInShell: View {
     // MARK: Compact
 
     // Until the app knows that the user can create one, the button stays New chat.
-    private var createsWorkspace: Bool { selection == .workspaces && session.workspaceTemplates.canCreate }
+    private var createsWorkspace: Bool { place.tab == .workspaces && session.workspaceTemplates.canCreate }
 
     private var compactTabs: some View {
-        TabView(selection: $selection) {
-            Tab("Agents", image: "coder.agents", value: TabID.agents) {
-                NavigationStack(path: $agentsPath) {
-                    agentsList
-                        .navigationDestination(for: AgentsRoute.self, destination: agentsDestination)
+        ZStack {
+            TabView(selection: $place.tab) {
+                Tab("Agents", image: "coder.agents", value: TabID.agents) {
+                    NavigationStack(path: $agentsPath) {
+                        agentsList
+                            .navigationDestination(for: AgentsRoute.self, destination: agentsDestination)
+                    }
+                }
+                Tab("Workspaces", systemImage: "display", value: TabID.workspaces) {
+                    NavigationStack(path: $workspacesPath) {
+                        workspacesList
+                            .navigationDestination(for: WorkspaceRoute.self) { route in
+                                // A link replacing the open workspace keeps the
+                                // destination's place in the stack, and with it the
+                                // old screen's state, unless the identity changes.
+                                workspaceScreen(route).id(route)
+                            }
+                    }
+                    .workspaceActionsPresentations(session.workspaceActions)
+                }
+                Tab(value: TabID.newChat, role: SignedInShell.newChatRole) { Color.clear }
+                    label: { ShellActionLabel(createsWorkspace: createsWorkspace) }
+            }
+            .accessibilityHidden(place.showsSettings)
+            .onChange(of: place.tab) { old, new in
+                if new == .newChat {
+                    place.tab = old
+                    if old == .workspaces && session.workspaceTemplates.canCreate {
+                        showsNewWorkspace = true
+                    } else {
+                        if old == .agents { newChatPage.project = session.agentsList.scopedProject }
+                        showsNewChat = true
+                    }
                 }
             }
-            Tab("Workspaces", systemImage: "display", value: TabID.workspaces) {
-                NavigationStack(path: $workspacesPath) {
-                    workspacesList
-                        .navigationDestination(for: WorkspaceRoute.self) { route in
-                            // A link replacing the open workspace keeps the
-                            // destination's place in the stack, and with it the
-                            // old screen's state, unless the identity changes.
-                            workspaceScreen(route).id(route)
-                        }
-                }
-                .workspaceActionsPresentations(session.workspaceActions)
-            }
-            Tab("Settings", systemImage: "slider.horizontal.3", value: TabID.settings) {
+            SettingsLayer(isShown: place.showsSettings, canSwipe: settingsNavigation.compactPath.isEmpty, onClose: { place.closeSettings() }) {
                 NavigationStack(path: $settingsNavigation.compactPath) {
-                    settingsView(selection: nil)
-                }
-            }
-            // The inbox's row is in Settings, so its count shows on the tab.
-            .badge(session.inbox.badgeLabel.map { Text(verbatim: $0) })
-            Tab(value: TabID.newChat, role: SignedInShell.newChatRole) { Color.clear }
-                label: { ShellActionLabel(createsWorkspace: createsWorkspace) }
-        }
-        .onChange(of: selection) { old, new in
-            if new == .newChat {
-                selection = old
-                if old == .workspaces && session.workspaceTemplates.canCreate {
-                    showsNewWorkspace = true
-                } else {
-                    if old == .agents { newChatPage.project = session.agentsList.scopedProject }
-                    showsNewChat = true
+                    settingsView(selection: nil, onClose: { place.closeSettings() })
                 }
             }
         }
@@ -410,26 +417,26 @@ struct SignedInShell: View {
     // MARK: Regular
 
     private var regularShell: some View {
-        RegularShellFrame(selection: $selection, onReselect: reselectTab) {
+        RegularShellFrame(selection: $place.tab, onReselect: reselectTab) {
             SidebarControls(
                 collapsed: listCollapsed,
                 badge: sidebarBadge,
                 toggle: toggleSidebar,
-                showsNewChat: selection == .agents && !isProjectsContext && session.canUseAgents != false,
+                showsNewChat: place.tab == .agents && !isProjectsContext && session.canUseAgents != false,
                 newChat: newChat
             )
         } trailing: {
             regularTrailingControls
         } content: {
             Group {
-                switch selection {
+                switch place.tab {
                 case .agents, .newChat: regularAgents
                 case .workspaces: regularWorkspaces
                 case .settings: regularSettings
                 }
             }
             .modifier(PaneKeyboard(keys: keys, hasChat: visibleChatID != nil,
-                                   canCompose: selection == .agents && !isProjectsContext,
+                                   canCompose: place.tab == .agents && !isProjectsContext,
                                    hasSidebar: !listCollapsed, hasInspector: prefersPanelOpen && visibleChatID != nil,
                                    closeInspector: { prefersPanelOpen = false }))
             .environment(\.selectedChatID, visibleChatID)
@@ -473,17 +480,17 @@ struct SignedInShell: View {
         showsInbox = false
         switch link {
         case .workspace(let owner, let name):
-            selection = .workspaces
+            place.show(.workspaces)
             workspacesPath = [WorkspaceRoute(owner: owner, name: name)]
         case .chat(let id):
             guard session.canUseAgents != false else { return }
             openChat(id)
         case .agents:
             guard session.canUseAgents != false else { return }
-            selection = .agents
+            place.show(.agents)
             agentsPath = []
         case .workspaces(let filter):
-            selection = .workspaces
+            place.show(.workspaces)
             workspacesPath = []
             if let filter { session.workspacesList.setQuery(filter) }
         case .browser(let url):
@@ -491,12 +498,21 @@ struct SignedInShell: View {
         }
     }
 
+    private func openSettings() {
+        if layout == .compact && !place.showsSettings { settingsNavigation.compactPath = [] }
+        if layout == .compact {
+            // The covered tab's keyboard would otherwise stay over Settings.
+            UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+        }
+        place.openSettings(in: layout)
+    }
+
     /// The inbox's settings button: Notifications, which the demo has not.
     private var openNotificationSettings: (() -> Void)? {
         guard !session.isDemo else { return nil }
         return {
             showsInbox = false
-            selection = .settings
+            openSettings()
             switch layout {
             case .compact: settingsNavigation.compactPath.append(.notifications)
             case .regular: settingsNavigation.regularRoute = .notifications
@@ -573,8 +589,8 @@ struct SignedInShell: View {
     private var openAPIKeysSettings: OpenAPIKeysSettingsAction {
         OpenAPIKeysSettingsAction {
             showsNewChat = false
+            openSettings()
             settingsNavigation.openAPIKeys(sections: session.agentSettings.sections, defaultRoute: defaultSettingsRoute)
-            selection = .settings
         }
     }
 
@@ -644,7 +660,7 @@ struct SignedInShell: View {
             onOpenAutomation: { agentsPath.append(.automation($0)) },
             onOpenParent: { agentsPath = AgentsRoute.openingParent($0, in: agentsPath) }
         ) { workspace in
-            selection = .workspaces
+            place.show(.workspaces)
             openWorkspace(workspace)
         }
         .onChange(of: shares?.hasShare(forChat: chatID) == true && models.composer.canTakeShare, initial: true) { _, takes in
@@ -663,7 +679,7 @@ struct SignedInShell: View {
             case .chat(let id):
                 agentsPath.append(.chat(id))
             case .workspace(let owner, let name):
-                selection = .workspaces
+                place.show(.workspaces)
                 workspacesPath = [WorkspaceRoute(owner: owner, name: name)]
             case .template(let name):
                 // The app has no template screen, so the web page opens.
@@ -671,7 +687,7 @@ struct SignedInShell: View {
             }
         })
         .environment(\.openWorkspaces, OpenWorkspacesAction {
-            selection = .workspaces
+            place.show(.workspaces)
             workspacesPath = []
         })
         .environment(\.openAPIKeysSettings, openAPIKeysSettings)
@@ -723,7 +739,8 @@ struct SignedInShell: View {
     /// Agents tab is selected. A chat left open under another tab keeps its
     /// draft and scroll position but gets unread dots and notifications.
     private var visibleChatID: String? {
-        selection == .agents ? agentsPath.last?.chatID : nil
+        guard !place.showsSettings, place.tab == .agents else { return nil }
+        return agentsPath.last?.chatID
     }
 
     private var selectedProjectID: String? {
@@ -761,7 +778,7 @@ struct SignedInShell: View {
     }
 
     private var sidebarBadge: String? {
-        guard listCollapsed, selection == .agents else { return nil }
+        guard listCollapsed, place.tab == .agents else { return nil }
         let count = session.agentsList.chats?.count(where: \.hasUnread) ?? 0
         return count > 0 ? String(count) : nil
     }
@@ -776,7 +793,7 @@ struct SignedInShell: View {
     /// the device folds, and the sheet turns back into the sidebar.
     private func foldPanel(into layout: ShellLayout) {
         guard let chatID = agentsPath.last?.chatID, let models = chatScreens.existing(chatID) else { return }
-        models.showsPanelSheet = layout == .compact && prefersPanelOpen && selection == .agents
+        models.showsPanelSheet = !place.showsSettings && layout == .compact && prefersPanelOpen && place.tab == .agents
     }
 
     // MARK: Workspaces and settings
@@ -796,7 +813,7 @@ struct SignedInShell: View {
             onOpenWorkspace: openWorkspace,
             onAttachToChat: attachToChat,
             onOpenChat: { chatID in
-                selection = .agents
+                place.show(.agents)
                 agentsPath = [.chat(chatID)]
             },
             batch: session.workspaceBatch,
@@ -820,7 +837,7 @@ struct SignedInShell: View {
         return session.workspacesList.workspaces?.first { $0.ownerName == route.owner && $0.name == route.name }
     }
 
-    private func settingsView(selection: Binding<SettingsView.Route?>?) -> SettingsView {
+    private func settingsView(selection: Binding<SettingsView.Route?>?, onClose: (() -> Void)? = nil) -> SettingsView {
         SettingsView(
             account: session.account,
             accounts: app.accounts,
@@ -847,12 +864,13 @@ struct SignedInShell: View {
             onRemoveAccount: { account in Task { await app.remove(account) } },
             onSignOut: { await app.signOut() },
             onExitDemo: exitDemo,
+            onClose: onClose,
             selection: selection
         )
     }
 
     private func openChat(_ id: String) {
-        selection = .agents
+        place.show(.agents)
         agentsPath = [.chat(id)]
     }
 
@@ -901,7 +919,7 @@ struct SignedInShell: View {
         switch route {
         case .chat(let id, let voiceMode):
             showsNewChat = false
-            selection = .agents
+            place.show(.agents)
             if voiceMode { chatScreens.presentVoiceMode(id) }
             agentsPath = [.chat(id)]
         case .newChat(let voiceMode):
@@ -909,17 +927,17 @@ struct SignedInShell: View {
             showsNewChat = true
         case .agents:
             showsNewChat = false
-            selection = .agents
+            place.show(.agents)
         case .workspaces:
             showsNewChat = false
-            selection = .workspaces
+            place.show(.workspaces)
         case .newChatLink(let link):
             pendingLink = link
             openPendingLink()
         case .workspace(let id):
             Task {
                 guard let workspace = try? await session.client.send(API.getWorkspace(workspaceID: id)) else { return }
-                selection = .workspaces
+                place.show(.workspaces)
                 openWorkspace(workspace)
             }
         }
@@ -940,7 +958,7 @@ struct SignedInShell: View {
     private func newChat() {
         guard session.canUseAgents != false else { return }
         if layout == .regular {
-            selection = .agents
+            place.show(.agents)
             agentsPath = []
             Task { @MainActor in
                 await Task.yield()
@@ -949,7 +967,7 @@ struct SignedInShell: View {
             return
         }
         // A scoped Agents list creates in its project (SPEC 8.3).
-        if selection == .agents, !isProjectsContext { newChatPage.project = session.agentsList.scopedProject }
+        if place.tab == .agents, !isProjectsContext { newChatPage.project = session.agentsList.scopedProject }
         showsNewChat = true
     }
 
@@ -970,7 +988,7 @@ struct SignedInShell: View {
                 follow(.chat(id: savedChatID ?? id, voiceMode: false))
             case .workspace(let id): follow(.workspace(id: id))
             }
-        } else if layout == .regular, selection == .agents, let savedChatID {
+        } else if layout == .regular, place.tab == .agents, let savedChatID {
             restoringChatID = savedChatID
             follow(.chat(id: savedChatID, voiceMode: false))
         }
@@ -981,15 +999,15 @@ struct SignedInShell: View {
         case .newChat: newChat()
         case .jump:
             if layout == .regular { showsJump.toggle() } else { toggleSearch() }
-        case .settings: selection = .settings
-        case .agents: if session.canUseAgents != false { selection = .agents }
-        case .workspaces: selection = .workspaces
+        case .settings: openSettings()
+        case .agents: if session.canUseAgents != false { place.show(.agents) }
+        case .workspaces: place.show(.workspaces)
         case .sidebar: if layout == .regular { toggleSidebar() }
         case .inspector: keys.inspector += 1
         case .find:
             guard layout == .regular else { toggleSearch(); return }
-            if selection == .settings || isProjectsContext && selection == .agents {
-                selection = session.canUseAgents == false ? .workspaces : .agents
+            if place.tab == .settings || isProjectsContext && place.tab == .agents {
+                place.show(session.canUseAgents == false ? .workspaces : .agents)
                 agentsPath = []
             }
             listCollapsed = false
@@ -998,7 +1016,7 @@ struct SignedInShell: View {
                 keys.find += 1
             }
         case .previousChat, .nextChat:
-            guard selection == .agents, !isProjectsContext else { return }
+            guard place.tab == .agents, !isProjectsContext else { return }
             keys.cycle += action == .nextChat ? 1 : -1
         case .top, .latest:
             guard visibleChatID != nil, !(keys.responder is UITextInput) else { return }
@@ -1009,7 +1027,7 @@ struct SignedInShell: View {
     /// docs/07 section 10: Mod+K toggles chat search.
     private func toggleSearch() {
         guard session.canUseAgents != false else { return }
-        selection = .agents
+        place.show(.agents)
         session.agentsList.isSearchPresented.toggle()
     }
 
