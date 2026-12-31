@@ -22,8 +22,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
@@ -80,7 +78,7 @@ internal fun AgentsHome(signedIn: SignedIn, home: Home, savedCount: Int, selecti
     val demo = session.demo != null
     val host = if (demo) stringResource(R.string.demo_deployment) else account.host
     val origin = account.origin.takeUnless { demo }
-    val compact = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() < railThreshold }
+    val compact = compactWindow()
     var accountPanelOpen by remember { mutableStateOf(false) }
     var signOutConfirm by remember { mutableStateOf(false) }
     LaunchedEffect(compact) {
@@ -471,7 +469,7 @@ internal fun AgentsScreen(
         if (input.isNotBlank()) delay(500)
         search = input
     }
-    val compactList = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() < railThreshold }
+    val compactList = compactWindow()
     // Search covers the open project unless the user widens it.
     val resources = LocalResources.current
     var everywhere by retain(source) { mutableStateOf(false) }

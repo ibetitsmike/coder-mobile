@@ -283,7 +283,7 @@ internal fun SettingsScreen(account: SignedIn, savedCount: Int, scroll: ScrollSt
         // Fixed while the page is open. A later answer counts the next time it opens.
         val secretsShown = remember { rows.secrets == true }
         val agentsShown = remember { rows.agents == true }
-        val automationsShown = remember(compact) { !compact && account.offersAutomations }
+        val automationsShown = remember { account.offersAutomations }
         val manageShown = remember { rows.managesAgents && !demo }
         val usageShown = remember { account.usage.hasUsage }
         val proxyShown = remember { proxies.offersChoice }
@@ -313,9 +313,12 @@ internal fun SettingsScreen(account: SignedIn, savedCount: Int, scroll: ScrollSt
             Text(stringResource(R.string.settings_agents), Modifier.semantics { heading() }, style = type.label, color = colors.contentSecondary)
             SettingsGroup {
                 if (automationsShown) SettingsLink(R.string.automations_title) {
-                    selection.automation = null
-                    selection.automationChatId = null
-                    selection.automations = true
+                    if (compact) selection.show(HomeTab.Automate)
+                    else {
+                        selection.automation = null
+                        selection.automationChatId = null
+                        selection.automations = true
+                    }
                 }
                 SettingsLink(R.string.personal_settings_title) { route = SettingsRoute.General }
                 if (agentsShown) SettingsLink(R.string.agents_title, value = rows.defaultModel) { route = SettingsRoute.Agents }

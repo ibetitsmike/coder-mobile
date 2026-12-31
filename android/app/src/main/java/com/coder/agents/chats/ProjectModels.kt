@@ -202,3 +202,13 @@ internal fun projectSections(
     if (others.isNotEmpty()) sections.add(ProjectSection(pinned = false, rows = others))
     return sections
 }
+
+internal fun projectGroups(
+    projects: List<ChatProject>,
+    summaries: List<ProjectSummary>?,
+    userId: String,
+    loaded: Map<String, ProjectActivity> = emptyMap(),
+): List<Pair<ProjectTab, List<ProjectRow>>> = listOf(ProjectTab.Yours, ProjectTab.Shared).mapNotNull { group ->
+    val rows = projectSections(projects, summaries, group, userId, loaded).flatMap { it.rows }
+    if (rows.isEmpty()) null else group to rows
+}

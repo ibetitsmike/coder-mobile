@@ -18,6 +18,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
@@ -39,6 +41,11 @@ internal class PageSearch(
 )
 
 internal class PageFilter(val label: Int, val active: Boolean, val onOpen: () -> Unit)
+
+@Composable
+internal fun compactWindow(): Boolean = with(LocalDensity.current) {
+    LocalWindowInfo.current.containerSize.width.toDp() < railThreshold
+}
 
 @Composable
 internal fun PageHeader(
