@@ -17,6 +17,9 @@ public struct PageHeader: ToolbarContent {
             self.value = value
             self.open = open
         }
+
+        /// A toolbar button drops its accessibility value.
+        var spokenLabel: String { isActive && !value.isEmpty ? "\(label), \(value)" : label }
     }
 
     public struct Search {
@@ -66,12 +69,11 @@ public struct PageHeader: ToolbarContent {
         if let filter {
             ToolbarItem(placement: .topBarTrailing) {
                 Button(
-                    filter.label,
+                    filter.spokenLabel,
                     systemImage: filter.isActive ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease",
                     action: filter.open
                 )
                 .foregroundStyle(CoderColor.contentPrimary)
-                .accessibilityValue(Text(verbatim: filter.value))
             }
         }
         ToolbarSpacer(.fixed, placement: .topBarTrailing)
