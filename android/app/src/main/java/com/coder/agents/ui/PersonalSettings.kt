@@ -16,7 +16,7 @@ import com.coder.agents.R
 import com.coder.agents.auth.Session
 import com.coder.agents.conversation.*
 import com.coder.agents.ui.theme.CoderTheme
-import com.coder.agents.wire.countInvisibleCharacters
+import com.coder.agents.wire.countServerInvisibleCharacters
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import okhttp3.Request
@@ -64,7 +64,7 @@ private fun InstructionsEditor(state: PersonalInstructions) {
             modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(8.dp),
             colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = colors.contentLink,
                 unfocusedBorderColor = colors.borderDefault, cursorColor = colors.contentLink))
-        val invisible = remember(text) { countInvisibleCharacters(text) }
+        val invisible = remember(text) { countServerInvisibleCharacters(text) }
         if (invisible > 0) Text(pluralStringResource(R.plurals.personal_invisible, invisible, invisible),
             style = type.caption, color = colors.contentWarning)
         if (state.saved) Text(stringResource(R.string.personal_instructions_saved), style = type.bodySmall, color = colors.contentSuccess)

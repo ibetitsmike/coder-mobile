@@ -192,7 +192,7 @@ internal class MarkdownFormatter(private val source: String, private val code: S
             is Text -> if (autoLink) proseLinks(node.literal) else append(node.literal)
             is SoftLineBreak -> append(if (preserveBreaks) '\n' else ' ')
             is HardLineBreak -> append('\n')
-            is Code -> withStyle(code) { append(if (replaceHidden) shownText(node.literal) else node.literal) }
+            is Code -> withStyle(code) { append(if (replaceHidden) shownText(node.literal, file = false) else node.literal) }
             // A table row is one source line, so a tag is the only way to break a line in a cell.
             is HtmlInline -> append(if (lineBreakTag.matches(node.literal) && node.inTable()) "\n" else node.literal)
             is FootnoteReference -> append("[^${node.label}]")

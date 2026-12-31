@@ -240,7 +240,10 @@ class MessageMarkdownTest {
 
     @Test fun `inline code shows hidden characters without changing prose`() {
         val code = SpanStyle(fontFamily = FontFamily.Monospace)
-        for ((source, shown) in listOf("ad\u200bmin" to "ad\ufffdmin", "a\u202eb" to "a\ufffdb")) {
+        for ((source, shown) in listOf(
+            "ad\u200bmin" to "ad\ufffdmin", "a\u202eb" to "a\ufffdb",
+            "\ufeffmain" to "\ufffdmain", "ad\u200cmin" to "ad\ufffdmin",
+        )) {
             val text = sections("`$source`", code).single().text
             assertEquals(shown, text.text)
             assertEquals(source.length, text.length)

@@ -65,13 +65,11 @@ private fun bareDomainUrl(label: String, known: Set<String>): HttpUrl? {
 }
 
 internal fun misleadingLabel(label: String, destination: HttpUrl, known: Set<String> = emptySet()): Boolean {
-    if (countInvisibleCharacters(label) > 0) return true
-    // U+200C is ordinary text in some scripts but invisible in a domain.
-    val addressLabel = label.replace("\u200c", "")
-    val links = bareLinks(addressLabel)
+    if (countInvisibleCharacters(label, file = false) > 0) return true
+    val links = bareLinks(label)
     if (links.any { !sameHost(it.url.host, destination.host) }) return true
-    if (links.isEmpty() && webAddress.containsMatchIn(addressLabel)) return true
-    val bare = bareDomainUrl(addressLabel.trim { it.isWhitespace() || it in labelEdgePunctuation }, known) ?: return false
+    if (links.isEmpty() && webAddress.containsMatchIn(label)) return true
+    val bare = bareDomainUrl(label.trim { it.isWhitespace() || it in labelEdgePunctuation }, known) ?: return false
     return !sameHost(bare.host, destination.host)
 }
 
