@@ -205,7 +205,7 @@ class DesignActivity : ComponentActivity() {
                                             sampleWorkspaceSelection(screen.orEmpty())
                                         })
                                 },
-                                settings = {
+                                settings = { _, _ ->
                                     NotificationsScreen(choices, canLock = true, onChange = { choices = it },
                                         onBack = { selection.section = HomeSection.Agents },
                                         onAllow = { selection.section = HomeSection.Agents }, onSkip = ::finish)

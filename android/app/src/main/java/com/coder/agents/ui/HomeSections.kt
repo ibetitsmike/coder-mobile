@@ -35,7 +35,7 @@ internal fun HomeSections(
     workspaceList: LazyListState,
     settingsScroll: ScrollState,
     workspaces: (@Composable (LazyListState) -> Unit)?,
-    settings: (@Composable (ScrollState) -> Unit)?,
+    settings: (@Composable (ScrollState, Dp) -> Unit)?,
     onCreate: () -> Unit,
     onSearch: (() -> Unit)?,
     onDetailBack: (() -> Unit)?,
@@ -119,7 +119,7 @@ internal fun HomeSections(
                         Box(foreground) {
                             when (current) {
                                 HomeSection.Workspaces -> workspaces?.invoke(workspaceList)
-                                HomeSection.Settings -> settings?.invoke(settingsScroll)
+                                HomeSection.Settings -> settings?.invoke(settingsScroll, width)
                                 HomeSection.Agents -> agents(width)
                             }
                             if (homeBarVisible) {

@@ -4,4 +4,5 @@
     <string name="page_filter_workspaces">Filter workspaces</string>
     <string name="page_filter_automations">Filter automations</string>
     <string name="page_filter_on">On</string>
+    <string name="pane_show_list">Show list</string>
 </resources>

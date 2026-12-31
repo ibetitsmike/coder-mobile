@@ -26,6 +26,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -72,6 +73,8 @@ internal fun AutomationsScreen(
     forms: AutomationForms? = null,
     onCreate: () -> Unit = {},
     onEdit: (Automation) -> Unit = {},
+    // The automation whose page shows beside the list. Back and its report belong to that page.
+    selected: AutomationRef? = null,
 ) {
     val colors = CoderTheme.colors
     val type = CoderTheme.type
@@ -118,7 +121,7 @@ internal fun AutomationsScreen(
             else -> onBack()
         }
     }
-    BackHandler(onBack = back)
+    BackHandler(enabled = selected == null, onBack = back)
     LaunchedEffect(sheetRef, loaded, sheetAutomation) {
         if (sheetRef != null && loaded && sheetAutomation == null) sheetState = AutomationSheetState()
     }
@@ -130,6 +133,7 @@ internal fun AutomationsScreen(
             acts,
             viewer,
             Instant.now(),
+            selected,
             onOpen,
         ) { automation ->
             sheetState = AutomationSheetState(automation.ref)
@@ -151,13 +155,14 @@ internal fun AutomationsScreen(
                 onOpen = { filtersOpen = true },
             ),
         )
-        if (acts.results.isNotEmpty()) {
+        val reports = acts.results.filterKeys { it != selected }
+        if (reports.isNotEmpty()) {
             val reportHeight = with(LocalDensity.current) {
                 LocalWindowInfo.current.containerSize.height.toDp()
             } * 0.4f
             Column(Modifier.fillMaxWidth().heightIn(max = reportHeight)
                 .verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
-                for ((ref, report) in acts.results) {
+                for ((ref, report) in reports) {
                     val automation = rows.firstOrNull {
                         it.organizationId == ref.organization && it.id == ref.id
                     }
@@ -296,6 +301,7 @@ private fun AutomationGroup(
     acts: AutomationActs,
     viewer: String,
     now: Instant,
+    selected: AutomationRef?,
     onOpen: (Automation) -> Unit,
     onActions: (Automation) -> Unit,
 ) {
@@ -304,7 +310,7 @@ private fun AutomationGroup(
         rows.forEachIndexed { index, row ->
             if (index > 0) HorizontalDivider(Modifier.padding(start = 16.dp, end = 16.dp),
                 thickness = Dp.Hairline, color = CoderTheme.colors.borderDefault)
-            AutomationRow(row, acts, viewer, now, onOpen, onActions)
+            AutomationRow(row, acts, viewer, now, row.ref == selected, onOpen, onActions)
         }
     }
 }
@@ -315,6 +321,7 @@ private fun AutomationRow(
     acts: AutomationActs,
     viewer: String,
     now: Instant,
+    current: Boolean,
     onOpen: (Automation) -> Unit,
     onActions: (Automation) -> Unit,
 ) {
@@ -332,12 +339,15 @@ private fun AutomationRow(
     val warning = automation.detail() == AutomationDetail.Paused || automation.detail() == AutomationDetail.Ended
     val ref = automation.ref
     val running = acts.running[ref]
-    Column(Modifier.fillMaxWidth().combinedClickable(role = Role.Button,
+    Column(Modifier.fillMaxWidth().background(selectionColor(current, colors.surfaceSelected)).combinedClickable(role = Role.Button,
         onClick = { onOpen(automation) },
         onLongClickLabel = stringResource(R.string.automations_more_actions),
         onLongClick = { onActions(automation) })
         .padding(horizontal = 16.dp, vertical = 12.dp)
-        .semantics(mergeDescendants = true) { contentDescription = description }) {
+        .semantics(mergeDescendants = true) {
+            contentDescription = description
+            if (current) selected = true
+        }) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(automation.name, style = type.listTitle, maxLines = 1, overflow = TextOverflow.Ellipsis)
