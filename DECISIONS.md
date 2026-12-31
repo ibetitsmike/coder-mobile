@@ -3050,15 +3050,43 @@ Both apps. Android leads the wording, iOS uses the same words.
   is signed in. File names (README.md, main.rs) and code (React.memo, ASP.NET)
   never ask.
 - A link whose text holds hidden characters asks too.
+- So does one whose text has `http://` or `https://` but no address that the app
+  would open, for example one with a user name.
 - In the terminal, a program can put a link on any text, and the library gives
   the app only the address. Such a link always asks. An address that stands on
   the screen itself opens at once. An address with a user name or a password
   does not open.
 - The question is "Open This Link?" with the whole address below it, the host in
   its ASCII form, and "Open" and "Cancel".
+- The question belongs to the unlocked content of the account. The app lock and
+  the end of the session take it away.
 - The SSH command and `coder rm --orphan` are offered only when every name in
   them follows the rules of coderd (`codersdk/name.go`, `provisioner/regexes.go`,
   and older agent names with underscores). The workspace stays in every list.
+
+**Hidden characters**
+
+- One rule for both apps, with the cases in `shared/fixtures/hidden-characters`.
+  It is the list of the web (`invisibleUnicode.ts`) by code point, with tag
+  characters, variation selectors, the zero width non joiner and the empty Hangul
+  letters (U+3164, U+FFA0), and without what is ordinary text: joiners inside an
+  emoji, joiners and non joiners after letters of scripts that need them, one
+  variation selector after a character that can have one (after ASCII only the
+  digits, # and * of a keycap), the tags of a flag, and a byte order mark at the
+  start of a line of a file. This is stricter than the web, which lets the non
+  joiner pass everywhere. Personal and project instructions keep the list of the
+  server for their warning, because it removes those characters there.
+- Diffs, code blocks and inline code, files that an agent read, and paths show a
+  replacement character for each UTF-16 unit, so marks and colors stay in their
+  places. Ordinary prose stays as it is. The page of a file says "Contains hidden
+  characters". The copy buttons and "add to chat" keep the real text, a text
+  selected on the screen is copied as it is shown.
+- The composer counts by this rule. Text from a link, another app or an
+  assistant loses hidden characters before it goes into the draft, and the
+  composer says so once. What the user types or pastes stays.
+- An upload whose name starts with a dot or holds hidden characters asks first,
+  before anything is sent. Then comes the question about a taken name, one at a
+  time.
 
 ### P105 The iOS app lock covers every way into the app (2026-12-29)
 

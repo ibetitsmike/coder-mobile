@@ -1,0 +1,364 @@
+{
+  "cases": [
+    {
+      "name": "plain text",
+      "text": "val a = 1\t// ok\n",
+      "hidden": [],
+      "shown": "val a = 1\t// ok\n",
+      "shared": "val a = 1\t// ok\n"
+    },
+    {
+      "name": "empty text",
+      "text": "",
+      "hidden": [],
+      "shown": "",
+      "shared": ""
+    },
+    {
+      "name": "a direction override",
+      "text": "if (admin\u202e) {",
+      "hidden": [
+        9
+      ],
+      "shown": "if (admin\ufffd) {",
+      "shared": "if (admin) {"
+    },
+    {
+      "name": "isolates and marks",
+      "text": "a\u2066b\u2069 \u200e\u200f\u061cc",
+      "hidden": [
+        1,
+        3,
+        5,
+        6,
+        7
+      ],
+      "shown": "a\ufffdb\ufffd \ufffd\ufffd\ufffdc",
+      "shared": "ab c"
+    },
+    {
+      "name": "a zero width space and a word joiner",
+      "text": "us\u200ber\u2060name",
+      "hidden": [
+        2,
+        5
+      ],
+      "shown": "us\ufffder\ufffdname",
+      "shared": "username"
+    },
+    {
+      "name": "soft hyphen and grapheme joiner",
+      "text": "co\u00adop\u034fx",
+      "hidden": [
+        2,
+        5
+      ],
+      "shown": "co\ufffdop\ufffdx",
+      "shared": "coopx"
+    },
+    {
+      "name": "tag characters after a word",
+      "text": "ok\udb40\udc68\udb40\udc69 then",
+      "hidden": [
+        2,
+        4
+      ],
+      "shown": "ok\ufffd\ufffd\ufffd\ufffd then",
+      "shared": "ok then"
+    },
+    {
+      "name": "tag characters before a changed word",
+      "text": "\udb40\udc78old value",
+      "hidden": [
+        0
+      ],
+      "shown": "\ufffd\ufffdold value",
+      "shared": "old value"
+    },
+    {
+      "name": "the flag of Scotland",
+      "text": "\ud83c\udff4\udb40\udc67\udb40\udc62\udb40\udc73\udb40\udc63\udb40\udc74\udb40\udc7f done",
+      "hidden": [],
+      "shown": "\ud83c\udff4\udb40\udc67\udb40\udc62\udb40\udc73\udb40\udc63\udb40\udc74\udb40\udc7f done",
+      "shared": "\ud83c\udff4\udb40\udc67\udb40\udc62\udb40\udc73\udb40\udc63\udb40\udc74\udb40\udc7f done"
+    },
+    {
+      "name": "a flag that never ends",
+      "text": "\ud83c\udff4\udb40\udc67\udb40\udc62\udb40\udc73\udb40\udc63\udb40\udc74 done",
+      "hidden": [
+        2,
+        4,
+        6,
+        8,
+        10
+      ],
+      "shown": "\ud83c\udff4\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd done",
+      "shared": "\ud83c\udff4 done"
+    },
+    {
+      "name": "a flag with too many tags",
+      "text": "\ud83c\udff4\udb40\udc67\udb40\udc62\udb40\udc73\udb40\udc63\udb40\udc74\udb40\udc67\udb40\udc62\udb40\udc73\udb40\udc63\udb40\udc74\udb40\udc7f",
+      "hidden": [
+        2,
+        4,
+        6,
+        8,
+        10,
+        12,
+        14,
+        16,
+        18,
+        20,
+        22
+      ],
+      "shown": "\ud83c\udff4\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd",
+      "shared": "\ud83c\udff4"
+    },
+    {
+      "name": "a family emoji",
+      "text": "\ud83d\udc68\u200d\ud83d\udc69\u200d\ud83d\udc67",
+      "hidden": [],
+      "shown": "\ud83d\udc68\u200d\ud83d\udc69\u200d\ud83d\udc67",
+      "shared": "\ud83d\udc68\u200d\ud83d\udc69\u200d\ud83d\udc67"
+    },
+    {
+      "name": "a joined emoji with a variation selector",
+      "text": "\u2764\ufe0f\u200d\ud83d\udd25",
+      "hidden": [],
+      "shown": "\u2764\ufe0f\u200d\ud83d\udd25",
+      "shared": "\u2764\ufe0f\u200d\ud83d\udd25"
+    },
+    {
+      "name": "a joined emoji with a skin tone",
+      "text": "\ud83d\udc69\ud83c\udffd\u200d\ud83d\udcbb",
+      "hidden": [],
+      "shown": "\ud83d\udc69\ud83c\udffd\u200d\ud83d\udcbb",
+      "shared": "\ud83d\udc69\ud83c\udffd\u200d\ud83d\udcbb"
+    },
+    {
+      "name": "a joiner between Latin letters",
+      "text": "ad\u200dmin",
+      "hidden": [
+        2
+      ],
+      "shown": "ad\ufffdmin",
+      "shared": "admin"
+    },
+    {
+      "name": "a joiner after an emoji before a letter",
+      "text": "\ud83d\udc68\u200da",
+      "hidden": [
+        2
+      ],
+      "shown": "\ud83d\udc68\ufffda",
+      "shared": "\ud83d\udc68a"
+    },
+    {
+      "name": "a Persian word with a non joiner",
+      "text": "\u0645\u06cc\u200c\u062e\u0648\u0627\u0647\u0645",
+      "hidden": [],
+      "shown": "\u0645\u06cc\u200c\u062e\u0648\u0627\u0647\u0645",
+      "shared": "\u0645\u06cc\u200c\u062e\u0648\u0627\u0647\u0645"
+    },
+    {
+      "name": "a non joiner between Latin letters",
+      "text": "ad\u200cmin",
+      "hidden": [
+        2
+      ],
+      "shown": "ad\ufffdmin",
+      "shared": "admin"
+    },
+    {
+      "name": "a non joiner at the start and after a space",
+      "text": "\u200ca \u200cb",
+      "hidden": [
+        0,
+        3
+      ],
+      "shown": "\ufffda \ufffdb",
+      "shared": "a b"
+    },
+    {
+      "name": "two non joiners in a Persian word",
+      "text": "\u0645\u06cc\u200c\u200c\u062e",
+      "hidden": [
+        3
+      ],
+      "shown": "\u0645\u06cc\u200c\ufffd\u062e",
+      "shared": "\u0645\u06cc\u200c\u062e"
+    },
+    {
+      "name": "a Khmer word with a non joiner",
+      "text": "\u1780\u17d2\u200c\u179a",
+      "hidden": [],
+      "shown": "\u1780\u17d2\u200c\u179a",
+      "shared": "\u1780\u17d2\u200c\u179a"
+    },
+    {
+      "name": "a Myanmar word with a joiner",
+      "text": "\u1000\u1039\u200d\u1001",
+      "hidden": [],
+      "shown": "\u1000\u1039\u200d\u1001",
+      "shared": "\u1000\u1039\u200d\u1001"
+    },
+    {
+      "name": "an empty Hangul letter",
+      "text": "ad\u3164min\uffa0",
+      "hidden": [
+        2,
+        6
+      ],
+      "shown": "ad\ufffdmin\ufffd",
+      "shared": "admin"
+    },
+    {
+      "name": "an Arabic letter with a joiner",
+      "text": "\u0647\u200d .",
+      "hidden": [],
+      "shown": "\u0647\u200d .",
+      "shared": "\u0647\u200d ."
+    },
+    {
+      "name": "a Hindi conjunct with a joiner",
+      "text": "\u0915\u094d\u200d\u0937",
+      "hidden": [],
+      "shown": "\u0915\u094d\u200d\u0937",
+      "shared": "\u0915\u094d\u200d\u0937"
+    },
+    {
+      "name": "two joiners after an Arabic letter",
+      "text": "\u0647\u200d\u200d",
+      "hidden": [
+        2
+      ],
+      "shown": "\u0647\u200d\ufffd",
+      "shared": "\u0647\u200d"
+    },
+    {
+      "name": "a variation selector between Latin letters",
+      "text": "ad\ufe00min",
+      "hidden": [
+        2
+      ],
+      "shown": "ad\ufffdmin",
+      "shared": "admin"
+    },
+    {
+      "name": "a variation selector after each letter",
+      "text": "o\ufe00k\ufe01!\ufe0f",
+      "hidden": [
+        1,
+        3,
+        5
+      ],
+      "shown": "o\ufffdk\ufffd!\ufffd",
+      "shared": "ok!"
+    },
+    {
+      "name": "a keycap",
+      "text": "1\ufe0f\u20e3 #\ufe0f\u20e3 2\ufe00",
+      "hidden": [
+        9
+      ],
+      "shown": "1\ufe0f\u20e3 #\ufe0f\u20e3 2\ufffd",
+      "shared": "1\ufe0f\u20e3 #\ufe0f\u20e3 2"
+    },
+    {
+      "name": "one variation selector",
+      "text": "\u2764\ufe0f and 1\ufe0f\u20e3",
+      "hidden": [],
+      "shown": "\u2764\ufe0f and 1\ufe0f\u20e3",
+      "shared": "\u2764\ufe0f and 1\ufe0f\u20e3"
+    },
+    {
+      "name": "an ideograph with a variation selector",
+      "text": "\u845b\udb40\udd00",
+      "hidden": [],
+      "shown": "\u845b\udb40\udd00",
+      "shared": "\u845b\udb40\udd00"
+    },
+    {
+      "name": "a second variation selector",
+      "text": "a\ufe01\ufe02b",
+      "hidden": [
+        1,
+        2
+      ],
+      "shown": "a\ufffd\ufffdb",
+      "shared": "ab"
+    },
+    {
+      "name": "variation selectors from the supplement",
+      "text": "a\udb40\udd01\udb40\udd02\udb40\udd03",
+      "hidden": [
+        1,
+        3,
+        5
+      ],
+      "shown": "a\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd",
+      "shared": "a"
+    },
+    {
+      "name": "a variation selector at the start",
+      "text": "\ufe0fa",
+      "hidden": [
+        0
+      ],
+      "shown": "\ufffda",
+      "shared": "a"
+    },
+    {
+      "name": "a variation selector after a space",
+      "text": "a \ufe0fb",
+      "hidden": [
+        2
+      ],
+      "shown": "a \ufffdb",
+      "shared": "a b"
+    },
+    {
+      "name": "a byte order mark at the start",
+      "text": "\ufeffusing System;",
+      "hidden": [],
+      "shown": "\ufeffusing System;",
+      "shared": "\ufeffusing System;"
+    },
+    {
+      "name": "a byte order mark at the start of a line",
+      "text": "a\n\ufeffb",
+      "hidden": [],
+      "shown": "a\n\ufeffb",
+      "shared": "a\n\ufeffb"
+    },
+    {
+      "name": "a byte order mark inside",
+      "text": "a\ufeffb",
+      "hidden": [
+        1
+      ],
+      "shown": "a\ufffdb",
+      "shared": "ab"
+    },
+    {
+      "name": "annotation characters",
+      "text": "a\ufff9b\ufffac\ufffbd",
+      "hidden": [
+        1,
+        3,
+        5
+      ],
+      "shown": "a\ufffdb\ufffdc\ufffdd",
+      "shared": "abcd"
+    },
+    {
+      "name": "emoji and a direction override",
+      "text": "\ud83d\ude00\u202e\ud83d\ude00",
+      "hidden": [
+        2
+      ],
+      "shown": "\ud83d\ude00\ufffd\ud83d\ude00",
+      "shared": "\ud83d\ude00\ud83d\ude00"
+    }
+  ]
+}

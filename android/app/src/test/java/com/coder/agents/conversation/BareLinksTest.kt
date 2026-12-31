@@ -109,6 +109,29 @@ class BareLinksTest {
         assertTrue(bareLinks("").isEmpty())
     }
 
+    @Test fun `an emoji joiner in a label does not ask`() {
+        val destination = "https://example.org/x".toHttpUrl()
+        assertFalse(misleadingLabel("\ud83d\udc68\u200d\ud83d\udc69", destination))
+        assertTrue(misleadingLabel("ad\u200dmin", destination))
+    }
+
+    @Test fun `a non joiner asks except in a script that needs it`() {
+        val destination = "https://example.org/x".toHttpUrl()
+        val cases = listOf(
+            "\u0645\u06cc\u200c\u062e\u0648\u0627\u0647\u0645" to false,
+            "ad\u200cmin" to true,
+            "git\u200chub.com" to true,
+            "github\u200c.com" to true,
+            "github.com\u200c" to true,
+            "https://git\u200chub.com" to true,
+            "exam\u200cple.org" to true,
+        )
+        assertEquals(
+            cases,
+            cases.map { (label, _) -> label to misleadingLabel(label, destination) },
+        )
+    }
+
     @Test fun `labels that only name files code or the destination stay ordinary`() {
         val destination = "https://example.org/x".toHttpUrl()
         val labels = listOf(
@@ -130,6 +153,7 @@ class BareLinksTest {
             "https://github.com/a", "github.com", "github.com/a/b", "GitHub.com", "see https://github.com now",
             "www.github.com", "docs.example.org", "github.com.", "(github.com)", "github.com,", "“github.com”",
             "https://name@github.com", "https://name@example.org", "https://", "HTTP://name@example.org",
+            "\ufeffgithub.com", "\ufeffdocs",
         )
         for (label in labels) assertTrue(label, misleadingLabel(label, destination))
         assertTrue(misleadingLabel("the \u202Edocs", destination))

@@ -13,6 +13,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import okio.ByteString
 import okio.ByteString.Companion.decodeBase64
 import okio.ByteString.Companion.encodeUtf8
 import okio.ByteString.Companion.toByteString
@@ -58,7 +59,7 @@ class WorkspaceUploadTest {
         while (transfer.state is FileTransfer.State.Running) delay(10)
     }
 
-    private suspend fun awaitAsking(transfer: FileTransfer, reason: FileEnd) = withTimeout(5_000) {
+    private suspend fun awaitAsking(transfer: FileTransfer, reason: UploadQuestion) = withTimeout(5_000) {
         while (transfer.state !is FileTransfer.State.Asking ||
             (transfer.state as FileTransfer.State.Asking).reason != reason
         ) delay(10)
@@ -82,6 +83,7 @@ class WorkspaceUploadTest {
         transfer: FileTransfer = FileTransfer("file.txt", download = false),
         bytes: ByteArray = "abc".encodeToByteArray(),
         entries: List<FileEntry> = emptyList(),
+        name: ByteString = this.name,
         onOpen: () -> Unit = {},
     ): FileTransfer {
         assertTrue(transfers.upload(transfer, FileChanges(server::open), folder, name, entries = entries, open = {
@@ -127,6 +129,56 @@ class WorkspaceUploadTest {
         assertEquals(listOf("new", "part", "check", "save"), requests(server).map { fields(it)[1] })
         assertEquals("new", fields(saves(server).single())[4])
         assertTrue(RunningUploads.files.value.isEmpty())
+    }
+
+    @Test fun `unusual names ask before opening and then a taken name`() = runBlocking {
+        for (unusual in listOf(".bash_profile", "bad\u202ename.txt")) {
+            val server = uploadServer(this)
+            val transfers = FileTransfers(this)
+            val transfer = FileTransfer(unusual, download = false)
+            var opens = 0
+            startUpload(transfers, server, transfer = transfer, name = unusual.encodeUtf8(),
+                entries = listOf(entry(unusual))) { opens++ }
+            awaitAsking(transfer, UploadQuestion.UnusualName)
+            assertEquals(0, opens)
+            assertTrue(server.sockets.isEmpty())
+            transfers.confirmUpload()
+            awaitAsking(transfer, FileEnd.Exists)
+            assertEquals(0, opens)
+            assertTrue(server.sockets.isEmpty())
+            transfers.replace()
+            awaitFinished(transfer)
+            assertEquals(FileTransfer.State.Finished, transfer.state)
+            assertEquals(1, opens)
+            assertEquals(1, saves(server).size)
+        }
+    }
+
+    @Test fun `cancelling an unusual name sends nothing`() = runBlocking {
+        for (unusual in listOf(".bash_profile", "bad\u202ename.txt")) {
+            val server = uploadServer(this)
+            val transfers = FileTransfers(this)
+            val transfer = FileTransfer(unusual, download = false)
+            var opens = 0
+            startUpload(transfers, server, transfer = transfer, name = unusual.encodeUtf8()) { opens++ }
+            awaitAsking(transfer, UploadQuestion.UnusualName)
+            transfers.cancel()
+            awaitCurrentNull(transfers)
+            assertEquals(0, opens)
+            assertTrue(server.sockets.isEmpty())
+            assertTrue((transfer.state as FileTransfer.State.Failed).error is CancellationException)
+        }
+    }
+
+    @Test fun `ordinary name uploads without an unusual name question`() = runBlocking {
+        val server = uploadServer(this)
+        val transfers = FileTransfers(this)
+        val transfer = FileTransfer("notes.txt", download = false)
+        var opens = 0
+        startUpload(transfers, server, transfer = transfer, name = "notes.txt".encodeUtf8()) { opens++ }
+        awaitFinished(transfer)
+        assertEquals(FileTransfer.State.Finished, transfer.state)
+        assertEquals(1, opens)
     }
 
     @Test fun `exists then replace keep both or cancel`() = runBlocking {

@@ -35,7 +35,7 @@ import com.coder.agents.auth.HttpFailure
 import com.coder.agents.chats.ProjectInstructionsEditor
 import com.coder.agents.chats.ProjectInstructionsModel
 import com.coder.agents.ui.theme.CoderTheme
-import com.coder.agents.wire.countInvisibleCharacters
+import com.coder.agents.wire.countServerInvisibleCharacters
 import kotlinx.coroutines.launch
 
 // The instructions of a project (docs/06 section 7.6): the editor, or the text
@@ -107,7 +107,7 @@ private fun InstructionsEditor(model: ProjectInstructionsModel, onBack: () -> Un
                 }
             }
         }
-        val invisible = countInvisibleCharacters(editor.draft)
+        val invisible = countServerInvisibleCharacters(editor.draft)
         if (invisible > 0) Text(pluralStringResource(R.plurals.project_instructions_invisible, invisible, invisible),
             style = type.bodySmall, color = colors.contentWarning)
         editor.saveError?.let { InstructionsError(it, R.string.project_instructions_save_failed) }

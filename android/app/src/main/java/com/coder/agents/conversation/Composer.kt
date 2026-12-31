@@ -4,6 +4,7 @@ import com.coder.agents.auth.HttpFailure
 import com.coder.agents.chats.ChatStatus
 import com.coder.agents.wire.optional
 import com.coder.agents.wire.validResourceId
+import com.coder.agents.wire.withoutHidden
 import java.io.IOException
 import org.json.JSONObject
 
@@ -42,16 +43,21 @@ internal data class ComposerDraft(
     val skills: List<SkillInvocation> = emptyList(),
     val parked: List<DraftFile> = emptyList(),
     val comments: List<LineComment> = emptyList(),
+    val sharedTextRemoved: Boolean = false,
 ) {
     val empty get() = text.isBlank() && files.isEmpty() && comments.isEmpty()
     val sendable get() = skills.size <= maxSkills && files.none { it.uploading } &&
         (text.isNotBlank() || comments.isNotEmpty() || files.any { it.result != null || it.deferred })
     val uploaded get() = files.mapNotNull { it.result }
 
-    fun adding(shared: String) = when {
-        shared.isBlank() -> this
-        text.isEmpty() -> copy(text = shared)
-        else -> copy(text = text + "\n" + shared)
+    fun adding(shared: String): ComposerDraft {
+        val clean = withoutHidden(shared)
+        val removed = clean.length != shared.length
+        return when {
+            clean.isBlank() -> if (removed) copy(sharedTextRemoved = true) else this
+            text.isEmpty() -> copy(text = clean, sharedTextRemoved = sharedTextRemoved || removed)
+            else -> copy(text = text + "\n" + clean, sharedTextRemoved = sharedTextRemoved || removed)
+        }
     }
 }
 
@@ -127,7 +133,9 @@ internal class SubmissionRequest(
     val before: ConversationView,
     val afterTurn: Boolean,
 ) {
-    private val draft = before.composer.draft
+    private val sendsDraft = action == Submission.Send || action is ChatCommand || action is EditMessage ||
+        action is QueueChange.Edit && action.input != null
+    private val draft = before.composer.draft.let { if (sendsDraft) it.copy(sharedTextRemoved = false) else it }
     private val history = requireNotNull(before.history)
     private val settings = requireNotNull(before.record?.settings)
     private val input = TurnInput((action as? ToolReply)?.text ?: (action as? Spoken)?.text ?: draft.text, before.selectedModel?.id, before.effort,
@@ -149,9 +157,9 @@ internal class SubmissionRequest(
 
     fun begin(): ConversationView {
         // Keep the submitted content visible while the optimistic transcript advances independently.
-        val sending = action == Submission.Send || action is ChatCommand || action is EditMessage ||
-            action is QueueChange.Edit && action.input != null
-        val composer = before.composer.copy(pending = action, error = null, sendingDraft = draft.takeIf { sending })
+        val sending = sendsDraft
+        val composer = before.composer.copy(draft = draft, pending = action, error = null,
+            sendingDraft = draft.takeIf { sending })
         return when (action) {
             Submission.Send, is Spoken, is ToolReply -> before.copy(
                 history = history.copy(pending = history.pending.send(input, afterTurn, before.active, history.queue,
@@ -161,7 +169,7 @@ internal class SubmissionRequest(
             )
             is EditMessage -> before.copy(
                 history = history.copy(pending = history.pending.edit(action.id, action.input, draft.files)),
-                composer = composer.copy(draft = requireNotNull(composer.editing).previous, editing = null, scroll = composer.scroll + 1),
+                composer = composer.copy(draft = requireNotNull(composer.editing).previous.copy(sharedTextRemoved = false), editing = null, scroll = composer.scroll + 1),
             )
             is ChatCommand -> before.copy(composer = composer.copy(draft = draft.copy(text = "", files = emptyList())))
             is QueueChange -> before.copy(composer = composer).beginQueue(action)
