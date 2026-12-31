@@ -3,6 +3,7 @@ package com.coder.agents.ui
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -61,5 +62,13 @@ class HomeBarTest {
         val narrow = layout(328, label = 62.dp, start = 96.dp, leastStart = 76.dp)
         assertTrue(narrow.start < wide.start)
         assertTrue(narrow.start >= 76.dp)
+    }
+
+    @Test fun `the figure leaves a rail that is too low for everything`() {
+        assertTrue(railShowsFigure(526.dp, places = 4, labelHeight = 16.dp, search = true))
+        assertFalse(railShowsFigure(525.dp, places = 4, labelHeight = 16.dp, search = true))
+        assertTrue(railShowsFigure(464.dp, places = 4, labelHeight = 16.dp, search = false))
+        assertTrue(railShowsFigure(460.dp, places = 3, labelHeight = 16.dp, search = true))
+        assertFalse(railShowsFigure(526.dp, places = 4, labelHeight = 20.dp, search = true))
     }
 }

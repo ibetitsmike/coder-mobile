@@ -127,9 +127,7 @@ class MainActivity : AppWindow() {
                 if (switching) DeploymentSwitcher(model, entries::clear, { switching = false })
             }
             else -> key(signedIn.session.account.preferenceKey) {
-                val selection = rememberSaveable(signedIn.session, saver = ChatSelection.saver) {
-                    ChatSelection().apply { projectId = signedIn.projectScope.id }
-                }
+                val selection = rememberSaveable(signedIn.session, saver = ChatSelection.saver) { ChatSelection() }
                 AccountHome(model, signedIn, signedIn.home, selection, onLeave = entries::clear,
                     entry = entries.pending?.let { pending ->
                         if (pending is HomeChat && pending.account != signedIn.session.account.windowKey) null
