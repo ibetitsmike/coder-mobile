@@ -138,7 +138,9 @@ internal fun ToolCard(
             }
             if (toggles && expanded) {
                 HorizontalDivider(thickness = 1.dp, color = colors.borderDefault)
-                if (origin != null) Text(origin.text(), Modifier.padding(start = 12.dp, top = 8.dp, end = 12.dp),
+                // Unlike the other contents a diff has no padding of its own.
+                if (origin != null) Text(origin.text(),
+                    Modifier.padding(start = 12.dp, top = 8.dp, end = 12.dp, bottom = if (diff != null) 8.dp else 0.dp),
                     style = type.caption, color = colors.contentSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 when {
                     diff != null -> InlineFileDiff(diff)
