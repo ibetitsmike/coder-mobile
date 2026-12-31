@@ -40,6 +40,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import com.coder.agents.Home
 import com.coder.agents.JumpResult
+import com.coder.agents.Launcher
 import com.coder.agents.R
 import com.coder.agents.SignedIn
 import com.coder.agents.WindowTarget
@@ -471,6 +472,10 @@ internal fun AgentsScreen(
     detail: (@Composable (Dp, @Composable (Boolean) -> Unit) -> Unit)? = null,
     signedIn: SignedIn? = null,
 ) {
+    val snapshot by Launcher.updates.collectAsState()
+    val attentionSnapshot = signedIn?.let { signed ->
+        snapshot?.takeIf { it.account == signed.session.account.preferenceKey }
+    }
     var input by retain(source) { mutableStateOf("") }
     var searching by retain(source) { mutableStateOf(input.isNotEmpty()) }
     var search by retain(source) { mutableStateOf(input) }
@@ -501,6 +506,15 @@ internal fun AgentsScreen(
         value = null
         visible?.view?.first { it.record != null && it.copiedAt == null }
         value = visible?.id
+    }
+    val seen = remember(source) { mutableStateMapOf<String, Long>() }
+    DisposableEffect(readId) {
+        onDispose {
+            readId?.let { seen[it] = System.currentTimeMillis() }
+        }
+    }
+    val needsYou by derivedStateOf {
+        chatsThatNeedUser(attentionSnapshot, feed.rows.orEmpty(), seen, readId)
     }
     LaunchedEffect(feed, readId) { feed.viewing(readId) }
     var loadedProjects by retain(source) { mutableStateOf<List<ChatProject>?>(null) }
@@ -694,6 +708,7 @@ internal fun AgentsScreen(
         hidesTabs = workspacesHideTabs,
         previewChats = { emptySelection(it, preview = true) },
         account = account, usage = usage,
+        needsYou = needsYou,
         offersAutomations = signedIn?.showsAutomations == true,
         onShow = { conversation?.endVisit(); selection.show(it) }) { width ->
         val list: @Composable (Boolean) -> Unit = { pane -> chats(pane, preview = false) }

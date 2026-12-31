@@ -38,6 +38,8 @@ internal data class AttentionSnapshot(
     val updated: Long,
     val needsYou: Int,
     val items: List<AttentionItem>,
+    /** Chats that need the user and are unread, for the bar in the app. */
+    val unseen: Set<String> = emptySet(),
 ) {
     fun isFresh(now: Long) = now - updated in 0 until TimeUnit.MINUTES.toMillis(30)
 
@@ -45,12 +47,13 @@ internal data class AttentionSnapshot(
         items.firstOrNull { it.route == route }?.id?.takeIf(::validResourceId)
 
     companion object {
-        fun create(scope: String, host: String, rows: List<ChatSummary>): AttentionSnapshot {
+        fun create(scope: String, host: String, rows: List<ChatSummary>, asked: Long = System.currentTimeMillis()): AttentionSnapshot {
             val items = rows.take(3).map { row ->
                 val route = "$scope\u0000${row.id}".encodeUtf8().sha256().hex()
                 AttentionItem(row.id, row.title, row.shownStatus, row.updatedAt.toEpochMilli(), route)
             }
-            return AttentionSnapshot(scope, host, System.currentTimeMillis(), rows.count { it.shownStatus == ChatStatus.RequiresAction }, items)
+            return AttentionSnapshot(scope, host, asked, rows.count { it.shownStatus == ChatStatus.RequiresAction }, items,
+                rows.filter { it.needsUser }.map { it.id }.toSet())
         }
     }
 }

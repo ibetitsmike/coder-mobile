@@ -96,6 +96,17 @@ class AttentionSnapshotTest {
         assertFalse(snapshot.isFresh(snapshot.updated - 1L))
     }
 
+    @Test fun `unseen contains unread ids and updated uses the requested time`() {
+        val rows = (1..5).map { id ->
+            ChatSummary("chat-$id", "Title $id", ChatStatus.RequiresAction, java.time.Instant.EPOCH, unread = true)
+        } + ChatSummary("chat-6", "Title 6", ChatStatus.RequiresAction, java.time.Instant.EPOCH)
+        val snapshot = AttentionSnapshot.create("scope", origin.host, rows, asked = 1_234L)
+        assertEquals((1..5).map { "chat-$it" }.toSet(), snapshot.unseen)
+        assertEquals(1_234L, snapshot.updated)
+        assertEquals(listOf("chat-1", "chat-2", "chat-3"), snapshot.items.map { it.id })
+        assertFalse("Title 4" in snapshot.toString())
+    }
+
     @Test fun `a launcher route follows a visible row not its position or another account`() = runBlocking {
         val rows = loadAttention(origin, "me") { page(1..3) }
         val first = AttentionSnapshot.create("scope", origin.host, rows)

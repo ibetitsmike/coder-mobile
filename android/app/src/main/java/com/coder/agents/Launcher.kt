@@ -67,10 +67,11 @@ internal object Launcher {
                 val prefs = context.preferences(account)
                 if (!prefs.getBoolean(configuredKey, false) || prefs.getBoolean(appLockKey, false)) return@withContext null
                 val oauth = OAuth()
+                val asked = System.currentTimeMillis()
                 val rows = loadAttention(account.origin, account.id) { url ->
                     oauth.request(Request.Builder().url(url).build(), account.tokens.access)
                 }
-                AttentionSnapshot.create(account.preferenceKey, account.host, rows)
+                AttentionSnapshot.create(account.preferenceKey, account.host, rows, asked)
             }
         } catch (e: CancellationException) {
             throw e
@@ -96,8 +97,9 @@ internal object Launcher {
     private suspend fun fetch(signedIn: SignedIn): AttentionSnapshot? = try {
         withContext(Dispatchers.Default) {
             val account = signedIn.session.account
+            val asked = System.currentTimeMillis()
             val rows = loadAttention(account.origin, account.id, signedIn.session::get)
-            AttentionSnapshot.create(account.preferenceKey, account.host, rows)
+            AttentionSnapshot.create(account.preferenceKey, account.host, rows, asked)
         }
     } catch (e: CancellationException) {
         throw e
