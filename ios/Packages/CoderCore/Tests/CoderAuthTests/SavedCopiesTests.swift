@@ -524,6 +524,19 @@ private func putBigEndian<T: FixedWidthInteger>(_ value: T, in data: inout Data,
         #expect(await restarted.read("chat:secret") == nil)
     }
 
+    @Test func theLatestTimeSeenCountsWhenTheClockGoesBackAFewHours() async throws {
+        let fixture = try SavedCopiesFixture()
+        let day = 24.0 * 60 * 60
+        fixture.setNow(0)
+        let copies = fixture.store()
+        copies.open()
+        #expect(await copies.write("chat:secret", Data("payload".utf8)))
+        fixture.setNow(30.2 * day)
+        _ = await copies.read("chat:other")
+        fixture.setNow(29.9 * day)
+        #expect(await copies.read("chat:secret") == nil)
+    }
+
     @Test func aClockLessThanADayBehindReads() async throws {
         let fixture = try SavedCopiesFixture()
         let day = 24.0 * 60 * 60
