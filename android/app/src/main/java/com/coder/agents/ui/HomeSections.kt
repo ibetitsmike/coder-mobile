@@ -37,6 +37,7 @@ import kotlinx.coroutines.launch
 
 /** The room above a screen's header. Beside the rail the header needs none. */
 private val headerRoom = 44.dp
+private val noPageAccount: @Composable () -> Unit = {}
 
 @Composable
 internal fun Modifier.screenInsets() = windowInsetsPadding(WindowInsets.safeDrawing.union(WindowInsets(top = headerRoom)))
@@ -150,7 +151,8 @@ internal fun HomeSections(
             }
             Column(Modifier.weight(1f).padding(end = rail?.endInset ?: 0.dp)) {
                 val body = if (rail != null) Modifier.consumeWindowInsets(WindowInsets(top = headerRoom)) else Modifier
-                val reveal: @Composable () -> Unit = {
+                // One place for both layouts, or a resize across the breakpoint loses the state of the page.
+                CompositionLocalProvider(LocalPageAccount provides if (rail == null) account else noPageAccount) {
                     BackReveal(listOf(selection.section, selection.chatId, selection.creating,
                         selection.managingProjects, selection.projectPage), back,
                         animate = selection.backToChats && (rail == null || !detail),
@@ -177,7 +179,6 @@ internal fun HomeSections(
                         }
                     }
                 }
-                if (rail == null) CompositionLocalProvider(LocalPageAccount provides account) { reveal() } else reveal()
                 if (homeBarVisible) bottomBar()
             }
         }
