@@ -110,6 +110,24 @@ struct ShellPlaceTests {
         #expect(place == start)
     }
 
+    @Test func aChatFromTheAutomationsListGoesBackThere() {
+        var place = ShellPlace()
+        place.tab = .automations
+        place.automations = [.chat("c"), .chat("child")]
+        let start = place
+        place.fold(into: .regular, settings: settings)
+        #expect(place.tab == .agents)
+        #expect(place.agents == start.automations)
+        place.fold(into: .compact, settings: settings)
+        #expect(place == start)
+
+        place.fold(into: .regular, settings: settings)
+        place.agents = [.chat("other")]
+        place.fold(into: .compact, settings: settings)
+        #expect(place.tab == .agents)
+        #expect(place.agents == [.chat("other")])
+    }
+
     @Test func theAutomationsListIsAPageOfSettingsOnRegular() {
         var place = ShellPlace()
         place.tab = .automations

@@ -23,6 +23,9 @@ struct ShellPlace: Equatable {
     /// Compact only.
     var automations: [SignedInShell.AgentsRoute] = []
 
+    /// The chat that Automate had open without its automation when a Duo opened.
+    private var automateChatID: String?
+
     typealias Stack = WritableKeyPath<ShellPlace, [SignedInShell.AgentsRoute]>
 
     private var stack: Stack? {
@@ -91,12 +94,14 @@ struct ShellPlace: Equatable {
                 projects = Array(agents.dropFirst())
                 agents = []
                 if tab == .agents { tab = .projects }
-            case .automation:
+            case .chat(let id) where id != automateChatID: break
+            case .automation, .chat:
                 automations = agents
                 agents = []
                 if tab == .agents { tab = .automations }
-            case .chat, .project, nil: break
+            case .project, nil: break
             }
+            automateChatID = nil
         case .regular:
             showsPanel = false
             let showedSettings = showsSettings
@@ -106,6 +111,7 @@ struct ShellPlace: Equatable {
                 tab = .agents
             } else if tab == .automations, !automations.isEmpty {
                 agents = automations
+                automateChatID = automations.first?.chatID
                 tab = .agents
             } else if tab == .automations, !showedSettings {
                 settings.regularRoute = .automations
