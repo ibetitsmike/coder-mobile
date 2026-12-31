@@ -1,5 +1,7 @@
 package com.coder.agents.chats
 
+import com.coder.agents.auth.Account
+import com.coder.agents.auth.Tokens
 import java.io.IOException
 import kotlinx.coroutines.runBlocking
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -96,15 +98,22 @@ class AttentionSnapshotTest {
         assertFalse(snapshot.isFresh(snapshot.updated - 1L))
     }
 
-    @Test fun `unseen contains unread ids and updated uses the requested time`() {
-        val rows = (1..5).map { id ->
-            ChatSummary("chat-$id", "Title $id", ChatStatus.RequiresAction, java.time.Instant.EPOCH, unread = true)
-        } + ChatSummary("chat-6", "Title 6", ChatStatus.RequiresAction, java.time.Instant.EPOCH)
-        val snapshot = AttentionSnapshot.create("scope", origin.host, rows, asked = 1_234L)
-        assertEquals((1..5).map { "chat-$it" }.toSet(), snapshot.unseen)
-        assertEquals(1_234L, snapshot.updated)
-        assertEquals(listOf("chat-1", "chat-2", "chat-3"), snapshot.items.map { it.id })
-        assertFalse("Title 4" in snapshot.toString())
+    @Test fun `the snapshot keeps every chat that waits and the time before the first request`() = runBlocking {
+        fun row(id: String, status: String, unread: Boolean = true) = JSONObject().put("id", id).put("title", "Title $id")
+            .put("status", status).put("owner_id", "me").put("updated_at", "2026-06-01T00:00:00Z").put("has_unread", unread)
+        val active = JSONArray().put(row("a", "requires_action")).put(row("b", "error", unread = false)).put(row("c", "running"))
+        val idle = JSONArray().put(row("d", "waiting", unread = false)
+            .put("children", JSONArray().put(row("e", "requires_action").put("parent_chat_id", "d")))).put(row("f", "waiting"))
+        val account = Account(origin, "client", origin, origin, "me", "me", Tokens("access", "refresh"))
+        var asked = Long.MAX_VALUE
+        val snapshot = loadAttentionSnapshot(account) { url ->
+            asked = minOf(asked, System.currentTimeMillis())
+            (if ("status:waiting" in url.queryParameter("q").orEmpty()) idle else active).toString()
+        }
+        assertEquals(listOf(WaitingChat("a", "a", true), WaitingChat("b", "b", false), WaitingChat("d", "e", true)), snapshot.waiting)
+        assertEquals(listOf("a", "c", "b"), snapshot.items.map { it.id })
+        assertEquals(1, snapshot.needsYou)
+        assertTrue(snapshot.updated <= asked)
     }
 
     @Test fun `a launcher route follows a visible row not its position or another account`() = runBlocking {
