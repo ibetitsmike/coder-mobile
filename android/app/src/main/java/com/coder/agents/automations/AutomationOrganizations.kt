@@ -9,6 +9,9 @@ import org.json.JSONObject
 internal fun automationsOffered(experiments: Set<Any>?, hasFeed: Boolean): Boolean =
     experiments?.contains("chat-automations") == true && hasFeed
 
+internal fun automationsShown(known: Boolean, offered: Boolean, saved: String?): Boolean =
+    if (known) offered else saved == "true"
+
 internal suspend fun automationOrganizations(session: Session): List<Organization> =
     decodeOrganizations(session.get(NewChatRequests(session.account.origin).organizations))
 

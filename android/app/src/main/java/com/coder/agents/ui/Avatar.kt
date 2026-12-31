@@ -32,9 +32,10 @@ import com.coder.agents.ui.theme.CoderTheme
 
 /** A user's or group's picture, or the start of the name (Avatar.tsx). A group without a picture shows the group icon. */
 @Composable
-internal fun Avatar(name: String, url: String?, size: Dp, group: Boolean = false, initials: String = initials(name)) {
+internal fun Avatar(name: String, url: String?, size: Dp, group: Boolean = false, initials: String = initials(name),
+    radius: Dp = if (size < 40.dp) 4.dp else 6.dp) {
     val colors = CoderTheme.colors
-    val shape = RoundedCornerShape(if (size < 40.dp) 4.dp else 6.dp)
+    val shape = RoundedCornerShape(radius)
     Box(
         Modifier.clearAndSetSemantics {}.size(size).clip(shape).background(colors.surfaceSecondary)
             .border(1.dp, colors.borderDefault, shape),

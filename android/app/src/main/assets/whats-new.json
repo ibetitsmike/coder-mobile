@@ -1,5 +1,11 @@
 [
   {
+    "number": 30,
+    "date": "2026-12-31",
+    "text": "New bar at the bottom: Chats, Projects, Automate and Workspaces. Settings moved behind your profile picture.",
+    "try": "Tap Projects, then tap your picture and open Settings."
+  },
+  {
     "number": 29,
     "date": "2026-12-31",
     "text": "Your profile picture now opens a panel with your usage, notifications, Settings and sign out.",

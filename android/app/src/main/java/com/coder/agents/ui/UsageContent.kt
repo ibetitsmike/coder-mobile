@@ -61,7 +61,7 @@ internal fun UsageBar(percent: Double, severity: UsageSeverity) {
 }
 
 // One ring with its part of the menu. A null percent means there is no limit.
-private class UsageSection(
+internal class UsageSection(
     val title: String,
     val icon: Int,
     val percent: Double?,
@@ -75,7 +75,7 @@ private class UsageSection(
 // UsageIndicator.tsx shows no spend without a limit. A picked organization
 // keeps it, so its picker stays in reach (DECISIONS P20).
 @Composable
-private fun spendSection(feed: UsageFeed): UsageSection? {
+internal fun spendSection(feed: UsageFeed): UsageSection? {
     val menu = feed.menuSpend ?: return null
     val spend = menu.spend
     val limit = spend?.spendLimit
@@ -94,7 +94,7 @@ private fun spendSection(feed: UsageFeed): UsageSection? {
 }
 
 @Composable
-private fun quotaSection(feed: UsageFeed): UsageSection? {
+internal fun quotaSection(feed: UsageFeed): UsageSection? {
     val (quota, count) = quotaSection(feed.quota, feed.workspaceCount) ?: return null
     return UsageSection(stringResource(R.string.usage_quota_title), R.drawable.ic_tool_server, quota.percent, quota.severity,
         quotaDetail(quota, count), help = stringResource(R.string.usage_quota_help))
@@ -124,10 +124,10 @@ internal fun refreshError(feed: UsageFeed): String? = feed.spendError?.let {
     stringResource(R.string.usage_ai_spend_refresh_failed, it.message ?: stringResource(R.string.usage_unknown_error))
 }
 
-// Usage rings sit in the rail or beside the compact account button.
+// Usage rings sit in the rail.
 @Composable
-internal fun UsageRings(feed: UsageFeed, sideBySide: Boolean = false, observe: Boolean = true) {
-    if (observe) ObserveUsage(feed)
+internal fun UsageRings(feed: UsageFeed) {
+    ObserveUsage(feed)
     val sections = listOfNotNull(spendSection(feed), quotaSection(feed))
     var expanded by remember { mutableStateOf(false) }
     LaunchedEffect(sections.isEmpty()) { if (sections.isEmpty()) expanded = false }
@@ -143,16 +143,9 @@ internal fun UsageRings(feed: UsageFeed, sideBySide: Boolean = false, observe: B
         val button = Modifier.clip(RoundedCornerShape(8.dp)).clickable(role = Role.Button, onClickLabel = title) { expanded = true }
             .semantics { contentDescription = description }.sizeIn(minWidth = 48.dp, minHeight = 48.dp).padding(8.dp)
         Box {
-            if (sideBySide) {
-                Row(button, horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically) {
-                    for (section in sections) UsageRing(section)
-                }
-            } else {
-                Column(button, horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically)) {
-                    for (section in sections) UsageRing(section)
-                }
+            Column(button, horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically)) {
+                for (section in sections) UsageRing(section)
             }
             AgentMenu(expanded, { expanded = false }, Modifier.width(280.dp)) {
                 feed.menuSpend?.organizationSelection?.let { selection ->

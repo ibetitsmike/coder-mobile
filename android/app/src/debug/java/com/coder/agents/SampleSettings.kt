@@ -18,7 +18,7 @@ import okio.Buffer
 import org.json.JSONArray
 import org.json.JSONObject
 
-internal fun sampleUsage(spend: Long, organizations: Boolean, rings: Int = 2): UsageFeed {
+internal fun sampleUsage(spend: Long, organizations: Boolean): UsageFeed {
     val period = """"period_start":"${Instant.now().minusSeconds(10L * 86400)}","period_end":"${Instant.now().plusSeconds(20L * 86400)}""""
     fun amount(spend: Long) = """"effective_budget":{"spend_limit_micros":50000000,"limit_source":"group"},"current_spend_micros":$spend"""
     fun organization(name: String, spend: Long) =
@@ -27,10 +27,10 @@ internal fun sampleUsage(spend: Long, organizations: Boolean, rings: Int = 2): U
     val client = OkHttpClient.Builder().addInterceptor { chain ->
         val path = chain.request().url.encodedPath
         val data = when {
-            path.endsWith("/entitlements") -> """{"has_license":${rings > 0},"features":{"aibridge":{"entitlement":"entitled","enabled":true}}}"""
+            path.endsWith("/entitlements") -> """{"has_license":true,"features":{"aibridge":{"entitlement":"entitled","enabled":true}}}"""
             path.endsWith("/ai/spend") -> "{$period,${amount(spend)}}"
             path.endsWith("/ai/spend/organizations") -> """{$period,"organization_id":"Coder","organizations":[${rows.joinToString()}]}"""
-            path.endsWith("/workspace-quota") -> if (rings >= 2) """{"credits_consumed":24,"budget":120}""" else """{"credits_consumed":0,"budget":120}"""
+            path.endsWith("/workspace-quota") -> """{"credits_consumed":24,"budget":120}"""
             path.endsWith("/organizations") -> """[{"id":"Coder","name":"Coder","is_default":true}]"""
             else -> """{"count":3}"""
         }

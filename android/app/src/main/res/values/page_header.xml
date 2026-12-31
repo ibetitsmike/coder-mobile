@@ -1,0 +1,7 @@
+<resources>
+    <string name="page_account_limit">Near or over a limit</string>
+    <string name="page_filter_chats">Filter chats</string>
+    <string name="page_filter_workspaces">Filter workspaces</string>
+    <string name="page_filter_automations">Filter automations</string>
+    <string name="page_filter_on">On</string>
+</resources>

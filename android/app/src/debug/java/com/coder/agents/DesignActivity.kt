@@ -85,7 +85,6 @@ class DesignActivity : ComponentActivity() {
             var screen by retain { mutableStateOf(intent.getStringExtra("CoderScreen")) }
             var choices by remember { mutableStateOf(NotificationChoices(lock = true)) }
             SampleSource.sharedProjects = false
-            SampleSource.projectNameOverride = null
             SampleSource.pageSample = false
             val composer = retain(screen == "08-composer-model-picker", screen == "06-conversation" || screen == "07-panel-git") {
                 SampleComposer(screen)
@@ -185,26 +184,10 @@ class DesignActivity : ComponentActivity() {
                                 } }
                             val chat: (String) -> Unit = { screen = "06-conversation" }
                             val host = "coder.example.com"
-                            val designChatList = screen == "04-chats"
-                            SampleSource.projectNameOverride = if (designChatList) intent.getStringExtra("project") else null
-                            val ringCount = intent.getStringExtra("rings")?.toIntOrNull()?.coerceIn(0, 2) ?: 2
-                            val chatUsage = if (designChatList) remember(ringCount) {
-                                sampleUsage(45_000_000, organizations = true, rings = ringCount)
-                            } else null
-                            if (designChatList) {
-                                val requestedProject = intent.getStringExtra("project")
-                                LaunchedEffect(requestedProject) {
-                                    if (requestedProject != null) {
-                                        val project = SampleSource.projects().firstOrNull { it.name == requestedProject }
-                                        if (project != null) selection.projectId = project.id
-                                    }
-                                }
-                            }
                             AgentsScreen(host, SampleSource, selection,
                                 account = { AccountButton(host, "JL", onAccount = ::finish) },
-                                usage = { sideBySide, observe ->
-                                    val feed = chatUsage ?: remember { sampleUsage(45_000_000, organizations = true) }
-                                    UsageRings(feed, sideBySide, observe)
+                                usage = {
+                                    UsageRings(remember { sampleUsage(45_000_000, organizations = true) })
                                 },
                                 onChat = chat, onCreate = { screen = "08-composer-model-picker" },
                                 actions = actions,

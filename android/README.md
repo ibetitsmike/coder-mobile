@@ -39,9 +39,12 @@ Keystore protects the key used to encrypt registrations and saved sessions.
 **Use a Session Token** is the backup, also for a deployment without OAuth.
 Open the token page, copy the token and paste it. Signing out revokes it.
 
-On a phone the picture in the chat list opens a panel from the right with
-your usage, notifications, **Settings** and sign out. On wide screens it
-opens the saved deployments at once.
+On a phone the bar at the bottom has **Chats**, **Projects**, **Automate** and
+**Workspaces**. Automate shows only when the deployment has automations. Your
+picture at the top of these pages opens a panel from the right with your usage,
+notifications, **Settings** and sign out. An orange mark on it says that AI
+spend or the workspace quota is near its limit. On wide screens Settings is in
+the bar at the side, and the picture opens the saved deployments at once.
 
 Tap the deployment in that panel or **Settings > Switch deployment** to see
 saved deployments. Choose **Add Deployment** to connect to another one,
@@ -107,7 +110,8 @@ Checks leave the selected deployment alone. Tapping a background alert
 switches to its account, just like selecting that deployment, and respects
 app lock. Signing out stops that account's checks and clears its alerts.
 
-Tap the bell in the chat list to see the deployment's **Inbox**. The badge
+Tap **Notifications** behind your picture, or the bell on wide screens, to see
+the deployment's **Inbox**. The number there
 counts unread notifications, not unread chats. Mark individual notifications
 or all of them as read, open actions in a browser, or load older notifications.
 The inbox receives live updates while the app is open. After a lost connection
@@ -229,11 +233,11 @@ while it still works, and its alert stays when the turn ends. These actions
 require the same signed-in session and a fresh check of the turn. With app lock enabled, notifications hide chat
 details and require opening the app to act.
 
-In Agents, use the search and filter icons at the top of the list.
-Tap the title **All chats** above the list to choose a project. Tap its name
+In the chat list, use the search and filter icons at the top.
+On wide screens tap the title **All chats** above the list to choose a project. Tap its name
 and choose **All chats** to clear the project without clearing your filter. The
-app remembers the project for each account. The rings beside your picture show
-your AI spend and workspace quota. The menu marks projects that need
+app remembers the project for each account. On a phone the list always shows all
+chats, and **Projects** in the bar has the projects. The menu marks projects that need
 attention, are working or have unread chats, and **All projects** opens the
 full list with a search field. Scroll to
 load older pages, expand subagents and pull to refresh. The foreground
@@ -267,8 +271,8 @@ only. Unsaved edits survive rotation, and leaving asks before discarding them.
 
 The filter sheet picks the pull request and chat statuses, the source, unread
 chats and the archive view, and can group the list by date or chat status.
-Quick filter chips below the toolbar apply the unread, open pull request and
-working presets. The list stays filtered as chats change and refetches when an
+On wide screens quick filter chips below the toolbar apply the unread, open pull
+request and working presets. The list stays filtered as chats change and refetches when an
 event can move a row in or out of the current filters.
 
 Long press a chat for its actions. On a parent row, choose **Show subagents**

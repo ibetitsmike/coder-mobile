@@ -1,8 +1,8 @@
 <resources xmlns:tools="http://schemas.android.com/tools">
     <string name="projects_title">Projects</string>
     <string name="projects_intro">A project gives its chats shared instructions and skills.</string>
-    <string name="projects_tab_yours">Your projects</string>
-    <string name="projects_tab_shared">Shared with you</string>
+    <string name="projects_tab_yours">My projects</string>
+    <string name="projects_tab_shared">Shared with me</string>
     <string name="projects_pinned">Pinned</string>
     <string name="projects_empty_yours_title">No projects yet</string>
     <string name="projects_empty_yours_description">Projects group related chats and give each one shared instructions, skills, and memory.</string>
