@@ -19,6 +19,9 @@ import kotlinx.coroutines.flow.*
 import okio.ByteString.Companion.encodeUtf8
 import okio.ByteString.Companion.toByteString
 
+/** Lists are saved at most once a minute. A clock that was set back does not hold them up. */
+internal fun saveDue(savedAt: Long, now: Long): Boolean = now - savedAt !in 0 until 60_000
+
 internal data class SavedCopy(val bytes: ByteArray, val confirmedAt: Long)
 
 internal class CopyKeyLostException : GeneralSecurityException()
