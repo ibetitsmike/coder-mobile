@@ -85,6 +85,17 @@ class VoiceModeTest {
     private fun answer(vararg blocks: MessageBlock, status: ChatStatus = ChatStatus.Waiting, results: Map<String, ToolResult> = emptyMap()) =
         view.update { it.copy(history = history(status, *blocks, results = results)) }
 
+    private fun reconnecting(catchUpDone: Boolean = false) {
+        view.update {
+            it.copy(
+                history = checkNotNull(it.history).copy(catchUpDone = catchUpDone),
+                composer = it.composer.copy(connected = true),
+            )
+        }
+    }
+
+    private fun caughtUp() = reconnecting(catchUpDone = true)
+
     private fun TestScope.start(
         settings: VoiceSettings = VoiceSettings(),
         retryNestedCalls: () -> Unit = {},
@@ -586,6 +597,84 @@ class VoiceModeTest {
         mic.say("Yes")
         pass(1501)
         assertEquals(listOf<Submission>(Spoken("Yes")), sent.map { it.first })
+    }
+
+    @Test fun `words wait for catch up and a secret question takes them`() = runTest {
+        reconnecting()
+        start()
+        mic.say("Token")
+        pass(1501)
+        assertTrue(sent.isEmpty())
+        question("""[{"question":"Token","secret":true,"options":[]}]""")
+        caughtUp()
+        runCurrent()
+        pass(5000)
+        assertTrue(sent.isEmpty())
+        assertTrue(speech.lines.contains("This asks for a secret. Answer it in Coder on the web."))
+    }
+
+    @Test fun `words wait for catch up and then send once`() = runTest {
+        reconnecting()
+        start()
+        mic.say("Hello")
+        pass(1501)
+        assertTrue(sent.isEmpty())
+        answer(text("Done."))
+        caughtUp()
+        runCurrent()
+        assertEquals(listOf<Submission>(Spoken("Hello")), sent.map { it.first })
+        pass(5000)
+        assertEquals(1, sent.size)
+    }
+
+    @Test fun `words wait for catch up and retry after a timeout`() = runTest {
+        reconnecting()
+        val (mode) = start()
+        mic.say("Hello")
+        pass(1501)
+        pass(5000)
+        assertTrue(sent.isEmpty())
+        assertTrue(mode.state.sendFailed)
+        assertTrue(mode.state.stillLoading)
+        caughtUp()
+        runCurrent()
+        mode.retry()
+        runCurrent()
+        assertEquals(listOf<Submission>(Spoken("Hello")), sent.map { it.first })
+        assertFalse(mode.state.stillLoading)
+    }
+
+    @Test fun `a dropped connection during catch up keeps words for retry`() = runTest {
+        reconnecting()
+        accepts = false
+        val (mode) = start()
+        mic.say("Hello")
+        pass(1501)
+        view.update { it.copy(composer = it.composer.copy(connected = false)) }
+        runCurrent()
+        assertTrue(sent.isEmpty())
+        assertTrue(mode.state.sendFailed)
+        assertFalse(mode.state.stillLoading)
+        accepts = true
+        caughtUp()
+        runCurrent()
+        mode.retry()
+        runCurrent()
+        assertEquals(listOf<Submission>(Spoken("Hello")), sent.map { it.first })
+    }
+
+    @Test fun `voice mode opens before catch up reads a missed question once`() = runTest {
+        reconnecting()
+        question(twoFixes)
+        val (mode) = start()
+        runCurrent()
+        assertNull(mode.state.question)
+        assertTrue(speech.lines.isEmpty())
+        caughtUp()
+        runCurrent()
+        assertNotNull(mode.state.question)
+        while (mode.state.phase == VoicePhase.Speaking) finishLine()
+        assertEquals(1, speech.lines.count { it == "Which fix?" })
     }
 
     @Test fun `words wait for history and a secret question takes them`() = runTest {

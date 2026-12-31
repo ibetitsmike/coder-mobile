@@ -44,6 +44,20 @@ class ConversationStateTest {
         assertEquals(listOf(31L), state.messages.map { it.id })
     }
 
+    @Test fun `a reopened frame keeps a missed question before catch up status and error`() {
+        val questions = """[{"question":"Which database?","options":[{"label":"Postgres"}]}]"""
+        val missed = """{"type":"message","message":{"id":31,"role":"assistant","content":[
+            {"type":"tool-call","tool_call_id":"q","tool_name":"ask_user_question","args":{"questions":$questions}},
+            {"type":"tool-result","tool_call_id":"q","tool_name":"ask_user_question","result":{"questions":$questions}}
+        ]}}"""
+        val status = """{"type":"status","status":{"status":"waiting"}}"""
+        val error = """{"type":"error","error":{"message":"failed"}}"""
+        val state = empty.reopened().frame("[$missed,$status,$error]")
+        assertEquals(listOf(31L), state.messages.map { it.id })
+        assertEquals("Which database?", state.openQuestions()?.questions?.single()?.question)
+        assertTrue(state.catchUpDone)
+    }
+
     @Test fun `direct and reconnect after partial tool or answer produce the same unique durable transcript`() {
         val initial = seed("turn-tools")
         val frames = ReplayFixtures.frames("turn-tools")

@@ -62,6 +62,9 @@ internal data class VoiceState(
 /** The agent works. Unlike [busy] this leaves out a turn that waits for an answer, which voice mode reads. */
 private val ConversationView.agentWorks get() = working || history?.live?.blocks?.isNotEmpty() == true
 
+/** The stream is open again, and the messages that it missed are not all here yet. */
+private val ConversationView.catchesUp get() = composer.connected && history?.catchUpDone == false
+
 /**
  * A spoken conversation with one chat: it hears the user, sends after a pause, reads the answer
  * aloud, and takes the answer to a question card (iOS VoiceModeMachine.swift and VoiceModeModel.swift).
@@ -124,9 +127,15 @@ internal class VoiceMode(
         }
     }
 
+    private suspend fun waitForCatchUp() {
+        withTimeoutOrNull(5_000) { view.first { !it.catchesUp } }
+    }
+
     /** A question that waited before voice mode opened has no end of a turn to announce it. */
     private suspend fun readOpenQuestion() {
-        val current = view.first { it.history != null }
+        view.first { it.history != null }
+        waitForCatchUp()
+        val current = view.value
         if (current.agentWorks || current.composer.pending != null) return
         val turn = current.history?.messages?.lastOrNull { it.startsTurn }?.id
         waitForNestedCalls()
@@ -279,7 +288,7 @@ internal class VoiceMode(
 
     private fun questionUnknown(): Boolean {
         val history = view.value.history ?: return true
-        return history.hasOpenNestedReadForLastTurn()
+        return view.value.catchesUp || history.hasOpenNestedReadForLastTurn()
     }
 
     private fun decide(words: String) {
@@ -305,10 +314,11 @@ internal class VoiceMode(
         job = currentScope.launch(start = CoroutineStart.LAZY) {
             try {
                 view.first { it.history != null }
+                waitForCatchUp()
                 waitForNestedCalls()
                 if (!isActive || !checking || pause !== job) return@launch
                 val current = view.value
-                val unknown = current.history == null || current.history.hasOpenNestedReadForLastTurn()
+                val unknown = current.history == null || current.catchesUp || current.history.hasOpenNestedReadForLastTurn()
                 val words = state.transcript.trim()
                 if (words.isBlank()) return@launch
                 checking = false
