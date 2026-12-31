@@ -167,7 +167,7 @@ internal fun SettingsScreen(account: SignedIn, savedCount: Int, scroll: ScrollSt
             AgentPanes(width, ref != null, list = {
                 AutomationsScreen(feed, acts, account.session, account.session.account.id, selection.automationsList,
                     onOpen = {
-                        selection.automationChatId = null
+                        selection.leaveChatAutomation(it.ref)
                         selection.automation = it.ref
                     }, onChat = onChat, onBack = {
                         onShow(HomeTab.Chats)
@@ -176,8 +176,14 @@ internal fun SettingsScreen(account: SignedIn, savedCount: Int, scroll: ScrollSt
                         val organization = automationCreateOrganization(
                             feed.organization, feed.organizations, allowed,
                         )
-                        if (organization != null) forms.create(organization.id, ZoneId.systemDefault().id)
-                    }, onEdit = forms::edit, selected = ref)
+                        if (organization != null) {
+                            selection.leaveChatAutomation(null)
+                            forms.create(organization.id, ZoneId.systemDefault().id)
+                        }
+                    }, onEdit = {
+                        selection.leaveChatAutomation(it.ref)
+                        forms.edit(it)
+                    }, selected = ref)
             }, chat = { split ->
                 if (ref == null) EmptyPane(R.string.automations_choose)
                 else key(ref) {

@@ -112,11 +112,12 @@ internal fun AgentsHome(signedIn: SignedIn, home: Home, savedCount: Int, selecti
             if (!signedIn.proxies.state.value.loaded) signedIn.proxies.refetchIfStale()
         }
     }
-    fun open(id: String) {
+    fun open(id: String, ofProject: Boolean) {
         if (!validResourceId(id)) return
         if (id != selection.chatId) conversation?.endVisit()
-        selection.open(id)
+        selection.open(id, ofProject)
     }
+    fun open(id: String) = open(id, ofProject = false)
     if (selection.section == HomeSection.Workspaces) LaunchedEffect(signedIn, lifecycle) {
         lifecycle.repeatOnStart { signedIn.loadChatAccess() }
     }
@@ -174,7 +175,7 @@ internal fun AgentsHome(signedIn: SignedIn, home: Home, savedCount: Int, selecti
                 )
             },
             conversation = conversation, newChat = home.newChat, creator = home.chatWorkspace,
-            onChat = ::open, onCreate = create, onSearch = ::search,
+            onChat = ::open, onProjectChat = { open(it, ofProject = true) }, onCreate = create, onSearch = ::search,
             workspaces = { list ->
                 WorkspaceScreen(home.workspaces, home.workspaceDetail, list, host, onChat = ::open, openDashboard = {
                     context.openWebLink(it)
@@ -261,6 +262,8 @@ internal class ChatSelection {
     // the list keeps managingProjects, so its back returns to the list.
     var managingProjects by mutableStateOf(false)
     var projectPage by mutableStateOf<String?>(null)
+    /** Whether the list stays beside a chat, so that a chat has to be with its own list. */
+    var wide = false
     // The open chat and project page of the other one of Chats and Projects, in a wide window.
     private var parkedChat: String? = null
     private var parkedPage: String? = null
@@ -303,19 +306,22 @@ internal class ChatSelection {
             }
             HomeTab.Chats, HomeTab.Projects -> {
                 val projects = tab == HomeTab.Projects
-                if (managingProjects != projects) {
-                    val chat = chatId
-                    val page = projectPage
-                    closeAgents()
-                    chatId = parkedChat
-                    projectPage = parkedPage
-                    parkedChat = chat
-                    parkedPage = page
-                    managingProjects = projects
-                } else if (shown) closeAgents()
+                if (managingProjects != projects) swapAgents() else if (shown) closeAgents()
                 section = HomeSection.Agents
             }
         }
+    }
+
+    /** Chats and Projects change places, each with what is open in it. */
+    private fun swapAgents() {
+        val chat = chatId
+        val page = projectPage
+        closeAgents()
+        chatId = parkedChat
+        projectPage = parkedPage
+        parkedChat = chat
+        parkedPage = page
+        managingProjects = !managingProjects
     }
 
     private fun closeAgents() {
@@ -361,7 +367,9 @@ internal class ChatSelection {
 
     fun visible(feed: ConversationFeed?) = feed?.takeIf { showsChat }
 
-    fun open(id: String) {
+    /** A chat [ofProject] was opened on the page of a project and stays beside the projects. */
+    fun open(id: String, ofProject: Boolean = false) {
+        if (wide && managingProjects && !ofProject) swapAgents()
         from = section.takeIf { it == HomeSection.Workspaces || it == HomeSection.Settings }
         section = HomeSection.Agents
         creating = false
@@ -376,6 +384,11 @@ internal class ChatSelection {
         automations = true
         feedback = false
         section = HomeSection.Settings
+    }
+
+    /** The list opens another automation or its form, null for a new one. Then Back no longer leads to the chat. */
+    fun leaveChatAutomation(ref: AutomationRef?) {
+        if (ref == null || ref != automation) automationChatId = null
     }
 
     fun backFromAutomation() {
@@ -476,6 +489,7 @@ internal fun AgentsScreen(
     onSkillsChanged: suspend () -> Unit = {},
     account: @Composable () -> Unit,
     onChat: (String) -> Unit,
+    onProjectChat: (String) -> Unit = onChat,
     onCreate: () -> Unit,
     onSearch: (() -> Unit)? = null,
     conversation: ConversationFeed? = null,
@@ -655,7 +669,7 @@ internal fun AgentsScreen(
                 feed.refresh()
             }
             selection.projectPage != null -> selection.projectPage = null
-            selection.managingProjects -> selection.managingProjects = false
+            selection.managingProjects -> onShow(HomeTab.Chats)
         }
     }
     @Composable
@@ -722,13 +736,14 @@ internal fun AgentsScreen(
                     build = selection.debugBuild,
                     onCreated = { id, speaking ->
                         feed.refresh()
-                        onChat(id)
+                        if (selection.creatingProjectId != null) onProjectChat(id) else onChat(id)
                         if (speaking) selection.speakingChat = id
                     }, onBack = ::back)
                 conversation != null -> {
                     val unread = remember(feed.rows) { feed.rows.orEmpty().count { it.unread } }
                     key(conversation.id) {
-                        ConversationRoute(conversation, ::back, actions, width, list, unread, onChat,
+                        ConversationRoute(conversation, ::back, actions, width, list, unread,
+                            if (selection.projectPage != null) onProjectChat else onChat,
                             onOpenWorkspace = ::openWorkspace, speaking = selection.speakingChat == conversation.id,
                             onSpeaking = { selection.speakingChat = null }, onOpenAutomation = selection::openAutomation,
                             fromPage = selection.projectPage != null)
@@ -738,7 +753,7 @@ internal fun AgentsScreen(
                     if (selection.projectPage == null) EmptyPane(R.string.projects_choose)
                     else key(selection.projectPage) {
                         ProjectPage(host, source, actions, pins, loadedProjects, projectError, { revision++ }, pageFeed,
-                            onChat = onChat, onNewChat = { project ->
+                            onChat = onProjectChat, onNewChat = { project ->
                                 selection.creatingProjectId = project.id
                                 selection.creating = true
                             }, onEdit = { project -> projectForm = project.id },

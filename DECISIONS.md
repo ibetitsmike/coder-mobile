@@ -640,7 +640,12 @@ side (product owner, 2026-12-31).
   Projects or Automate closes the page and goes to the list. In a narrow window a tab
   opens its list, as before.
 - An automation that was opened from a chat keeps its arrow, which leads back to
-  that chat.
+  that chat. Another automation, its form or a new one from the list beside it ends
+  that.
+- A chat opened from anywhere but a project's page, such as a notification or a
+  workspace, shows in Chats. Projects stays as it was.
+- Back out of the list of projects goes to Chats with what was open there.
+- While the list is hidden, "Show list" takes the place of every arrow.
 - The header is the one of the phone without the picture. The usage rings, the bell,
   the quick filters and the project menu are gone here too.
 - The panel is a card beside the picture. It fades in and does not slide.
