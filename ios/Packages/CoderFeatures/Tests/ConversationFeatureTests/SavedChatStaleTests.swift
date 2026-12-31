@@ -3,6 +3,7 @@ import CoderRealtime
 import CoderVoice
 import CoderTestSupport
 import Foundation
+import QueryCache
 @testable import CoderModels
 import Testing
 @testable import ConversationFeature
@@ -129,6 +130,27 @@ private func runningToolStream(chatID: String) -> [RealtimeEvent] {
         model.isServerUnreachable = { false }
         #expect(!model.isStale && !model.wasWorking)
         #expect(model.transcript?.chatStatus == .running)
+    }
+
+    @Test func headerShowsAnOpenQuestionLikeTheRow() async throws {
+        var chat = try open.chat()
+        chat.status = .waiting
+        chat.archived = false
+        chat.forkActivity = Chat.ForkChatActivity(waitsForAnswer: true)
+        let id = chat.id
+        let page = open.makePage(chatID: id, messageIDs: [10, 11], version: 7)
+        let cache = QueryCache()
+        let model = open.makeModel(
+            chat: chat, copies: nil, script: SavedChatScript(),
+            getChat: { [chat] _ in chat }, fetchMessages: { _, _, _, _ in page },
+            events: { _ in [.open, staleStatus(id, .waiting)] }, cache: cache
+        )
+        let run = Task { await model.run() }
+        defer { run.cancel() }
+        try await open.until { model.transcript?.chatStatus == .waiting && model.chat != nil }
+        #expect(model.headerStatus == .requiresAction)
+        cache.mergeForkActivity([.init(chatID: id, activity: .init(waitsForAnswer: false))])
+        #expect(model.headerStatus == nil)
     }
 
     @Test func aRunningToolStopsWhenTheConnectionIsLost() async throws {

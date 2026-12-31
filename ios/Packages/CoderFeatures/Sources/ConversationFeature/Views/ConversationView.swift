@@ -615,7 +615,7 @@ public struct ConversationView: View {
                         .accessibilityLabel(L10n.string("conversation.shared"))
                 }
                 if layout == .regular {
-                    if let status = headerStatus {
+                    if let status = model.headerStatus {
                         ChatStatusGlyph(status, size: 16)
                             .help(ChatStatusAppearance(status).label)
                     } else if model.wasWorking {
@@ -630,11 +630,11 @@ public struct ConversationView: View {
                     .hoverEffect(.highlight)
             } else if layout == .regular {
                 if let workspaceName, !workspaceName.isEmpty { workspaceLabel(workspaceName) }
-            } else if model.wasWorking || headerStatus != nil || workspaceName?.isEmpty == false {
+            } else if model.wasWorking || model.headerStatus != nil || workspaceName?.isEmpty == false {
                 HStack(spacing: 0) {
                     if model.wasWorking {
                         wasWorkingLabel(isLast: workspaceName?.isEmpty != false)
-                    } else if let status = headerStatus {
+                    } else if let status = model.headerStatus {
                         statusLabel(status, isLast: workspaceName?.isEmpty != false)
                     }
                     if let workspaceName { Text(verbatim: workspaceName) }
@@ -665,7 +665,7 @@ public struct ConversationView: View {
     }
 
     private func workspaceMenuButton(_ menu: ConversationWorkspaceMenu) -> some View {
-        let status = layout == .regular ? nil : headerStatus
+        let status = layout == .regular ? nil : model.headerStatus
         return Menu {
             menu.items
             if let composer, composer.canAttachWorkspace {
@@ -748,14 +748,6 @@ public struct ConversationView: View {
         model.transcript?.chatStatus ?? model.chat?.status
     }
 
-    private var headerStatus: ChatStatus? {
-        guard !model.wasWorking, let status else { return nil }
-        switch status {
-        case .waiting, .unknown: return nil
-        default: return status
-        }
-    }
-
     private static let subtitleFont = CoderTextStyle.caption.font(size: 12)
 
     private func wasWorkingLabel(isLast: Bool = false) -> some View {
@@ -775,8 +767,12 @@ public struct ConversationView: View {
             ChatStatusGlyph(status, size: 11)
                 .accessibilityHidden(true)
                 .padding(.trailing, 4)
-            Text(verbatim: appearance.label)
-                .foregroundStyle(status == .running ? CoderColor.contentSecondary : appearance.color)
+            if status == .requiresAction {
+                Text(verbatim: NeedsYouBadge.label).foregroundStyle(CoderColor.warning)
+            } else {
+                Text(verbatim: appearance.label)
+                    .foregroundStyle(status == .running ? CoderColor.contentSecondary : appearance.color)
+            }
             if !isLast { Text(verbatim: " \u{00B7} ") }
         }
         .fixedSize()

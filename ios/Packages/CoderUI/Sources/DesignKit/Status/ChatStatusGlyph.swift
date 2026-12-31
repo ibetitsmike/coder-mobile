@@ -88,10 +88,12 @@ public struct ChatStatusGlyph: View {
 }
 
 public struct NeedsYouBadge: View {
+    public static var label: String { DK.string("chat.status.needsYou") }
+
     public init() {}
 
     public var body: some View {
-        Text(DK.string("chat.status.needsYou"))
+        Text(verbatim: Self.label)
             .coderTextStyle(.caption)
             .foregroundStyle(CoderColor.warning)
             .padding(.horizontal, 6)
