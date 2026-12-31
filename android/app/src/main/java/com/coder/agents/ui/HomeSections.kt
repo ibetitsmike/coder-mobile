@@ -16,6 +16,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -149,31 +150,34 @@ internal fun HomeSections(
             }
             Column(Modifier.weight(1f).padding(end = rail?.endInset ?: 0.dp)) {
                 val body = if (rail != null) Modifier.consumeWindowInsets(WindowInsets(top = headerRoom)) else Modifier
-                BackReveal(listOf(selection.section, selection.chatId, selection.creating,
-                    selection.managingProjects, selection.projectPage), back,
-                    animate = selection.backToChats && (rail == null || !detail),
-                    modifier = Modifier.weight(1f).then(body).clipToBounds(), destination = {
-                        Column(Modifier.fillMaxSize()) {
-                            Box(Modifier.weight(1f)) { previewChats(width) }
-                            if (rail == null && detail && !projectsShown) bottomBar()
-                        }
-                    }) { foreground ->
-                    Box(foreground) {
-                        when (current) {
-                            HomeSection.Workspaces -> workspaces?.invoke(workspaceList)
-                            HomeSection.Settings -> settings?.invoke(settingsScroll)
-                            HomeSection.Agents -> agents(width)
-                        }
-                        if (homeBarVisible) {
-                            Box(
-                                Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(12.dp)
-                                    .background(Brush.verticalGradient(
-                                        listOf(Color.Transparent, CoderTheme.colors.surfacePrimary),
-                                    )),
-                            )
+                val reveal: @Composable () -> Unit = {
+                    BackReveal(listOf(selection.section, selection.chatId, selection.creating,
+                        selection.managingProjects, selection.projectPage), back,
+                        animate = selection.backToChats && (rail == null || !detail),
+                        modifier = Modifier.weight(1f).then(body).clipToBounds(), destination = {
+                            Column(Modifier.fillMaxSize()) {
+                                Box(Modifier.weight(1f)) { previewChats(width) }
+                                if (rail == null && detail && !projectsShown) bottomBar()
+                            }
+                        }) { foreground ->
+                        Box(foreground) {
+                            when (current) {
+                                HomeSection.Workspaces -> workspaces?.invoke(workspaceList)
+                                HomeSection.Settings -> settings?.invoke(settingsScroll)
+                                HomeSection.Agents -> agents(width)
+                            }
+                            if (homeBarVisible) {
+                                Box(
+                                    Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(12.dp)
+                                        .background(Brush.verticalGradient(
+                                            listOf(Color.Transparent, CoderTheme.colors.surfacePrimary),
+                                        )),
+                                )
+                            }
                         }
                     }
                 }
+                if (rail == null) CompositionLocalProvider(LocalPageAccount provides account) { reveal() } else reveal()
                 if (homeBarVisible) bottomBar()
             }
         }
