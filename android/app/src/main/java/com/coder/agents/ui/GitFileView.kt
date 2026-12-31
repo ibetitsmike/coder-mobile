@@ -78,8 +78,8 @@ internal fun GitFileView(current: DiffFile, comment: LineComment?, pending: List
     val shown = shownDiff(file, opener, expandable = readFile != null || opener.text != null)
     val rows = shown.rows
     val hasHidden = remember(shown.file) {
-        countInvisibleCharacters(shown.file.path) > 0 ||
-            shown.file.oldPath?.let { countInvisibleCharacters(it) > 0 } == true ||
+        countInvisibleCharacters(shown.file.path, file = false) > 0 ||
+            shown.file.oldPath?.let { countInvisibleCharacters(it, file = false) > 0 } == true ||
             shown.file.lines.any { countInvisibleCharacters(it.text) > 0 }
     }
     val scope = rememberCoroutineScope()

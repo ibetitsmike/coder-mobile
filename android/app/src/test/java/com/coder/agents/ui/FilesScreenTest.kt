@@ -108,6 +108,8 @@ class FilesScreenTest {
         assertEquals("one�two�three�four�five�six�seven�eight",
             fileNameText("one\ntwo\rthree\tfour\u0001five\u007fsix\u2028seven\u2029eight"))
         assertEquals("\uFFFD".repeat(9), fileNameText("\u202a\u202b\u202c\u202d\u202e\u2066\u2067\u2068\u2069"))
+        assertEquals("\uFFFDmain.kt", fileNameText("\uFEFFmain.kt"))
+        assertEquals("\uFFFD\uFFFDa", fileNameText("\n\uFEFFa"))
         val snowman = "snowman ☃"
         assertSame(snowman, fileNameText(snowman))
     }
