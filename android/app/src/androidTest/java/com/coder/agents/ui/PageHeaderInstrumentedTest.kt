@@ -64,15 +64,14 @@ class PageHeaderInstrumentedTest {
         val label = instrumentation.targetContext.getString(R.string.toolbar_search)
         click(await("search button") { nodes(label).firstOrNull { !it.isEditable } })
         await("search field") { editable() }
-        var backPresses = 0
-        while (editable() != null && backPresses < 3) {
-            backPresses += 1
+        // The first Back can close only the keyboard. One Back too many leaves the app, so each gets time to show.
+        for (press in 1..2) {
             instrumentation.sendKeySync(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_BACK))
             instrumentation.sendKeySync(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_BACK))
-            instrumentation.waitForIdleSync()
-            Thread.sleep(100)
+            val deadline = SystemClock.elapsedRealtime() + 2_000
+            while (editable() != null && SystemClock.elapsedRealtime() < deadline) Thread.sleep(50)
+            if (editable() == null) break
         }
-        await("search field after Back") { if (editable() == null) true else null }
         await("search button after Back") { nodes(label).firstOrNull { !it.isEditable } }
         assertNull(editable())
     }
