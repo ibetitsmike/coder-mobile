@@ -55,12 +55,16 @@ public actor CodeHighlighter {
         return highlight(code, language: language, theme: theme)
     }
 
-    /// The tokens of `code`, or nil when it stays plain: an empty block, a
+    /// Longer code stays plain, as on Android. Tokens take far more memory
+    /// than their text, and other blocks wait meanwhile.
+    static let limit = 16 * 1024
+
+    /// The tokens of `code`, or nil when it stays plain: an empty or a long block, a
     /// language shiki does not know (looked up by its exact name or alias, as
     /// @pierre/diffs does), an excluded grammar, a JavaScript error, or a
     /// caller cancelled before the work started.
     public func highlight(_ code: String, language: String, theme: CodeTheme) -> HighlightedCode? {
-        guard !Task.isCancelled, !code.isEmpty, let manifest = loadManifest(),
+        guard !Task.isCancelled, !code.isEmpty, code.utf16.count <= Self.limit, let manifest = loadManifest(),
               let id = manifest.aliases[language], let order = manifest.languages[id],
               !failed.contains(id), let shiki = loadContext()
         else { return nil }

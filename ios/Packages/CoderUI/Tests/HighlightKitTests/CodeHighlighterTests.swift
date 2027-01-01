@@ -97,6 +97,25 @@ import UIKit
         #expect(await task.value == nil)
     }
 
+    @Test func codeOverTheLimitStaysPlain() async {
+        let highlighter = CodeHighlighter(resources: CodeHighlighter.bundledResources)
+        let line = "let a = 1\n"
+        let long = String(repeating: line, count: CodeHighlighter.limit / line.count + 1)
+        #expect(await highlighter.highlight(long, language: "swift", theme: .dark) == nil)
+        #expect(await !highlighter.hasContext)
+        #expect(await highlighter.highlight(String(long.prefix(CodeHighlighter.limit)), language: "swift", theme: .dark) != nil)
+    }
+
+    @Test func aLongLineStaysPlainAndWhole() async throws {
+        let limit = String("let a = [".appending(String(repeating: "1, ", count: 700)).prefix(2000))
+        let code = [limit, limit + "1", "let b = 2"].joined(separator: "\n")
+        let lines = try #require(await CodeHighlighter.shared.highlight(code, language: "swift", theme: .light)).lines
+        #expect(lines.map { $0.map(\.text).joined() }.joined(separator: "\n") == code)
+        #expect(lines[0].count > 1)
+        #expect(lines[1].count == 1 && lines[1][0].color == nil)
+        #expect(lines[2].count > 1)
+    }
+
     @Test func emptyCodeStaysPlain() async {
         #expect(await CodeHighlighter.shared.highlight("", language: "go", theme: .dark) == nil)
     }
@@ -151,7 +170,8 @@ import UIKit
     /// The tokenizing runs on the highlighter's queue, so the main actor keeps
     /// running while a large block is highlighted.
     @MainActor @Test func largeBlockDoesNotBlockTheMainActor() async throws {
-        let code = Array(repeating: try Self.sample("typescript"), count: 80).joined(separator: "\n")
+        let sample = try Self.sample("typescript")
+        let code = Array(repeating: sample, count: CodeHighlighter.limit / (sample.utf16.count + 1)).joined(separator: "\n")
         let highlighter = CodeHighlighter(resources: CodeHighlighter.bundledResources)
         let work = Task.detached { await highlighter.highlight(code, language: "typescript", theme: .dark) }
         let progress = Ticker()
