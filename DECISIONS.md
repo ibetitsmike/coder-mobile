@@ -3588,3 +3588,19 @@ What an earlier version kept without the account:
 The web data of previews stays on a list until it is deleted, because a preview that is
 still closing can hold it. The app tries again for a while and at the next start. A
 window that was open also forgets its last chat.
+
+### P127 iOS: no sign-in runs over a live session (2027-01-01)
+
+As on Android. The address of a deployment that is signed in opens its session, typed or
+chosen from the recent ones, by browser or with a token. With the app lock on it stays
+behind the lock. Nothing is deleted, drafts stay, and a token that was pasted is not used.
+Who wants another user on that deployment signs out first, which cleans up as in P124. A
+session that the server refuses asks to sign in again.
+
+A new sign-in is stored once the server has said who it belongs to. Until then the phone
+does not change. If that request fails, the tokens cannot be stored, or the user leaves the
+page, the app asks the server to revoke the new tokens. A pasted token stays valid, so the
+user can try it again.
+
+- Limit: if the app ends in those seconds, the new tokens stay valid on the server until
+  they expire, or until the same user signs in again.
