@@ -33,7 +33,7 @@ struct AccountPanelTests {
 
     @Test func theBarKeepsTouchesFromTheRowsBehindIt() async throws {
         _ = try await labels(argument: "CoderInitialTab", value: "agents", until: "Search chats") { window in
-            func reachesTheList(_ x: CGFloat, _ y: CGFloat) -> Bool {
+            @MainActor func reachesTheList(_ x: CGFloat, _ y: CGFloat) -> Bool {
                 var view = window.hitTest(CGPoint(x: x, y: y), with: nil)
                 while let current = view, !(current is UICollectionView) { view = current.superview }
                 return view != nil

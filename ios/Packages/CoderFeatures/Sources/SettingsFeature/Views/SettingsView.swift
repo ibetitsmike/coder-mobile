@@ -557,9 +557,7 @@ public struct SettingsView: View {
                 VStack(alignment: .leading, spacing: CoderMetrics.space8) {
                     AvatarView(name: account.displayName, picture: account.picture, size: 44)
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(verbatim: account.displayName)
-                            .coderTextStyle(.rowTitle)
-                            .foregroundStyle(CoderColor.contentPrimary)
+                        identityName
                         AccountBadge()
                         Text(verbatim: account.username)
                             .coderTextStyle(.meta)
@@ -577,27 +575,52 @@ public struct SettingsView: View {
             } else {
                 HStack(spacing: CoderMetrics.space12) {
                     AvatarView(name: account.displayName, picture: account.picture, size: 44)
-                    VStack(alignment: .leading, spacing: 2) {
-                        HStack(spacing: CoderMetrics.space8) {
-                            Text(verbatim: account.displayName)
-                                .coderTextStyle(.rowTitle)
-                                .foregroundStyle(CoderColor.contentPrimary)
-                            AccountBadge()
+                    // Beside the badges a narrow list broke the name inside its words.
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: CoderMetrics.space12) {
+                            VStack(alignment: .leading, spacing: 2) {
+                                HStack(spacing: CoderMetrics.space8) {
+                                    identityName.lineLimit(1)
+                                    AccountBadge()
+                                }
+                                identityDetail
+                            }
+                            if isConnected == true {
+                                ConnectedBadge()
+                            }
                         }
-                        Text(verbatim: "\(account.username) · \(account.deployment.displayHost)")
-                            .coderTextStyle(.meta)
-                            .foregroundStyle(CoderColor.contentSecondary)
-                            .lineLimit(1)
-                            .truncationMode(.tail)
-                    }
-                    Spacer(minLength: 0)
-                    if isConnected == true {
-                        ConnectedBadge()
+                        VStack(alignment: .leading, spacing: 4) {
+                            identityName.lineLimit(2)
+                            HStack(spacing: CoderMetrics.space8) {
+                                AccountBadge()
+                                if isConnected == true {
+                                    ConnectedBadge()
+                                }
+                            }
+                            identityDetail
+                        }
+                        .padding(.vertical, CoderMetrics.space8)
                     }
                 }
             }
         }
         .accessibilityElement(children: .combine)
+    }
+
+    private var identityName: some View {
+        Text(verbatim: account.displayName)
+            .coderTextStyle(.rowTitle)
+            .foregroundStyle(CoderColor.contentPrimary)
+    }
+
+    /// Cut at the end where it does not fit, so its length does not count for the row.
+    private var identityDetail: some View {
+        Text(verbatim: "\(account.username) · \(account.deployment.displayHost)")
+            .coderTextStyle(.meta)
+            .foregroundStyle(CoderColor.contentSecondary)
+            .lineLimit(1)
+            .truncationMode(.tail)
+            .frame(idealWidth: 0, maxWidth: .infinity, alignment: .leading)
     }
 }
 

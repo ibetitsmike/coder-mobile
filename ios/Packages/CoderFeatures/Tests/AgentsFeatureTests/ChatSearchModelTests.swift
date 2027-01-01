@@ -19,8 +19,7 @@ struct ChatSearchModelTests {
         recorder: SearchRecorder = SearchRecorder(),
         results: [Chat] = [],
         listChats: [Chat] = [],
-        scopedTo projectID: String? = nil,
-        filter: ChatQuickFilter = .all
+        unread: Bool = false
     ) -> ChatSearchModel {
         let service = AgentsListService(
             chats: { _, _ in listChats },
@@ -28,14 +27,13 @@ struct ChatSearchModelTests {
             organizations: { [] },
             models: { _ in decodeFixture(OrganizationChatModelsResponse.self, ["models": [], "providers": [], "unsupported_providers": []]) },
             watch: { AsyncStream { _ in } },
-            search: { q, projectID in
-                recorder.record(projectID.map { "\(q) in \($0)" } ?? q)
+            search: { q in
+                recorder.record(q)
                 return results
             }
         )
         let list = AgentsListModel(cache: QueryCache(), service: service, currentUserID: "me")
-        if let projectID { list.selectScope(projectID, label: "Platform") }
-        if filter != .all { list.selectQuickFilter(filter) }
+        if unread { list.setUnread(true) }
         if !listChats.isEmpty { list.start() }
         // The debounce returns at once; tests wait on its task instead.
         return ChatSearchModel(list: list, sleep: { _ in })
@@ -52,28 +50,16 @@ struct ChatSearchModelTests {
         }
     }
 
-    @Test("Sidebar Find keeps the list filters and project, then leaves search when cleared")
+    @Test("Sidebar Find keeps the list filters, then leaves search when cleared")
     func sidebarFind() async {
         let recorder = SearchRecorder()
-        let model = makeModel(recorder: recorder, results: chats(1), scopedTo: "p1", filter: .unread)
+        let model = makeModel(recorder: recorder, results: chats(1), unread: true)
         model.setSidebarText("quota")
         await waitFor { model.results != nil }
-        #expect(recorder.queries == [#"archived:false has_unread:true source:created_by_me search:"quota" in p1"#])
+        #expect(recorder.queries == [#"archived:false has_unread:true source:created_by_me search:"quota""#])
         model.setSidebarText("")
         #expect(!model.hasActiveSearch)
         #expect(model.results == nil)
-    }
-
-    @Test("A scoped list searches its project, or every chat on request (SPEC 8.3)")
-    func scopedSearch() async {
-        let recorder = SearchRecorder()
-        let model = makeModel(recorder: recorder, results: chats(1), scopedTo: "p1")
-        #expect(model.scopeLabel == "Platform")
-        model.setText("quota")
-        await waitFor { model.results != nil }
-        model.searchesAllChats = true
-        await waitFor { recorder.queries.count == 2 }
-        #expect(recorder.queries == [#"search:"quota" in p1"#, #"search:"quota""#])
     }
 
     @Test("Free text becomes a debounced search term and one request")
