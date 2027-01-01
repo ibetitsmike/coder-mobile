@@ -38,17 +38,18 @@ public struct PageHeader: ToolbarContent {
     @Environment(\.sharesBarRowWithStatusBar) private var sharesBarRowWithStatusBar
     @Environment(\.exitDemo) private var exitDemo
     @Environment(\.windowWidth) private var windowWidth
+    @Environment(\.dynamicTypeSize) private var textSize
 
     /// The title is the system's large one below the bar: where the status
-    /// bar shares the row (Duo closed), and on the narrowest phones in the
+    /// bar shares the row (Duo closed), and on narrow phones in the
     /// demo, whose badge takes the title's room. Without room the system
     /// moves the buttons into a menu.
-    static func titleIsBelow(sharesRow: Bool, isDemo: Bool, windowWidth: CGFloat) -> Bool {
-        sharesRow || (isDemo && windowWidth < 390)
+    static func titleIsBelow(sharesRow: Bool, isDemo: Bool, windowWidth: CGFloat, textSize: DynamicTypeSize) -> Bool {
+        sharesRow || (isDemo && windowWidth < (textSize > .large ? 430 : 390))
     }
 
     private var titleIsBelow: Bool {
-        Self.titleIsBelow(sharesRow: sharesBarRowWithStatusBar, isDemo: exitDemo != nil, windowWidth: windowWidth)
+        Self.titleIsBelow(sharesRow: sharesBarRowWithStatusBar, isDemo: exitDemo != nil, windowWidth: windowWidth, textSize: textSize)
     }
 
     public init(title: String, search: Search? = nil, filter: Filter? = nil) {
@@ -117,9 +118,10 @@ private struct PageHeaderTitle: ViewModifier {
     @Environment(\.sharesBarRowWithStatusBar) private var sharesBarRowWithStatusBar
     @Environment(\.exitDemo) private var exitDemo
     @Environment(\.windowWidth) private var windowWidth
+    @Environment(\.dynamicTypeSize) private var textSize
 
     func body(content: Content) -> some View {
-        let isBelow = PageHeader.titleIsBelow(sharesRow: sharesBarRowWithStatusBar, isDemo: exitDemo != nil, windowWidth: windowWidth)
+        let isBelow = PageHeader.titleIsBelow(sharesRow: sharesBarRowWithStatusBar, isDemo: exitDemo != nil, windowWidth: windowWidth, textSize: textSize)
         content
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(isBelow && !isInline ? .large : .inline)
