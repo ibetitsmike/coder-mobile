@@ -106,6 +106,7 @@ final class ChatScreenModels {
     }
 
     func stop() {
+        guard task != nil else { return }
         task?.cancel()
         task = nil
         composer.endVisit()
@@ -146,7 +147,10 @@ final class ChatScreenStore {
         if let first = pendingFirstMessages.removeValue(forKey: chatID) {
             created.conversation.showOptimisticFirstMessage(first.content, modelConfigID: first.modelConfigID)
         }
-        created.start()
+        if !session.hasEndedChats {
+            session.keepChats(self)
+            created.start()
+        }
         return created
     }
 
@@ -181,6 +185,18 @@ final class ChatScreenStore {
         }
     }
 
+    /// The session is over. Stops every conversation as `retain(only:)`
+    /// does, and keeps what the shell still shows.
+    func end() {
+        for (chatID, model) in models {
+            if model.composer.isSubmissionPending {
+                retainUntilSettled(chatID, model)
+            } else {
+                model.stop()
+            }
+        }
+    }
+
     private func retainUntilSettled(_ chatID: String, _ model: ChatScreenModels) {
         guard settling[chatID] == nil else { return }
         let composer = model.composer
@@ -188,6 +204,7 @@ final class ChatScreenStore {
             for await pending in Observations({ composer.isSubmissionPending }) where !pending { break }
             guard let self else { return }
             settling[chatID] = nil
+            if session.hasEndedChats { end() }
             retain(only: pathChatIDs)
         }
     }
