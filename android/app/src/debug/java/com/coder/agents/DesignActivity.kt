@@ -62,6 +62,7 @@ import com.coder.agents.ui.SecretsPage
 import com.coder.agents.ui.SecretsRemoveDialog
 import com.coder.agents.ui.SessionEndedScreen
 import com.coder.agents.ui.ShareTargetPicker
+import com.coder.agents.ui.StartAnimation
 import com.coder.agents.ui.UsageSettings
 import com.coder.agents.ui.VoiceSettingsPage
 import com.coder.agents.ui.WelcomeScreen
@@ -351,7 +352,8 @@ class DesignActivity : ComponentActivity() {
                                 SecretsRemoveDialog(row, busy = false, onConfirm = {}, onDismiss = {})
                             }
                         }
-                        else -> WelcomeScreen(onConnect = { screen = "02-deployment-url" }, onDocs = ::finish)
+                        else -> WelcomeScreen(remember { StartAnimation(plays = screen == "start-animation") },
+                            onConnect = { screen = "02-deployment-url" }, onAbout = ::finish, onDemo = {})
                     } }
                 }
             }

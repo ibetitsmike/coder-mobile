@@ -1,5 +1,6 @@
 package com.coder.agents
 
+import android.animation.ValueAnimator
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.os.Bundle
@@ -46,6 +47,7 @@ import com.coder.agents.ui.HomeTab
 import com.coder.agents.ui.KnownDeployments
 import com.coder.agents.ui.SessionEndedScreen
 import com.coder.agents.ui.SharedFile
+import com.coder.agents.ui.StartAnimation
 import com.coder.agents.ui.StartHeldScreen
 import com.coder.agents.ui.WelcomeScreen
 import com.coder.agents.ui.compactWindow
@@ -121,7 +123,8 @@ class MainActivity : AppWindow() {
                         StartHeldScreen(it.host, model.choices.others.isNotEmpty(), model::openHeld,
                             { switching = true }, model::signOutHeld)
                     } ?: key(model.adding) {
-                        Onboarding(model, { switching = true }.takeIf { model.choices.others.isNotEmpty() })
+                        Onboarding(model, { switching = true }.takeIf { model.choices.others.isNotEmpty() },
+                            linked = entries.pending != null, covered = switching || model.error != null)
                     }
                 }
                 // What was shared waits for an account, also for the one that is picked here.
@@ -287,7 +290,9 @@ private fun OpenEntry(target: AppEntry, entries: AppEntries, signedIn: SignedIn,
 }
 
 @Composable
-private fun Onboarding(model: SignInModel, onSwitch: (() -> Unit)?) {
+private fun Onboarding(model: SignInModel, onSwitch: (() -> Unit)?, linked: Boolean, covered: Boolean) {
+    val start = retain { StartAnimation(plays = !linked && ValueAnimator.areAnimatorsEnabled()) }
+    LaunchedEffect(linked) { if (linked) start.end() }
     var connecting by rememberSaveable { mutableStateOf(model.reconnectHost != null) }
     // Here, so that the address stays when the sheet closes.
     val address = rememberTextFieldState(model.reconnectHost.orEmpty())
@@ -315,8 +320,16 @@ private fun Onboarding(model: SignInModel, onSwitch: (() -> Unit)?) {
             service.dispose()
         }
     }
-    LaunchedEffect(connecting) { if (!connecting && !model.adding) model.resetSignInRecovery() }
-    if (!model.adding) WelcomeScreen(onSwitch = onSwitch, onDemo = model::tryDemo, onConnect = { connecting = true }, onDocs = { open(docs) })
+    LaunchedEffect(connecting) {
+        if (connecting) start.end() else if (!model.adding) model.resetSignInRecovery()
+    }
+    if (!model.adding) WelcomeScreen(
+        start, covered = covered || connecting || shownLink != null,
+        onSwitch = onSwitch,
+        onDemo = model::tryDemo,
+        onConnect = { connecting = true },
+        onAbout = { open(docs) },
+    )
     if (connecting || model.adding) {
         LaunchedEffect(model.deployments) { model.loadRecents() }
         DeploymentScreen(

@@ -1,6 +1,5 @@
 package com.coder.agents.ui
 
-import androidx.annotation.DrawableRes
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -14,14 +13,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -63,14 +60,6 @@ fun CoderButton(text: String, onClick: () -> Unit, outlined: Boolean = false, en
         ),
     ) {
         Text(text, textAlign = TextAlign.Center, style = if (outlined) CoderTheme.type.listTitle else CoderTheme.type.button)
-    }
-}
-
-@Composable
-fun OnboardingNote(@DrawableRes icon: Int, text: String) {
-    Row(Modifier.padding(bottom = 20.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Icon(painterResource(icon), null, Modifier.size(20.dp), tint = CoderTheme.colors.contentSecondary)
-        Text(text, style = CoderTheme.type.bodySmall, color = CoderTheme.colors.contentSecondary)
     }
 }
 
