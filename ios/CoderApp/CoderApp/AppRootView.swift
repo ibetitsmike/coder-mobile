@@ -31,6 +31,10 @@ struct AppRootView: View {
             } message: {
                 Text("This device has no passcode, so Coder cannot check who opens it. Set a passcode, then turn the lock on again in Settings.")
             }
+            .modifier(ShareQuestion(model: model))
+            .onChange(of: model.sharedSession.map(ObjectIdentifier.init)) { _, session in
+                if session != nil, model.sharedChat == nil { model.receiveShares() }
+            }
             .onChange(of: scenePhase, initial: true) { _, phase in
                 if phase == .active { model.receiveShares() }
                 if phase == .background { model.lockInBackground() }

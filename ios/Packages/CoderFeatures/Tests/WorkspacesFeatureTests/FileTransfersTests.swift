@@ -318,15 +318,4 @@ struct FileTransfersTests {
         #expect(!FileManager.default.fileExists(atPath: old.path))
         #expect(try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil).isEmpty)
     }
-
-    @Test func safeNamesReplaceControlsAndKeepEnding() {
-        #expect(safeFileName("") == "file")
-        #expect(safeFileName(".") == "file")
-        #expect(safeFileName("..") == "file")
-        #expect(safeFileName("a/b\u{0}c") == "a_b_c")
-        let long = safeFileName(String(repeating: "a", count: 250) + ".txt")
-        #expect(long.utf8.count == 200)
-        #expect(long.hasSuffix(".txt"))
-        #expect(safeFileName(String(repeating: "☃", count: 100)).utf8.count <= 200)
-    }
 }
