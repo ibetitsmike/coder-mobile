@@ -719,7 +719,8 @@ and do not share sessions or drafts. The OAuth redirect URI is
 ### Dependency verification
 
 When a dependency changes, regenerate `gradle/verification-metadata.xml` from
-this directory:
+this directory. Set `GRADLE_USER_HOME` to an empty directory first: Gradle does
+not list some parent files that its cache already has, and CI downloads them.
 
 ```sh
 ./gradlew --write-verification-metadata sha256 \
