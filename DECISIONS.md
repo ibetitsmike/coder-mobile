@@ -3475,6 +3475,18 @@ actions to copy a pull request's link or the branch. These parts differ:
   row with the views and "View PR" while a file is open, so the diff has more lines.
   Back to the files brings it back.
 
+### P104 Android: the terminal's text size (2027-01-01)
+
+As P72 on iOS: a pinch changes the text size in whole steps, from 8 to 32 dp. Every terminal
+on the device then uses it, also after a restart. Until then the size follows the system's.
+
+- **The program:** during the pinch only the picture changes. The program gets its new rows
+  and columns once, at the end. Other windows of the same session get them too, as with any
+  change of the size.
+- **The magnifier** of the terminal library is gone. It made the picture larger only while
+  two fingers were down.
+- **While text is selected** two fingers do nothing, so the selection stays.
+
 ### P105 The iOS app lock covers every way into the app (2026-12-29)
 
 "The app lock is on" means the setting, not that the app is locked right now. The

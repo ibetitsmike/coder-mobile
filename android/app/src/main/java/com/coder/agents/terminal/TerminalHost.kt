@@ -59,7 +59,8 @@ internal class TerminalHost(
         private set
     val agentId get() = target.agentId
     private val sessionId = newSessionId()
-    private var size: TerminalSize? = null
+    @Volatile private var size: TerminalSize? = null
+    @Volatile private var sizeHeld = false
     private var screen by mutableStateOf(newScreen())
     val emulator get() = screen.emulator
     val status get() = screen.pty.status
@@ -95,7 +96,8 @@ internal class TerminalHost(
                 initialCols = size?.columns ?: 80,
                 onKeyboardInput = { screen.pty.send(it.decodeToString()) },
                 onResize = {
-                    size = TerminalSize(it.rows, it.columns).also(screen.pty::resize)
+                    size = TerminalSize(it.rows, it.columns)
+                    if (!sizeHeld) sendSize(screen)
                 },
                 // OSC 52 (WorkspaceTerminal.tsx:104-124).
                 onClipboardCopy = { scope.launch { programCopies(it) } },
@@ -103,6 +105,14 @@ internal class TerminalHost(
             )
         }
         return screen
+    }
+
+    private fun sendSize(screen: Screen) { size?.let(screen.pty::resize) }
+
+    /** During a pinch only the picture changes. The program gets the last size at the end. */
+    fun holdSize(held: Boolean) {
+        sizeHeld = held
+        if (!held) sendSize(screen)
     }
 
     internal fun programCopies(text: String) {
