@@ -32,6 +32,7 @@ import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -933,6 +934,8 @@ private fun ChatList(
                             horizontalAlignment = Alignment.CenterHorizontally) {
                             val filtered = query != ChatQuery()
                             Text(stringResource(if (filtered) R.string.chat_no_matches else R.string.chat_none), style = type.body)
+                            if (query.searchesText) Text(stringResource(R.string.chat_search_recent), Modifier.padding(top = 8.dp),
+                                style = type.caption, color = colors.contentSecondary, textAlign = TextAlign.Center)
                             if (filtered) TextButton(onClick = {
                                 // The web's "Clear filters" keeps archive status and group-by
                                 // (ChatsPanel.tsx:475-483) and resets Source to the default.
@@ -944,6 +947,10 @@ private fun ChatList(
                     }
                 }
                 for ((heading, rows) in groups) if (heading != R.string.chat_pinned) section(heading, rows)
+                if (query.cut(feed.rows?.size ?: 0)) item(key = "first-results") {
+                    Text(stringResource(R.string.chat_search_first), Modifier.fillMaxWidth().padding(16.dp),
+                        style = type.caption, color = colors.contentSecondary, textAlign = TextAlign.Center)
+                }
                 if (!preview && feed.nextOffset != null && !feed.failed && !feed.refreshing) {
                     item(key = "more") {
                         LaunchedEffect(feed, feed.nextOffset) { feed.more() }
