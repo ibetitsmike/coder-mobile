@@ -886,8 +886,8 @@ public struct ConversationView: View {
         .onChange(of: transcript.evictedFileIDs, initial: true) { _, evicted in
             for fileID in evicted { attachments?.loader.markExpired(fileID: fileID) }
         }
-        .onChange(of: transcript.chatImages, initial: true) { _, images in
-            attachments?.chatImages = images
+        .onChange(of: transcript.chatFiles, initial: true) { _, files in
+            attachments?.files = files.map { AttachmentViewerFile($0) }
         }
         .overlay {
             if isEmpty {

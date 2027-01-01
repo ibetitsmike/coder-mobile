@@ -386,7 +386,7 @@ struct AttachmentChip: View {
         HStack(spacing: 8) {
             if let file = uploadedFile {
                 Button {
-                    Task { await presenter?.open(file) }
+                    presenter?.open(file)
                 } label: {
                     summary
                 }
@@ -486,7 +486,7 @@ struct AttachmentChip: View {
         if let content = attachment.textContent {
             textPreviewURL = try? ComposerTextPreview.write(content, named: attachment.name, id: attachment.id)
         } else if let file = uploadedFile {
-            await presenter?.open(file)
+            presenter?.open(file)
         }
     }
 

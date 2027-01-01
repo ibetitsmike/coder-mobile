@@ -4,6 +4,7 @@ import CoderAPI
 import CoderModels
 import CoderRealtime
 import ConversationFeature
+import DesignKit
 import DiffKit
 import Foundation
 import PanelFeature
@@ -428,7 +429,7 @@ enum PanelHarness {
 /// The conversation with its panel, pushed inside the real tab bar.
 struct HarnessPanelConversation: View {
     enum Variant: Equatable {
-        case gitSheet, gitDiffError, diffSheet, diffEdge, summarySheet, summaryAttachments, terminalSheet, workspaceMenu, workspaceMenuLong
+        case gitSheet, gitDiffError, diffSheet, diffEdge, summarySheet, summaryAttachments, overviewAttachments, terminalSheet, workspaceMenu, workspaceMenuLong
         /// The terminal sheet whose process exited with this close reason.
         case terminalExited(reason: String)
         /// The terminal sheet with this alert.
@@ -452,6 +453,7 @@ struct HarnessPanelConversation: View {
     @State private var bridge: ComposerPanelBridge
     @State private var attachments: PanelAttachments? = nil
     @State private var attachmentsConversation: ConversationModel? = nil
+    @State private var overview: ConversationOverviewBridge? = nil
     @State private var path = [0]
 
     init(variant: Variant) {
@@ -464,6 +466,13 @@ struct HarnessPanelConversation: View {
         default: "ready"
         }
         let conversation = ConversationHarness.model()
+        if variant == .overviewAttachments {
+            let chat = AttachmentsHarness.browserModel(chatFiles: [16, 17, 18, 19, 20, 21, 22, 23, 24])
+            let attachments = PanelAttachments(conversation: chat, loader: AttachmentsHarness.loader())
+            _attachmentsConversation = State(initialValue: chat)
+            _attachments = State(initialValue: attachments)
+            _overview = State(initialValue: ConversationOverviewBridge(conversation: chat, browser: attachments.model))
+        }
         if variant == .summaryAttachments {
             // Its own chat, since the transcript behind the sheet would page
             // in every older message. past-2.png is missing from the chat
@@ -509,7 +518,8 @@ struct HarnessPanelConversation: View {
                                 bridge: bridge,
                                 opensSheet: !showsWorkspaceMenu,
                                 openFile: variant == .diffSheet ? "provisionerd/runner.go" : variant == .diffEdge ? "edge/wide.txt" : nil,
-                                attachments: attachments
+                                attachments: attachments,
+                                overview: overview
                             ) { isPanelOpen in
                                 ConversationView(
                                     model: conversation, composer: composer,
@@ -528,6 +538,7 @@ struct HarnessPanelConversation: View {
             Tab("Workspaces", systemImage: "display", value: 1) { Color.clear }
             Tab("Settings", systemImage: "slider.horizontal.3", value: 2) { Color.clear }
         }
+        .environment(\.agentPreferences, variant == .overviewAttachments ? HarnessAgentPreferences() : nil)
         .task { await setUp() }
     }
 
@@ -538,7 +549,7 @@ struct HarnessPanelConversation: View {
         switch variant {
         case .gitSheet, .gitDiffError, .diffEdge, .terminalSheet, .terminalExited, .terminalAlert, .workspaceMenu, .workspaceMenuLong:
             break
-        case .summarySheet, .summaryAttachments:
+        case .summarySheet, .summaryAttachments, .overviewAttachments:
             panel.tab = .summary
         case .diffSheet:
             panel.git.commentBox = DiffCommentBox(fileName: "provisionerd/runner.go", line: 215, side: .additions)
@@ -552,5 +563,20 @@ struct HarnessPanelConversation: View {
             ))
         }
     }
+}
+
+@MainActor
+private final class HarnessAgentPreferences: AgentPreferences {
+    let userID = AgentsHarness.userID
+    let isDemo = false
+    let favoriteModelIDs: [String]? = nil
+    let overviewSectionOrder: [String]? = nil
+    var toast: CoderToast?
+    var overviewToast: CoderToast?
+    let canRetry = false
+    func loadIfNeeded() {}
+    func retry() {}
+    func toggleFavorite(_ id: String) {}
+    func saveOverviewSectionOrder(_ ids: [String]) {}
 }
 #endif

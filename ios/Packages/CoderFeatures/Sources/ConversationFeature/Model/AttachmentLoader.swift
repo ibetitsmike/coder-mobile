@@ -46,12 +46,14 @@ public final class AttachmentLoader {
         return nil
     }
 
-    /// Starts loading unless the file is loaded, loading or expired.
+    /// Starts loading unless the file is here, loading or expired.
     public func load(_ file: ChatFilePart) {
         guard let key = cacheKey(file), inFlight[key] == nil else { return }
         switch states[key] ?? .idle {
         case .idle, .failed: break
-        case .loading, .loaded, .expired: return
+        // The cache drops its oldest files once it is full.
+        case .loaded(let url): if FileManager.default.fileExists(atPath: url.path) { return }
+        case .loading, .expired: return
         }
         states[key] = .loading
         let source = source(file)
@@ -108,7 +110,7 @@ public final class AttachmentLoader {
         return .inline(file.data ?? "")
     }
 
-    private func cacheKey(_ file: ChatFilePart) -> String? {
+    func cacheKey(_ file: ChatFilePart) -> String? {
         if nonEmpty(file.fileID) == nil, nonEmpty(file.data) == nil { return nil }
         return attachmentCacheKey(source(file))
     }
