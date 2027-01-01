@@ -1,4 +1,5 @@
 import CoderModels
+import CryptoKit
 import Foundation
 
 /// What the app last knew of a chat. It is kept between launches so a
@@ -6,16 +7,40 @@ import Foundation
 public struct SeenChat: Codable, Hashable, Sendable {
     public var status: ChatStatus
     public var hasUnread: Bool
-    public var lastTurnSummary: String?
+    /// The turn's label is only compared, so its text is not stored.
+    public var summaryDigest: Data?
 
-    public init(status: ChatStatus, hasUnread: Bool, lastTurnSummary: String?) {
+    enum CodingKeys: String, CodingKey {
+        case status, hasUnread, summaryDigest
+    }
+
+    /// The label as text, in records of earlier versions.
+    enum OldKeys: String, CodingKey {
+        case lastTurnSummary
+    }
+
+    public init(status: ChatStatus, hasUnread: Bool, summaryDigest: Data?) {
         self.status = status
         self.hasUnread = hasUnread
-        self.lastTurnSummary = lastTurnSummary
+        self.summaryDigest = summaryDigest
     }
 
     public init(_ chat: Chat) {
-        self.init(status: chat.status, hasUnread: chat.hasUnread, lastTurnSummary: chat.lastTurnSummary)
+        self.init(status: chat.status, hasUnread: chat.hasUnread, summaryDigest: Self.digest(chat.lastTurnSummary))
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        status = try values.decode(ChatStatus.self, forKey: .status)
+        hasUnread = try values.decode(Bool.self, forKey: .hasUnread)
+        summaryDigest = try values.decodeIfPresent(Data.self, forKey: .summaryDigest)
+            ?? Self.digest(try decoder.container(keyedBy: OldKeys.self).decodeIfPresent(String.self, forKey: .lastTurnSummary))
+    }
+
+    /// Nil for no label and for an empty one.
+    static func digest(_ summary: String?) -> Data? {
+        let text = summary?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        return text.isEmpty ? nil : Data(SHA256.hash(data: Data(text.utf8)))
     }
 }
 
@@ -78,15 +103,14 @@ public enum ChatAlertRules {
 
     /// The alert body: the turn's label or the error. A label the
     /// app already saw before the turn ended belongs to an earlier turn.
-    public static func body(for outcome: TurnOutcome, chat: Chat, previousSummary: String?) -> String {
+    public static func body(for outcome: TurnOutcome, chat: Chat, previousDigest: Data?) -> String {
         switch outcome {
         case .failed:
             let message = chat.lastError?.message.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
             return message.isEmpty ? failedFallback : message
         case .finished:
             let summary = chat.lastTurnSummary?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-            let earlier = previousSummary?.trimmingCharacters(in: .whitespacesAndNewlines)
-            return summary.isEmpty || summary == earlier ? finishedFallback : summary
+            return summary.isEmpty || SeenChat.digest(summary) == previousDigest ? finishedFallback : summary
         }
     }
 }

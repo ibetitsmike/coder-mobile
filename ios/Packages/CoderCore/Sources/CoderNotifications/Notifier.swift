@@ -133,7 +133,7 @@ public final class Notifier {
     private struct LabelWait {
         var chat: Chat
         var outcome: TurnOutcome
-        var previousSummary: String?
+        var previousDigest: Data?
         var needsLabel: Bool
         var timer: Task<Void, Never>
 
@@ -187,6 +187,17 @@ public final class Notifier {
         memory = defaults.data(forKey: memoryKey).flatMap { try? JSONDecoder().decode(AlertMemory.self, from: $0) } ?? AlertMemory()
     }
 
+    /// At a start: earlier versions stored the label of each chat's last turn as text. This rewrites
+    /// the record of every account, also of those that are not open.
+    public static func removeStoredSummaries(defaults: UserDefaults) {
+        let oldKey = Data("\"\(SeenChat.OldKeys.lastTurnSummary.rawValue)\"".utf8)
+        for key in defaults.dictionaryRepresentation().keys where key.hasPrefix("notifications.") && key.hasSuffix(".memory") {
+            guard let data = defaults.data(forKey: key), data.range(of: oldKey) != nil else { continue }
+            let memory = try? JSONDecoder().decode(AlertMemory.self, from: data)
+            defaults.set(memory.flatMap { try? JSONEncoder().encode($0) }, forKey: key)
+        }
+    }
+
     /// One watch stream event.
     public func receive(_ event: ChatWatchEvent) {
         guard !stopped else { return }
@@ -212,7 +223,7 @@ public final class Notifier {
                 wait.chat.titleSource = chat.titleSource
                 wait.chat.titleUpdatedAt = chat.titleUpdatedAt
             }
-            if let summary = chat.lastTurnSummary, summary != wait.previousSummary {
+            if let summary = chat.lastTurnSummary, SeenChat.digest(summary) != wait.previousDigest {
                 wait.chat.lastTurnSummary = summary
                 wait.needsLabel = false
             }
@@ -243,10 +254,10 @@ public final class Notifier {
                 self?.finishLabelWait(chat.id)
             }
             labelWaits[chat.id] = LabelWait(
-                chat: chat, outcome: outcome, previousSummary: previous?.lastTurnSummary, needsLabel: needsLabel, timer: timer
+                chat: chat, outcome: outcome, previousDigest: previous?.summaryDigest, needsLabel: needsLabel, timer: timer
             )
         } else {
-            deliver(chat, outcome, previousSummary: previous?.lastTurnSummary, live: true)
+            deliver(chat, outcome, previousDigest: previous?.summaryDigest, live: true)
         }
     }
 
@@ -363,10 +374,10 @@ public final class Notifier {
             if announce, chat.forkActivity?.waitsForAnswer == false { receiveActivity(chat) }
             if announce, let outcome = candidate(chat) {
                 if let questions {
-                    present(chat, outcome, previousSummary: previous?.lastTurnSummary, live: false, question: questions[chat.id],
+                    present(chat, outcome, previousDigest: previous?.summaryDigest, live: false, question: questions[chat.id],
                             isShown: shown.contains(chat.id))
                 } else {
-                    deliver(chat, outcome, previousSummary: previous?.lastTurnSummary, live: false)
+                    deliver(chat, outcome, previousDigest: previous?.summaryDigest, live: false)
                 }
             }
             var seen = SeenChat(chat)
@@ -374,7 +385,7 @@ public final class Notifier {
             // has not delivered yet: the watch event still decides the turn.
             if !announce, let previous, previous.status == .running, chat.status != .running {
                 seen.status = previous.status
-                seen.lastTurnSummary = previous.lastTurnSummary
+                seen.summaryDigest = previous.summaryDigest
             }
             memory.chats[chat.id] = seen
             if announce, Self.runs(chat.status), chat.forkActivity?.waitsForAnswer == true,
@@ -522,18 +533,18 @@ public final class Notifier {
     private func finishLabelWait(_ chatID: String) {
         guard let wait = labelWaits.removeValue(forKey: chatID) else { return }
         wait.timer.cancel()
-        deliver(wait.chat, wait.outcome, previousSummary: wait.previousSummary, live: true)
+        deliver(wait.chat, wait.outcome, previousDigest: wait.previousDigest, live: true)
     }
 
-    private func deliver(_ chat: Chat, _ outcome: TurnOutcome, previousSummary: String?, live: Bool) {
+    private func deliver(_ chat: Chat, _ outcome: TurnOutcome, previousDigest: Data?, live: Bool) {
         let id = UUID()
         deliveries[id] = Task { [weak self] in
-            await self?.post(chat, outcome, previousSummary: previousSummary, live: live)
+            await self?.post(chat, outcome, previousDigest: previousDigest, live: live)
             self?.deliveries[id] = nil
         }
     }
 
-    private func post(_ chat: Chat, _ outcome: TurnOutcome, previousSummary: String?, live: Bool) async {
+    private func post(_ chat: Chat, _ outcome: TurnOutcome, previousDigest: Data?, live: Bool) async {
         guard !stopped else { return }
         let settings = dependencies.settings()
         let question = outcome == .finished && settings.questions ? await dependencies.pendingInput(chat) : nil
@@ -541,10 +552,10 @@ public final class Notifier {
         var isShown = false
         if memory.turnQuestions?[chat.id] != nil { isShown = await dependencies.isShown(Self.identifier(chat)) }
         guard !Task.isCancelled else { return }
-        present(chat, outcome, previousSummary: previousSummary, live: live, question: question, isShown: isShown)
+        present(chat, outcome, previousDigest: previousDigest, live: live, question: question, isShown: isShown)
     }
 
-    private func present(_ chat: Chat, _ outcome: TurnOutcome, previousSummary: String?, live: Bool, question: PendingAlert?, isShown: Bool) {
+    private func present(_ chat: Chat, _ outcome: TurnOutcome, previousDigest: Data?, live: Bool, question: PendingAlert?, isShown: Bool) {
         guard !stopped else { return }
         let turnQuestion = memory.turnQuestions?[chat.id]
         memory.turnQuestions?.removeValue(forKey: chat.id)
@@ -569,7 +580,7 @@ public final class Notifier {
                 identifier: Self.identifier(chat),
                 kind: outcome == .failed ? .failedTurn : .finishedTurn,
                 title: chat.title,
-                body: ChatAlertRules.body(for: outcome, chat: chat, previousSummary: previousSummary),
+                body: ChatAlertRules.body(for: outcome, chat: chat, previousDigest: previousDigest),
                 link: AlertLink.chat(chat.id)
             )
         }

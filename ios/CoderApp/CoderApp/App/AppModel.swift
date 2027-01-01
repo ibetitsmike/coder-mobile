@@ -530,6 +530,7 @@ final class AppModel {
         requireBiometry = defaults.bool(forKey: Self.requireBiometryKey)
         self.copies = copies?(self)
         AccountData.removeLeftovers(accounts: auth.accounts.accounts, defaults: defaults)
+        Notifier.removeStoredSummaries(defaults: defaults)
         AccountData.assignOldKeys(accounts: auth.accounts.accounts, current: auth.accounts.current, defaults: defaults)
         AccountData.removeSharedFiles()
         showLaunchPhase(prefill: prefill)
