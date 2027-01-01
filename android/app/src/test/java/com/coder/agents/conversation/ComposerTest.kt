@@ -65,6 +65,19 @@ class ComposerTest {
         assertEquals("next", submission.finish(live).composer.draft.text)
     }
 
+    @Test fun `a send that never arrives keeps later typing and brings a notice without sending again`() {
+        val submission = SubmissionRequest(Submission.Send, view, false)
+        val typing = submission.begin().let { it.copy(composer = it.composer.copy(draft = ComposerDraft("next"))) }
+        val accepted = submission.finish(typing, reply = """{"queued":false,"message":{"id":7}}""", now = 0)
+        val queue = """[{"type":"queue_update","snapshot_version":${accepted.history!!.version + 1},"queued_messages":[]}]"""
+        val lost = accepted.copy(history = accepted.history.frame(queue, unconfirmedSendDelay))
+        assertTrue(lost.history!!.shownMessages.isEmpty())
+        assertTrue(lost.history.pending.lostSend)
+        assertEquals("next", lost.composer.draft.text)
+        assertNull(lost.composer.error)
+        assertNull(lost.composer.pending)
+    }
+
     @Test fun `empty saved MCP selection beats organization defaults and model effort comes from chat`() {
         fun body(before: ConversationView): JSONObject {
             val buffer = Buffer()

@@ -181,12 +181,16 @@ internal class SubmissionRequest(
         }
     }
 
-    fun finish(view: ConversationView, failure: IOException? = null): ConversationView {
+    fun finish(view: ConversationView, failure: IOException? = null, reply: String = "", now: Long = monotonicMillis()): ConversationView {
         val composer = view.composer.copy(pending = null, sendingDraft = null)
         val error = failure as? HttpFailure
         val missing = error?.status == 404
         if (failure == null || (action is QueueChange.Delete && missing)) {
-            val result = view.copy(composer = composer)
+            val accepted = if (action == Submission.Send || action is Spoken || action is ToolReply) view.history?.let {
+                val send = AcceptedSend(SendResult.decode(reply), it.version, now)
+                it.copy(pending = it.pending.accepted(history.pending.nextId, send, it.messages))
+            } else view.history
+            val result = view.copy(history = accepted, composer = composer)
             return when {
                 action == Submission.Interrupt && result.working -> result.copy(composer = composer.copy(stopRequested = true))
                 action == Submission.Plan -> result.planning(!settings.planning)
