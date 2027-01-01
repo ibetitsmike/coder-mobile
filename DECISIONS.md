@@ -758,6 +758,18 @@ On iOS:
 - Settings opens from the panel in place of the tab's panes, and then no tab is
   selected. A tab leaves it. "Automations" there leads to Automate.
 
+On Android, from the product owner's demo (2027-01-02):
+
+- The places and their pages are called Agents, Projects, Automations and Workspaces. Above
+  and below, "Chats" and "Automate" are the first and the third. All four labels shrink
+  together until the longest fits.
+- The end of the chat list has "View archived chats", and the archived list has "Back to
+  active chats". The filter sheet keeps the same choice.
+- The panel has "Help & support" with the support links of the deployment, also those for
+  the web's navbar, because the app has none. Without any it opens the deployment's docs,
+  else coder.com/docs. One link opens at once, more open below the row. The demo opens
+  coder.com/docs.
+
 **Wide windows on Android**, from 600 dp, have the same places in a bar at the left
 side (product owner, 2026-12-31).
 
@@ -1116,10 +1128,11 @@ handoff's voice for device-only screens. Approved copy:
 
 | Where | Copy |
 |---|---|
-| Start page | "Try a demo" (P131; Android until it follows: "Try the Demo") |
-| The account badge (replaces the avatar on narrow Android phones) | "Demo" |
+| Start page | "Try a demo" (P131) |
+| Android: a badge left of each page's title, which leaves the demo at once (2027-01-02) | "Demo" (spoken "Exit Demo") |
+| Android: the head of the account panel and of Settings, with a picture of a duck | "Demo user"; in the panel also "Signed into Coder demo" |
 | The Settings row that stands in for "Sign Out" | "Exit Demo" |
-| Where a deployment's host shows (the deployment pill, the Settings account row) | "Coder Demo" |
+| Where a deployment's host shows (the deployment pill, the Settings account row) | "Coder Demo" (Android: "Coder demo") |
 | Android, unavailable deployment link or demo startup failure | "Not available in the demo." |
 | The demo account | "Demo User" (`demo`), organization "Demo" |
 | The demo's models | "Demo Fast", "Demo Deep", provider "Demo models" |
@@ -1680,15 +1693,17 @@ the newest call interactive (`handoff/docs/07-behavior-conversation.md` section
 ### P38 The Android terminal uses ConnectBot's termlib (2026-12-22)
 
 iOS uses SwiftTerm, which has no Android version. Android uses
-`org.connectbot:termlib` 0.2.0, a Compose terminal around libvterm.
+`org.connectbot:termlib` (0.6.0 since 2027-01-01), a Compose terminal around libvterm.
 
 | Option | License | Size | Upkeep and fit |
 |---|---|---|---|
-| termlib | Apache-2.0, libvterm MIT | About 3 MB of native code per ABI | Active, made for ConnectBot's SSH client. Has selection, IME input and TalkBack support |
+| termlib | Apache-2.0, libvterm MIT | About 3.7 MB of native code per ABI | Active, made for ConnectBot's SSH client. Has selection, IME input and TalkBack support |
 | xterm.js in a WebView | MIT | Small, uses the system WebView | The web's own emulator, but typing and touch selection go through the WebView |
 | Termux terminal-view | Apache-2.0 modules in a GPLv3 repository | Small | Not on Maven Central, tied to a local process |
 
-- Versions after 0.2.0 need a newer Kotlin. It raises Compose from 1.10 to 1.11.
+- An emulator that is closed throws on input, and the keyboard can deliver some late. So
+  the app closes it one second after its connection ended and nothing shows it.
+- Inline images are off, which is the library's default.
 - Its `appcompat` and `material` dependencies are left out, as its code uses
   neither.
 - The socket stays in app code with the bearer token, so no cookie is needed.
@@ -3755,7 +3770,7 @@ for any other code.
 The product owner's demo of 2027-01-01 replaces the page of `Onboarding-Welcome`. It has
 the logo, the figure as thin lines, "Start building your autonomous agent workflows",
 "Connect to a deployment", "Try a demo" and "About Coder". The sample rows, the long text
-and the badge are gone. Colors follow O1. iOS has it, and Android gets the same.
+and the badge are gone. Colors follow O1. Both apps have it.
 
 - The lines are the demo's. Both apps test their port against
   `shared/fixtures/contracts/onboarding-figure.json`.
@@ -3773,3 +3788,15 @@ and the badge are gone. Colors follow O1. iOS has it, and Android gets the same.
   scrolls, so every button stays in reach.
 - On the iPad and the open Duo the page stands left of the address form, without
   "Connect to a deployment", because the form is the way in.
+
+On Android (2027-01-02):
+
+- It plays each time the page newly comes up: a cold start, a sign-out, an ended session and
+  the end of the demo. The final picture is there at once after a link or a share, after back
+  from the address, and with the animations of the system off. A rotation, a fold or the
+  background does not start it again.
+- With TalkBack the headline and the buttons are there from the start, and the figure plays.
+- From 752 dp the logo and the figure stand left of the headline and the buttons, also in
+  landscape on a phone. Where there is no room for the eyes the figure goes and the page
+  scrolls.
+- "Switch deployment" stays, below "Connect to a deployment", while other accounts exist.

@@ -127,7 +127,7 @@ dependencies {
     implementation("net.openid:appauth:0.11.1")
     implementation("androidx.lifecycle:lifecycle-viewmodel-ktx:2.10.0")
     implementation("com.squareup.okhttp3:okhttp:5.5.1")
-    implementation("org.connectbot:termlib:0.2.0") {
+    implementation("org.connectbot:termlib:0.6.0") {
         // Declared by the library but not used in its code.
         exclude(group = "androidx.appcompat", module = "appcompat")
         exclude(group = "com.google.android.material", module = "material")
