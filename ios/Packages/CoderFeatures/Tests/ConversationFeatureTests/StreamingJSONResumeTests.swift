@@ -18,6 +18,12 @@ struct StreamingJSONResumeTests {
         // Raw control characters and a bad escape make the token invalid.
         "{\"a\":1,\"b\":\"raw\r\nline\",\"c\":2}",
         "{\"a\":\"bad \\x escape\",\"b\":true}",
+        #"{"files":[{"path":"a[1].go","edits":[{"search":"if a { \"}]\" }\\","replace":"é 👨‍👩‍👧 {"}]}, [], {}], "n":{"a":{}} , "s":"}","e":[ ],"t":true}"#,
+        // The same key twice, text after the end, and containers that are not valid.
+        #"{"a":1,"a":[2,3],"a":{"b":4}} ,"c":[5]}"#,
+        #"{"a":[1,2}],"b":[3]}"#,
+        #"{"a":[1 2],"b":[3]}"#,
+        "{\"a\":[1]\u{301},\"b\":{\"c\":\"\u{301}]\"}\u{301}}",
     ]
 
     private func prefixes(_ text: String, step: Int) -> [String] {
@@ -76,5 +82,31 @@ struct StreamingJSONResumeTests {
         let text = #"{"path":"a.go","content":"package a\nfunc"#
         _ = parseStreamingJSON(text, checkpoints: checkpoints)
         #expect(checkpoints.take(continuing: text + " main") != nil)
+    }
+
+    @Test("an open array or object is not read again from its start", arguments: [
+        #"{"path":"a","files":[{"edits":[{"search":"a}","replace":"b"#, #"{"options":{"a":[1,2],"b":{"c":"]"#,
+    ])
+    func containerResumesAtItsEnd(text: String) throws {
+        let checkpoints = PartialObjectCheckpoints()
+        var text = text
+        for delta in ["", " more }", "]", "\","] {
+            text += delta
+            _ = parseStreamingJSON(text, checkpoints: checkpoints)
+            let checkpoint = try #require(checkpoints.take(continuing: text))
+            #expect(checkpoint.offset == text.utf8.count)
+            #expect(checkpoint.isInsideValue(text))
+            checkpoints.store(checkpoint)
+        }
+    }
+
+    @Test("a string that is still open is not tried as a complete document")
+    func openStringIsInsideItsValue() throws {
+        let checkpoints = PartialObjectCheckpoints()
+        let text = #"{"content":"func a() {"#
+        _ = parseStreamingJSON(text, checkpoints: checkpoints)
+        let checkpoint = try #require(checkpoints.take(continuing: text))
+        #expect(checkpoint.isInsideValue(text + " }"))
+        #expect(!checkpoint.isInsideValue(text + #" }"}"#))
     }
 }
