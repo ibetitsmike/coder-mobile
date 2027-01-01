@@ -50,6 +50,13 @@ struct ShareInboxTests {
         #expect(try FileManager.default.contentsOfDirectory(atPath: inbox.directory.path()).isEmpty)
     }
 
+    @Test func aNewShareRemovesAnOldOne() throws {
+        try add("old", date: .now.addingTimeInterval(-ShareInbox.lifetime - 1))
+        try add("new")
+        #expect(try FileManager.default.contentsOfDirectory(atPath: inbox.directory.path()).count == 1)
+        #expect(inbox.hasShares())
+    }
+
     @Test func aShareForAHeldDeploymentWaitsForTheUser() async throws {
         let h = try await RefreshHarness()
         let account = try h.add("one.test", .init())

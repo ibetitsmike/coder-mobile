@@ -48,7 +48,7 @@ class ShareViewController: UIViewController {
     private func save(for chat: ShareInbox.Target?) async throws {
         guard let inbox = ShareInbox(appID: appID) else { throw CocoaError(.fileNoSuchFile) }
         let staging = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
-        try FileManager.default.createDirectory(at: staging, withIntermediateDirectories: true, attributes: [.protectionKey: FileProtectionType.complete])
+        try FileManager.default.createDirectory(at: staging, withIntermediateDirectories: true, attributes: ShareInbox.protection)
         defer { try? FileManager.default.removeItem(at: staging) }
 
         var texts: [String] = []

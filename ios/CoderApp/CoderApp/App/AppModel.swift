@@ -224,11 +224,13 @@ final class SignedInSession: Identifiable {
         self.chatActions = chatActions
         agentsList.markReadOnServer = { [weak chatActions] in chatActions?.markReadAfterVisit($0) }
         workspacesService = .live(client: client)
+        let allowsHTTP = account.deployment.baseURL.scheme == "http"
         let proxies = WorkspaceProxyModel(
-            service: WorkspaceProxyService(regions: workspacesService.regions, latency: .live()),
+            service: WorkspaceProxyService(regions: workspacesService.regions, latency: .live(allowsHTTP: allowsHTTP)),
             // The demo is one region, and a choice saved under its URL
             // would outlive it.
-            store: demo == nil ? store.proxyChoice(account.deployment) : .inMemory()
+            store: demo == nil ? store.proxyChoice(account.deployment) : .inMemory(),
+            allowsHTTP: allowsHTTP
         )
         self.proxies = proxies
         let createsWorkspacesKey = Self.createsWorkspacesKey(account)
@@ -532,6 +534,9 @@ final class AppModel {
         AccountData.removeLeftovers(accounts: auth.accounts.accounts, defaults: defaults)
         AccountData.assignOldKeys(accounts: auth.accounts.accounts, current: auth.accounts.current, defaults: defaults)
         AccountData.removeSharedFiles()
+        if defaults.bool(forKey: Self.demoOpenKey), let server = try? DemoServer(), let account = Self.demoAccount(server) {
+            purgeDemo(server, account: account)
+        }
         showLaunchPhase(prefill: prefill)
     }
 
@@ -776,7 +781,7 @@ final class AppModel {
     /// lives in this process. Nothing is stored for it, so the next launch
     /// is the one there would have been without it.
     func enterDemo() {
-        guard !isSigningOut, currentSession?.isDemo != true, let deployment = DeploymentID(baseURL: DemoServer.baseURL) else { return }
+        guard !isSigningOut, currentSession?.isDemo != true else { return }
         let server: DemoServer
         do {
             server = try DemoServer()
@@ -784,17 +789,27 @@ final class AppModel {
             Self.log.error("The demo could not start: \(String(describing: error), privacy: .public)")
             return
         }
+        guard let account = Self.demoAccount(server) else { return }
         addingDeployment = nil
         expiredAccount = nil
-        let account = SavedAccount(
-            deployment: deployment, userID: server.user.id, username: server.user.username, name: server.user.name ?? "",
-            avatarURL: nil, lastUsedAt: .now, signedOut: false
-        )
         // A demo that ended with the app's process left without cleaning up.
         purgeDemo(server, account: account)
+        defaults.set(true, forKey: Self.demoOpenKey)
         enter(SignedInSession(
             account: account, client: server.makeClient(), sequences: WorkspaceSequenceRegistry(store: .memory()), demo: server
         ))
+    }
+
+    /// Set while a demo is open, so that the next start cleans up after one that ended with the app.
+    private static let demoOpenKey = "demo.open"
+
+    private static func demoAccount(_ server: DemoServer) -> SavedAccount? {
+        DeploymentID(baseURL: DemoServer.baseURL).map {
+            SavedAccount(
+                deployment: $0, userID: server.user.id, username: server.user.username, name: server.user.name ?? "",
+                avatarURL: nil, lastUsedAt: .now, signedOut: false
+            )
+        }
     }
 
     /// Leaves the demo for what a launch shows.
@@ -814,6 +829,7 @@ final class AppModel {
         for key in UserDefaults.standard.dictionaryRepresentation().keys where markers.contains(where: key.contains) {
             UserDefaults.standard.removeObject(forKey: key)
         }
+        defaults.removeObject(forKey: Self.demoOpenKey)
     }
 
     // MARK: Account actions

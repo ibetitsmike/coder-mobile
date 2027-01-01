@@ -9,7 +9,7 @@ import Testing
 struct LatencyProbeTests {
     @Test func measuresServerDelay() async throws {
         let server = try await LatencyServer(delay: .milliseconds(300))
-        let latency = try #require(await LatencyProbe.live().measure(server.region))
+        let latency = try #require(await LatencyProbe.live(allowsHTTP: true).measure(server.region))
 
         #expect(latency.accurate)
         #expect(latency.milliseconds >= 250)
@@ -34,7 +34,7 @@ struct LatencyProbeTests {
         HTTPCookieStorage.shared.setCookie(cookie)
         defer { HTTPCookieStorage.shared.deleteCookie(cookie) }
 
-        _ = await LatencyProbe.live().measure(server.region)
+        _ = await LatencyProbe.live(allowsHTTP: true).measure(server.region)
 
         let head = try #require(server.requests.first).lowercased()
         #expect(head.hasPrefix("get /latency-check?cache_bust="))
@@ -56,6 +56,24 @@ struct LatencyProbeTests {
         #expect(!request.httpShouldHandleCookies)
         #expect(LatencyProbe.checkRequest(Region(id: "p", name: "primary", displayName: "", healthy: true, pathAppURL: "", wildcardHostname: "")) == nil)
     }
+
+    @Test(arguments: [
+        ("https://a.example.com", true, true), ("http://192.168.1.1", false, true), ("http://printer.local", false, true),
+        ("ftp://a.example.com", false, false), ("https://user:pw@a.example.com", false, false),
+    ])
+    func onlyAnAddressOfTheDeploymentsKindIsChecked(address: String, overHTTPS: Bool, overHTTP: Bool) {
+        let region = Region(id: "r", name: "r", displayName: "", healthy: true, pathAppURL: address, wildcardHostname: "")
+        #expect((LatencyProbe.checkRequest(region) != nil) == overHTTPS)
+        #expect((LatencyProbe.checkRequest(region, allowsHTTP: true) != nil) == overHTTP)
+    }
+
+    @Test func aRedirectIsNotFollowed() async throws {
+        let target = try await LatencyServer(delay: .zero)
+        let server = try await LatencyServer(delay: .zero, redirect: "http://127.0.0.1:\(target.port)/")
+        #expect(await LatencyProbe.live(allowsHTTP: true).measure(server.region) != nil)
+        #expect(server.requests.count == 1)
+        #expect(target.requests.isEmpty)
+    }
 }
 
 /// A loopback HTTP server that answers every request after `delay` and
@@ -71,7 +89,7 @@ final class LatencyServer: @unchecked Sendable {
         Region(id: "local", name: "local", displayName: "Local", healthy: true, pathAppURL: "http://127.0.0.1:\(port)", wildcardHostname: "")
     }
 
-    init(delay: Duration) async throws {
+    init(delay: Duration, redirect: String? = nil) async throws {
         let parameters = NWParameters.tcp
         parameters.requiredLocalEndpoint = NWEndpoint.hostPort(host: "127.0.0.1", port: .any)
         let listener = try NWListener(using: parameters)
@@ -81,7 +99,8 @@ final class LatencyServer: @unchecked Sendable {
             connection.receive(minimumIncompleteLength: 1, maximumLength: 65536) { data, _, _, _ in
                 recorded.withLock { $0.append(String(decoding: data ?? Data(), as: UTF8.self)) }
                 DispatchQueue.global().asyncAfter(deadline: .now() + .milliseconds(Int(delay / .milliseconds(1)))) {
-                    let response = "HTTP/1.1 200 OK\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+                    let status = redirect.map { "302 Found\r\nLocation: \($0)" } ?? "200 OK"
+                    let response = "HTTP/1.1 \(status)\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
                     connection.send(content: Data(response.utf8), completion: .contentProcessed { _ in connection.cancel() })
                 }
             }

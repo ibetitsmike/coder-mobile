@@ -144,7 +144,7 @@ public struct DeploymentProbe: Sendable {
         guard let body = try? WireJSON.decoder.decode(OAuth2ClientRegistrationResponse.self, from: data),
               let registrationClientURI = URL(string: body.registrationClientURI),
               deployment.owns(clientURI(registrationClientURI))
-        else { throw .unexpectedResponse(status: response.statusCode, body: OAuth2HTTP.snippet(data)) }
+        else { throw .unexpectedResponse(status: response.statusCode, body: nil) }
         let registration = ClientRegistration(
             clientID: body.clientID,
             registrationAccessToken: body.registrationAccessToken,

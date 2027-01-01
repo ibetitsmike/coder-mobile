@@ -3602,3 +3602,12 @@ workspace needs.
   arrives and counts as an answer that the app cannot read, or as no Coder deployment
   during sign-in. A file of a chat may have 100 MiB, because that is the longest
   recording that Coder stores.
+
+### P128 iOS: addresses in another script, and which regions are checked (2027-01-01)
+
+- The name of a deployment in another script shows as `xn--…`, the name that is looked up,
+  as Safari shows a name that mixes scripts. It can look like a name that it is not.
+- The app connects to a region only over `https`, or over `http` when the address of the
+  deployment itself is `http`. Any other region stays in the list without a latency, and
+  a terminal goes through the primary region instead.
+- Latency checks run 6 at a time, for at most 64 regions. A check does not follow a redirect.
