@@ -32,7 +32,7 @@ struct AppRootView: View {
                 Text("This device has no passcode, so Coder cannot check who opens it. Set a passcode, then turn the lock on again in Settings.")
             }
             .alert("Couldn't Add to the Chat", isPresented: askingAboutShare) {
-                Button("New Chat") { model.startNewChatWithEndedShare() }
+                Button("New chat") { model.startNewChatWithEndedShare() }
                 Button("Discard", role: .destructive) { model.discardEndedShare() }
             } message: {
                 Text("The sign-in that this chat belonged to has ended. You can start a new chat on \(model.sharedSession?.account.deployment.displayHost ?? "") with what you shared.")
