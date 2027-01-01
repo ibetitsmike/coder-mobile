@@ -3443,6 +3443,18 @@ still lacks the message ends the wait. The message goes from the chat and a noti
 says that it did not appear. The notice goes when the message arrives after all, at
 the next send and when the chat opens again. The app does not send it again.
 
+### P102 Android: more in the file diff and the Git panel (2027-01-01)
+
+This follows iOS: the next file, wrapped lines, the bar for comments that wait for
+the next message, the offer to pin a project after a chat moved there, and the
+actions to copy a pull request's link or the branch. These parts differ:
+
+- Wrap lines is a button in the header. Both sides of a split diff always wrap.
+- Next file is off while a comment is being written, so its text is not lost.
+- On a phone the diff stays open after a comment is added. Review closes the panel
+  and opens the keyboard for the message. A window with room for the panel shows
+  the comments in the composer beside it, so it has no bar.
+
 ### P105 The iOS app lock covers every way into the app (2026-12-29)
 
 "The app lock is on" means the setting, not that the app is locked right now. The

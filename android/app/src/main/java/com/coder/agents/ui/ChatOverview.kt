@@ -27,6 +27,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -656,11 +657,11 @@ private fun OverviewRow(icon: Int, label: String, subtitle: String? = null, tint
     OverviewRow({ Icon(painterResource(icon), iconDescription, Modifier.size(20.dp), tint = tint) },
         label, subtitle, detail, onClick, actions)
 
-private class RowAction(val label: String, val icon: Int, val run: () -> Unit)
+internal class RowAction(val label: String, val icon: Int, val run: () -> Unit)
 
 /** OverviewPullRequestMenu.tsx. */
 @Composable
-private fun pullRequestActions(link: HttpUrl): List<RowAction> {
+internal fun pullRequestActions(link: HttpUrl): List<RowAction> {
     val context = LocalContext.current
     val copy = stringResource(R.string.share_copy_link)
     return listOf(
@@ -675,11 +676,9 @@ private fun pullRequestActions(link: HttpUrl): List<RowAction> {
 private fun OverviewRow(leading: @Composable () -> Unit, label: String, subtitle: String? = null,
     detail: (@Composable () -> Unit)? = null, onClick: (() -> Unit)? = null, actions: List<RowAction> = emptyList()) {
     val lines = if (onClick == null) Int.MAX_VALUE else 2
-    var menu by remember { mutableStateOf(false) }
+    val menu = remember { mutableStateOf(false) }
     val gestures = when {
-        actions.isNotEmpty() -> Modifier.combinedClickable(role = Role.Button, onLongClick = { menu = true },
-            onClick = onClick ?: { menu = true })
-            .semantics { customActions = actions.map { CustomAccessibilityAction(it.label) { it.run(); true } } }
+        actions.isNotEmpty() -> Modifier.holdFor(actions, menu, onClick)
         onClick != null -> Modifier.clickable(role = Role.Button, onClick = onClick)
         else -> Modifier
     }
@@ -694,12 +693,22 @@ private fun OverviewRow(leading: @Composable () -> Unit, label: String, subtitle
             }
             detail?.invoke()
         }
-        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, containerColor = CoderTheme.colors.surfaceRaised) {
-            for (action in actions) DropdownMenuItem(text = { Text(action.label, style = CoderTheme.type.body) },
-                leadingIcon = { Icon(painterResource(action.icon), null, Modifier.size(20.dp)) }, onClick = {
-                    menu = false
-                    action.run()
-                })
-        }
+        RowActionMenu(actions, menu)
+    }
+}
+
+/** A tap opens the menu too where the row does nothing else. */
+internal fun Modifier.holdFor(actions: List<RowAction>, menu: MutableState<Boolean>, onClick: (() -> Unit)? = null) =
+    combinedClickable(role = Role.Button, onLongClick = { menu.value = true }, onClick = onClick ?: { menu.value = true })
+        .semantics { customActions = actions.map { CustomAccessibilityAction(it.label) { it.run(); true } } }
+
+@Composable
+internal fun RowActionMenu(actions: List<RowAction>, menu: MutableState<Boolean>) {
+    DropdownMenu(expanded = menu.value, onDismissRequest = { menu.value = false }, containerColor = CoderTheme.colors.surfaceRaised) {
+        for (action in actions) DropdownMenuItem(text = { Text(action.label, style = CoderTheme.type.body) },
+            leadingIcon = { Icon(painterResource(action.icon), null, Modifier.size(20.dp)) }, onClick = {
+                menu.value = false
+                action.run()
+            })
     }
 }

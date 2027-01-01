@@ -33,6 +33,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.platform.ViewConfiguration
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -64,18 +65,20 @@ import org.json.JSONObject
 @Composable
 internal fun GitFileView(current: DiffFile, comment: LineComment?, pending: List<LineComment>, style: DiffStyle, editable: Boolean, pane: Boolean,
     readFile: (suspend (String) -> WorkspaceText)?, onChange: (LineComment?) -> Unit, onAdd: (LineComment) -> Unit, onBack: () -> Unit,
-    previewList: @Composable () -> Unit, heading: @Composable () -> Unit, footer: @Composable () -> Unit) {
+    onNext: (() -> Unit)?, onReview: () -> Unit, previewList: @Composable () -> Unit, heading: @Composable () -> Unit, footer: @Composable () -> Unit) {
     val colors = CoderTheme.colors
     val type = CoderTheme.type
-    val list = rememberLazyListState()
-    val horizontal = rememberScrollState()
-    var expanded by rememberSaveable { mutableStateOf(false) }
+    // Each file starts anew, while the dialog around it stays open.
+    val path = current.path
+    val list = key(path) { rememberLazyListState() }
+    val horizontal = key(path) { rememberScrollState() }
+    var expanded by key(path) { rememberSaveable { mutableStateOf(false) } }
     // New changes could remove the line that an open comment is about.
-    var held by retain { mutableStateOf(current) }
+    var held by key(path) { retain { mutableStateOf(current) } }
     val file = if (comment == null) current else held
     SideEffect { held = file }
     val opener = retain(file) { LineOpener(file) }
-    val shown = shownDiff(file, opener, expandable = readFile != null || opener.text != null)
+    val shown = key(path) { shownDiff(file, opener, expandable = readFile != null || opener.text != null) }
     val rows = shown.rows
     val hasHidden = remember(shown.file) {
         countInvisibleCharacters(shown.file.path, file = false) > 0 ||
@@ -89,7 +92,7 @@ internal fun GitFileView(current: DiffFile, comment: LineComment?, pending: List
         Unit
     }
     // The layout that the list's position is for.
-    var placed by rememberSaveable { mutableStateOf(false) }
+    var placed by key(path) { rememberSaveable { mutableStateOf(false) } }
     val content: @Composable ColumnScope.(Boolean) -> Unit = { wide ->
         val split = wide && style.split
         // The button, a resize and a rotation all change the layout. Keep the line at the top.
@@ -115,10 +118,13 @@ internal fun GitFileView(current: DiffFile, comment: LineComment?, pending: List
                 if (hasHidden) Text(stringResource(R.string.git_contains_hidden_characters),
                     style = type.bodySmall, color = colors.contentWarning)
             }
-            if (wide && file.lines.isNotEmpty()) IconToggleButton(checked = style.split, onCheckedChange = style::choose,
-                colors = IconButtonDefaults.iconToggleButtonColors(checkedContainerColor = colors.surfaceSelected,
-                    checkedContentColor = colors.contentPrimary)) {
-                Icon(painterResource(R.drawable.ic_columns), stringResource(R.string.git_split_diff), Modifier.size(20.dp))
+            if (file.lines.isNotEmpty()) Row {
+                if (!split) DiffToggle(style.wraps, { style.wraps = it }, R.drawable.ic_wrap_text, R.string.git_wrap_lines)
+                if (wide) DiffToggle(style.split, style::choose, R.drawable.ic_columns, R.string.git_split_diff)
+            }
+            // A comment that is being written would be lost.
+            if (onNext != null) IconButton(onClick = onNext, enabled = comment == null) {
+                Icon(painterResource(R.drawable.ic_key_down), stringResource(R.string.git_next_file))
             }
         }
         HorizontalDivider(color = colors.borderDefault)
@@ -128,12 +134,14 @@ internal fun GitFileView(current: DiffFile, comment: LineComment?, pending: List
                 !expanded && file.large -> OutlinedButton(onClick = { expanded = true }) {
                     Text(stringResource(R.string.git_show_diff))
                 }
-                !split -> GitDiff(shown, null, pending, comment, editable && comment == null, list, horizontal, opener, expand, onChange)
-                rows != null -> GitDiff(shown, rows, pending, comment, editable && comment == null, list, horizontal, opener, expand, onChange)
+                !split -> GitDiff(shown, null, style.wraps, pending, comment, editable && comment == null, list, horizontal, opener, expand, onChange)
+                rows != null -> GitDiff(shown, rows, true, pending, comment, editable && comment == null, list, horizontal, opener, expand, onChange)
             }
         }
         if (comment != null) GitComment(comment, editable, onChange, onAdd)
         else if (pane) footer()
+        // The composer with the comments is hidden here.
+        else if (pending.isNotEmpty()) PendingComments(pending.size, onReview)
     }
     val sized: @Composable () -> Unit = {
         BoxWithConstraints {
@@ -157,6 +165,27 @@ internal fun GitFileView(current: DiffFile, comment: LineComment?, pending: List
         val window = (LocalView.current.parent as? DialogWindowProvider)?.window
         LaunchedEffect(window) { window?.setDimAmount(0f) }
         detail()
+    }
+}
+
+@Composable
+private fun DiffToggle(checked: Boolean, onChange: (Boolean) -> Unit, icon: Int, label: Int) {
+    val colors = CoderTheme.colors
+    IconToggleButton(checked = checked, onCheckedChange = onChange,
+        colors = IconButtonDefaults.iconToggleButtonColors(checkedContainerColor = colors.surfaceSelected,
+            checkedContentColor = colors.contentPrimary)) {
+        Icon(painterResource(icon), stringResource(label), Modifier.size(20.dp))
+    }
+}
+
+@Composable
+private fun PendingComments(count: Int, onReview: () -> Unit) {
+    HorizontalDivider(color = CoderTheme.colors.borderDefault)
+    Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 4.dp, bottom = 4.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        Text(pluralStringResource(R.plurals.git_pending_comments, count, count), Modifier.weight(1f).padding(end = 8.dp),
+            style = CoderTheme.type.bodySmall)
+        TextButton(onClick = onReview) { Text(stringResource(R.string.git_review), style = CoderTheme.type.button) }
     }
 }
 
@@ -193,7 +222,7 @@ private suspend fun DiffFile.words(context: Context): Map<Int, List<IntRange>> {
 }
 
 @Composable
-private fun GitDiff(shown: ShownDiff, split: List<SplitRow>?, pending: List<LineComment>, comment: LineComment?, editable: Boolean,
+private fun GitDiff(shown: ShownDiff, split: List<SplitRow>?, wraps: Boolean, pending: List<LineComment>, comment: LineComment?, editable: Boolean,
     list: LazyListState, horizontal: ScrollState, opener: LineOpener, onExpand: (HiddenLines, start: Boolean, end: Boolean) -> Unit,
     onSelect: (LineComment) -> Unit) {
     val file = shown.file
@@ -240,7 +269,7 @@ private fun GitDiff(shown: ShownDiff, split: List<SplitRow>?, pending: List<Line
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val width = maxWidth
             @Composable
-            fun side(index: Int, modifier: Modifier, wraps: Boolean = false, old: Boolean? = null) {
+            fun side(index: Int, modifier: Modifier, old: Boolean? = null) {
                 val line = file.lines[index]
                 val number = when (old) { true -> line.oldNumber; false -> line.newNumber; null -> line.number }
                 val click = if (editable && number != null) Modifier.clickable {
@@ -256,19 +285,19 @@ private fun GitDiff(shown: ShownDiff, split: List<SplitRow>?, pending: List<Line
                 HiddenLinesRow(lines, Modifier.width(width), loading = lines == opener.loading, opener.failure?.takeIf { it.at == lines }) { start, end -> onExpand(lines, start, end) }
                 return true
             }
-            if (split == null) LazyColumn(Modifier.fillMaxSize().horizontalScroll(horizontal).then(range), state = list) {
-                items(file.lines.size) { if (!hidden(it)) side(it, Modifier.widthIn(min = width)) }
+            if (split == null) LazyColumn(Modifier.fillMaxSize().then(if (wraps) Modifier else Modifier.horizontalScroll(horizontal)).then(range), state = list) {
+                items(file.lines.size) { if (!hidden(it)) side(it, if (wraps) Modifier.width(width) else Modifier.widthIn(min = width)) }
             } else LazyColumn(Modifier.fillMaxSize().then(range), state = list) {
                 items(split) { (left, right) ->
                     if (left != null && file.lines[left].number == null) {
-                        if (!hidden(left)) side(left, Modifier.fillMaxWidth(), wraps = true)
+                        if (!hidden(left)) side(left, Modifier.fillMaxWidth())
                     }
                     else Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
                         val half = Modifier.weight(1f).fillMaxHeight()
                         val missing = half.background(CoderTheme.colors.surfaceSecondary)
-                        if (left == null) Spacer(missing) else side(left, half, wraps = true, old = true)
+                        if (left == null) Spacer(missing) else side(left, half, old = true)
                         VerticalDivider(color = CoderTheme.colors.borderDefault)
-                        if (right == null) Spacer(missing) else side(right, half, wraps = true, old = false)
+                        if (right == null) Spacer(missing) else side(right, half, old = false)
                     }
                 }
             }

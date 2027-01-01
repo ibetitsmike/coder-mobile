@@ -67,6 +67,12 @@ internal class ProjectPins(private val service: Service) {
     fun isPinned(projectID: String): Boolean =
         summaries?.firstOrNull { it.projectId == projectID }?.pinned == true
 
+    /** useMoveChatToProject (MoveToProjectMenuItems.tsx): not for a pinned chat, and not between unpinned projects. */
+    fun offersPin(chat: ChatSummary, projectID: String): Boolean {
+        fun unpinned(id: String) = summaries?.any { it.projectId == id && !it.pinned } == true
+        return canPin && (chat.pinOrder ?: 0) == 0 && unpinned(projectID) && chat.projectId?.let(::unpinned) != true
+    }
+
     private val changes = Channel<Unit>(Channel.CONFLATED)
 
     fun invalidate() {
