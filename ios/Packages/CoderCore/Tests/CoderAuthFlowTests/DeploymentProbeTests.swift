@@ -91,8 +91,17 @@ struct DeploymentProbeTests {
         var body = try #require(JSONSerialization.jsonObject(with: Fixture.data("oauth2-register")) as? [String: Any])
         body["registration_client_uri"] = "https://other.example.com/oauth2/clients/x"
         server.on("POST", "/oauth2/register", status: 201, try JSONSerialization.data(withJSONObject: body))
-        await #expect(throws: AuthFailure.self) { try await probe.run(baseURL: localBase) }
+        // The answer holds the client's token, so the failure does not quote it.
+        await #expect(throws: AuthFailure.unexpectedResponse(status: 201, body: nil)) { try await probe.run(baseURL: localBase) }
         #expect(try vault.registration(for: localDeployment) == nil)
+    }
+
+    @Test func aTokenAnswerThatDoesNotDecodeIsNotQuoted() async throws {
+        server.on("POST", "/oauth2/tokens", status: 200, json: #"{"access_token":"secret"}"#)
+        let request = OAuth2Requests.refresh(endpoint: localBase.appending(path: "oauth2/tokens"), clientID: "c", refreshToken: "r")
+        await #expect(throws: AuthFailure.unexpectedResponse(status: 200, body: nil)) {
+            try await OAuth2HTTP(transport: server).decode(OAuth2TokenResponse.self, request)
+        }
     }
 
     @Test func oldServersAreRefused() async throws {

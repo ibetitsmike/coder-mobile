@@ -19,4 +19,10 @@ import Testing
         // A deployment that only resembles it is shown as it is.
         #expect(try deployment("https://demo.coder.invalid:8443").displayHost == "demo.coder.invalid:8443")
     }
+
+    @Test(arguments: ["https://c\u{043E}der.example.com", "https://c%D0%BEder.example.com", "https://xn--cder-55d.example.com"])
+    func aNameInAnotherScriptIsOneDeploymentAndShowsAsItIsLookedUp(address: String) throws {
+        #expect(try deployment(address).rawValue == "https://xn--cder-55d.example.com")
+        #expect(try deployment(address).displayHost == "xn--cder-55d.example.com")
+    }
 }

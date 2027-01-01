@@ -8,8 +8,13 @@ public struct DeploymentID: Hashable, Sendable, Codable, CustomStringConvertible
 
     public init?(baseURL: URL) {
         guard let scheme = baseURL.scheme?.lowercased(), scheme == "https" || scheme == "http",
-              let host = baseURL.host(percentEncoded: false)?.lowercased(), !host.isEmpty
+              var host = baseURL.host(percentEncoded: false)?.lowercased(), !host.isEmpty
         else { return nil }
+        // A percent-encoded name in another script is the same host as its `xn--…` form.
+        if !host.utf8.allSatisfy({ $0 < 0x80 }) {
+            guard let ascii = URL(string: "https://\(host)")?.host(percentEncoded: false) else { return nil }
+            host = ascii
+        }
         var value = "\(scheme)://\(host.contains(":") ? "[\(host)]" : host)"
         if let port = baseURL.port, port != (scheme == "https" ? 443 : 80) {
             value += ":\(port)"

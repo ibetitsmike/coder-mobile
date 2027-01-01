@@ -73,9 +73,11 @@ enum SharedItem {
     }
 
     private nonisolated static func place(_ name: String, in directory: URL, write: (URL) throws -> Void) throws -> URL {
-        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true, attributes: ShareInbox.protection)
         let url = directory.appending(path: name, directoryHint: .notDirectory)
         try write(url)
+        // A copy can keep the protection of the other app's file.
+        try FileManager.default.setAttributes(ShareInbox.protection, ofItemAtPath: url.path(percentEncoded: false))
         return url
     }
 }

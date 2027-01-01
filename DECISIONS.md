@@ -3622,3 +3622,16 @@ workspace needs.
 - **Live streams and terminals:** one message may have 8 MiB. At most four wait for the
   app to read them, then the app reads no more and the server has to wait. Nothing is
   dropped, and a terminal that prints faster than the phone can show it slows down.
+
+### P128 iOS: addresses in another script, and which regions are checked (2027-01-01)
+
+- The name of a deployment in another script shows as `xn--…`, the name that is looked up,
+  as Safari shows a name that mixes scripts. It can look like a name that it is not.
+  This is so wherever the address says whom to trust: sign-in, the account panel, a
+  session that ended, a share and the sign-in of an MCP server.
+- The app connects to a region only over `https`, or over `http` when the address of the
+  deployment itself is `http`. Any other region stays in the list without a latency, and
+  a terminal goes through the primary region instead.
+- Latency checks run 6 at a time, for at most 64 regions. A check does not follow a redirect.
+- A link that opens New chat to debug a workspace build attaches the user's own build log
+  in the user's own organization, as on the web.

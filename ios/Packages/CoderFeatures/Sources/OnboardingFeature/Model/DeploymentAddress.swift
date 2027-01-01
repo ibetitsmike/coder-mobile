@@ -29,11 +29,15 @@ public struct DeploymentAddress: Hashable, Sendable, Codable {
         if let at = text.lastIndex(of: "@") {
             text = String(text[text.index(after: at)...])
         }
-        guard let components = URLComponents(string: "https://\(text)"),
-              let host = components.host, !host.isEmpty,
+        guard let components = URLComponents(string: "https://\(text)") else { return nil }
+        // Decoded first: `encodedHost` leaves a percent-encoded name as it was typed.
+        var name = URLComponents()
+        name.host = components.host
+        // A name in another script shows as `xn--…`, as in Safari: it can look like a name that it is not.
+        guard let host = name.encodedHost, !host.isEmpty,
               host.contains(".") || host == "localhost" || host.contains(":"),
               !host.hasPrefix("."), !host.hasSuffix("."),
-              host.allSatisfy({ $0.isLetter || $0.isNumber || $0 == "." || $0 == "-" || $0 == ":" || $0 == "[" || $0 == "]" })
+              host.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber) || $0 == "." || $0 == "-" || $0 == ":" || $0 == "[" || $0 == "]" })
         else { return nil }
         let lowerHost = host.lowercased()
         let bracketed = lowerHost.contains(":") && !lowerHost.hasPrefix("[") ? "[\(lowerHost)]" : lowerHost

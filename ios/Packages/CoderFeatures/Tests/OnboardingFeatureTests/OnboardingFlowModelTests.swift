@@ -28,11 +28,11 @@ struct OnboardingFlowModelTests {
         var finish: FinishBox
     }
 
-    private func makeFlow(server: StubTransport,
+    private func makeFlow(server: StubTransport, accountDefaults: UserDefaults = UserDefaults(suiteName: "test-\(UUID())")!,
         onSessionEnded: @escaping @MainActor (SavedAccount) -> Void = { _ in }) -> Flow {
         let finish = FinishBox()
         let defaults = UserDefaults(suiteName: "test-\(UUID())")!
-        let accounts = AccountDirectory(defaults: UserDefaults(suiteName: "test-\(UUID())")!)
+        let accounts = AccountDirectory(defaults: accountDefaults)
         let auth = AuthService(store: InMemorySecureStore(), accounts: accounts, transport: server)
         let model = OnboardingFlowModel(
             auth: auth,
@@ -111,6 +111,27 @@ struct OnboardingFlowModelTests {
         let model = DeploymentURLModel(check: { _ in checks += 1; return nil }, openSaved: { _ in opens })
         await model.choose(RecentDeployment(address: address, lastUsedAt: .now, signedOut: signedOut))
         #expect(checks == (opens && !signedOut ? 0 : 1))
+    }
+
+    /// The stored text is what earlier versions wrote.
+    @Test(arguments: ["c\u{043E}der.example.com", "xn--cder-55d.example.com"])
+    func aSavedDeploymentInAnotherScriptStaysOneAccount(typed: String) throws {
+        let defaults = try #require(UserDefaults(suiteName: "test-\(UUID())"))
+        defaults.set(Data(#"""
+        [{"deployment":{"rawValue":"https://xn--cder-55d.example.com"},"userID":"u1","username":"ada","name":"Ada","lastUsedAt":0,"signedOut":false}]
+        """#.utf8), forKey: "coder.accounts.v1")
+        let flow = makeFlow(server: StubTransport(), accountDefaults: defaults)
+        let accounts = flow.accounts
+        let recents = flow.model.urlModel.recents
+        #expect(recents.map(\.address.displayHost) == ["xn--cder-55d.example.com"])
+
+        let address = try #require(DeploymentAddress(typed))
+        #expect(recents.map(\.address) == [address])
+        let deployment = try #require(DeploymentID(baseURL: address.baseURL))
+        var saved = try #require(accounts.account(for: deployment))
+        saved.lastUsedAt = .now
+        accounts.upsert(saved)
+        #expect(accounts.accounts == [saved])
     }
 
     @Test func aMetadata404ReportsOAuthDisabledWithDiagnostics() async throws {
