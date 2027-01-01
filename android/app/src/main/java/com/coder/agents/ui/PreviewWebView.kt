@@ -57,6 +57,11 @@ private fun escapeHTML(text: String) = text.replace("&", "&amp;").replace("<", "
 internal fun previewsSupported() = listOf(WebViewFeature.MULTI_PROFILE, WebViewFeature.WEB_MESSAGE_LISTENER,
     WebViewFeature.DOCUMENT_START_SCRIPT).all(WebViewFeature::isFeatureSupported)
 
+// The profile keeps this after the view is released, so it must not hold the view.
+private class DeploymentGuard(private val origin: String) : ServiceWorkerClient() {
+    override fun shouldInterceptRequest(request: WebResourceRequest) = if (request.url.isOn(origin)) forbidden() else null
+}
+
 // Shows a page an agent wrote, so treat it as hostile. The view outlives its
 // screen, which keeps the page across a tab switch and a rotation. Its context
 // points at the activity only while it is attached. previewsSupported covers
@@ -106,10 +111,11 @@ internal class PreviewWebView(context: Context, private val model: PreviewModel)
         }
         // A page's service worker sends its requests past the view's client. A
         // WebSocket cannot be stopped here, but the profile has no session for it.
-        WebViewCompat.getProfile(web).serviceWorkerController.setServiceWorkerClient(object : ServiceWorkerClient() {
-            override fun shouldInterceptRequest(request: WebResourceRequest) =
-                if (request.url.isOn(origin)) forbidden() else null
-        })
+        WebViewCompat.getProfile(web).serviceWorkerController.apply {
+            serviceWorkerWebSettings.allowFileAccess = false
+            serviceWorkerWebSettings.allowContentAccess = false
+            setServiceWorkerClient(DeploymentGuard(origin))
+        }
         web.webViewClient = object : WebViewClient() {
             // The wrapper is loaded as data, so every navigation of the top frame
             // comes from the preview.
