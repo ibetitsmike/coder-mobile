@@ -16,7 +16,7 @@ internal enum class KeyShortcut(val label: Int, val key: Int, val modifiers: Int
     Search(R.string.jump_title, KeyEvent.KEYCODE_K),
     Find(R.string.shortcut_find, KeyEvent.KEYCODE_F),
     NewChat(R.string.new_chat, KeyEvent.KEYCODE_N),
-    Agents(R.string.home_chats, KeyEvent.KEYCODE_1),
+    Agents(R.string.home_agents, KeyEvent.KEYCODE_1),
     Workspaces(R.string.workspaces_title, KeyEvent.KEYCODE_2),
     Settings(R.string.settings_title, KeyEvent.KEYCODE_3),
     OpenSettings(R.string.shortcut_settings, KeyEvent.KEYCODE_COMMA),

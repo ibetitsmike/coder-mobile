@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="home_agents">Agents</string>
     <string name="home_chats">Chats</string>
-    <string name="home_automate">Automate</string>
     <plurals name="home_needs_you">
-        <item quantity="one">Chats, %d needs you</item>
-        <item quantity="other">Chats, %d need you</item>
+        <item quantity="one">Agents, %d needs you</item>
+        <item quantity="other">Agents, %d need you</item>
     </plurals>
 </resources>
