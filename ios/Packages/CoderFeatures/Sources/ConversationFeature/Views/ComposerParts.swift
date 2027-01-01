@@ -484,7 +484,7 @@ struct AttachmentChip: View {
     /// like a sent one.
     private func viewText() async {
         if let content = attachment.textContent {
-            textPreviewURL = writeTextPreview(content)
+            textPreviewURL = try? ComposerTextPreview.write(content, named: attachment.name, id: attachment.id)
         } else if let file = uploadedFile {
             await presenter?.open(file)
         }
@@ -496,20 +496,6 @@ struct AttachmentChip: View {
             guard let file = uploadedFile, let url = await loader?.url(file),
                   let data = try? Data(contentsOf: url, options: .mappedIfSafe) else { return nil }
             return String(decoding: data, as: UTF8.self)
-        }
-    }
-
-    private func writeTextPreview(_ content: String) -> URL? {
-        let folder = ComposerTextPreview.folder
-            .appendingPathComponent(attachment.id.uuidString, isDirectory: true)
-        let name = (attachment.name as NSString).pathExtension.isEmpty ? attachment.name + ".txt" : attachment.name
-        let url = folder.appendingPathComponent(name)
-        do {
-            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-            try Data(content.utf8).write(to: url, options: .atomic)
-            return url
-        } catch {
-            return nil
         }
     }
 
