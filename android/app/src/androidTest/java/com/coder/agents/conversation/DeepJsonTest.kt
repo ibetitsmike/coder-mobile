@@ -5,11 +5,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.json.JSONArray
-import org.json.JSONException
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
-import org.junit.Assert.assertThrows
 import org.junit.Test
 
 /** Only Android's own JSON parser has no limit for nested text, so these cases need a device. */
@@ -25,11 +23,10 @@ class DeepJsonTest {
         assertEquals(lists, bash.shell(ToolResult(Payload(lists, false), false, false, ""), false, emptyMap())!!.output)
     }
 
-    @Test fun aResponseParsesUpToTheLimit() = runBlocking(Dispatchers.Default) {
-        fun body(levels: Int) = "{\"a\":" + "[".repeat(levels - 1) + "]".repeat(levels - 1) + "}"
-        assertEquals(body(200), JSONObject(body(200).parseableJson()).toString())
-        assertThrows(JSONException::class.java) { JSONObject(body(10_000).parseableJson()) }
-        Unit
+    @Test fun theRestOfADeepResponseIsRead() = runBlocking(Dispatchers.Default) {
+        fun body(levels: Int) = "{\"a\":" + "[".repeat(levels - 1) + "]".repeat(levels - 1) + ",\"b\":1}"
+        assertEquals(body(64), JSONObject(body(64).parseableJson()).toString())
+        assertEquals(1, JSONObject(body(10_000).parseableJson()).getInt("b"))
     }
 
     @Test fun textOfAnInnerCallStaysText() = runBlocking(Dispatchers.Default) {
