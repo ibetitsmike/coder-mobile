@@ -17,9 +17,9 @@ internal class TerminalTextSize(private val prefs: SharedPreferences) {
 
     fun dp(fontScale: Float): Float = if (chosen > 0) chosen.toFloat() else minOf(normalSize * fontScale, largestScaledSize)
 
-    fun choose(size: Float) {
+    fun choose(size: Float, fontScale: Float) {
         val next = size.roundToInt().coerceIn(8, 32)
-        if (next == chosen) return
+        if (next == dp(fontScale).roundToInt()) return
         chosen = next
         prefs.edit { putInt("size", next) }
     }

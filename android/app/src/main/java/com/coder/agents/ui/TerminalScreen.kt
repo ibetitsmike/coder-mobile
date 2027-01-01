@@ -171,7 +171,7 @@ private fun TerminalSurface(host: TerminalHost, forward: PortForwardHost?, keybo
             }
             override fun zoom(factor: Float) {
                 wanted *= factor
-                textSize.choose(wanted)
+                textSize.choose(wanted, density.fontScale)
             }
             override fun end() = host.holdSize(false)
         }
