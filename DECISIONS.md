@@ -1988,8 +1988,8 @@ iOS whether a chat shows, so this row is always there.
 - They name no deployment, so they open on the current one. They wait for
   sign-in and the app lock.
 - Any website can offer such a link, so it only navigates or fills the draft.
-- iOS shows a link's prompt alone and leaves the saved draft aside. Android adds
-  it to the draft on a new line, as it does with shared text.
+- A link's prompt shows alone and leaves the saved draft aside, on both apps
+  (P100). Shared text joins the draft on a new line.
 
 ### P65 Android takes any shared file (2026-12-25)
 
@@ -2222,14 +2222,15 @@ the pinned commit. iOS leads (#241).
 
 **Opening:**
 
-- A preview that the agent publishes while the chat is open shows in the panel.
+- A preview that the agent publishes while the chat is open gets a tab in the
+  panel. Since 2027-01-01 the tab is not selected and waits for a tap (P100).
   Only messages after a connection's first status count, so catch-up and stored
   history open nothing. Neither does a changed message.
 - It opens only where the panel sits next to the chat. It does not on a phone, on
   a window where the panel covers the chat, with the panel expanded, or while the
   app or the chat is not on screen.
-- While the keyboard is in the panel, the preview becomes a tab behind the current
-  one. If that preview is already the current one, nothing changes.
+- While the keyboard is in the panel and the published preview is already the
+  current one, nothing changes.
 - Only the workspace's owner, only for the chat's workspace and agent, and never
   for the tool of an MCP server. The card of such a tool has no button either.
 
@@ -3236,6 +3237,35 @@ Both apps. Android leads the wording, iOS uses the same words.
 - An upload whose name starts with a dot or holds hidden characters asks first,
   before anything is sent. Then comes the question about a taken name, one at a
   time.
+
+**A prompt from a link** (2027-01-01)
+
+- The text of a link shows alone in New chat. The user's own draft stays as it is
+  and comes back with "Discard", or once the form closes or the chat is sent.
+- Above it stands "This text came from a link" with the caution of the web. On
+  Android the note stays until the text is sent or discarded.
+- The text is never saved, also not after an edit. Without the process it is gone.
+
+**Copying in the terminal** (2027-01-01)
+
+- The first time a program in a terminal wants to copy, the app asks: "A program in
+  this terminal wants to copy text. Let programs here use your clipboard?", with
+  "Allow" and "Don't Allow". Nothing is copied before the answer.
+- The answer holds for this terminal until it restarts. It is not saved.
+- A program can copy only while its terminal is on the screen, and at most 100,000
+  characters at once. Longer text is dropped.
+- The question is a row above the keys, not a dialog, so it cannot appear under a
+  finger that is typing. Copying a selection by hand never asks.
+
+**Previews of the agent** (2027-01-01)
+
+- A preview that the agent publishes gets a tab that is not selected. Nothing loads
+  before the user opens it, with the tab or the card in the chat. This differs
+  from the web. The saved tab remembers that it waits.
+- If such a preview becomes the shown one because another was closed, the panel
+  says "The agent published this preview. Nothing loads until you open it." with
+  "Open preview".
+- A preview that the user has opened loads again when it is published again.
 
 **Tool cards**
 

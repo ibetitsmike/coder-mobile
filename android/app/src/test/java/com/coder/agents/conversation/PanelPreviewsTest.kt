@@ -10,6 +10,7 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
@@ -136,29 +137,53 @@ class PanelPreviewsTest {
         previews.open(target("current"))
         val current = previews.active!!
         val model = previews.model(current)
-        previews.openPublished(listOf(liveMessage("new")), view(), inBackground = true)
+        previews.addPublished(listOf(liveMessage("new")), view(), typing = true)
         assertEquals(current.id, previews.active?.id)
         assertEquals(listOf("current", "new"), previews.tabs.map { it.target.slug.removePrefix("preview--") })
         assertEquals(0, model.mount)
-        previews.openPublished(listOf(liveMessage("current", "Changed")), view(), inBackground = true)
+        previews.addPublished(listOf(liveMessage("current", "Changed")), view(), typing = true)
         assertEquals("current", previews.active?.target?.title)
         assertEquals(0, model.mount)
     }
 
-    @Test fun `foreground published previews select the new tab`() {
+    @Test fun `a published preview gets a tab that waits until the reader selects it`() {
+        previews.addPublished(listOf(liveMessage("new")), view(), typing = false)
+        assertEquals(PanelTab.Git, shown.value?.tab)
+        previews.addPublished(listOf(liveMessage("new", "Again")), view(), typing = false)
+        val tab = previews.tabs.single()
+        assertTrue(tab.waiting)
+        assertEquals("Again", tab.target.title)
+        assertEquals(saved.previews, SavedPanelTabs("c", state, values::get, values::set).previews)
+        previews.select(tab.id)
+        assertFalse(previews.active!!.waiting)
+        assertFalse(SavedPanelTabs("c", state, values::get, values::set).previews.single().waiting)
+    }
+
+    @Test fun `a published preview waits too when it takes the place of a closed one`() {
         previews.open(target("current"))
-        previews.openPublished(listOf(liveMessage("new")), view(), inBackground = false)
-        assertEquals("new", previews.active?.target?.title)
-        assertEquals(listOf("current", "new"), previews.tabs.map { it.target.slug.removePrefix("preview--") })
+        previews.addPublished(listOf(liveMessage("new")), view(), typing = false)
+        assertEquals("current", previews.active?.target?.title)
+        previews.close(previews.active!!.id)
+        assertTrue(previews.active!!.waiting)
+    }
+
+    @Test fun `a preview the reader opened loads again when it is published again`() {
+        previews.open(target("current"))
+        val model = previews.model(previews.active!!)
+        shown.value = GitPanel(tab = PanelTab.Git)
+        previews.addPublished(listOf(liveMessage("current", "Changed")), view(), typing = false)
+        assertEquals(1, model.mount)
+        assertFalse(previews.active!!.waiting)
+        assertEquals(PanelTab.Git, shown.value?.tab)
     }
 
     @Test fun `published previews of another workspace open nothing`() {
-        previews.openPublished(listOf(liveMessage("other", workspace = "other")), view(), inBackground = false)
+        previews.addPublished(listOf(liveMessage("other", workspace = "other")), view(), typing = false)
         assertTrue(previews.tabs.isEmpty())
     }
 
     @Test fun `published previews from an MCP server open nothing`() {
-        previews.openPublished(listOf(liveMessage("mcp", mcpServer = "mcp-1")), view(), inBackground = false)
+        previews.addPublished(listOf(liveMessage("mcp", mcpServer = "mcp-1")), view(), typing = false)
         assertTrue(previews.tabs.isEmpty())
     }
 

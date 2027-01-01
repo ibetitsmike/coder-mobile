@@ -136,6 +136,7 @@ internal fun TerminalScreenBody(host: TerminalHost, lifecycle: String?, forward:
         Column {
             TerminalSurface(host, forward, keyboard, { keyboard = true },
                 Modifier.weight(1f).background(CoderTheme.colors.surfacePrimary).padding(horizontal = 12.dp))
+            if (host.copyRequest != null) CopyQuestion(alertHeight, host::answerCopy)
             TerminalAlerts(host, lifecycle, alertHeight, large, onRestart)
             TerminalKeys(host, imeVisible) { keyboard = !imeVisible }
         }
@@ -227,6 +228,31 @@ private fun TerminalAlerts(host: TerminalHost, lifecycle: String?, maxHeight: Dp
     }
     val alert = terminalAlert(host.status, lifecycle, loaded)?.takeIf { it != dismissed } ?: return
     key(alert) { TerminalAlertRow(alert, maxHeight, large, if (alert is TerminalAlert.Exited) onRestart else host::refresh) { dismissed = alert } }
+}
+
+// A row and not a dialog, so that a program cannot put a button under a finger
+// that is typing.
+@Composable
+private fun CopyQuestion(maxHeight: Dp, onAnswer: (Boolean) -> Unit) {
+    val colors = CoderTheme.colors
+    HorizontalDivider(color = colors.borderDefault)
+    Column(Modifier.fillMaxWidth().background(colors.surfaceSecondary).heightIn(max = maxHeight)
+        .semantics { liveRegion = LiveRegionMode.Polite }.padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(stringResource(R.string.terminal_copy_question),
+            Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), style = CoderTheme.type.bodySmall)
+        FlowRow(Modifier.align(Alignment.End), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
+            for (allowed in listOf(false, true)) {
+                Surface(onClick = { onAnswer(allowed) }, shape = CircleShape, color = colors.surfaceSecondary,
+                    border = BorderStroke(1.dp, colors.borderSecondary)) {
+                    Box(Modifier.heightIn(min = 32.dp).padding(horizontal = 12.dp), contentAlignment = Alignment.Center) {
+                        Text(stringResource(if (allowed) R.string.terminal_copy_allow else R.string.terminal_copy_deny),
+                            style = CoderTheme.type.bodySmall)
+                    }
+                }
+            }
+        }
+    }
 }
 
 // Where a message that wraps would get too little width beside the action, the

@@ -235,7 +235,11 @@ private fun OpenEntry(target: AppEntry, entries: AppEntries, signedIn: SignedIn,
                 selection.creatingProjectId = null
                 selection.debugBuild = target.build
                 form.enter(target.build)
-            } else if (target.prompt != null) form.share(target.prompt, emptyList())
+            } else if (target.prompt != null) {
+                selection.creatingProjectId = null
+                selection.debugBuild = null
+                form.link(target.prompt)
+            }
         }
         if (target is IncomingShare) {
             val files = if (target.tooMany) null else target.files(context)
