@@ -148,12 +148,14 @@ public struct ProjectScopeStore {
 
     private let defaults: UserDefaults
     private let namespace: String
+    private let canWrite: () -> Bool
 
     /// `namespace` names the deployment and the user, as
     /// `NotificationSettings.scope(deployment:userID:)` does.
-    public init(defaults: UserDefaults = .standard, namespace: String) {
+    public init(defaults: UserDefaults = .standard, namespace: String, canWrite: @escaping () -> Bool = { true }) {
         self.defaults = defaults
         self.namespace = namespace
+        self.canWrite = canWrite
     }
 
     private var scopeKey: String { "\(namespace).agents.project-scope" }
@@ -165,6 +167,7 @@ public struct ProjectScopeStore {
     }
 
     public func setScope(_ scope: Scope?) {
+        guard canWrite() else { return }
         if let scope, let data = try? JSONEncoder().encode(scope) {
             defaults.set(data, forKey: scopeKey)
         } else {
@@ -175,12 +178,14 @@ public struct ProjectScopeStore {
     public var recentIDs: [String] { defaults.stringArray(forKey: recentKey) ?? [] }
 
     public func recordChosen(_ projectID: String) {
+        guard canWrite() else { return }
         let ids = [projectID] + recentIDs.filter { $0 != projectID }
         defaults.set(Array(ids.prefix(Self.recentLimit)), forKey: recentKey)
     }
 
     /// Drops the IDs of projects that no longer exist.
     public func keepRecent(_ projectIDs: Set<String>) {
+        guard canWrite() else { return }
         let ids = recentIDs
         let kept = ids.filter(projectIDs.contains)
         if kept != ids { defaults.set(kept, forKey: recentKey) }

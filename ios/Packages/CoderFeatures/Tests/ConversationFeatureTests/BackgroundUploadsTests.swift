@@ -156,4 +156,17 @@ struct BackgroundUploadsTests {
         gate.open()
         _ = try await run.value
     }
+
+    @Test func theEndOfASessionStopsItsUploadsAndForgetsThem() async throws {
+        let scope = UUID().uuidString
+        let uploads = BackgroundUploads.account(scope, storage: .inMemory())
+        #expect(BackgroundUploads.account(scope, storage: .inMemory()) === uploads)
+        let upload = Task {
+            try await uploads.run(name: "notes.zip", bytes: 3, scope: "c") { _ in try await Task.sleep(for: .seconds(60)) }
+        }
+        await Task.yield()
+        BackgroundUploads.end(scope)
+        await #expect(throws: UploadStopped.self) { try await upload.value }
+        #expect(BackgroundUploads.account(scope, storage: .inMemory()) !== uploads)
+    }
 }

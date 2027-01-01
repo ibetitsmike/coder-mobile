@@ -89,6 +89,12 @@ final class StartGuard {
         stopTrial()
         defaults.removeObject(forKey: Self.openedKey)
         defaults.removeObject(forKey: Self.failedKey)
+        defaults.removeObject(forKey: Self.deploymentKey)
+    }
+
+    /// The session of `deployment` ended.
+    func forget(_ deployment: DeploymentID) {
+        if defaults.string(forKey: Self.deploymentKey) == deployment.rawValue { release() }
     }
 
     /// The deployment is no longer open.
