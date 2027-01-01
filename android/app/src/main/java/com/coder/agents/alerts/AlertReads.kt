@@ -7,6 +7,7 @@ import com.coder.agents.chats.eligibleForAttention
 import com.coder.agents.chats.ownedChats
 import com.coder.agents.conversation.ConversationRequests
 import com.coder.agents.conversation.ConversationState
+import com.coder.agents.conversation.askedForWorkspace
 import com.coder.agents.conversation.openPlan
 import com.coder.agents.conversation.openQuestions
 import com.coder.agents.conversation.withNestedCalls
@@ -34,10 +35,10 @@ internal class AlertReads(private val account: Account, private val get: suspend
     suspend fun pending(id: String, announced: (String) -> Boolean = { false }): Pending? =
         history(id).pending(announced)
 
-    /** Whether the chat waits for an answer to a question or a plan. */
+    /** Whether the chat waits for an answer to a question, a plan or a workspace. */
     suspend fun waits(id: String): Boolean {
         val state = history(id)
-        return state.openQuestions() != null || state.openPlan()
+        return state.openQuestions() != null || state.openPlan() || state.askedForWorkspace() != null
     }
 
     private suspend fun history(id: String): ConversationState {

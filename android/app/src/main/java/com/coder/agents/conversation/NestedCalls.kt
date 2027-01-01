@@ -26,6 +26,7 @@ private val nestedUuid = Regex("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0
 private val nestedToolNames = mapOf(
     "builtin:ask_user_question" to "ask_user_question",
     "builtin:propose_plan" to "propose_plan",
+    "builtin:$requestWorkspaceTool" to requestWorkspaceTool,
 )
 
 internal fun decodeNestedCalls(chatId: String, text: String): NestedCallPage {
@@ -189,9 +190,9 @@ internal fun ConversationState.endedBashCalls(messageId: Long): Set<String> {
 
 private fun MessageBlock.Tool.hasNestedCommand(): Boolean {
     val raw = args?.raw ?: return false
-    if ("ask_user_question" !in raw && "propose_plan" !in raw) return false
+    if (nestedToolNames.values.none { it in raw }) return false
     val command = args.fields()?.opt("command") as? String ?: return false
-    return "ask_user_question" in command || "propose_plan" in command
+    return nestedToolNames.values.any { it in command }
 }
 
 internal fun findNestedReads(
