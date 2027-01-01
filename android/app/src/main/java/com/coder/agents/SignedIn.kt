@@ -110,7 +110,7 @@ internal class SignedIn(
     val prefs: SharedPreferences,
     private val scope: CoroutineScope,
     application: Application,
-    val savedDrafts: ChatDraftStore,
+    private val savedDrafts: ChatDraftStore,
 ) {
     val writes = ProviderKeyWrites()
     var appearance by mutableStateOf(Appearance.entries.firstOrNull { it.name == prefs.getString(themeKey, null) } ?: Appearance.System)

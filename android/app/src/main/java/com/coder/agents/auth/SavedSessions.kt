@@ -93,7 +93,7 @@ internal class SavedSessions(
                 OAuth(),
                 { store.read(sessionKey) },
                 { store.write(sessionKey, it) },
-                { forgetAccount(app, store, it) },
+                { forgetAccount(app, it) },
                 { if (AlertReceiver.active == null) Launcher.accountEnded(app) },
             ).also { instance = it }
         }

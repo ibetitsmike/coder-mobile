@@ -59,7 +59,7 @@ class AccountCleanupDeviceTest {
                 writeText("other")
             }
 
-            forgetAccount(context, store, account)
+            forgetAccount(context, account)
 
             assertEquals(setOf(appLockKey), prefs.all.keys)
             assertTrue(prefs.getBoolean(appLockKey, false))
