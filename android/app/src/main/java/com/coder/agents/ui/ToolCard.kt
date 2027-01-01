@@ -31,6 +31,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -153,7 +154,8 @@ internal fun ToolCard(
 }
 
 @Composable
-internal fun ToolDetail(text: AnnotatedString) {
+internal fun ToolDetail(whole: AnnotatedString) {
+    val text = remember(whole) { shownLength(whole, codeLimit).let { if (it < whole.length) whole.subSequence(0, it) else whole } }
     val bodyCap = with(LocalDensity.current) { 120.sp.toDp() }
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
         Box(
@@ -168,6 +170,7 @@ internal fun ToolDetail(text: AnnotatedString) {
                     color = CoderTheme.colors.contentSecondary, softWrap = false)
             }
         }
+        if (hidesText(whole, text.length)) RestTooLong(null, Modifier.padding(start = 12.dp, end = 12.dp, bottom = 10.dp))
     }
 }
 

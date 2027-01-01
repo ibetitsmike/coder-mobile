@@ -580,10 +580,11 @@ private fun ConversationRow(item: ThreadItem.Row, view: ConversationView, transc
                     if (row.role == "user" && block is MessageBlock.Text) {
                         CompositionLocalProvider(LocalPortForwardHost provides view.portForwardHost,
                             LocalTranscriptMessage provides row.messageId) {
-                            UserBubble(block.value, row.editableId != null && row.editableId == view.composer.editing?.historyId)
+                            UserBubble(block.value, row.editableId != null && row.editableId == view.composer.editing?.historyId, row.copyText)
                         }
                     } else if (row.role != "user" || block !is MessageBlock.Reference || block.attachment == null && block.upload == null) {
-                        ConversationBlock(group, row.messageId, row.endsLive && index == groups.lastIndex, view, transcript, tools, feed, files)
+                        ConversationBlock(group, row.messageId, row.endsLive && index == groups.lastIndex, view, transcript, tools, feed, files,
+                            row.copyText)
                     }
                 }
             }
@@ -647,14 +648,14 @@ private fun TurnPillButtons(pills: TurnPills) {
 @Composable
 private fun ConversationBlock(group: List<MessageBlock>, messageId: Long?, endsLive: Boolean, view: ConversationView,
     transcript: Transcript, tools: Transcript.Tools, feed: ConversationFeed?,
-    files: List<ChatAttachment> = emptyList()) {
+    files: List<ChatAttachment> = emptyList(), copied: String? = null) {
     when (val block = group.last()) {
         MessageBlock.Citations -> Unit
         is MessageBlock.Text -> CompositionLocalProvider(LocalPortForwardHost provides view.portForwardHost,
             LocalTranscriptMessage provides messageId) {
             val streaming = block.live && view.notice == null && view.history?.retry == null && view.status != ChatStatus.Interrupting
             if (block.reasoning) ThinkingBlock(block.value, view.preferences.thinking, streaming = streaming && endsLive)
-            else MessageMarkdown(block.value, streaming = streaming)
+            else MessageMarkdown(block.value, streaming = streaming, copied = copied)
         }
         is MessageBlock.Reference -> if (block.attachment == null) {
             Text(block.label, style = CoderTheme.type.code, color = CoderTheme.colors.contentSecondary)
