@@ -25,6 +25,8 @@ public struct ConversationTranscript: Sendable {
     public var hasMoreMessages: Bool
     public var askUserQuestions: AskUserQuestionTimeline
     var pendingQuestion: ToolPresentation?
+    /// The call that waits for the user to allow a workspace.
+    var askedForWorkspace: String?
     /// Each finished turn's files, keyed by the row that shows the pill.
     public var turnAttachments: [String: [MessageAttachment]]
     /// Rows of only files in a turn that may still add some. They show their
@@ -104,6 +106,7 @@ public struct ConversationTranscript: Sendable {
         acpSessions = buildACPSessionDescriptors(durable.persistedTools + streamTools)
         askUserQuestions = durable.askUserQuestions
         pendingQuestion = durable.pendingQuestion
+        askedForWorkspace = durable.askedForWorkspace
         subagentStatusOverrides = state.subagentStatusOverrides
         hasMoreMessages = state.hasMoreMessages
         rows = assignTimelineRows(durable.displayMessages, hasLiveAssistant: liveStatus.rendersLiveAssistant)
@@ -211,6 +214,7 @@ struct DurableTranscriptParse {
     var persistedTools: [MergedTool]
     var askUserQuestions: AskUserQuestionTimeline
     var pendingQuestion: ToolPresentation?
+    var askedForWorkspace: String?
     var evictedFileIDs: Set<String>
     var chatImages: [ChatFilePart]
     var durableCallIDs: Set<String>
@@ -228,6 +232,7 @@ struct DurableTranscriptParse {
         let timeline = buildAskUserQuestionTimeline(parsed)
         askUserQuestions = timeline
         pendingQuestion = openQuestions(parsed, timeline: timeline)?.presentation
+        askedForWorkspace = ConversationFeature.askedForWorkspace(parsed)
         evictedFileIDs = deriveEvictedFileIDs(entries: parsed, chatFiles: key.chatFiles)
         chatImages = messageAttachments(messages).reversed()
             .map(\.file)

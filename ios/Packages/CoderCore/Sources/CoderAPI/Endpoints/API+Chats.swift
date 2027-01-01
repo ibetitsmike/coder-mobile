@@ -73,6 +73,15 @@ extension API {
         return APIRequest(method: .get, path: "/api/v2/chats/fork/\(encodeURIComponent(chatID))/nested-calls", query: params.items)
     }
 
+    /// The workspace that the agent waits for. The body is empty when it does not wait.
+    public static func getChatWorkspaceRequest(chatID: String) -> APIRequest<Data> {
+        APIRequest(method: .get, path: "/api/v2/chats/fork/\(encodeURIComponent(chatID))/workspace-request", decoding: .data)
+    }
+
+    public static func answerChatWorkspaceRequest(chatID: String, request: AnswerChatWorkspaceRequest) -> APIRequest<EmptyResponse> {
+        APIRequest.json(.post, "/api/v2/chats/fork/\(encodeURIComponent(chatID))/workspace-request/answer", body: request, decoding: .empty)
+    }
+
     /// `getChatProjects` (`api.ts:3311-3316`), `GET /api/experimental/chats/projects`.
     public static func getChatProjects() -> APIRequest<[ChatProject]> {
         APIRequest(method: .get, path: "/api/experimental/chats/projects")

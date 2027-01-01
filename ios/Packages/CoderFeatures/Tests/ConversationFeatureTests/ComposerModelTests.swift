@@ -85,6 +85,7 @@ final class ComposerFixture {
     init(
         chat overrides: [String: Any] = [:],
         queued: [[String: Any]] = [],
+        messages: [[String: Any]]? = nil,
         mcpServers: [[String: Any]] = [],
         dictation: (any DictationEngine)? = nil,
         drafts: DraftStorage = .inMemory(),
@@ -99,6 +100,8 @@ final class ComposerFixture {
         prompts: @escaping @Sendable () async throws -> ChatPromptsResponse = { throw CancellationError() },
         canUpdateChat: @escaping @Sendable (AuthorizationRequest) async throws -> Bool = { _ in true },
         fetchNestedCalls: ChatNestedCallsFetch? = nil,
+        getWorkspaceRequest: @escaping @Sendable () async throws -> ChatWorkspaceRequest? = { nil },
+        answerWorkspaceRequest: @escaping @Sendable (AnswerChatWorkspaceRequest) async throws -> Void = { _ in },
         copies: SavedCopies? = nil,
         streamEvents: (@Sendable (
             _ snapshotVersion: @escaping @Sendable () async -> Int64,
@@ -112,6 +115,10 @@ final class ComposerFixture {
         var pageJSON = try JSONSerialization.jsonObject(with: Fixture.data("chat-messages", "no-children")) as! [String: Any]
         pageJSON["queued_messages"] = queued.map { row in
             ["chat_id": chat.id, "created_at": "2026-11-14T10:00:00Z"].merging(row) { $1 }
+        }
+        if let messages {
+            pageJSON["messages"] = messages.map { ["chat_id": chat.id, "created_at": "2026-11-14T10:00:00Z"].merging($0) { $1 } }
+            pageJSON["has_more"] = false
         }
         let page = try WireJSON.decoder.decode(ChatMessagesResponse.self, from: JSONSerialization.data(withJSONObject: pageJSON))
         let catalog = try JSONSerialization.jsonObject(with: Fixture.data("chat-models", "captured-local")) as! [String: Any]
@@ -197,7 +204,9 @@ final class ComposerFixture {
                 updateCompactionThreshold: { try server.handle("updateThreshold", .updateThreshold($0, $1)) },
                 deleteCompactionThreshold: { try server.handle("deleteThreshold", .deleteThreshold($0)) },
                 canUpdateChat: canUpdateChat,
-                startWorkspace: startWorkspace
+                startWorkspace: startWorkspace,
+                getWorkspaceRequest: getWorkspaceRequest,
+                answerWorkspaceRequest: answerWorkspaceRequest
             ),
             cache: cache,
             currentUserID: ownerID,

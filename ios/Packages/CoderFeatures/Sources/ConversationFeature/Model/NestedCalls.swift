@@ -4,7 +4,7 @@ import Foundation
 
 extension MergedTool {
     var mayHoldNestedInput: Bool {
-        // The server runs these two only as the one literal command of a bash call, so the command names them.
+        // The server runs these only as the one literal command of a bash call, so the command names them.
         guard name == "bash", status == .completed else { return false }
         let command = asString(parseArgs(args)?["command"])
         return isShellCall && !isError && result != nil
@@ -12,13 +12,13 @@ extension MergedTool {
     }
 }
 
-/// The questions and plans that were sent. A newer entry of a call replaces the older ones, also when it did not complete.
+/// The questions, plans and workspace requests that were sent. A newer entry of a call replaces the older ones, also when it did not complete.
 func completedInputs(_ calls: [ChatNestedCall]) -> [ChatNestedCall] {
     var latest: [ChatNestedCall.Key: ChatNestedCall] = [:]
     for call in calls where (latest[call.key]?.seq ?? .min) < call.seq { latest[call.key] = call }
     return latest.values.filter { call in
         call.state == "completed" && call.result?.status == "completed"
-            && (call.toolID == "builtin:ask_user_question" || call.toolID == "builtin:propose_plan")
+            && interactiveToolNames.contains { call.toolID == "builtin:\($0)" }
             && UUID(uuidString: call.key.requestID) != nil
     }.sorted {
         $0.createdAt == $1.createdAt ? $0.key.requestID < $1.key.requestID : $0.createdAt < $1.createdAt
@@ -115,7 +115,7 @@ func fetchNestedCalls(_ messageID: Int64, _ fetch: ChatNestedCallsFetch) async t
     }
 }
 
-/// A finished `bash` call that may hold a question or a plan.
+/// A finished `bash` call that may hold a question, a plan or a workspace request.
 struct NestedInputCall: Hashable, Sendable {
     var messageID: Int64
     var toolID: String

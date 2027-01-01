@@ -90,7 +90,7 @@ struct GroupWorkingBlocksOptions {
 /// Tools that need the user's attention or record a transcript boundary.
 /// They stay outside a block. The web keeps their whole row out; here the
 /// work beside them still folds (DECISIONS O15).
-private let uncollapsibleTools: Set<String> = contextBoundaryTools.union(["ask_user_question", "propose_plan", "open_preview"])
+private let uncollapsibleTools: Set<String> = contextBoundaryTools.union(["ask_user_question", "propose_plan", requestWorkspaceTool, "open_preview"])
 
 /// Work (reasoning, tool calls, citations, attached files) folds into a
 /// working block. Output (text) renders in the transcript, and so does a

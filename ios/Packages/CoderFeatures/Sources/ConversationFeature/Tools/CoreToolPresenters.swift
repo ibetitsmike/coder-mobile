@@ -462,6 +462,7 @@ let toolIconNames: [String: String] = [
     "list_templates": "square.grid.2x2",
     "read_template": "square.grid.2x2",
     "create_workspace": "server.rack",
+    "request_workspace": "server.rack",
     "start_workspace": "power",
     "stop_workspace": "poweroff",
     "chat_cleared": "eraser",

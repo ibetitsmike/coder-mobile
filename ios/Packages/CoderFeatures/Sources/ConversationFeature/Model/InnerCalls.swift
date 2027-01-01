@@ -34,7 +34,7 @@ struct InnerTool: Hashable, Sendable {
 }
 
 // UNCOLLAPSIBLE_TOOLS (workingBlockGrouping.ts).
-private let keptTools: Set<String> = ["ask_user_question", "propose_plan", "open_preview", "chat_summarized", "chat_cleared"]
+private let keptTools: Set<String> = ["ask_user_question", "propose_plan", requestWorkspaceTool, "open_preview", "chat_summarized", "chat_cleared"]
 // WHOLE_CALL_TOOLS (forkNestedTools.ts). A command runs these only alone, so the bash call has their result.
 private let wholeCallTools: Set<String> = interactiveToolNames.union([
     "Task", "acp_interrupt_agent", "acp_message_agent", "acp_spawn_agent", "acp_wait_agent", "advisor", "archive_agent",

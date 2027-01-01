@@ -123,6 +123,21 @@ struct ChatsRequestTests {
         )
     }
 
+    @Test("The workspace request is read and answered at the fork's endpoints")
+    func chatWorkspaceRequest() {
+        expectGolden(
+            API.getChatWorkspaceRequest(chatID: "a/b"),
+            method: "GET",
+            url: "https://coder.example.com/api/v2/chats/fork/a%2Fb/workspace-request"
+        )
+        expectGolden(
+            API.answerChatWorkspaceRequest(chatID: "c", request: AnswerChatWorkspaceRequest(toolCallID: "ask", approve: false)),
+            method: "POST",
+            url: "https://coder.example.com/api/v2/chats/fork/c/workspace-request/answer",
+            body: #"{"approve":false,"tool_call_id":"ask"}"#
+        )
+    }
+
     @Test("getChatMessages with no params has no query")
     func chatMessagesNoParams() {
         expectGolden(

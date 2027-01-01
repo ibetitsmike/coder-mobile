@@ -286,6 +286,7 @@ public struct ConversationView: View {
         .task(id: model.chat?.organizationID) { await composer?.observeModels() }
         .task(id: model.chat?.organizationID) { await composer?.observeMCPServers() }
         .task { await composer?.observeWorkspaceOptions() }
+        .task(id: composer?.workspaceAsk) { await composer?.observeWorkspaceRequest() }
         .task { composer?.showInterruptedUploads() }
         .task { await composer?.observeKeyboardQueries() }
         .task(id: HardwareKeyboard.shared.isConnected) {
@@ -309,11 +310,13 @@ public struct ConversationView: View {
 
     private func pinnedQuestion(_ composer: ComposerModel, noticeHeight: CGFloat) -> some View {
         VStack(spacing: 0) {
-            if let presentation = model.shownTranscript?.pendingQuestion,
+            let room = screenRoom.map { $0.bottom - max($0.top, hostBarBottom ?? $0.top) - noticeHeight } ?? 640
+            let limit = min(460, room * (verticalSizeClass == .compact ? 0.72 : 0.55))
+            if let request = composer.workspaceRequest {
+                WorkspaceRequestCard(composer: composer, request: request, limit: limit)
+            } else if let presentation = model.shownTranscript?.pendingQuestion,
                case .question(let form) = presentation.interaction, composer.canEditAnswer(to: form) {
-                let room = screenRoom.map { $0.bottom - max($0.top, hostBarBottom ?? $0.top) - noticeHeight } ?? 640
-                let share: CGFloat = verticalSizeClass == .compact ? 0.72 : 0.55
-                AskUserQuestionCard(presentation: presentation, form: form, pinnedLimit: min(460, room * share))
+                AskUserQuestionCard(presentation: presentation, form: form, pinnedLimit: limit)
                     .id(form.cardID)
                     .environment(composer)
                     .environment(\.rowStateScope, RowStateScope(store: transcriptController.rowStore, path: RowStateScope.toolPath(form.cardID)))

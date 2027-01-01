@@ -132,6 +132,11 @@ public final class ComposerModel {
     public private(set) var isAnswerPending = false
     public private(set) var isImplementPending = false
 
+    /// The request as last read, with the call it was read for (WorkspaceRequest.swift).
+    var readWorkspaceRequest: (toolID: String, request: ChatWorkspaceRequest)?
+    var workspaceRefusals = 0
+    @ObservationIgnored var workspaceRequestRetry: Duration = .seconds(5)
+
     private var pendingRequests = 0
     private(set) var mode: ComposerMode = .follow
     /// The latest Edit's choice until its begin request settles.

@@ -476,7 +476,7 @@ it has as a direct call, such as the diff of `edit_files`. The apps follow
 
 An agent in a chat without a workspace can ask for one with `request_workspace`.
 The apps follow `ForkWorkspaceRequestDock.tsx` and `ForkRequestWorkspaceTool.tsx`
-in ibetitsmike/coder (issue #367). Android has it, iOS follows.
+in ibetitsmike/coder (issue #367). Both apps have it.
 
 - **The card above the composer** names the workspace, its owner, template and
   status, and says when it belongs to someone else. "Approve" and "Decline" go to
