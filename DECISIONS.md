@@ -732,6 +732,11 @@ side (product owner, 2026-12-31).
   or automation on the right, as Chats has its list and the chat. A chat that was
   opened from a project stands beside the projects, and its arrow leads to the
   project's page. The form of an automation and a new chat still take the whole room.
+- Workspaces has its list on the left and the page of the chosen workspace on the
+  right (2027-01-01). A terminal, the files of a workspace and the form for a new one
+  take the whole room, and Back leads to the page beside the list. While workspaces
+  are selected, Back ends the selection first. A link or a chat that opens a workspace
+  uses the same place. When the workspace is deleted, its page closes.
 - Each place keeps what is open in it while another place shows. A second tap on
   Projects or Automate closes the page and goes to the list. In a narrow window a tab
   opens its list, as before.
