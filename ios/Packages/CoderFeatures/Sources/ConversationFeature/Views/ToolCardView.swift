@@ -102,6 +102,16 @@ struct ToolCardView: View {
             }
             if let body = cardBody, current != .collapsed {
                 Rectangle().fill(CoderColor.border).frame(height: 1)
+                if let origin = presentation.origin {
+                    Text(verbatim: origin)
+                        .coderTextStyle(.caption)
+                        .foregroundStyle(CoderColor.contentSecondary)
+                        .textSelection(.enabled)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, CoderMetrics.space12)
+                        .padding(.vertical, 10)
+                    Rectangle().fill(CoderColor.border).frame(height: 1)
+                }
                 ToolBodyView(body: body, isCapped: current == .preview)
             }
         }

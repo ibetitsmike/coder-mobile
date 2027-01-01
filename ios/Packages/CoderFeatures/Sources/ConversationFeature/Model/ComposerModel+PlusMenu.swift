@@ -27,9 +27,16 @@ extension ComposerModel {
         Dictionary(allMCPServers.map { ($0.slug, $0.iconURL) }) { first, _ in first }
     }
 
-    private var allMCPServers: [MCPServerConfig] {
-        guard let organizationID else { return [] }
-        return cache.data(.mcpServerConfigs(organizationID: organizationID), as: [MCPServerConfig].self) ?? []
+    /// Nil until the servers load.
+    var mcpNames: [String: String]? {
+        loadedMCPServers.map { Dictionary($0.map { ($0.id, $0.displayName) }) { first, _ in first } }
+    }
+
+    private var allMCPServers: [MCPServerConfig] { loadedMCPServers ?? [] }
+
+    private var loadedMCPServers: [MCPServerConfig]? {
+        guard let organizationID else { return nil }
+        return cache.data(.mcpServerConfigs(organizationID: organizationID), as: [MCPServerConfig].self)
     }
 
     /// The plus menu's MCP row and the MCP chip show once a server is
