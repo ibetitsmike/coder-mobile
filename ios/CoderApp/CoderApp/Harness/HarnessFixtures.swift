@@ -18,9 +18,12 @@ enum HarnessFixtures {
         return NotificationSettingsModel(scope: scope, defaults: defaults, requestAuthorization: { true })
     }()
 
-    static func urlModel() -> DeploymentURLModel {
+    static func connectModel(_ phase: DeploymentURLModel.Phase) -> DeploymentURLModel {
+        DeploymentURLModel(input: phase == .editing ? "" : "coder.example.com", phase: phase, check: { _ in nil })
+    }
+
+    static func recentsModel() -> DeploymentURLModel {
         DeploymentURLModel(
-            input: "coder.example.com",
             recents: [
                 RecentDeployment(address: host, lastUsedAt: Date(timeIntervalSinceNow: -3 * 86_400), signedOut: true),
                 RecentDeployment(address: DeploymentAddress("staging.coder.example.com")!, lastUsedAt: Date(timeIntervalSinceNow: -35 * 86_400), signedOut: false),
@@ -54,16 +57,7 @@ enum HarnessFixtures {
     }
 
     static func foundReport() -> DeploymentCheckReport {
-        DeploymentCheckReport(
-            address: host,
-            version: "v2.34.0",
-            tlsVerified: true,
-            rows: [
-                DeploymentCheckReport.Row(kind: .reachable, state: .passed, detail: "84 ms"),
-                DeploymentCheckReport.Row(kind: .versionSupported, state: .passed),
-                DeploymentCheckReport.Row(kind: .oauthEnabled, state: .passed, detail: "PKCE"),
-            ]
-        )
+        DeploymentCheckReport(address: host, version: "v2.34.0")
     }
 
     static let accounts: [SavedAccount] = [

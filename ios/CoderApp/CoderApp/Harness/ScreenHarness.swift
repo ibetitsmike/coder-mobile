@@ -37,28 +37,25 @@ enum ScreenHarness {
         Route(ids: ["Debug-Demo"]) { _ in AnyView(HarnessDemo()) },
         Route(ids: ["Debug-BottomBar"]) { _ in AnyView(BottomBarHarness()) },
         Route(ids: ["Onboarding-URL", "DuoClosed-URL"]) { _ in
-            AnyView(PushedHarness { DeploymentURLView(model: HarnessFixtures.urlModel()) })
+            AnyView(ConnectSheetHarness { ConnectView(model: HarnessFixtures.connectModel(.editing)) })
+        },
+        Route(ids: ["Debug-ConnectChecking"]) { _ in
+            AnyView(ConnectSheetHarness { ConnectView(model: HarnessFixtures.connectModel(.checking)) })
+        },
+        Route(ids: ["Debug-ConnectRecents"]) { _ in
+            AnyView(NavigationStack { ConnectView(model: HarnessFixtures.recentsModel()) })
         },
         Route(ids: ["Onboarding-Error"]) { _ in
-            AnyView(PushedHarness { DeploymentURLView(model: HarnessFixtures.errorModel()) })
+            AnyView(ConnectSheetHarness { ConnectView(model: HarnessFixtures.errorModel()) })
         },
-        Route(ids: ["Onboarding-Found"]) { _ in
-            AnyView(PushedHarness {
-                DeploymentFoundView(report: HarnessFixtures.foundReport(), isSigningIn: false, onSignIn: {}, onUseDifferent: {}, onUseToken: {})
-            })
-        },
-        Route(ids: ["Onboarding-SignInError"]) { _ in
-            AnyView(PushedHarness {
-                DeploymentFoundView(
-                    report: HarnessFixtures.foundReport(), isSigningIn: false,
-                    errorMessage: SignInFailureMessage.message(for: .denied, host: "coder.example.com"),
-                    onSignIn: {}, onUseDifferent: {}, onUseToken: {}
+        Route(ids: ["Onboarding-Found", "Onboarding-SignInError", "Onboarding-Authorize"]) { id in
+            AnyView(ConnectSheetHarness {
+                ConnectView(
+                    model: HarnessFixtures.connectModel(.found), report: HarnessFixtures.foundReport(),
+                    isSigningIn: id == "Onboarding-Authorize",
+                    signInError: id == "Onboarding-SignInError" ? SignInFailureMessage.message(for: .denied, host: "coder.example.com") : nil,
+                    onUseToken: {}
                 )
-            })
-        },
-        Route(ids: ["Onboarding-Authorize"]) { _ in
-            AnyView(PushedHarness {
-                DeploymentFoundView(report: HarnessFixtures.foundReport(), isSigningIn: true, onSignIn: {}, onUseDifferent: {}, onUseToken: {})
             })
         },
         Route(ids: ["Debug-Token", "Debug-Token-Error"]) { id in
@@ -74,7 +71,7 @@ enum ScreenHarness {
             })
         },
         Route(ids: ["Debug-OAuthDisabled"]) { _ in
-            AnyView(PushedHarness { DeploymentURLView(model: HarnessFixtures.oauthDisabledModel(), onUseToken: {}) })
+            AnyView(ConnectSheetHarness { ConnectView(model: HarnessFixtures.oauthDisabledModel(), onUseToken: {}) })
         },
         Route(ids: ["Onboarding-Ready", "Debug-Ready-TouchID"]) { id in
             AnyView(PushedHarness {
@@ -353,7 +350,7 @@ enum ScreenHarness {
         Route(ids: ["DuoOpen-Onboarding"]) { _ in
             AnyView(OnboardingSplitView(animation: StartAnimation(plays: false), onTryDemo: {}) {
                 NavigationStack {
-                    DeploymentFoundView(report: HarnessFixtures.foundReport(), isSigningIn: false, onSignIn: {}, onUseDifferent: {}, onUseToken: {})
+                    ConnectView(model: HarnessFixtures.connectModel(.found), report: HarnessFixtures.foundReport(), onUseToken: {})
                 }
             })
         },
@@ -1133,6 +1130,16 @@ enum ScreenHarness {
     @MainActor
     static func view(for id: String) -> AnyView? {
         routes.first { $0.ids.contains(id) }?.make(id)
+    }
+}
+
+/// The form in the sheet of the real flow, without its address check.
+private struct ConnectSheetHarness<Content: View>: View {
+    @ViewBuilder var content: Content
+
+    var body: some View {
+        WelcomeView(animation: StartAnimation(plays: false), isCovered: true, onConnect: {}, onTryDemo: {})
+            .connectSheet(isPresented: .constant(true)) { NavigationStack { content.toolbar(.hidden, for: .navigationBar) } }
     }
 }
 

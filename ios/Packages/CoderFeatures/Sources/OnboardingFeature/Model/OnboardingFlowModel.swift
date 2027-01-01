@@ -20,14 +20,12 @@ public struct OnboardingResult: Sendable {
     }
 }
 
-/// Screens 01 to 06 (docs/10): capability check, browser sign-in, the
-/// current user request, and the device opt-ins.
+/// The sign-in: capability check, browser sign-in, the current user
+/// request, and the device opt-ins.
 @MainActor
 @Observable
 public final class OnboardingFlowModel {
     public enum Route: Hashable, Sendable {
-        case deploymentURL
-        case found
         case token
         case ready
     }
@@ -39,13 +37,15 @@ public final class OnboardingFlowModel {
             if isSigningIn, !path.starts(with: oldValue) { leaveSignIn() }
         }
     }
+    /// The address form is open over the start page.
+    public private(set) var isConnecting = false
     public let urlModel: DeploymentURLModel
     public let start: StartAnimation
     public private(set) var report: DeploymentCheckReport?
     public private(set) var isSigningIn = false {
         didSet { if isSigningIn { hasLeft = false } }
     }
-    /// Shown inline on screen 03 after a failed sign-in.
+    /// Shown under the found deployment after a failed sign-in.
     public private(set) var signInError: String?
     /// The checked deployment that a session token can sign in to. Set as
     /// soon as it is a supported Coder, also when its OAuth2 check then fails
@@ -61,15 +61,16 @@ public final class OnboardingFlowModel {
     /// An account that never chose starts with the design's two on; "Not
     /// Now" turns everything off.
     public var notifications: NotificationSettings
-    /// The stack's root is 02 instead of Welcome.
+    /// The stack's root is the address form instead of the start page.
     public let startsAtURL: Bool
-    /// Set when the flow runs in a sheet (Add Deployment): 02 shows Cancel.
+    /// Set when the flow runs in a sheet (Add Deployment): the form shows Cancel.
     public let onCancel: (@MainActor () -> Void)?
     /// Opens the built-in demo from Welcome. Nil offers none.
     public let onTryDemo: (@MainActor () -> Void)?
 
     private var capabilities: DeploymentCapabilities?
     @ObservationIgnored private var hasLeft = false
+    @ObservationIgnored private var checks = 0
     @ObservationIgnored private var userRequest: Task<Result<User, APIError>, Never>?
     private let auth: AuthService
     private let onForget: @MainActor (SavedAccount) -> Void
@@ -118,7 +119,8 @@ public final class OnboardingFlowModel {
             recents: Self.recents(auth.accounts),
             check: { address in await owner.model?.check(address) },
             openSaved: { address in DeploymentID(baseURL: address.baseURL).map(onOpenSaved) ?? false },
-            removeRecent: { recent in owner.model?.removeRecent(recent) }
+            removeRecent: { recent in owner.model?.removeRecent(recent) },
+            onEdit: { owner.model?.forgetCheck() }
         )
         owner.model = self
     }
@@ -133,16 +135,22 @@ public final class OnboardingFlowModel {
         )
     }
 
-    public func showDeploymentURL() {
-        path = urlPath
+    public func connect() {
+        start.finish()
+        isConnecting = true
     }
 
-    private var urlPath: [Route] { startsAtURL ? [] : [.deploymentURL] }
+    /// The user closed the sheet. The address and what was found stay.
+    public func closeConnect() {
+        guard result == nil else { return }
+        isConnecting = false
+        path = []
+        leaveSignIn()
+    }
 
-    /// "Use a Different Deployment": back to 02.
-    public func useDifferentDeployment() {
-        signInError = nil
-        path = urlPath
+    /// The form beside the start page moves into the sheet when the window gets narrow.
+    func keepConnectingInSheet() {
+        if !startsAtURL, result == nil, !urlModel.input.isEmpty || !path.isEmpty { connect() }
     }
 
     public func showToken() {
@@ -284,6 +292,7 @@ public final class OnboardingFlowModel {
             notifications.questions = true
             notifications.finishedTurns = true
         }
+        isConnecting = false
         path.append(.ready)
     }
 
@@ -313,19 +322,29 @@ public final class OnboardingFlowModel {
 
     func check(_ address: DeploymentAddress) async -> ConnectFailureReport? {
         let probe = auth.makeProbe()
-        tokenAddress = nil
+        forgetCheck()
+        let check = checks
         do {
             let identified = try await probe.identify(baseURL: address.baseURL)
+            guard check == checks else { return nil }
             tokenAddress = address
             let capabilities = try await probe.capabilities(of: identified)
+            guard check == checks else { return nil }
             self.capabilities = capabilities
-            report = DeploymentCheckReport(capabilities, address: address)
-            signInError = nil
-            if path.last != .found { path.append(.found) }
+            report = DeploymentCheckReport(address: address, version: capabilities.buildInfo.version)
             return nil
         } catch {
             return Self.report(error, address: address, lastRequest: probe.lastRequest)
         }
+    }
+
+    /// What is known belongs to one address. Nobody signs in to another one than the field shows.
+    private func forgetCheck() {
+        checks += 1
+        capabilities = nil
+        report = nil
+        tokenAddress = nil
+        signInError = nil
     }
 
     func removeRecent(_ recent: RecentDeployment) {
@@ -342,7 +361,7 @@ public final class OnboardingFlowModel {
         }
     }
 
-    /// The screen 04 state with the diagnostics block from docs/02,
+    /// The failed state with the diagnostics block from docs/02,
     /// Observability.
     static func report(_ failure: AuthFailure, address: DeploymentAddress, lastRequest: AuthRequestRecord?) -> ConnectFailureReport {
         var serverVersion = "unknown"
@@ -380,18 +399,4 @@ public final class OnboardingFlowModel {
 @MainActor
 private final class WeakOwner {
     weak var model: OnboardingFlowModel?
-}
-
-extension OnboardingFlowModel.Route {
-    /// The stack path on the split layout, where 02 is the root: the model's
-    /// 02 entry is dropped.
-    static func brandedPath(_ path: [Self], startsAtURL: Bool) -> [Self] {
-        startsAtURL ? path : Array(path.drop(while: { $0 == .deploymentURL }))
-    }
-
-    /// The model path for a split layout stack path, so folding the device
-    /// keeps Back to 02 on the compact stack.
-    static func modelPath(branded path: [Self], startsAtURL: Bool) -> [Self] {
-        startsAtURL ? path : [.deploymentURL] + path
-    }
 }

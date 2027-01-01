@@ -3,8 +3,8 @@ import CoderAuth
 import DesignKit
 import SwiftUI
 
-/// The onboarding stack: Welcome, URL (with its failure state), Found and
-/// Ready. Screen 05 is the system authentication sheet.
+/// The sign-in: the start page with the address form as a sheet over it or beside it, or
+/// the form alone. The session token and the last page with the choices are pushed.
 public struct OnboardingFlowView: View {
     @Bindable var model: OnboardingFlowModel
     @Environment(\.webAuthenticationSession) private var webAuthenticationSession
@@ -15,70 +15,68 @@ public struct OnboardingFlowView: View {
     }
 
     /// The split layout is for first sign in only: Add Deployment runs in a
-    /// sheet that is too narrow for the brand pane.
+    /// sheet that is too narrow for the start page.
     private var branded: Bool { layout == .regular && model.onCancel == nil }
 
     public var body: some View {
-        if branded {
-            OnboardingSplitView(animation: model.start, onTryDemo: model.onTryDemo) { stack }
-        } else {
-            stack
+        Group {
+            if branded {
+                OnboardingSplitView(animation: model.start, onTryDemo: model.onTryDemo) { formStack() }
+            } else if model.startsAtURL {
+                formStack()
+            } else {
+                startStack
+            }
         }
+        .onChange(of: branded) { if !branded { model.keepConnectingInSheet() } }
     }
 
-    private var stack: some View {
-        NavigationStack(path: branded ? brandedPath : $model.path) {
-            root
-                .navigationDestination(for: OnboardingFlowModel.Route.self) { route in
-                    destination(route)
-                }
+    private var startStack: some View {
+        NavigationStack(path: startPath) {
+            WelcomeView(
+                animation: model.start, isCovered: model.isConnecting,
+                onConnect: { model.connect() }, onTryDemo: model.onTryDemo
+            )
+            .navigationDestination(for: OnboardingFlowModel.Route.self) { destination($0) }
         }
+        .connectSheet(isPresented: connecting, isTall: !model.path.isEmpty) { formStack(startsInField: true) }
     }
 
-    /// The brand pane replaces Welcome, so 02 is the root (screen 28).
-    private var brandedPath: Binding<[OnboardingFlowModel.Route]> {
-        Binding(
-            get: { OnboardingFlowModel.Route.brandedPath(model.path, startsAtURL: model.startsAtURL) },
-            set: { model.path = OnboardingFlowModel.Route.modelPath(branded: $0, startsAtURL: model.startsAtURL) }
-        )
+    private var connecting: Binding<Bool> {
+        Binding(get: { model.isConnecting }, set: { if !$0 { model.closeConnect() } })
     }
 
-    @ViewBuilder
-    private var root: some View {
-        if model.startsAtURL || branded {
-            deploymentURL
-                .toolbar {
-                    if let onCancel = model.onCancel {
-                        ToolbarItem(placement: .cancellationAction) {
-                            Button(role: .cancel, action: onCancel)
-                        }
+    /// The token page belongs to the sheet, and only the last page is over the start page.
+    private var startPath: Binding<[OnboardingFlowModel.Route]> {
+        Binding(get: { model.path.filter { $0 == .ready } }, set: { if $0.isEmpty, !model.isConnecting { model.path = [] } })
+    }
+
+    private func formStack(startsInField: Bool = false) -> some View {
+        NavigationStack(path: $model.path) {
+            ConnectView(
+                model: model.urlModel,
+                report: model.report,
+                isSigningIn: model.isSigningIn,
+                signInError: model.signInError,
+                startsInField: startsInField,
+                onSignIn: signIn,
+                onUseToken: model.tokenAddress == nil ? nil : { model.showToken() }
+            )
+            .toolbar {
+                if let onCancel = model.onCancel {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button(role: .cancel, action: onCancel)
                     }
                 }
-        } else {
-            WelcomeView(animation: model.start, onConnect: { model.showDeploymentURL() }, onTryDemo: model.onTryDemo)
+            }
+            .toolbar(startsInField ? .hidden : .automatic, for: .navigationBar)
+            .navigationDestination(for: OnboardingFlowModel.Route.self) { destination($0) }
         }
-    }
-
-    private var deploymentURL: some View {
-        DeploymentURLView(model: model.urlModel, onUseToken: model.tokenAddress == nil ? nil : { model.showToken() })
     }
 
     @ViewBuilder
     private func destination(_ route: OnboardingFlowModel.Route) -> some View {
         switch route {
-        case .deploymentURL:
-            deploymentURL
-        case .found:
-            if let report = model.report {
-                DeploymentFoundView(
-                    report: report,
-                    isSigningIn: model.isSigningIn,
-                    errorMessage: model.signInError,
-                    onSignIn: signIn,
-                    onUseDifferent: model.useDifferentDeployment,
-                    onUseToken: model.showToken
-                )
-            }
         case .token:
             if let address = model.tokenAddress, let pageURL = model.tokenPageURL {
                 SessionTokenView(
@@ -117,6 +115,34 @@ public struct OnboardingFlowView: View {
                     additionalHeaderFields: [:]
                 )
             }
+        }
+    }
+}
+
+extension View {
+    /// The address form as a sheet that is as high as the form, so the start page stays visible above.
+    public func connectSheet(
+        isPresented: Binding<Bool>, isTall: Bool = false, @ViewBuilder form: @escaping () -> some View
+    ) -> some View {
+        modifier(ConnectSheet(isPresented: isPresented, isTall: isTall, form: form))
+    }
+}
+
+private struct ConnectSheet<Form: View>: ViewModifier {
+    @Binding var isPresented: Bool
+    let isTall: Bool
+    @ViewBuilder let form: () -> Form
+    @State private var formHeight: CGFloat = 520
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    func body(content: Content) -> some View {
+        content.sheet(isPresented: $isPresented) {
+            form()
+                .onPreferenceChange(OnboardingListHeight.self) { [$formHeight] height in
+                    if height > 0 { $formHeight.wrappedValue = height }
+                }
+                .presentationDetents([isTall || dynamicTypeSize.isAccessibilitySize ? .large : .height(formHeight)])
+                .presentationDragIndicator(.visible)
         }
     }
 }

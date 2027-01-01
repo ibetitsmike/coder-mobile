@@ -32,22 +32,29 @@ public struct ConnectFailureReport: Equatable, Sendable {
     }
 }
 
-/// State of screens 02 and 04: the URL field, the recent list and the check.
+/// The address field, the recent list and the check.
 @MainActor
 @Observable
 public final class DeploymentURLModel {
     public enum Phase: Equatable {
         case editing
         case checking
+        case found
         case failed(ConnectFailureReport)
     }
 
     public var input: String {
-        didSet { if case .failed = phase, input != oldValue { phase = .editing } }
+        didSet {
+            guard input != oldValue else { return }
+            phase = .editing
+            showsInvalidInput = false
+            edits += 1
+            onEdit()
+        }
     }
     public private(set) var phase: Phase
     public var recents: [RecentDeployment]
-    /// Set after the user tried to continue with input that does not parse.
+    /// Set after the user was done with input that does not parse.
     public private(set) var showsInvalidInput = false
 
     /// Runs the capability check. Returns nil on success (the flow moves on)
@@ -57,6 +64,9 @@ public final class DeploymentURLModel {
     /// sign in again.
     private let openSaved: @MainActor (DeploymentAddress) -> Bool
     private let removeRecent: @MainActor (RecentDeployment) -> Void
+    /// What was found belongs to the address before the edit.
+    private let onEdit: @MainActor () -> Void
+    @ObservationIgnored private var edits = 0
 
     public init(
         input: String = "",
@@ -64,7 +74,8 @@ public final class DeploymentURLModel {
         recents: [RecentDeployment] = [],
         check: @escaping @MainActor (DeploymentAddress) async -> ConnectFailureReport?,
         openSaved: @escaping @MainActor (DeploymentAddress) -> Bool = { _ in false },
-        removeRecent: @escaping @MainActor (RecentDeployment) -> Void = { _ in }
+        removeRecent: @escaping @MainActor (RecentDeployment) -> Void = { _ in },
+        onEdit: @escaping @MainActor () -> Void = {}
     ) {
         self.input = input
         self.phase = phase
@@ -72,11 +83,10 @@ public final class DeploymentURLModel {
         self.check = check
         self.openSaved = openSaved
         self.removeRecent = removeRecent
+        self.onEdit = onEdit
     }
 
     public var address: DeploymentAddress? { DeploymentAddress(input) }
-
-    public var canContinue: Bool { address != nil && phase != .checking }
 
     /// The fixed prefix before a bare host. Text that already carries a
     /// scheme (a pasted URL, or an `http` deployment) shows none, so the
@@ -92,12 +102,31 @@ public final class DeploymentURLModel {
         }
         showsInvalidInput = false
         if openSaved(address) { return }
+        await runCheck(address)
+    }
+
+    /// Checks the address when the user stops typing. A session that is signed in opens
+    /// only when the user asks for it.
+    public func checkAfterPause() async {
+        guard phase == .editing, address != nil else { return }
+        do { try await Task.sleep(for: .milliseconds(700)) } catch { return }
+        guard phase == .editing, let address else { return }
+        // Not a child of the view's task, which ends when the view goes.
+        await Task { await runCheck(address) }.value
+    }
+
+    /// The user left the field.
+    public func endEditing() {
+        if address == nil, !input.isEmpty { showsInvalidInput = true }
+    }
+
+    private func runCheck(_ address: DeploymentAddress) async {
+        guard phase != .checking else { return }
         phase = .checking
-        if let failure = await check(address) {
-            phase = .failed(failure)
-        } else {
-            phase = .editing
-        }
+        let edit = edits
+        let failure = await check(address)
+        guard edit == edits else { return }
+        phase = failure.map(Phase.failed) ?? .found
     }
 
     public func choose(_ recent: RecentDeployment) async {

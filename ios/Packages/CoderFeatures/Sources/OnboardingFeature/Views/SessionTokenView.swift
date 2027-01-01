@@ -33,7 +33,7 @@ public struct SessionTokenView: View {
     }
 
     public var body: some View {
-        OnboardingScaffold(step: 2) {
+        OnboardingScaffold {
             Text(L10n.string("token.title"))
                 .coderTextStyle(.title)
                 .foregroundStyle(CoderColor.contentPrimary)

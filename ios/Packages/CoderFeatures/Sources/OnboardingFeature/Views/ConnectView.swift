@@ -2,20 +2,39 @@ import DesignKit
 import SwiftUI
 import UIKit
 
-/// Screens 02 Deployment URL and 04 Can't connect (docs/10). Screen 04 is
-/// this screen in its failed state.
-public struct DeploymentURLView: View {
+/// Connects to a deployment: the address, its check and the browser sign-in on one page.
+/// It is the sheet over the start page, the page beside it and the one that adds a deployment.
+public struct ConnectView: View {
     @Bindable var model: DeploymentURLModel
-    /// Offered after a failed check of a deployment that takes a session
-    /// token. Nil offers none.
+    /// What the check found at the address in the field.
+    let report: DeploymentCheckReport?
+    let isSigningIn: Bool
+    let signInError: String?
+    /// The keyboard comes with the page.
+    let startsInField: Bool
+    let onSignIn: () -> Void
+    /// Nil until the address is a deployment that takes a session token.
     let onUseToken: (() -> Void)?
     @FocusState private var fieldFocused: Bool
     @State private var showsHelp = false
     @State private var copied = false
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
-    public init(model: DeploymentURLModel, onUseToken: (() -> Void)? = nil) {
+    public init(
+        model: DeploymentURLModel,
+        report: DeploymentCheckReport? = nil,
+        isSigningIn: Bool = false,
+        signInError: String? = nil,
+        startsInField: Bool = false,
+        onSignIn: @escaping () -> Void = {},
+        onUseToken: (() -> Void)? = nil
+    ) {
         self.model = model
+        self.report = report
+        self.isSigningIn = isSigningIn
+        self.signInError = signInError
+        self.startsInField = startsInField
+        self.onSignIn = onSignIn
         self.onUseToken = onUseToken
     }
 
@@ -24,24 +43,34 @@ public struct DeploymentURLView: View {
         return nil
     }
 
-    /// Changes whenever the footer under the field swaps its message.
-    private var footerKey: Int {
+    private var found: DeploymentCheckReport? { model.phase == .found ? report : nil }
+
+    /// Changes whenever something under the field comes or goes.
+    private var resultKey: Int {
         if failure != nil { return 1 }
         if model.showsInvalidInput { return 2 }
-        if model.address?.isInsecure == true { return 3 }
+        if found != nil { return 3 }
+        if model.phase == .checking { return 4 }
+        if model.address?.isInsecure == true { return 5 }
         return 0
     }
 
     public var body: some View {
         ScrollViewReader { proxy in
             scaffold
-                .onChange(of: fieldFocused) { revealField(proxy) }
-                .onChange(of: footerKey) { revealField(proxy) }
+                .onChange(of: fieldFocused) {
+                    if !fieldFocused { model.endEditing() }
+                    revealField(proxy)
+                }
+                .onChange(of: resultKey) { revealField(proxy) }
         }
+        .task(id: model.input) { await model.checkAfterPause() }
+        .onAppear { if startsInField, model.input.isEmpty { fieldFocused = true } }
+        .onChange(of: model.phase) { _, phase in announce(phase) }
     }
 
-    /// With the keyboard up the pinned actions cover the field's footer, so
-    /// scroll the field to the top whenever the footer could be hidden.
+    /// With the keyboard up the pinned actions cover what is under the field, so
+    /// scroll the field to the top whenever that could be hidden.
     private func revealField(_ proxy: ScrollViewProxy) {
         guard fieldFocused else { return }
         withAnimation { proxy.scrollTo(Self.fieldRowID, anchor: .top) }
@@ -49,24 +78,31 @@ public struct DeploymentURLView: View {
 
     private static let fieldRowID = "url.field"
 
+    /// The check runs by itself, so VoiceOver says how it ended.
+    private func announce(_ phase: DeploymentURLModel.Phase) {
+        switch phase {
+        case .found: AccessibilityNotification.Announcement(L10n.string("found.title")).post()
+        case .failed(let report): AccessibilityNotification.Announcement(report.failure.message).post()
+        case .editing, .checking: break
+        }
+    }
+
     private var scaffold: some View {
-        OnboardingListScaffold(step: 1) {
+        OnboardingListScaffold {
             Section {
                 Text(L10n.string("url.title"))
-                    .coderTextStyle(.title)
+                    .coderTextStyle(.title, size: 26)
                     .foregroundStyle(CoderColor.contentPrimary)
                     .accessibilityAddTraits(.isHeader)
-                    .plainListRow(top: CoderMetrics.space16)
+                    .plainListRow(top: CoderMetrics.space24)
                 if failure == nil {
                     Text(L10n.string("url.body"))
                         .coderTextStyle(.body)
-                        .foregroundStyle(CoderColor.contentSecondary)
-                        .plainListRow(top: CoderMetrics.space12)
+                        .foregroundStyle(CoderColor.contentPrimary)
+                        .plainListRow(top: CoderMetrics.space16)
                 }
-                Text(L10n.string("url.field.label"))
-                    .coderTextStyle(.rowTitle)
-                    .foregroundStyle(CoderColor.contentPrimary)
-                    .plainListRow(top: CoderMetrics.space32, bottom: CoderMetrics.space12)
+                fieldLabel
+                    .plainListRow(top: CoderMetrics.space24, bottom: CoderMetrics.space12)
                     .id(Self.fieldRowID)
                 field.plainListRow()
             } footer: {
@@ -86,27 +122,10 @@ public struct DeploymentURLView: View {
                 Section {
                     diagnosticsLine(failure).plainListRow()
                 }
-            } else if !model.recents.isEmpty {
-                Section {
-                    ForEach(model.recents) { recent in
-                        Button {
-                            Task { await model.choose(recent) }
-                        } label: {
-                            RecentRow(recent: recent)
-                        }
-                        .disabled(model.phase == .checking)
-                        .surfaceListRow()
-                        .swipeActions {
-                            Button(L10n.string("url.recent.remove"), systemImage: "trash", role: .destructive) {
-                                model.remove(recent)
-                            }
-                            // The app tint is white, which the role does not override.
-                            .tint(CoderColor.destructive)
-                        }
-                    }
-                } header: {
-                    SectionLabel(L10n.string("url.recent")).onboardingSectionText()
-                }
+            } else {
+                if model.phase == .checking || found != nil { result }
+                note
+                if found == nil, !model.recents.isEmpty { recents }
             }
         } actions: {
             if failure != nil {
@@ -115,29 +134,130 @@ public struct DeploymentURLView: View {
                 } label: {
                     ActionLabel(title: L10n.string("connect.try_again"), systemImage: "arrow.clockwise")
                 }
-                .primaryActionStyle()
-                if let onUseToken { UseTokenButton(action: onUseToken) }
+                .buttonStyle(StartButtonStyle(isPrimary: true))
             } else {
                 Button {
                     fieldFocused = false
-                    Task { await model.submit() }
+                    onSignIn()
                 } label: {
-                    ActionLabel(title: L10n.string("url.continue"), isLoading: model.phase == .checking)
+                    ActionLabel(title: L10n.string("found.sign_in"), isLoading: isSigningIn)
                 }
-                .primaryActionStyle()
-                .disabled(!model.canContinue)
-
-                Button(L10n.string("url.help")) { showsHelp = true }
-                    .buttonStyle(.borderless)
-                    .font(CoderTextStyle.rowTitle.font(size: 17))
-                    .foregroundStyle(CoderColor.contentSecondary)
-                    .frame(minHeight: CoderMetrics.touchTarget)
+                .buttonStyle(StartButtonStyle(isPrimary: true))
+                .disabled(isSigningIn || found == nil)
             }
+            if let onUseToken { UseTokenButton(action: onUseToken).disabled(isSigningIn) }
         }
         .sheet(isPresented: $showsHelp) {
             WhereToFindSheet()
                 .presentationDetents([.medium])
                 .presentationDragIndicator(.visible)
+        }
+    }
+
+    private var fieldLabel: some View {
+        HStack(spacing: CoderMetrics.space4) {
+            Text(L10n.string("url.field.label"))
+                .foregroundStyle(CoderColor.contentPrimary)
+            Text(verbatim: "*")
+                .foregroundStyle(CoderColor.destructive)
+        }
+        .coderTextStyle(.rowTitle)
+        // The field has the same label.
+        .accessibilityHidden(true)
+    }
+
+    private var result: some View {
+        Section {
+            CardIconStack(alignment: .top) {
+                Group {
+                    if found == nil {
+                        ProgressView()
+                    } else {
+                        Image(systemName: "checkmark.circle").foregroundStyle(CoderColor.success)
+                    }
+                }
+                .frame(width: 20)
+                .accessibilityHidden(true)
+            } content: {
+                resultText(L10n.string(found == nil ? "found.checking" : "found.title"), detail: resultDetail)
+            }
+            .accessibilityElement(children: .combine)
+            .surfaceListRow()
+            if found != nil {
+                CardIconStack(alignment: .top) {
+                    Image(systemName: "lock")
+                        .foregroundStyle(CoderColor.contentSecondary)
+                        .frame(width: 20)
+                        .accessibilityHidden(true)
+                } content: {
+                    resultText(L10n.string("found.browser"), detail: L10n.string("found.browser.detail"))
+                }
+                .accessibilityElement(children: .combine)
+                .surfaceListRow()
+            }
+        } footer: {
+            if let signInError, found != nil {
+                fieldNotice(signInError, systemImage: "exclamationmark.triangle", color: CoderColor.destructive)
+                    .padding(.top, CoderMetrics.space8)
+                    .onboardingSectionText()
+            }
+        }
+    }
+
+    private func resultText(_ title: String, detail: String) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(title)
+                .coderTextStyle(.rowTitle)
+                .foregroundStyle(CoderColor.contentPrimary)
+            DotBreakingText(detail)
+                .coderTextStyle(.caption)
+                .foregroundStyle(CoderColor.contentSecondary)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var resultDetail: String {
+        guard let found else { return model.address?.displayHost ?? "" }
+        let version = found.version.hasPrefix("v") ? String(found.version.dropFirst()) : found.version
+        return L10n.format("found.meta", found.address.displayHost, version)
+    }
+
+    private var note: some View {
+        Section {} footer: {
+            VStack(alignment: .leading, spacing: 0) {
+                Text(L10n.string("found.explanation"))
+                    .coderTextStyle(.callout)
+                    .foregroundStyle(CoderColor.contentSecondary)
+                Button(L10n.string("url.help")) { showsHelp = true }
+                    .buttonStyle(.borderless)
+                    .coderTextStyle(.callout)
+                    .foregroundStyle(CoderColor.contentLink)
+                    .frame(minHeight: CoderMetrics.touchTarget)
+            }
+            .onboardingSectionText()
+        }
+    }
+
+    private var recents: some View {
+        Section {
+            ForEach(model.recents) { recent in
+                Button {
+                    Task { await model.choose(recent) }
+                } label: {
+                    RecentRow(recent: recent)
+                }
+                .disabled(model.phase == .checking)
+                .surfaceListRow()
+                .swipeActions {
+                    Button(L10n.string("url.recent.remove"), systemImage: "trash", role: .destructive) {
+                        model.remove(recent)
+                    }
+                    // The app tint is white, which the role does not override.
+                    .tint(CoderColor.destructive)
+                }
+            }
+        } header: {
+            SectionLabel(L10n.string("url.recent")).onboardingSectionText()
         }
     }
 
@@ -190,7 +310,7 @@ public struct DeploymentURLView: View {
             .autocorrectionDisabled()
             .submitLabel(.go)
             .focused($fieldFocused)
-            .disabled(model.phase == .checking)
+            .disabled(isSigningIn)
             .onSubmit { submitOnce() }
             .onChange(of: model.input) { _, input in
                 guard input.contains(where: \.isNewline) else { return }
@@ -222,10 +342,6 @@ public struct DeploymentURLView: View {
             fieldNotice(L10n.string("url.invalid"), systemImage: "exclamationmark.triangle", color: CoderColor.destructive)
         } else if model.address?.isInsecure == true {
             fieldNotice(L10n.string("url.insecure"), systemImage: "lock.open", color: CoderColor.warning)
-        } else {
-            Text(L10n.string("url.helper"))
-                .coderTextStyle(.caption)
-                .foregroundStyle(CoderColor.contentSecondary)
         }
     }
 
