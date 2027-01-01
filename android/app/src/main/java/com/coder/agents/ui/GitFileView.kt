@@ -38,6 +38,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -211,9 +212,11 @@ internal fun GitFileView(current: DiffFile, comment: LineComment?, pending: List
 @Composable
 private fun DiffToggle(checked: Boolean, onChange: (Boolean) -> Unit, icon: Int, label: Int) {
     val colors = CoderTheme.colors
-    // The label names what a tap does, so a check mark would say it twice.
-    IconButton(onClick = { onChange(!checked) }, colors = if (checked) IconButtonDefaults.iconButtonColors(containerColor = colors.surfaceSelected,
-        contentColor = colors.contentPrimary) else IconButtonDefaults.iconButtonColors()) {
+    val state = stringResource(if (checked) R.string.page_filter_on else R.string.threshold_off)
+    // TalkBack calls a toggle button a check box.
+    IconButton(onClick = { onChange(!checked) }, Modifier.semantics { stateDescription = state },
+        colors = if (checked) IconButtonDefaults.iconButtonColors(containerColor = colors.surfaceSelected,
+            contentColor = colors.contentPrimary) else IconButtonDefaults.iconButtonColors()) {
         Icon(painterResource(icon), stringResource(label), Modifier.size(20.dp))
     }
 }

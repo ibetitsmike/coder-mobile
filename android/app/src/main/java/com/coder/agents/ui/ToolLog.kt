@@ -56,7 +56,7 @@ internal fun ToolLog(label: String, stages: List<LogStage>, agent: String? = nul
     val rowHeight = with(LocalDensity.current) { style.lineHeight.toDp() }
     val clock = remember { DateTimeFormatter.ofPattern("HH:mm:ss.SSS", Locale.ROOT).withZone(ZoneId.systemDefault()) }
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-        Box(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
+        Box(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), propagateMinConstraints = true) {
             LazyColumn(Modifier.heightIn(max = rowHeight * viewportLines + 1.dp).semantics { contentDescription = label }, state = list) {
                 for (stage in stages) {
                     item {
