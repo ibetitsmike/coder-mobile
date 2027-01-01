@@ -39,40 +39,47 @@ extension ChatPanelModel {
     }
 
     public func selectPreview(_ id: String) {
+        if let index = previewTabs.firstIndex(where: { $0.id == id && $0.isWaiting == true }) {
+            previewTabs[index].isWaiting = nil
+        }
         activePreviewID = id
         tab = .preview
     }
 
     /// `openPreviewTab` (`rightPanelTabs.ts`): the same preview again takes
-    /// the call's title and loads again; a new one is added. The panel shows
-    /// it, unless it opens in the background.
-    public func openPreview(_ target: AppPreviewTarget, inBackground: Bool = false) {
-        let id: String
-        if let existing = previews.first(where: { $0.opens(target) }),
-           let index = previewTabs.firstIndex(where: { $0.id == existing.id }) {
-            id = existing.id
-            // The user is in this preview, so it stays as it is.
-            if inBackground, effectiveTab == .preview, activePreview?.id == id { return }
-            previewTabs[index].label = target.title
-            dropPreviewHost(id)
-            previewAutoRefresh[id]?.previewReopened()
-            previewReloads[id, default: 0] += 1
-        } else {
-            let tab = PanelPreviewTab.make(target)
-            previewTabs.append(tab)
-            id = tab.id
-        }
-        guard !inBackground else { return }
+    /// the call's title and loads again; a new one is added. The panel shows it.
+    public func openPreview(_ target: AppPreviewTarget) {
+        let id = addPreview(target, isWaiting: nil)
         focusRequest += 1
         selectPreview(id)
     }
 
-    /// Opens previews the agent just published (`openLivePreviews`,
-    /// coder/coder#33450). Never where the panel would cover the chat, and
-    /// without taking the panel from a user who types in it.
+    private func addPreview(_ target: AppPreviewTarget, isWaiting: Bool?) -> String {
+        if let existing = previews.first(where: { $0.opens(target) }),
+           let index = previewTabs.firstIndex(where: { $0.id == existing.id }) {
+            let id = existing.id
+            previewTabs[index].label = target.title
+            dropPreviewHost(id)
+            previewAutoRefresh[id]?.previewReopened()
+            previewReloads[id, default: 0] += 1
+            return id
+        }
+        var tab = PanelPreviewTab.make(target)
+        tab.isWaiting = isWaiting
+        previewTabs.append(tab)
+        return tab.id
+    }
+
+    /// Adds tabs for previews the agent just published, where the panel sits
+    /// beside the chat. A new one waits until the user opens it, unlike on the
+    /// web (DECISIONS.md P100). One the user has opened loads again, unless
+    /// they type in it.
     public func openLivePreviews(_ targets: [AppPreviewTarget]) {
         guard let host, host.isBesideChat else { return }
-        for target in targets { openPreview(target, inBackground: host.panelHasFocus) }
+        for target in targets {
+            if host.panelHasFocus, effectiveTab == .preview, activePreview?.opens(target) == true { continue }
+            _ = addPreview(target, isWaiting: true)
+        }
     }
 
     /// The neighbor to the left, else to the right, becomes active; closing
@@ -95,6 +102,7 @@ extension ChatPanelModel {
     /// The tab's preview, built the first time the tab is shown, as the
     /// web loads a restored tab only once it is active (`PreviewPanel.tsx:21-26`).
     public func previewModel(for tab: PanelPreviewTab) -> AppPreviewModel? {
+        guard tab.isWaiting != true else { return nil }
         // Read so a view showing the tab rebuilds when `openPreview` loads
         // it again; the hosts themselves are not observed.
         _ = previewReloads[tab.id]

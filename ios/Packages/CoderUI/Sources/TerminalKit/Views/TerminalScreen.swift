@@ -43,6 +43,12 @@ public struct TerminalScreen: View {
                 .padding(.vertical, 12)
                 .background(CoderColor.surfacePrimary)
             let share = dynamicTypeSize.isAccessibilitySize ? Self.maximumAccessibilityAlertShare : Self.maximumAlertShare
+            if host.copyRequest != nil {
+                CappedHeight(maxHeight: height > 0 ? height * share : nil) {
+                    CopyQuestion(onAnswer: host.answerCopy)
+                }
+                .layoutPriority(1)
+            }
             CappedHeight(maxHeight: height > 0 ? height * share : nil) {
                 TerminalAlerts(
                     status: host.status,
@@ -70,6 +76,63 @@ public struct TerminalScreen: View {
         .onChange(of: inspectorFocused) { _, focused in host.setKeyboardFocus(focused) }
         .onDisappear { host.detach() }
         .environment(\.colorScheme, .dark)
+    }
+}
+
+/// Asks before the first copy by a program. A row and not a dialog, so that a
+/// program cannot put a button under a finger that is typing.
+private struct CopyQuestion: View {
+    let onAnswer: (Bool) -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: CoderMetrics.space8) {
+            ViewThatFits(in: .vertical) {
+                text
+                ScrollView { text }
+            }
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: CoderMetrics.space8) { answers }
+                VStack(alignment: .trailing, spacing: CoderMetrics.space8) { answers }
+            }
+            .frame(maxWidth: .infinity, alignment: .trailing)
+        }
+        .padding(.horizontal, CoderMetrics.space16)
+        .padding(.vertical, CoderMetrics.space8)
+        .background(CoderColor.surfaceSecondary)
+        .overlay(alignment: .top) { Rectangle().fill(CoderColor.border).frame(height: 1) }
+        .onAppear { AccessibilityNotification.Announcement(L10n.string("copy.question")).post() }
+    }
+
+    private var text: some View {
+        Text(L10n.string("copy.question"))
+            .coderTextStyle(.callout)
+            .foregroundStyle(CoderColor.contentPrimary)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    @ViewBuilder
+    private var answers: some View {
+        Button { onAnswer(false) } label: { AlertCapsule { Text(L10n.string("copy.deny")) } }
+            .buttonStyle(.plain)
+        Button { onAnswer(true) } label: { AlertCapsule { Text(L10n.string("copy.allow")) } }
+            .buttonStyle(.plain)
+    }
+}
+
+/// The look of a button in the rows above the keys.
+private struct AlertCapsule<Content: View>: View {
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        content
+            .coderTextStyle(.callout)
+            .lineLimit(1)
+            .foregroundStyle(CoderColor.contentPrimary)
+            .padding(.horizontal, CoderMetrics.space12)
+            .frame(minHeight: 32)
+            .overlay(Capsule().strokeBorder(CoderColor.borderSecondary))
+            .contentShape(Capsule())
     }
 }
 
@@ -439,14 +502,9 @@ struct TerminalAlertRow: View {
 
     private var actionButton: some View {
         Button(action: onAction) {
-            Label(actionTitle, systemImage: alert.action == .restart ? "arrow.counterclockwise" : "arrow.clockwise")
-                .coderTextStyle(.callout)
-                .lineLimit(1)
-                .foregroundStyle(CoderColor.contentPrimary)
-                .padding(.horizontal, CoderMetrics.space12)
-                .frame(minHeight: 32)
-                .overlay(Capsule().strokeBorder(CoderColor.borderSecondary))
-                .contentShape(Capsule())
+            AlertCapsule {
+                Label(actionTitle, systemImage: alert.action == .restart ? "arrow.counterclockwise" : "arrow.clockwise")
+            }
         }
         .buttonStyle(.plain)
         .fixedSize()

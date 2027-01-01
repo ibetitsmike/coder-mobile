@@ -3840,6 +3840,28 @@
         }
       }
     },
+    "newChat.promptLink.discard": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Discard"
+          }
+        }
+      }
+    },
+    "newChat.promptLink.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This text came from a link"
+          }
+        }
+      }
+    },
     "newChat.promptLink.warning": {
       "extractionState": "manual",
       "localizations": {

@@ -194,7 +194,8 @@ private struct NewChatPage: View {
                     .padding(.horizontal, 16)
                     .padding(.bottom, 4)
                 if let warning = model.linkPromptWarning {
-                    PromptLinkWarning(text: warning)
+                    PromptLinkWarning(text: warning, onDiscard: model.discardLinkPrompt)
+                        .disabled(model.isSubmitting)
                         .padding(.horizontal, 24)
                         .padding(.bottom, 4)
                         .id(Self.cautionAnchor)
@@ -800,16 +801,28 @@ private struct NewChatWorkspacePicker: View {
 /// The prompt link's caution (`AgentChatInput.tsx:1044-1051`).
 private struct PromptLinkWarning: View {
     let text: String
+    let onDiscard: () -> Void
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 6) {
-            Image(systemName: "exclamationmark.triangle")
-                .accessibilityHidden(true)
-            Text(verbatim: text)
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                Image(systemName: "exclamationmark.triangle")
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(L10n.string("newChat.promptLink.title")).fontWeight(.semibold)
+                    Text(verbatim: text)
+                }
                 .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .foregroundStyle(CoderColor.warning)
+            .accessibilityElement(children: .combine)
+            Button(L10n.string("newChat.promptLink.discard"), action: onDiscard)
+                .foregroundStyle(CoderColor.contentLink)
+                .frame(minHeight: CoderMetrics.touchTarget)
+                .contentShape(Rectangle())
+                .buttonStyle(.plain)
+                .frame(maxWidth: .infinity, alignment: .trailing)
         }
         .coderTextStyle(.caption)
-        .foregroundStyle(CoderColor.warning)
-        .accessibilityElement(children: .combine)
     }
 }

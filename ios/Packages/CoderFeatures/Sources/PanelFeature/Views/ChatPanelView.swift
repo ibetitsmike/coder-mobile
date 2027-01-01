@@ -124,7 +124,10 @@ public struct ChatPanelView: View {
     }
 
     private var picker: some View {
-        Picker(L10n.string("panel.tabs"), selection: Binding { model.effectiveTab } set: { model.tab = $0 }) {
+        Picker(L10n.string("panel.tabs"), selection: Binding { model.effectiveTab } set: {
+            // Choosing the segment opens the preview that it shows.
+            if $0 == .preview, let preview = model.activePreview { model.selectPreview(preview.id) } else { model.tab = $0 }
+        }) {
             ForEach(model.tabs, id: \.self) { tab in
                 Text(isInline && tab == .summary ? L10n.string("overview.title") : tab.title).tag(tab)
             }

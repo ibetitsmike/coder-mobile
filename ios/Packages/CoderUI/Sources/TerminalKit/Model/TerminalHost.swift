@@ -26,6 +26,9 @@ public final class TerminalHost {
     public private(set) var isKeyboardShown = false
     public private(set) var isRefreshing = false
 
+    /// What a program wants to copy, until the user has answered.
+    public private(set) var copyRequest: String?
+
     let textSize: TerminalTextSize
     @ObservationIgnored public private(set) var terminalView: SwiftTerm.TerminalView
     @ObservationIgnored public var onShellExit: ((_ hadFocus: Bool) -> Void)?
@@ -35,6 +38,15 @@ public final class TerminalHost {
     /// Where the workspace's ports forward, read when a link opens
     /// (`openMaybePortForwardedURL`, `site/src/utils/portForward.ts:95-123`).
     @ObservationIgnored public var portForward: () -> PortForwardHost? = { nil }
+    /// The answer to a copy request, which holds until a restart.
+    @ObservationIgnored private var mayCopy: Bool?
+    @ObservationIgnored var copy: (String) -> Void = { UIPasteboard.general.string = $0 }
+    @ObservationIgnored lazy var isOnScreen: () -> Bool = { [weak self] in
+        switch self?.terminalView.window?.windowScene?.activationState {
+        case .foregroundActive, .foregroundInactive: true
+        default: false
+        }
+    }
     @ObservationIgnored private let sessionID: String
     @ObservationIgnored private let service: TerminalService
     @ObservationIgnored private let idleDetach: Duration
@@ -132,6 +144,8 @@ public final class TerminalHost {
     /// (`TerminalPage.tsx` `restartSession`).
     public func restart(reconnectionToken: String) {
         target.reconnectionToken = reconnectionToken
+        copyRequest = nil
+        mayCopy = nil
         reset()
         attach()
     }
@@ -140,6 +154,27 @@ public final class TerminalHost {
     public func open(link: String) {
         guard let url = URL.webLink(portForward()?.rewritingLocalhost(link) ?? link) else { return }
         openLink(url)
+    }
+
+    /// The longest text a program may copy at once.
+    static let copyLimit = 100_000
+
+    /// A program copies with OSC 52 (`WorkspaceTerminal.tsx:104-124`), here
+    /// only with the user's consent (DECISIONS.md P100).
+    func programCopies(_ text: String) {
+        guard !text.isEmpty, text.utf16.count <= Self.copyLimit, isOnScreen() else { return }
+        switch mayCopy {
+        case true?: copy(text)
+        case nil: copyRequest = text
+        case false?: break
+        }
+    }
+
+    public func answerCopy(_ allowed: Bool) {
+        guard let text = copyRequest else { return }
+        copyRequest = nil
+        mayCopy = allowed
+        if allowed { copy(text) }
     }
 
     private func reset() {
@@ -291,10 +326,9 @@ public final class TerminalHost {
             host?.open(link: link)
         }
 
-        /// OSC 52 copies to the clipboard (`WorkspaceTerminal.tsx:104-124`).
         func clipboardCopy(source: SwiftTerm.TerminalView, content: Data) {
             guard let text = String(data: content, encoding: .utf8) else { return }
-            UIPasteboard.general.string = text
+            host?.programCopies(text)
         }
 
         func setTerminalTitle(source: SwiftTerm.TerminalView, title: String) {}
