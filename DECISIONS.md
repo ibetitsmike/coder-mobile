@@ -3455,7 +3455,8 @@ actions to copy a pull request's link or the branch. These parts differ:
   and opens the keyboard for the message. A window with room for the panel shows
   the comments in the composer beside it, so it has no bar.
 - A path longer than three lines loses folders at its start, so the file name always
-  shows. TalkBack reads the whole path.
+  shows. TalkBack reads the whole path. Where the buttons leave too little room, the
+  path has its own row below them.
 
 ### P105 The iOS app lock covers every way into the app (2026-12-29)
 
