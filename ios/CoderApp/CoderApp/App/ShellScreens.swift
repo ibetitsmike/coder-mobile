@@ -118,7 +118,7 @@ struct ChatScreen: View {
 struct NewChatPage {
     /// The workspace of "Attach to a new chat".
     var workspace: Workspace?
-    /// The project of "New Chat in Project" or of a scoped list.
+    /// The project of "New Chat in Project".
     var project: ChatProject?
     /// The page dictates its prompt and the chat opens in voice mode (the
     /// Talk to Coder intent and control).

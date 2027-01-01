@@ -39,7 +39,6 @@ struct ChatSearchView: View {
             ) { token in
                 Text(verbatim: token.label)
             }
-            .modifier(ProjectSearchScopes(label: model.scopeLabel, searchesAllChats: $model.searchesAllChats))
             .textInputAutocapitalization(.never)
             .autocorrectionDisabled()
             .onSubmit(of: .search) { model.submit() }
@@ -147,23 +146,6 @@ struct ChatSearchView: View {
             }
             .buttonStyle(.plain)
             .surfaceListRow()
-        }
-    }
-}
-
-/// A scoped list searches its project, or every chat (SPEC 8.3).
-private struct ProjectSearchScopes: ViewModifier {
-    let label: String?
-    @Binding var searchesAllChats: Bool
-
-    func body(content: Content) -> some View {
-        if let label {
-            content.searchScopes($searchesAllChats, activation: .onSearchPresentation) {
-                Text(verbatim: label).tag(false)
-                Text(L10n.string("scope.all_chats")).tag(true)
-            }
-        } else {
-            content
         }
     }
 }

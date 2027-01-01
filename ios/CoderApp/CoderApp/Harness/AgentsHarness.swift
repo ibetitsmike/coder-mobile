@@ -16,14 +16,10 @@ enum AgentsHarness {
     static let sonnetID = "6f1c2a0e-0000-4000-8000-0000000000b0"
     static let workspaceID = "6f1c2a0e-0000-4000-8000-0000000000d0"
     static let projectIDs = (1...3).map { String(format: "6f1c2a0e-0000-4000-8000-0000000000c%d", $0) }
-    /// `-CoderManyProjects` lists 14 projects, enough to cap the title menu.
+    /// `-CoderManyProjects` lists 14 projects.
     static var manyProjects: Bool { ProcessInfo.processInfo.arguments.contains("-CoderManyProjects") }
     /// `-CoderLongProject` names the first project with 40 characters.
     static var longProject: Bool { ProcessInfo.processInfo.arguments.contains("-CoderLongProject") }
-    /// `-CoderScoped` opens scoped to the first project, `-CoderScopedEmpty`
-    /// to one with no chats.
-    static var scopedArgument: Bool { ProcessInfo.processInfo.arguments.contains("-CoderScoped") }
-    static var scopedEmpty: Bool { ProcessInfo.processInfo.arguments.contains("-CoderScopedEmpty") }
     static let extraProjectNames = [
         "Provisioner", "Docs", "Terraform provider", "CLI", "Workspace proxy", "Billing", "Audit log",
         "Templates", "Notifications", "Observability", "Agents runtime",
@@ -49,10 +45,6 @@ enum AgentsHarness {
             sample[3].pinOrder = 2
             sample[5].pinOrder = 3
         }
-        if manyProjects, let index = sample.firstIndex(where: { $0.status == .running }) {
-            // A working chat in another project, for the menu's spinner.
-            sample[index].projectID = extraProjectID(0)
-        }
         let chats = sample
         let projects = sampleProjects()
         let organizations = [decode(Organization.self, [
@@ -76,10 +68,6 @@ enum AgentsHarness {
                 if paging { return try await pagedChats(offset: offset, now: now) }
                 return offset == 0 ? chats : []
             },
-            projectChats: { projectID, params, offset in
-                guard offset == 0 else { return [] }
-                return chats.filter { $0.projectID == projectID && (params.status != .unread || $0.hasUnread) }
-            },
             projects: { projects },
             organizations: { organizations },
             models: { _ in models },
@@ -96,7 +84,7 @@ enum AgentsHarness {
                 }
             },
             // Matches the free text against titles; filter pills match nothing.
-            search: { q, _ in
+            search: { q in
                 if !searchLoads { try await Task.sleep(for: .seconds(86_400)) }
                 guard q.hasPrefix("search:") else { return [] }
                 let term = q.dropFirst("search:".count).trimmingCharacters(in: CharacterSet(charactersIn: "\"")).lowercased()
@@ -104,9 +92,7 @@ enum AgentsHarness {
             }
         )
         let model = AgentsListModel(cache: QueryCache(), service: service, currentUserID: userID, clock: { now })
-        if unreadFiled { model.selectQuickFilter(.unread) }
-        if scopedArgument { model.selectScope(projectIDs[0]) }
-        if scopedEmpty { model.selectScope(projectIDs[2]) }
+        if unreadFiled { model.setUnread(true) }
         return model
     }
 
@@ -199,7 +185,7 @@ enum AgentsHarness {
             chat(6, "Draft release notes for 2.35", status: "paused", ago: 6 * 3_600, now: now,
                  extra: ["last_turn_summary": "Paused"]),
         ]
-        // Older chats in the first project, for the scoped list.
+        // Older chats in the first project.
         chats.append(chat(101, "Rate limit the quota endpoint", status: "waiting", ago: 86_400 * 2, now: now,
                           extra: ["project_id": projectIDs[0]]))
         chats.append(chat(102, "Document quota errors", status: "paused", ago: 86_400 * 3, now: now,

@@ -357,9 +357,6 @@ enum ScreenHarness {
         Route(ids: ["DuoOpen-Chats"]) { _ in
             AnyView(HarnessRegular(variant: .chats))
         },
-        Route(ids: ["Debug-RegularScopeSwitch"]) { _ in
-            AnyView(HarnessRegular(variant: .chats, agents: ScopeSwitchHarness.model()).remoteIconStore(HarnessIcons.store))
-        },
         Route(ids: ["Debug-RegularAgentsOffline"]) { _ in
             AnyView(HarnessRegular(variant: .chats, agents: AgentsHarness.model(connected: false)))
         },

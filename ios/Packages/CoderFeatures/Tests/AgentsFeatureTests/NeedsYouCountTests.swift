@@ -56,7 +56,7 @@ struct NeedsYouCountTests {
     @Test("Filters change nothing, opening the chat does at once")
     func filtersAndOpening() async {
         let model = await model([row("a", .requiresAction), row("b", .error)])
-        model.selectQuickFilter(.working)
+        model.setParams(ChatListParams(statuses: [.running]))
         await waitFor { model.chats?.isEmpty == true }
         #expect(model.needsYouCount == 2)
         model.showChat("a")

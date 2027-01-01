@@ -5,30 +5,6 @@ import Observation
 import QueryCache
 import os
 
-/// The segmented control over the list (docs/12 D8). Each segment is a
-/// preset of the same filter state the filter sheet edits.
-public enum ChatQuickFilter: CaseIterable, Hashable, Sendable {
-    case all
-    case unread
-    case openPR
-    case working
-
-    func apply(to params: ChatListParams) -> ChatListParams {
-        let base = (archived: params.archived, sources: params.sources)
-        return switch self {
-        case .all: ChatListParams(archived: base.archived, sources: base.sources)
-        case .unread: ChatListParams(archived: base.archived, chatStatus: .unread, sources: base.sources)
-        case .openPR: ChatListParams(archived: base.archived, prStatuses: [.open], sources: base.sources)
-        case .working: ChatListParams(archived: base.archived, statuses: [.running], sources: base.sources)
-        }
-    }
-
-    /// The segment whose preset equals the current filters, if any.
-    static func matching(_ params: ChatListParams) -> ChatQuickFilter? {
-        allCases.first { $0.apply(to: params) == params }
-    }
-}
-
 /// State of the Agents tab root (docs/10 screen 07, docs/06 sections 2 and 3).
 @MainActor
 @Observable
@@ -40,14 +16,6 @@ public final class AgentsListModel {
     /// The sidebar filters (`AgentSidebarFilters`). The default sends
     /// `archived:false source:created_by_me` (docs/06 section 2.1).
     public private(set) var params: ChatListParams
-    /// The project the list is scoped to, picked in the title menu
-    /// (DECISIONS.md O8). Nil lists every chat. Narrow windows have no such
-    /// choice (O19) and share this model, so they read the list of no project.
-    public private(set) var projectID: String?
-    /// The stored scope's label, the title until the project list loads.
-    public private(set) var storedScopeLabel: String?
-    /// Projects recently chosen as the scope on this device, newest first.
-    public private(set) var recentProjectIDs: [String] = []
     public var groupBy: ChatListGroupBy = .date
     /// Sub-agent expansion, collapsed by default and kept in memory only (docs/06 section 2.6).
     public var expandedChatIDs: Set<String> = []
@@ -60,8 +28,6 @@ public final class AgentsListModel {
     /// so the regular layout's top bar and Command-K reach them too.
     public var isSearchPresented = false
     public var isFilterPresented = false
-    /// The title menu's "All projects" picker.
-    public var isAllProjectsPresented = false
     /// False after the watch stream dropped and before it reopened; nil before it first connects.
     public private(set) var isWatchConnected: Bool?
 
@@ -89,14 +55,12 @@ public final class AgentsListModel {
     @ObservationIgnored private var observedModelOrganizations: Set<String> = []
     @ObservationIgnored private var observingProjects = false
     /// The project summaries and pins, shared with the other screens.
-    /// Without them the title menu's marks come from the loaded chats.
     @ObservationIgnored public let pins: ProjectPins?
     @ObservationIgnored private var summariesRefresh: Task<Void, Never>?
     /// Watch events refetch the summaries at most once per this interval
     /// (`AgentsPageLayout.tsx:198-208`).
     @ObservationIgnored var summariesRefreshInterval: Duration = .seconds(1)
     @ObservationIgnored private var isStarted = false
-    @ObservationIgnored private let scopeStore: ProjectScopeStore?
     @ObservationIgnored public var savedList: @MainActor () -> SavedChatList?
     private nonisolated static let log = Logger(subsystem: "com.coder.ios", category: "AgentsList")
 
@@ -191,7 +155,6 @@ public final class AgentsListModel {
         service: AgentsListService,
         currentUserID: String,
         clock: @escaping @MainActor () -> Date = Date.init,
-        scopeStore: ProjectScopeStore? = nil,
         pins: ProjectPins? = nil,
         savedList: @escaping @MainActor () -> SavedChatList? = { nil }
     ) {
@@ -200,14 +163,8 @@ public final class AgentsListModel {
         self.service = service
         self.currentUserID = currentUserID
         self.clock = clock
-        self.scopeStore = scopeStore
         self.savedList = savedList
         params = Self.defaultParams
-        if let scope = scopeStore?.scope {
-            projectID = scope.projectID
-            storedScopeLabel = scope.label
-        }
-        recentProjectIDs = scopeStore?.recentIDs ?? []
     }
 
     public func setInFront(_ value: Bool) {
@@ -233,7 +190,7 @@ public final class AgentsListModel {
         guard !isStarted else { return }
         isStarted = true
         // Stays loaded under every filter: `needsYouCount` reads it.
-        observeUnscopedList(Self.defaultParams)
+        observeList(Self.defaultParams)
         observeList()
         Task { [weak self] in await self?.showSavedList() }
         cache.observe(QueryDefinition(key: .organizations, fetch: service.organizations))
@@ -256,20 +213,13 @@ public final class AgentsListModel {
 
     // MARK: Reading
 
-    /// A scoped list shares the project page's key family, so watch events
-    /// and mutations update it as they update that page.
-    public var listKey: QueryKey { listKey(in: projectID) }
+    public var listKey: QueryKey { .chatList(params) }
     public var listState: QueryState { cache.state(listKey) }
 
-    public func listKey(in projectID: String?) -> QueryKey {
-        if let projectID { .chatProjectList(projectID: projectID, params: params) } else { .chatList(params) }
-    }
-
     /// When the server last confirmed the rows on screen.
-    public func shownConfirmedAt(in projectID: String?) -> Date? {
-        let key = listKey(in: projectID)
-        if key == .chatList(Self.defaultParams) { return listConfirmedAt }
-        return cache.state(key).dataUpdatedAt ?? listConfirmedAt
+    public var shownConfirmedAt: Date? {
+        if params == Self.defaultParams { return listConfirmedAt }
+        return listState.dataUpdatedAt ?? listConfirmedAt
     }
 
     /// The server cannot be reached and the chat has no copy.
@@ -278,46 +228,22 @@ public final class AgentsListModel {
     /// The copies are deleted.
     public func forgetSavedChats() { keptChatIDs = [] }
 
-    /// The loaded pages flattened in server order, after the read filter
-    /// `select`. A scoped list starts from the project's chats the
-    /// unscoped list has loaded, whose copies are the freshest, adds the
-    /// fetched ones it lacks and sorts newest first
-    /// (`mergeProjectFolderChats`, `projectGrouping.ts:55-86`). Rows moved
-    /// to another project since drop out. Until the project's first page
-    /// arrives, none of its chats on the device means nothing is known yet,
-    /// not an empty project: nil, so the list shows its skeleton
-    /// (`ProjectFolderChats.tsx:99-106`).
-    public var chats: [Chat]? { chats(in: projectID) }
+    /// The loaded pages flattened in server order, after the read filter `select`.
+    public var chats: [Chat]? { cache.data(listKey, as: ChatPages.self)?.pages.flatMap(params.select) }
 
-    public func chats(in projectID: String?) -> [Chat]? {
-        let fetched = cache.data(listKey(in: projectID), as: ChatPages.self)?.pages.flatMap(params.select)
-        guard let projectID else { return fetched }
-        let listed = cache.data(.chatList(params), as: ChatPages.self)?.pages.flatMap(params.select)
-        var byID: [String: Chat] = [:]
-        for chat in (fetched ?? []) + (listed ?? []) where chat.projectID == projectID {
-            byID[chat.id] = chat
-        }
-        if fetched == nil, byID.isEmpty { return nil }
-        return byID.values.sorted { $0.updatedAt != $1.updatedAt ? $0.updatedAt > $1.updatedAt : $0.id > $1.id }
-    }
-
-    /// The unarchived chats of the lists this screen keeps loaded, the
-    /// unscoped list and, when scoped, the project's, for the title menu's
-    /// marks and dot. Nothing is fetched per project, and other cached
-    /// lists are left out so the list does not observe every cache key.
+    /// The unarchived chats of the list, each once. Other cached lists are
+    /// left out so that a reader does not observe every cache key.
     public var loadedChats: [Chat] {
         var byID: [String: Chat] = [:]
-        for key in Set([QueryKey.chatList(params), listKey]) {
-            for chat in (cache.data(key, as: ChatPages.self)?.pages ?? []).joined() where !chat.archived {
-                byID[chat.id] = chat
-            }
+        for chat in (cache.data(listKey, as: ChatPages.self)?.pages ?? []).joined() where !chat.archived {
+            byID[chat.id] = chat
         }
         return Array(byID.values)
     }
 
     /// The user's own chats that are unread and wait for the user or ended with
     /// an error, each once with its sub-agents (DECISIONS O19). They come from
-    /// the unfiltered list, so filters and the project change nothing.
+    /// the unfiltered list, so filters change nothing.
     public var needsYouCount: Int {
         func needsYou(_ chat: Chat) -> Bool {
             guard chat.id != activeChatID, chat.hasUnread, !chat.archived else { return false }
@@ -341,12 +267,6 @@ public final class AgentsListModel {
 
     public var showsProjects: Bool { !(organizations ?? []).isEmpty }
 
-    /// The scoped project once the project list has it.
-    public var scopedProject: ChatProject? {
-        guard let projectID else { return nil }
-        return projects?.first { $0.id == projectID }
-    }
-
     /// Names from the models of every organization, and whether any is
     /// still loading (`useOrganizationChatModels.ts:12-31`). Build once per
     /// render, not per row.
@@ -365,74 +285,22 @@ public final class AgentsListModel {
         return ChatModelNames(models: all, isLoading: isLoading)
     }
 
-    public func content(now: Date) -> ChatListContent? { content(in: projectID, now: now) }
-
-    public func content(in projectID: String?, now: Date) -> ChatListContent? {
+    public func content(now: Date) -> ChatListContent? {
         #if DEBUG
         let span = StreamPerfSpans.begin()
         defer { StreamPerfSpans.end("derive.content", span) }
         #endif
-        guard let chats = chats(in: projectID) else { return nil }
-        // Every row of a scoped list is in its project, so none is tagged.
-        let tagged = projectID == nil ? projects : []
-        return ChatListContent(chats: chats, currentUserID: currentUserID, projects: tagged, groupBy: groupBy, now: now)
+        guard let chats else { return nil }
+        return ChatListContent(chats: chats, currentUserID: currentUserID, projects: projects, groupBy: groupBy, now: now)
     }
 
     // MARK: Filters
-
-    public var quickFilter: ChatQuickFilter? { ChatQuickFilter.matching(params) }
-
-    public func selectQuickFilter(_ filter: ChatQuickFilter) {
-        setParams(filter.apply(to: params))
-    }
 
     public func setParams(_ newValue: ChatListParams) {
         guard newValue != params else { return }
         releaseList()
         params = newValue
         observeList()
-    }
-
-    /// Scopes the list to a project, or back to every chat, keeping the
-    /// filters and group-by (SPEC 8.3). The scope is stored and a chosen
-    /// project goes to the front of the recent list.
-    /// `label` names a project the project list does not have yet, as
-    /// right after it is created.
-    public func selectScope(_ projectID: String?, label knownLabel: String? = nil) {
-        if let projectID {
-            scopeStore?.recordChosen(projectID)
-            recentProjectIDs = Array(([projectID] + recentProjectIDs.filter { $0 != projectID }).prefix(ProjectScopeStore.recentLimit))
-        }
-        guard projectID != self.projectID else { return }
-        let label = knownLabel ?? projectID.flatMap { id in projects.flatMap { projectLabels($0)[id] } }
-        storedScopeLabel = label
-        scopeStore?.setScope(projectID.map { ProjectScopeStore.Scope(projectID: $0, label: label ?? "") })
-        // The unscoped list stays observed, so a switch does not refetch it.
-        if isStarted, self.projectID != nil { cache.release(listKey) }
-        self.projectID = projectID
-        if isStarted, let projectID { observeProjectList(projectID) }
-    }
-
-    /// After each project list refresh: a renamed project keeps the scope
-    /// under its new label, a gone one returns the list to every chat and
-    /// returns the label it had (SPEC rows 14 and 15).
-    @discardableResult
-    public func reconcileScope() -> String? {
-        guard let projects else { return nil }
-        scopeStore?.keepRecent(Set(projects.map(\.id)))
-        recentProjectIDs = recentProjectIDs.filter { id in projects.contains { $0.id == id } }
-        guard let projectID else { return nil }
-        if ProjectScopeRules.reconcile(scopedProjectID: projectID, projects: projects) != nil {
-            let label = projectLabels(projects)[projectID] ?? storedScopeLabel ?? ""
-            if label != storedScopeLabel {
-                storedScopeLabel = label
-                scopeStore?.setScope(ProjectScopeStore.Scope(projectID: projectID, label: label))
-            }
-            return nil
-        }
-        let lost = storedScopeLabel
-        selectScope(nil)
-        return lost ?? ""
     }
 
     /// PR status, Chat status, Unread or a non-default Source is applied
@@ -454,8 +322,7 @@ public final class AgentsListModel {
         ].filter { $0 }.count
     }
 
-    /// "Reset filters" keeps the group-by (`FilterPopover.tsx:329-342`) and
-    /// the scope.
+    /// "Reset filters" keeps the group-by (`FilterPopover.tsx:329-342`).
     public func resetFilters() {
         setParams(Self.defaultParams)
     }
@@ -518,24 +385,11 @@ public final class AgentsListModel {
     // MARK: Actions
 
     /// Pull to refresh: refetch every loaded page and wait.
-    public func refresh() async { await refresh(in: projectID) }
+    public func refresh() async { await cache.refetch(listKey) }
 
-    public func refresh(in projectID: String?) async {
-        if projectID != nil, showsProjects { cache.invalidate(.key(.chatProjects)) }
-        await cache.refetch(listKey(in: projectID))
-    }
+    public func retry() { cache.invalidate(.key(listKey)) }
 
-    public func retry() { retry(in: projectID) }
-
-    public func retry(in projectID: String?) {
-        cache.invalidate(.key(listKey(in: projectID)))
-    }
-
-    public func loadMore() { loadMore(in: projectID) }
-
-    public func loadMore(in projectID: String?) {
-        cache.fetchNextPage(listKey(in: projectID))
-    }
+    public func loadMore() { cache.fetchNextPage(listKey) }
 
     public func toggleExpanded(_ chatID: String) {
         if expandedChatIDs.contains(chatID) { expandedChatIDs.remove(chatID) } else { expandedChatIDs.insert(chatID) }
@@ -548,18 +402,12 @@ public final class AgentsListModel {
     // MARK: Internals
 
     /// `infiniteChats(getSidebarChatListInput(filters))` (`queries/chats.ts:1323-1368`).
-    /// A scoped list is a project folder's query: the same `q` plus
-    /// `project_id` (`infiniteProjectFolderChats`, `queries/chats.ts:1385-1397`).
-    /// The web's sidebar list stays loaded beside its folders, and so does
-    /// the unscoped list beside a scope: the title menu's marks and dot read
-    /// it, and returning to All chats shows it at once.
     private func observeList() {
         guard isStarted else { return }
-        observeUnscopedList(params)
-        if let projectID { observeProjectList(projectID) }
+        observeList(params)
     }
 
-    private func observeUnscopedList(_ params: ChatListParams) {
+    private func observeList(_ params: ChatListParams) {
         let defaultParams = Self.defaultParams
         let chats = service.chats
         let onReload: (@MainActor @Sendable () -> Void)?
@@ -646,18 +494,9 @@ public final class AgentsListModel {
         listConfirmedAt = clock()
     }
 
-    private func observeProjectList(_ projectID: String) {
-        let params = params
-        let projectChats = service.projectChats
-        observeList(key: .chatProjectList(projectID: projectID, params: params)) { offset in
-            try await projectChats(projectID, params, offset)
-        }
-    }
-
     private func releaseList() {
         guard isStarted else { return }
         cache.release(listKey)
-        if projectID != nil { cache.release(.chatList(params)) }
     }
 
     private func observeList(
