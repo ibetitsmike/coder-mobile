@@ -70,7 +70,8 @@ class ContextUsageTest {
         assertEquals(90 to false, default.percent to default.saved)
         assertEquals(60.0, default.organizationPercent!!, 0.0)
         assertEquals(listOf(false, true, true), listOf(60, 65, 100).map(default::organizationApplies))
-        assertNull(settings.setting(catalog, "chat", 59999)!!.organizationPercent)
+        assertFalse(settings.setting(catalog, "chat", 59999)!!.organizationApplies(100))
+        assertEquals(60.0, settings.setting(catalog, "chat", null)!!.organizationPercent!!, 0.0)
         val saved = settings.withPersonal("chat", 100).copy(overrideModel = null).setting(catalog, "chat", null)!!
         assertEquals(100 to true, saved.percent to saved.saved)
         assertFalse(saved.organizationApplies(100))

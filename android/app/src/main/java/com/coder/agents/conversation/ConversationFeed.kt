@@ -28,6 +28,7 @@ import java.io.OutputStream
 import java.time.Instant
 import java.time.format.DateTimeParseException
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -46,7 +47,6 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
@@ -218,19 +218,27 @@ internal class ConversationFeed(
         state.update { if (it.contextRefresh == ContextRefresh.Refreshing) it else it.copy(contextRefresh = ContextRefresh.Idle) }
     }
 
-    /** Null returns the model to its default. The visit owns the request, so closing the sheet does not stop it. */
+    private val compactionSaves = Mutex()
+    private val lastCompactionSave = AtomicInteger()
+
+    /**
+     * Null returns the model to its default. The visit owns the request, so closing the sheet does not stop it.
+     * One request at a time. Of the changes that wait, only the last is sent.
+     */
     suspend fun saveCompaction(model: String, percent: Int?) {
         val scope = visitScope?.takeIf { it.isActive } ?: return
-        val view = state.value
-        val current = view.composer.catalog?.let { view.contextSettings?.setting(it, model, null)?.percent }
-        if (percent != null && percent == current) return
-        val before = state.getAndUpdate { it.copy(compactionSave = CompactionSave.Saving) }
-        if (before.compactionSave == CompactionSave.Saving) return
+        val number = lastCompactionSave.incrementAndGet()
         scope.launch {
-            val saved = optionalRequest { session.request(session.account.origin.changeThreshold(model, percent)) } != null
-            state.update {
-                if (saved) it.copy(contextSettings = it.contextSettings?.withPersonal(model, percent), compactionSave = CompactionSave.Idle)
-                else it.copy(compactionSave = if (percent == null) CompactionSave.ResetFailed else CompactionSave.SaveFailed)
+            compactionSaves.withLock {
+                val view = state.value
+                val current = view.composer.catalog?.let { view.contextSettings?.setting(it, model, null)?.percent }
+                if (number != lastCompactionSave.get() || percent != null && percent == current) return@withLock
+                state.update { it.copy(compactionSave = CompactionSave.Saving) }
+                val saved = optionalRequest { session.request(session.account.origin.changeThreshold(model, percent)) } != null
+                state.update {
+                    if (saved) it.copy(contextSettings = it.contextSettings?.withPersonal(model, percent), compactionSave = CompactionSave.Idle)
+                    else it.copy(compactionSave = if (percent == null) CompactionSave.ResetFailed else CompactionSave.SaveFailed)
+                }
             }
         }.join()
     }

@@ -58,10 +58,11 @@ internal data class CompactionSetting(
     private val organizationPoint: Double?,
     private val limit: Long?,
 ) {
-    val organizationPercent = limit?.takeIf { it > 0 }?.let { total -> organizationPoint?.times(100)?.div(total) }?.takeIf { it <= 100 }
+    // Before the first answer only the model says how large the window is.
+    val organizationPercent = (limit ?: model.contextLimit).takeIf { it > 0 }?.let { organizationPoint?.times(100)?.div(it) }?.takeIf { it <= 100 }
 
     /** The override applies when it compacts sooner than [own] or that one is off. */
-    fun organizationApplies(own: Int) = organizationPoint != null &&
+    fun organizationApplies(own: Int) = organizationPoint != null && organizationPercent != null &&
         (own >= 100 || model.contextLimit <= 0 || organizationPoint < model.contextLimit * own / 100.0)
 }
 

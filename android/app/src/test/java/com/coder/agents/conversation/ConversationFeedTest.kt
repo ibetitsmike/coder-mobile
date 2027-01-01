@@ -26,6 +26,7 @@ import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
@@ -37,6 +38,7 @@ import kotlinx.coroutines.yield
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.Request
+import okhttp3.RequestBody
 import okio.Buffer
 import org.json.JSONArray
 import org.json.JSONObject
@@ -164,6 +166,31 @@ class ConversationFeedTest : ConversationServer() {
             feed.saveCompaction("m", null)
             assertEquals(emptyMap<String, Double>(), personal())
             assertEquals(listOf("PUT", "PUT", "DELETE", "DELETE"), methods)
+            job.cancelAndJoin()
+        }
+    }
+
+    @Test fun `of the thresholds that wait for a reset only the last is sent`() = runBlocking {
+        val sent = CopyOnWriteArrayList<String>()
+        val asked = CompletableDeferred<Unit>()
+        val release = CountDownLatch(1)
+        val feed = feed(titled("Chat"), write = { request ->
+            sent += request.method + (request.body as RequestBody).let { body -> Buffer().also(body::writeTo).readUtf8() }
+            asked.complete(Unit)
+            release.await(5, TimeUnit.SECONDS)
+            204 to ""
+        }) { 200 to newest }
+        withTimeout(5000) {
+            val job = launch { feed.run() }
+            opened.receive()
+            feed.view.first { it.editable && it.contextSettings != null }
+            val reset = launch { feed.saveCompaction("m", null) }
+            asked.await()
+            val waiting = listOf(40, 60).map { launch(start = CoroutineStart.UNDISPATCHED) { feed.saveCompaction("m", it) } }
+            release.countDown()
+            (waiting + reset).joinAll()
+            assertEquals(listOf("DELETE", "PUT{\"threshold_percent\":60}"), sent)
+            assertEquals(mapOf("m" to 60.0), feed.view.value.contextSettings!!.personal)
             job.cancelAndJoin()
         }
     }

@@ -33,9 +33,6 @@ internal fun ContextCompaction(setting: CompactionSetting, save: CompactionSave,
     val type = CoderTheme.type
     val scope = rememberCoroutineScope()
     var draft by remember(setting.model.id) { mutableStateOf<Int?>(null) }
-    // The slider stays enabled while a value is sent, or it would lose the focus of the keyboard. The last change is sent next.
-    var sending by remember { mutableStateOf(false) }
-    var changed by remember { mutableStateOf(false) }
     val percent = draft ?: setting.percent
     val value = if (percent >= 100) stringResource(R.string.threshold_off) else "$percent%"
     val organization = setting.organizationApplies(percent)
@@ -53,6 +50,7 @@ internal fun ContextCompaction(setting: CompactionSetting, save: CompactionSave,
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("0%", Modifier.clearAndSetSemantics {}, style = type.caption, color = colors.contentSecondary)
+            // It stays enabled during a save, or it would lose the focus of the keyboard.
             Slider(percent.toFloat(), { draft = it.roundToInt() },
                 Modifier.weight(1f).semantics {
                     // A content description would be a second stop for TalkBack, because the slider has children.
@@ -60,16 +58,10 @@ internal fun ContextCompaction(setting: CompactionSetting, save: CompactionSave,
                     stateDescription = value
                 },
                 valueRange = 0f..100f, steps = 19, onValueChangeFinished = {
-                    if (sending) changed = true
-                    else scope.launch {
-                        sending = true
-                        do {
-                            changed = false
-                            val next = draft
-                            if (next != null) onSave(next)
-                            if (draft == next) draft = null
-                        } while (changed)
-                        sending = false
+                    val next = draft
+                    if (next != null) scope.launch {
+                        onSave(next)
+                        if (draft == next) draft = null
                     }
                 },
                 // Without the mark for each of the 21 stops.
