@@ -109,6 +109,8 @@ struct ShareInboxTests {
         app.takeShares(into: model)
         #expect(model.text == "https://coder.com")
         #expect(!app.hasShares)
+        // The page can lie under a sheet, which the shell still has to close.
+        #expect(app.opensShare)
         model.text = ""
 
         try add("closed")
