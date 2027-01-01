@@ -6,6 +6,7 @@ import android.os.Build
 import android.security.KeyStoreException
 import android.security.keystore.*
 import android.util.Log
+import com.coder.agents.wire.parseableJson
 import java.io.*
 import java.nio.ByteBuffer
 import java.nio.file.*
@@ -22,7 +23,9 @@ import okio.ByteString.Companion.toByteString
 /** Lists are saved at most once a minute. A clock that was set back does not hold them up. */
 internal fun saveDue(savedAt: Long, now: Long): Boolean = now - savedAt !in 0 until 60_000
 
-internal data class SavedCopy(val bytes: ByteArray, val confirmedAt: Long)
+internal data class SavedCopy(val bytes: ByteArray, val confirmedAt: Long) {
+    val json get() = bytes.decodeToString().parseableJson()
+}
 
 internal class CopyKeyLostException : GeneralSecurityException()
 internal class CopyKeyLockedException : GeneralSecurityException()

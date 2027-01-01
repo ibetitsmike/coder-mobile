@@ -1,5 +1,11 @@
 [
   {
+    "number": 38,
+    "date": "2027-01-01",
+    "text": "An opened command now shows the tools it ran, such as the diff of a file it edited.",
+    "try": "Open the steps of a finished reply and tap a command."
+  },
+  {
     "number": 37,
     "date": "2027-01-01",
     "text": "The app asks before a terminal program copies, previews wait for your tap, and a link's prompt stays apart from your draft."
