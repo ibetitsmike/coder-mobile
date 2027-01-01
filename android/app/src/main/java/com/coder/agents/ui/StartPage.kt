@@ -95,7 +95,7 @@ internal fun ChatStartPage(rows: List<ChatSummary>, now: Instant, actions: ChatA
     }
 }
 
-private val startShortcuts = listOf(KeyShortcut.NewChat, KeyShortcut.Search, KeyShortcut.NextChat, KeyShortcut.ToggleList)
+private val startShortcuts = listOf(KeyShortcut.NewChat, KeyShortcut.Search, KeyShortcut.NextChat)
 
 @Composable
 private fun ShortcutRow(shortcut: KeyShortcut) {
@@ -111,7 +111,6 @@ private fun ShortcutRow(shortcut: KeyShortcut) {
 
 private val KeyShortcut.keys: String get() = listOfNotNull(
     "Ctrl".takeIf { modifiers and KeyEvent.META_CTRL_ON != 0 },
-    "Alt".takeIf { modifiers and KeyEvent.META_ALT_ON != 0 },
     KeyEvent.keyCodeToString(key).removePrefix("KEYCODE_").lowercase().replaceFirstChar(Char::uppercase),
 ).joinToString(" ")
 
