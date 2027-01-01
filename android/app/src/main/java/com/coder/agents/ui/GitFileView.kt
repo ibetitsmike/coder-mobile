@@ -89,7 +89,7 @@ internal fun diffTitles(oldPath: String?, path: String): List<String> {
     }
     val depth = maxOf(path.count { it == '/' }, oldPath?.count { it == '/' } ?: 0)
     val titles = (0..depth).map { n -> if (oldPath == null) short(path, n) else "${short(oldPath, n)} → ${short(path, n)}" }
-    return if (oldPath == null) titles else titles + short(path, depth)
+    return (titles + path.substringAfterLast('/')).distinct()
 }
 
 @Composable

@@ -5,7 +5,7 @@ import org.junit.Test
 
 class DiffTitlesTest {
     @Test fun foldersGiveWayFromTheStart() =
-        assertEquals(listOf("a/b/c.kt", "…/b/c.kt", "…/c.kt"), diffTitles(null, "a/b/c.kt"))
+        assertEquals(listOf("a/b/c.kt", "…/b/c.kt", "…/c.kt", "c.kt"), diffTitles(null, "a/b/c.kt"))
 
     @Test fun aNameWithoutFoldersStays() = assertEquals(listOf("c.kt"), diffTitles(null, "c.kt"))
 
