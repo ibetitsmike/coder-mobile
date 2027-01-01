@@ -5,6 +5,7 @@ import Foundation
 
 let workspaceToolPresenters: [String: ToolPresenter] = [
     "create_workspace": presentCreateWorkspace,
+    "request_workspace": presentRequestWorkspace,
     "start_workspace": presentStartWorkspace,
     "stop_workspace": presentStopWorkspace,
     "list_templates": presentListTemplates,
@@ -76,6 +77,22 @@ func presentCreateWorkspace(_ tool: MergedTool, _ context: ToolPresentationConte
         isError: isError,
         link: isRunning || ownerName.isEmpty || workspaceName.isEmpty
             ? nil : .workspace(owner: ownerName, name: workspaceName)
+    )
+}
+
+/// `ForkRequestWorkspaceTool.tsx` in ibetitsmike/coder.
+@Sendable
+func presentRequestWorkspace(_ tool: MergedTool, _ context: ToolPresentationContext) -> ToolPresentation? {
+    let record = tool.result?.objectValue
+    guard !tool.isError, let workspace = record?["workspace"]?.objectValue else { return presentGenericTool(tool, context: context) }
+    let name = "\(asString(workspace["owner"]))/\(asString(workspace["name"]))"
+    let isAttached = asString(record?["outcome"]) == "attached"
+    return ToolPresentation(
+        icon: toolIconNames[requestWorkspaceTool] ?? "wrench",
+        label: L10n.format(isAttached ? "tool.requestWorkspace.attached" : "tool.requestWorkspace.asked", name),
+        errorMessage: "",
+        status: tool.status,
+        isError: false
     )
 }
 

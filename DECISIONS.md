@@ -476,12 +476,15 @@ it has as a direct call, such as the diff of `edit_files`. The apps follow
 
 An agent in a chat without a workspace can ask for one with `request_workspace`.
 The apps follow `ForkWorkspaceRequestDock.tsx` and `ForkRequestWorkspaceTool.tsx`
-in ibetitsmike/coder (issue #367). Android has it, iOS follows.
+in ibetitsmike/coder (issue #367). Both apps have it.
 
 - **The card above the composer** names the workspace, its owner, template and
   status, and says when it belongs to someone else. "Approve" and "Decline" go to
   `/api/v2/chats/fork/{chat}/workspace-request/answer`. The server writes the
   answer into the chat and attaches the workspace. Neither is a chat message.
+- **The buttons come after the text.** When the card has too little room, as with
+  large text or in landscape with the keyboard up, they scroll with it, so nobody
+  can approve before the line about the owner was on the screen.
 - **When the apps read the request:** in the user's own chat that waits and has no
   parent, when the turn after the last user message has such a call with the
   outcome `waiting`. The web asks for every chat that waits. A call through `bash`

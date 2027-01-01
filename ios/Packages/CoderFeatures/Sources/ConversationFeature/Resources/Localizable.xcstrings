@@ -6524,6 +6524,28 @@
         }
       }
     },
+    "tool.requestWorkspace.asked": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Asked to use %@"
+          }
+        }
+      }
+    },
+    "tool.requestWorkspace.attached": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Now uses %@"
+          }
+        }
+      }
+    },
     "tool.signal.kill": {
       "extractionState": "manual",
       "localizations": {
@@ -8434,6 +8456,72 @@
           "stringUnit": {
             "state": "translated",
             "value": "A policy changed the input. The card shows the original."
+          }
+        }
+      }
+    },
+    "workspaceRequest.approve": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Approve"
+          }
+        }
+      }
+    },
+    "workspaceRequest.decline": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Decline"
+          }
+        }
+      }
+    },
+    "workspaceRequest.detail": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Template %1$@, %2$@"
+          }
+        }
+      }
+    },
+    "workspaceRequest.failed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Failed to send the answer."
+          }
+        }
+      }
+    },
+    "workspaceRequest.shared": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This workspace belongs to %@. Its owner can read what this chat does there."
+          }
+        }
+      }
+    },
+    "workspaceRequest.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The agent asks to use an existing workspace for this chat"
           }
         }
       }

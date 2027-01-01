@@ -957,6 +957,9 @@ enum ScreenHarness {
         Route(ids: NestedQuestionsHarness.screenIDs) { id in
             NestedQuestionsHarness.screen(id)
         },
+        Route(ids: WorkspaceRequestHarness.screenIDs) { id in
+            WorkspaceRequestHarness.screen(id)
+        },
         Route(ids: InnerToolsHarness.screenIDs) { id in
             InnerToolsHarness.screen(id)
         },

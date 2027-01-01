@@ -436,7 +436,7 @@ struct AskUserQuestionCard: View {
     }
 }
 
-private extension View {
+extension View {
     func questionChrome() -> some View {
         let shape = RoundedRectangle(cornerRadius: CoderMetrics.cardRadius, style: .continuous)
         return background(CoderColor.surfaceSecondary, in: shape)
