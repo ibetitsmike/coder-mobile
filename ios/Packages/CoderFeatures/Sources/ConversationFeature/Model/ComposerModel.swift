@@ -134,7 +134,8 @@ public final class ComposerModel {
 
     /// The request as last read, with the call it was read for (WorkspaceRequest.swift).
     var readWorkspaceRequest: (toolID: String, request: ChatWorkspaceRequest)?
-    var workspaceRefusals = 0
+    /// The notice of the last answer that the server refused.
+    var workspaceRefusal: CoderToast.ID?
     @ObservationIgnored var workspaceRequestRetry: Duration = .seconds(5)
 
     private var pendingRequests = 0

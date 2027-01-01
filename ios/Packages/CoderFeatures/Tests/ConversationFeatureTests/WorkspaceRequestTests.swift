@@ -161,6 +161,28 @@ struct WorkspaceRequestTests {
         #expect(requests.reads == 2)
     }
 
+    @Test("A new answer takes the message of the refused one away, and no other message")
+    func refusalGoes() async throws {
+        let requests = Requests(.success(request))
+        let fixture = try await fixture(requests, answer: { _ in if requests.sent.count < 3 { throw failure(500, "Busy.") } })
+        defer { fixture.stop() }
+        let composer = fixture.composer
+        await composer.observeWorkspaceRequest()
+        await composer.answerWorkspaceRequest(approve: true)
+        let first = composer.workspaceAsk
+        await composer.answerWorkspaceRequest(approve: true)
+        #expect(composer.notice?.text == "Busy.")
+        #expect(composer.workspaceAsk != first)
+        await composer.answerWorkspaceRequest(approve: true)
+        #expect(composer.notice == nil)
+        #expect(composer.workspaceRequest == nil)
+
+        await composer.observeWorkspaceRequest()
+        composer.showNotice("Something else.", style: .error)
+        await composer.answerWorkspaceRequest(approve: false)
+        #expect(composer.notice?.text == "Something else.")
+    }
+
     @Test("A failed read is tried again, a server without these requests is not asked twice")
     func failedReads() async throws {
         let flaky = Requests(.failure(failure(500)), .failure(failure(502)), .success(request))

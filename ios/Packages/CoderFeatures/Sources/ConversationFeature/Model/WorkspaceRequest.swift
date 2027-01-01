@@ -1,5 +1,6 @@
 import CoderAPI
 import CoderModels
+import DesignKit
 import Foundation
 
 let requestWorkspaceTool = "request_workspace"
@@ -21,12 +22,12 @@ func decodeWorkspaceRequest(_ body: Data) throws -> ChatWorkspaceRequest? {
 struct WorkspaceAsk: Hashable {
     var toolID: String?
     var isOffline: Bool
-    var refusals: Int
+    var refusal: CoderToast.ID?
 }
 
 extension ComposerModel {
     var workspaceAsk: WorkspaceAsk {
-        WorkspaceAsk(toolID: askedWorkspaceToolID, isOffline: isOffline, refusals: workspaceRefusals)
+        WorkspaceAsk(toolID: askedWorkspaceToolID, isOffline: isOffline, refusal: workspaceRefusal)
     }
 
     private var askedWorkspaceToolID: String? {
@@ -68,6 +69,7 @@ extension ComposerModel {
 
     public func answerWorkspaceRequest(approve: Bool) async {
         guard canAnswerWorkspace, let request = workspaceRequest else { return }
+        if let workspaceRefusal, notice?.id == workspaceRefusal { notice = nil }
         let service = service
         do {
             try await trackSubmission {
@@ -77,7 +79,7 @@ extension ComposerModel {
             cache.invalidateChatEntity(chatID)
         } catch {
             showNotice(errorMessage(error, fallback: L10n.string("workspaceRequest.failed")), style: .error)
-            workspaceRefusals += 1
+            workspaceRefusal = notice?.id
         }
     }
 }
