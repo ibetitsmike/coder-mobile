@@ -393,6 +393,8 @@ private final class BackgroundTask {
 final class AppModel {
     enum Phase {
         case launching
+        /// The app ended twice right after it opened this account's deployment.
+        case held(SavedAccount)
         case onboarding(OnboardingFlowModel)
         case signedIn(SignedInSession)
     }
@@ -402,6 +404,7 @@ final class AppModel {
             let old: SignedInSession? = if case .signedIn(let session) = oldValue { session } else { nil }
             guard old !== currentSession else { return }
             openCopies(accountSession)
+            if accountSession == nil { startGuard?.stopTrial() }
             // The old deployment's watch stream must not outlive its session.
             if let old {
                 old.fileTransfers.close()
@@ -483,6 +486,7 @@ final class AppModel {
     let defaults: UserDefaults
     private let shareInbox: ShareInbox?
     private let quickActions: QuickActions?
+    private let startGuard: StartGuard?
 
     /// The app's one model, which App Intents reach too: Siri can run one
     /// before any window exists.
@@ -490,6 +494,7 @@ final class AppModel {
         auth: AuthService(store: KeychainSecureStore(), accounts: AccountDirectory()),
         prefill: LaunchArguments.deploymentURL ?? "",
         quickActions: .shared,
+        startGuard: StartGuard(defaults: .standard),
         copies: { model in
             CopyAccess.live(keeping: { [weak model] in
                 guard let model else { return nil }
@@ -504,11 +509,13 @@ final class AppModel {
         auth: AuthService, defaults: UserDefaults = .standard, prefill: String = "",
         shareInbox: ShareInbox? = Bundle.main.bundleIdentifier.flatMap(ShareInbox.init(appID:)),
         quickActions: QuickActions? = nil,
+        startGuard: StartGuard? = nil,
         copies: ((AppModel) -> CopyAccess)? = nil
     ) {
         self.auth = auth
         self.shareInbox = shareInbox
         self.quickActions = quickActions
+        self.startGuard = startGuard
         self.defaults = defaults
         requireBiometry = defaults.bool(forKey: Self.requireBiometryKey)
         self.copies = copies?(self)
@@ -518,7 +525,10 @@ final class AppModel {
     /// The saved current account behind the lock, else onboarding.
     private func showLaunchPhase(prefill: String) {
         reloadAccounts()
-        if let current = auth.accounts.current, !current.signedOut, enter(current) {
+        if let current = auth.accounts.current, !current.signedOut, startGuard?.holds(current.deployment) == true {
+            phase = .held(current)
+            isLocked = requireBiometry
+        } else if let current = auth.accounts.current, !current.signedOut, enter(current) {
             isLocked = requireBiometry
         } else {
             phase = .onboarding(makeOnboarding(startAtURL: !accounts.isEmpty, prefill: prefill))
@@ -661,6 +671,8 @@ final class AppModel {
         guard !isLocked, !isSigningOut, currentSession?.isDemo != true, !hasUnsentFiles(),
               let target = shareInbox?.nextTarget() else { return }
         let saved = notificationAccount(target.accountID)
+        // The share waits until the user opens the deployment.
+        if let saved, startGuard?.isHeld(saved.0.deployment) == true { return }
         if requireBiometry, currentSession == nil, let saved, enter(saved.0) {
             // Unlocking comes back here.
             isLocked = true
@@ -771,6 +783,7 @@ final class AppModel {
 
     func select(_ account: SavedAccount) {
         guard !isSigningOut else { return }
+        startGuard?.release()
         if account.signedOut || !enter(account) {
             signInAgain(account)
         }
@@ -783,6 +796,7 @@ final class AppModel {
         guard !isSigningOut, let account = auth.accounts.account(for: deployment), !account.signedOut else { return false }
         if deployment != currentSession?.account.deployment {
             let locks = requireBiometry && currentSession == nil
+            startGuard?.release()
             guard enter(account) else { return false }
             if locks { isLocked = true }
         }
@@ -799,24 +813,32 @@ final class AppModel {
 
     /// Revokes the token, deletes it and returns to screen 02 (docs/10 screen 17).
     func signOut() async {
-        guard let session = currentSession, !isSigningOut else { return }
-        // The demo has no token to revoke and no stored item to delete.
-        guard !session.isDemo else { return exitDemo() }
+        guard !isSigningOut else { return }
+        let account: SavedAccount
+        switch phase {
+        case .signedIn(let session) where session.isDemo:
+            // The demo has no token to revoke and no stored item to delete.
+            return exitDemo()
+        case .signedIn(let session): account = session.account
+        case .held(let held): account = held
+        case .launching, .onboarding: return
+        }
         isSigningOut = true
-        removingAccounts.insert(session.account.deployment)
-        forgetNotifications(session.account)
+        startGuard?.release()
+        removingAccounts.insert(account.deployment)
+        forgetNotifications(account)
         defer {
             isSigningOut = false
-            removingAccounts.remove(session.account.deployment)
+            removingAccounts.remove(account.deployment)
         }
         // Before the first request, which can take long or never end.
-        await copies?.end(Self.copiesFolder(session.account)).value
-        let result = await auth.signOut(session.account.deployment)
+        await copies?.end(Self.copiesFolder(account)).value
+        let result = await auth.signOut(account.deployment)
         if case .failure(let error) = result {
             Self.log.error("Revocation not confirmed: \(String(describing: error), privacy: .public)")
             revocationUnconfirmed = true
         }
-        purgeAccountData(session.account)
+        purgeAccountData(account)
         reloadAccounts()
         expiredAccount = nil
         pendingNotification = nil
@@ -865,10 +887,11 @@ final class AppModel {
     /// Restores the stored session for `account`. False when none is stored.
     @discardableResult
     private func enter(_ account: SavedAccount) -> Bool {
-        guard !removingAccounts.contains(account.deployment),
+        guard !removingAccounts.contains(account.deployment), startGuard?.isHeld(account.deployment) != true,
               let credentials = auth.restore(account.deployment, onExpired: expiryHandler(account.deployment)) else {
             return false
         }
+        startGuard?.opening(account.deployment)
         var account = account
         account.lastUsedAt = .now
         auth.accounts.upsert(account)
@@ -945,6 +968,8 @@ final class AppModel {
         addingDeployment = nil
         // Signing in to one account must neither unlock the others nor turn the lock off.
         if requireBiometry, !isLocked { self.requireBiometry = true }
+        startGuard?.release()
+        startGuard?.opening(result.account.deployment)
         enter(SignedInSession(
             account: result.account, client: result.client,
             sequences: workspaceSequences(for: result.account.deployment), accounts: auth.accounts,

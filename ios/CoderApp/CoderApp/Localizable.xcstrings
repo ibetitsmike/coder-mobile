@@ -1056,6 +1056,61 @@
           }
         }
       }
+    },
+    "Deployment Not Opened": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deployment Not Opened"
+          }
+        }
+      }
+    },
+    "The app closed unexpectedly twice while it opened %@. You can try again or open another deployment.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The app closed unexpectedly twice while it opened %@. You can try again or open another deployment."
+          }
+        }
+      }
+    },
+    "Try Again": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Try Again"
+          }
+        }
+      }
+    },
+    "Switch Deployment": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Switch Deployment"
+          }
+        }
+      }
+    },
+    "Add Deployment": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add Deployment"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

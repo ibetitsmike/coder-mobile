@@ -1509,6 +1509,8 @@ shows most of a template's fields at once.
   web's tab does. A masked field shows its value only while its button is on,
   and hides it again when the app leaves the foreground, so the app
   switcher's snapshot never holds it.
+- On iOS leaving the form asks "Discard your changes?" while a value differs from
+  what it was (2027-01-01).
 
 ### P34 The parameters form on another template version (2026-12-10)
 
@@ -1645,7 +1647,7 @@ iOS uses SwiftTerm, which has no Android version. Android uses
   deployment itself until a socket opens.
 
 Pasted text goes in as plain text: the app replaces escape characters in it with
-the visible sign for them (2027-01-01).
+the visible sign for them (2027-01-01), on iOS too.
 
 ### P39 Android always collapses the agent's steps (2026-12-22)
 
@@ -3473,3 +3475,19 @@ the origin.
 - On iOS, "/clear" and "/compact" are commands only when they come from the
   editor. An answer to a question and a spoken message are always messages, also
   when their text is the same.
+
+### P123 iOS: a start that never locks out (2027-01-01)
+
+The rule is Android's (P96): when the app ended by itself twice in a row within 30
+seconds after it opened a deployment, the next start does not open it. A screen
+offers Try Again, Switch Deployment and Sign Out, and stays until the user chooses.
+After Try Again, two more ends bring it back.
+
+- iOS does not tell an app how its last run ended. The app writes a mark when it
+  opens a deployment and removes it after 30 seconds, or when it leaves the screen.
+  A start that finds the mark counts one failed start. Closing the app by hand
+  leaves the screen first, so it does not count. An empty battery in the first
+  seconds does.
+- A start in the background opens nothing on the screen and does not count.
+- Another deployment starts its own count. A notification or a share for a held
+  deployment does not open it. The share waits for Try Again.
