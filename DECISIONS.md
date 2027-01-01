@@ -3471,6 +3471,9 @@ actions to copy a pull request's link or the branch. These parts differ:
 - A path longer than three lines loses folders at its start, so the file name always
   shows. TalkBack reads the whole path. Where the buttons leave too little room, the
   path has its own row below them.
+- In a window lower than 480 dp, such as a phone in landscape, the panel hides the
+  row with the views and "View PR" while a file is open, so the diff has more lines.
+  Back to the files brings it back.
 
 ### P105 The iOS app lock covers every way into the app (2026-12-29)
 
@@ -3695,3 +3698,17 @@ before it get remend's escapes.
 remend reads a text again for each of some markers. A part for which that would take about
 10 ms shows its open marks as written. The estimate counts characters and no time, so the
 same text always shows the same way.
+
+### P130 Code over 16 KB and lines over 2,000 characters have no colors (2027-01-01)
+
+This holds on iOS and Android. The text stays whole, and copying and scrolling work as
+for any other code.
+
+- **Code over 16 KB** stays plain. Android has this limit already, and so has the text of
+  a file on iOS.
+- **A line of more than 2,000 characters** stays plain, and the lines around it keep their
+  colors. The time for a line grows with the square of its length. The limit is in the
+  highlighter that both apps share (`tools/shiki/core.mjs`).
+- A block of 16 KB with only lines just below that limit can still take about 5 seconds on
+  iOS. The app stays usable, but other blocks get their colors later. Such a block is rare,
+  so iOS has no time limit. Android stops after 3 seconds.
