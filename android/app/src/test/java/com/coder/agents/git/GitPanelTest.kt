@@ -67,6 +67,13 @@ class GitPanelTest {
         assertNull(GitPanel(target = file.path).back())
     }
 
+    @Test fun `next goes through the files and starts again`() {
+        val files = listOf(file, file.copy(path = "b.go"), file.copy(path = "c.go"))
+        assertEquals("b.go", files.next(file.path))
+        assertEquals(file.path, files.next("c.go"))
+        assertNull(files.take(1).next(file.path))
+    }
+
     @Test fun `draft additions preserve previous text and references`() {
         val draft = ComposerDraft("First", model = "test", effort = "high")
         val note = LineComment(file.reference(2, 2)!!, "review")

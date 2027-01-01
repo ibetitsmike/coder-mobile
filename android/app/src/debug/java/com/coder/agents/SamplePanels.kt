@@ -207,8 +207,8 @@ internal fun SampleGit(composer: SampleComposer, pane: Boolean = false, expanded
         pane = pane, pending = composer.draft.comments, style = remember { DiffStyle() }, tab = PanelTab.Git, tabs = { PanelTabs(pane, tab = PanelTab.Git, tabs = listOf(PanelTab.Summary, PanelTab.Git)) {} }, onNavigate = { if (it == null) dismiss() else panel = it },
         onRefresh = {}, onCommit = { composer.commit(prompt); dismiss() }, onAdd = {
             composer.add(it)
-            if (pane) panel = panel.copy(comment = null) else dismiss()
-        }, onViewPr = {})
+            panel = panel.copy(comment = null)
+        }, onViewPr = {}, onReview = dismiss)
 }
 
 @Composable
@@ -221,6 +221,6 @@ internal fun SampleGitSignIn(dismiss: () -> Unit) {
     GitPanelView(views, panel.selected, panel, Result.success(emptyList()), waiting = false, editable = true, pane = false,
         pending = emptyList(), style = remember { DiffStyle() }, tab = PanelTab.Git,
         tabs = { PanelTabs(false, tab = PanelTab.Git, tabs = listOf(PanelTab.Summary, PanelTab.Git)) {} },
-        onNavigate = { if (it == null) dismiss() }, onRefresh = {}, onCommit = {}, onAdd = {}, onViewPr = {},
+        onNavigate = { if (it == null) dismiss() }, onRefresh = {}, onCommit = {}, onAdd = {}, onViewPr = {}, onReview = {},
         signIn = { GitSignInCard(GitSignIn("GitHub", "https://coder.example.com/external-auth/github".toHttpUrl()), owned = true) {} })
 }

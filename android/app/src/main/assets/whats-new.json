@@ -1,5 +1,10 @@
 [
   {
+    "number": 47,
+    "date": "2027-01-01",
+    "text": "Diffs can wrap long lines and go to the next file. On a phone you can add several comments before you send."
+  },
+  {
     "number": 46,
     "date": "2027-01-01",
     "text": "The chat tells you when a message you sent did not appear in it."

@@ -24,6 +24,17 @@
     <string name="git_sign_in_viewer">The chat owner must log in with %1$s before this diff can be shown.</string>
     <string name="git_sign_in">Log in with %1$s</string>
     <string name="git_split_diff">Show both sides</string>
+    <string name="git_wrap_lines">Wrap lines</string>
+    <string name="git_next_file">Next file</string>
+    <string name="git_review">Review</string>
+    <plurals name="git_pending_comments">
+        <item quantity="one">%1$d comment will go in your next message</item>
+        <item quantity="other">%1$d comments will go in your next message</item>
+    </plurals>
+    <string name="git_added">Added</string>
+    <string name="git_modified">Modified</string>
+    <string name="git_deleted">Deleted</string>
+    <string name="git_renamed">Renamed</string>
     <string name="git_show_diff">Show diff</string>
     <string name="git_commit">Commit</string>
     <string name="git_prompt" translatable="false">Commit and push the working changes</string>
