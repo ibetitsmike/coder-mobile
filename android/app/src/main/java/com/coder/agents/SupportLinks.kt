@@ -17,11 +17,14 @@ internal data class SupportLink(val name: String?, val url: HttpUrl) {
 
 internal fun HttpUrl.appearance(): HttpUrl = resolve("/api/v2/appearance")!!
 
-// The first link of each name, as in the web's menu (Navbar.tsx). An administrator writes them, so only web addresses stay.
+// Without links of its own, the deployment's docs. The first link of each name, as in the web's menu (Navbar.tsx). An administrator writes them, so only web addresses stay.
 internal fun decodeSupportLinks(body: String): List<SupportLink> {
-    val rows = JSONObject(body).optJSONArray("support_links") ?: return SupportLink.fallback
-    return List(rows.length()) { rows.optJSONObject(it) }.mapNotNull { row ->
+    val appearance = JSONObject(body)
+    val rows = appearance.optJSONArray("support_links")
+    return List(rows?.length() ?: 0) { rows?.optJSONObject(it) }.mapNotNull { row ->
         val name = row?.optional("name")?.trim()?.ifEmpty { null } ?: return@mapNotNull null
         row.optional("target")?.webLink()?.let { SupportLink(name, it) }
-    }.distinctBy { it.name }.ifEmpty { SupportLink.fallback }
+    }.distinctBy { it.name }.ifEmpty {
+        appearance.optional("docs_url")?.webLink()?.let { listOf(SupportLink(null, it)) } ?: SupportLink.fallback
+    }
 }

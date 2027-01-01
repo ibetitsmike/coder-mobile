@@ -890,7 +890,7 @@ private fun ChatList(
     }
     Column(Modifier.fillMaxSize().pageInsets()) {
         PageHeader(
-            R.string.home_chats,
+            R.string.home_agents,
             PageSearch(input, onInput, R.string.toolbar_search, searching, onSearching),
             PageFilter(R.string.page_filter_chats, selection.filters.modifiedCount > 0) { filtering = true },
             preview,
@@ -968,10 +968,11 @@ private fun ChatList(
                             contentAlignment = Alignment.Center) { CoderSpinner() }
                     }
                 }
-                if (feed.complete && !query.filters.archived) item(key = "archived") {
+                if (feed.complete) item(key = "archived") {
+                    val archived = query.filters.archived
                     Box(Modifier.fillMaxWidth().padding(horizontal = itemMargin).padding(top = 8.dp), contentAlignment = Alignment.Center) {
-                        TextButton(onClick = { selection.filters = selection.filters.selectArchived(active = false) }) {
-                            Text(stringResource(R.string.chat_view_archived))
+                        TextButton(onClick = { selection.filters = selection.filters.selectArchived(active = archived) }) {
+                            Text(stringResource(if (archived) R.string.chat_view_active else R.string.chat_view_archived))
                         }
                     }
                 }

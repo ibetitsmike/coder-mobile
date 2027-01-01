@@ -28,4 +28,11 @@ class SupportLinksTest {
         assertEquals(docs, decodeSupportLinks("{}").map { it.name to it.url.toString() })
         assertEquals(docs, decodeSupportLinks("""{"support_links":null}""").map { it.name to it.url.toString() })
     }
+
+    @Test fun `the deployment's own docs come before Coder's`() {
+        fun docs(url: String) = decodeSupportLinks("""{"support_links":[],"docs_url":"$url"}""").map { it.url.toString() }
+        assertEquals(listOf("https://docs.example.com/coder"), docs("https://docs.example.com/coder"))
+        assertEquals(listOf("https://coder.com/docs"), docs(""))
+        assertEquals(listOf("https://coder.com/docs"), docs("javascript:alert(1)"))
+    }
 }

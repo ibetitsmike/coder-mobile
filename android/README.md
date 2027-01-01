@@ -40,7 +40,7 @@ Keystore protects the key used to encrypt registrations and saved sessions.
 Open the token page, copy the token and paste it. Signing out revokes it.
 
 The bar at the bottom of a phone, or at the side of a wide window, has **Chats**,
-**Projects**, **Automate** and **Workspaces**. Automate shows only when the deployment has automations. Your
+**Projects**, **Automations** and **Workspaces**. Automations shows only when the deployment has automations. Your
 picture at the top opens a panel with your usage,
 notifications, **Settings** and sign out. An orange mark on it says that AI
 spend or the workspace quota is near its limit.
@@ -144,9 +144,9 @@ In a wide window, drag the handle between two panes to resize them, and
 double-tap it to go back to the default width. The app remembers the widths on
 this device. When a fold separates the panes, they keep to the fold.
 
-**Projects** and **Automate** show their list and the chosen page side by side there
+**Projects** and **Automations** show their list and the chosen page side by side there
 too. Each place keeps what is open in it while you look at another one. Tap
-**Projects** or **Automate** a second time to close the page.
+**Projects** or **Automations** a second time to close the page.
 
 On a tablet or an open foldable, hold a chat or a workspace in its list and
 choose **Open in new window**. The same choice later goes back to that window.
