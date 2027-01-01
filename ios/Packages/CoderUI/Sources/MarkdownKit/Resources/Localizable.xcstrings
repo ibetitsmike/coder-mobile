@@ -187,6 +187,28 @@
           }
         }
       }
+    },
+    "markdown.long": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The rest is too long to show here."
+          }
+        }
+      }
+    },
+    "markdown.long.copy": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The rest is too long to show here. Copy has all of it."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

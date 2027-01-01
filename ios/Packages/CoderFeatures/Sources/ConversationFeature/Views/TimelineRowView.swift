@@ -53,7 +53,8 @@ struct TimelineRowView: View {
                 context: context,
                 sourceIndices: content.sourceIndices,
                 thinkingDurations: thinkingDurations(entry),
-                turnEndedAt: transcript.turnTimes.byRow[row.id]
+                turnEndedAt: transcript.turnTimes.byRow[row.id],
+                hasCopyButton: content.endsRow && !inWorkingBlock && answerCopyText(entry.parsed) != nil
             )
             // The pill and notices follow the whole message, so only the
             // slice that ends the row shows them.

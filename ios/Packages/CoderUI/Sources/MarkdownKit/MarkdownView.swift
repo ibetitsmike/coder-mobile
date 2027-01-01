@@ -34,12 +34,21 @@ public struct MarkdownStyle: Sendable {
 public struct MarkdownView: View {
     private let content: MarkdownContent
     private let style: MarkdownStyle
+    private let isCut: Bool
+    private let copiesAll: Bool
 
     /// `isStreaming` marks the text of a message that is still arriving
     /// (streamdown's streaming mode): only the blocks after the finished ones
     /// parse again as it grows, a last code block whose fence is still open
     /// is incomplete, and a Mermaid diagram waits for its end.
-    public init(_ source: String, style: MarkdownStyle = .assistant, preservesSoftBreaks: Bool = false, isStreaming: Bool = false) {
+    /// `copiesAll`: the copy button of the text copies all of `source`.
+    public init(
+        _ source: String, style: MarkdownStyle = .assistant, preservesSoftBreaks: Bool = false, isStreaming: Bool = false,
+        copiesAll: Bool = false
+    ) {
+        let text = LongText(source, limit: .message), source = text.shown
+        isCut = text.isCut
+        self.copiesAll = copiesAll
         let options = MarkdownParseOptions(preservesSoftBreaks: preservesSoftBreaks)
         self.content = isStreaming ? .streaming(source, options) : .parsed(parseMarkdown(source, options: options))
         self.style = style
@@ -48,10 +57,19 @@ public struct MarkdownView: View {
     public init(blocks: [MarkdownBlock], style: MarkdownStyle = .assistant) {
         self.content = .parsed(blocks)
         self.style = style
+        isCut = false
+        copiesAll = false
     }
 
     public var body: some View {
-        MarkdownContentStack(content: content, style: style)
+        if isCut {
+            VStack(alignment: .leading, spacing: style.size * 0.75) {
+                MarkdownContentStack(content: content, style: style).environment(\.isMessageCut, true)
+                RestTooLong(copiesAll: copiesAll)
+            }
+        } else {
+            MarkdownContentStack(content: content, style: style)
+        }
     }
 }
 
@@ -509,11 +527,22 @@ struct CodeBlockView: View {
     /// The web's `size-6` button, scaled with the code text.
     @ScaledMetric(relativeTo: .caption) private var copySize: CGFloat = 24
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.isMessageCut) private var isMessageCut
 
     var body: some View {
+        let long = LongText(text, limit: .code)
+        VStack(alignment: .leading, spacing: 8) {
+            code(long.shown)
+            if long.isCut {
+                RestTooLong(copiesAll: !isMessageCut).padding(framed ? [] : [.horizontal, .bottom], 12)
+            }
+        }
+    }
+
+    private func code(_ text: String) -> some View {
         let theme = CodeTheme(colorScheme)
         let request = CodeHighlight.Request(text: HiddenCharacters.shown(text), language: CodeHighlight.language(for: language), theme: theme)
-        ScrollView(.horizontal, showsIndicators: false) {
+        return ScrollView(.horizontal, showsIndicators: false) {
             Group {
                 if isGrowing {
                     CodeChunksView(chunks: chunks(for: request))
