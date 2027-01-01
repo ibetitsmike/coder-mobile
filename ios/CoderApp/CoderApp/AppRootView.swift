@@ -36,7 +36,10 @@ struct AppRootView: View {
                 if session != nil, model.sharedChat == nil { model.receiveShares() }
             }
             .onChange(of: scenePhase, initial: true) { _, phase in
-                if phase == .active { model.receiveShares() }
+                if phase == .active {
+                    model.cameToFront()
+                    model.receiveShares()
+                }
                 if phase == .background { model.lockInBackground() }
             }
     }

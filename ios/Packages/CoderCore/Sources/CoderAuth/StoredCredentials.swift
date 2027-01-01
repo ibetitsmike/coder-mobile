@@ -26,6 +26,12 @@ public struct DeploymentID: Hashable, Sendable, Codable, CustomStringConvertible
         self.rawValue = rawValue
     }
 
+    /// As an earlier version stored it, which the address rules of today can write in another way.
+    init?(stored value: String) {
+        guard URL(string: value)?.host() != nil else { return nil }
+        rawValue = value
+    }
+
     /// The built-in demo's deployment, which lives in the app's process
     /// (DECISIONS P18). RFC 2606 reserves `.invalid`, so no host has this
     /// name.
@@ -234,6 +240,10 @@ public struct CredentialVault: Sendable {
             try write(next, .init(deployment: deployment, item: .tokens))
             return true
         }
+    }
+
+    func deployments() throws -> Set<DeploymentID> {
+        Set(try store.keys().compactMap { DeploymentID(stored: $0.deployment) })
     }
 
     private func read<T: Decodable>(_ type: T.Type, _ key: SecureStoreKey) throws -> T? {

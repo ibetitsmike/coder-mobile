@@ -469,6 +469,7 @@ private final class FullStore: SecureStore {
 
     func read(_ key: SecureStoreKey) throws -> Data? { try items.read(key) }
     func delete(_ key: SecureStoreKey) throws { try items.delete(key) }
+    func keys() throws -> [SecureStoreKey] { try items.keys() }
     func write(_ data: Data, for key: SecureStoreKey) throws {
         if key.item == .tokens {
             if isFull.withLock({ $0 }) { throw CocoaError(.fileWriteOutOfSpace) }

@@ -143,6 +143,115 @@ struct SignOutTests {
     }
 }
 
+private struct UnlistedStore: SecureStore {
+    let items: InMemorySecureStore
+    func read(_ key: SecureStoreKey) throws -> Data? { try items.read(key) }
+    func write(_ data: Data, for key: SecureStoreKey) throws { try items.write(data, for: key) }
+    func delete(_ key: SecureStoreKey) throws { try items.delete(key) }
+    func keys() throws -> [SecureStoreKey] { throw KeychainSecureStore.KeychainError(status: -25308) }
+}
+
+@Suite("Sign-ins of an earlier install")
+struct EarlierInstallTests {
+    let server = StubTransport()
+    let store = InMemorySecureStore()
+    let defaults = UserDefaults(suiteName: "coder-tests-\(UUID().uuidString)")!
+    var service: AuthService { AuthService(store: store, accounts: AccountDirectory(defaults: defaults), transport: server) }
+    let tokens = TokenSet(accessToken: "access", refreshToken: "coder_r_s", expiresAt: nil, scope: "coder:all")
+    let other = DeploymentID(baseURL: URL(string: "https://other.example.com")!)!
+
+    func store(_ deployment: DeploymentID) throws {
+        try service.vault.setRegistration(sampleRegistration, for: deployment)
+        try service.vault.setTokens(tokens, for: deployment)
+    }
+
+    func list(_ deployment: DeploymentID, signedOut: Bool = false) {
+        service.accounts.upsert(SavedAccount(deployment: deployment, userID: "u", username: "jordan", name: "Jordan Lee", avatarURL: nil, lastUsedAt: .now, signedOut: signedOut))
+    }
+
+    @Test func anUnlistedDeploymentGoesAtOnceAndIsThenRevoked() async throws {
+        try store(localDeployment)
+        try store(other)
+        list(other)
+        server.on("POST", "/oauth2/revoke", status: 200)
+        let revocation = try #require(service.removeUnlisted())
+        #expect(try service.vault.tokens(for: localDeployment) == nil)
+        #expect(try service.vault.registration(for: localDeployment) == nil)
+        #expect(try service.vault.tokens(for: other) == tokens)
+        #expect(try service.vault.registration(for: other) == sampleRegistration)
+        await revocation.value
+        #expect(server.count("POST", "/oauth2/revoke") == 1)
+        #expect(server.requests.first?.formFields == ["token": "coder_r_s", "client_id": sampleRegistration.clientID])
+    }
+
+    @Test func anUnfinishedSignInOfThisInstallKeepsItsRegistration() throws {
+        service.removeUnlisted()
+        try service.vault.setRegistration(sampleRegistration, for: localDeployment)
+        #expect(service.removeUnlisted() == nil)
+        #expect(try service.vault.registration(for: localDeployment) == sampleRegistration)
+    }
+
+    @Test func aStartThatCouldNotReadTheListLeavesItToTheNextOne() throws {
+        try store(localDeployment)
+        defaults.set("text", forKey: "coder.accounts.v1")
+        #expect(service.removeUnlisted() == nil)
+        defaults.removeObject(forKey: "coder.accounts.v1")
+        #expect(service.removeUnlisted() != nil)
+        #expect(try service.vault.tokens(for: localDeployment) == nil)
+    }
+
+    @Test func aSignedOutDeploymentInTheListKeepsItsRegistration() throws {
+        try service.vault.setRegistration(sampleRegistration, for: localDeployment)
+        list(localDeployment, signedOut: true)
+        #expect(service.removeUnlisted() == nil)
+        #expect(try service.vault.registration(for: localDeployment) == sampleRegistration)
+    }
+
+    @Test(arguments: [Data("[{}]".utf8) as any Sendable, "text"])
+    func aListThatCannotBeReadRemovesNothing(stored: any Sendable) throws {
+        try store(localDeployment)
+        defaults.set(stored, forKey: "coder.accounts.v1")
+        #expect(service.removeUnlisted() == nil)
+        #expect(try service.vault.tokens(for: localDeployment) == tokens)
+        #expect(try service.vault.registration(for: localDeployment) == sampleRegistration)
+    }
+
+    @Test func itemsThatCannotBeListedStay() throws {
+        try store(localDeployment)
+        let service = AuthService(store: UnlistedStore(items: store), accounts: AccountDirectory(defaults: defaults), transport: server)
+        #expect(service.removeUnlisted() == nil)
+        #expect(try service.vault.tokens(for: localDeployment) == tokens)
+    }
+
+    @Test func aSignInWhileTheOldOneIsRevokedStays() async throws {
+        try store(localDeployment)
+        let (answered, answer) = AsyncStream<Void>.makeStream()
+        server.on("POST", "/oauth2/revoke") { _ in
+            for await _ in answered { break }
+            return (200, Data())
+        }
+        let revocation = try #require(service.removeUnlisted())
+        let new = TokenSet(accessToken: "new", refreshToken: "coder_new", expiresAt: nil, scope: "coder:all")
+        try service.vault.setRegistration(sampleRegistration, for: localDeployment)
+        _ = try service.start(NewSignIn(deployment: localDeployment, tokens: new, registration: sampleRegistration))
+        answer.yield()
+        await revocation.value
+        #expect(try service.vault.tokens(for: localDeployment) == new)
+        #expect(try service.vault.registration(for: localDeployment) == sampleRegistration)
+        #expect(server.requests.first?.formFields["token"] == "coder_r_s")
+    }
+
+    @Test(.timeLimit(.minutes(1))) func aServerThatDoesNotAnswerIsLeft() async throws {
+        try store(localDeployment)
+        server.on("POST", "/oauth2/revoke") { _ in
+            try await Task.sleep(for: .seconds(600))
+            return (200, Data())
+        }
+        await service.removeUnlisted(revokingWithin: .milliseconds(50))?.value
+        #expect(try service.vault.tokens(for: localDeployment) == nil)
+    }
+}
+
 @Suite("Pasted session tokens (DECISIONS O18)")
 struct PastedTokenTests {
     let server = StubTransport()

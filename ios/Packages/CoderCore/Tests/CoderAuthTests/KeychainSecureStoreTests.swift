@@ -53,6 +53,16 @@ struct KeychainSecureStoreTests {
         #expect(try store.read(key) == nil)
     }
 
+    @Test("Lists its own items")
+    func list() throws {
+        defer { deleteAll() }
+        #expect(try store.keys().isEmpty)
+        let keys = [try key("one", .tokens), try key("one", .clientRegistration), try key("two", .tokens)]
+        for key in keys { try store.write(Data("value".utf8), for: key) }
+        #expect(Set(try store.keys()) == Set(keys))
+        #expect(try KeychainSecureStore(service: service + ".other").keys().isEmpty)
+    }
+
     @Test("Delete of a missing item does not throw")
     func deleteMissing() throws {
         defer { deleteAll() }
