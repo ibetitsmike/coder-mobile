@@ -3,6 +3,7 @@ import CoderModels
 import CoderTestSupport
 import Foundation
 import QueryCache
+import PortsFeature
 import Testing
 @testable import WorkspacesFeature
 
@@ -290,7 +291,7 @@ struct WorkspaceSharingAccessTests {
         }
         let actions = WorkspaceActionsModel(cache: QueryCache(), service: service, deploymentURL: URL(string: "https://coder.example.com")!, isOwner: false, sleep: { _ in })
         return WorkspaceDetailModel(
-            ownerName: workspace.ownerName, workspaceName: workspace.name, actions: actions, service: service, canUseAgents: false,
+            ownerName: workspace.ownerName, workspaceName: workspace.name, actions: actions, service: service, canUseAgents: false, portPreferences: .inMemory(),
             sleep: { duration in if duration > .seconds(1) { try await Task.sleep(for: .seconds(3600)) } }
         )
     }
