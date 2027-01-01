@@ -1,4 +1,5 @@
 import CoderModels
+import DesignKit
 import Foundation
 import Observation
 import Synchronization
@@ -399,41 +400,4 @@ public final class FileTransfers {
         }
         current = nil
     }
-}
-
-func safeFileName(_ name: String) -> String {
-    var safe = ""
-    for character in name {
-        if character == "/" || character.unicodeScalars.contains(where: {
-            CharacterSet.controlCharacters.contains($0)
-        }) {
-            safe.append("_")
-        } else {
-            safe.append(character)
-        }
-    }
-    if safe.isEmpty || safe == "." || safe == ".." { safe = "file" }
-
-    if let dot = safe.lastIndex(of: "."), dot > safe.startIndex {
-        let ending = String(safe[dot...])
-        if ending.utf8.count <= 200 {
-            let base = String(safe[..<dot])
-            let result = truncateUTF8(base, to: 200 - ending.utf8.count) + ending
-            if !result.isEmpty { return result }
-        }
-    }
-    let result = truncateUTF8(safe, to: 200)
-    return result.isEmpty || result == "." || result == ".." ? "file" : result
-}
-
-private func truncateUTF8(_ text: String, to limit: Int) -> String {
-    var result = ""
-    var count = 0
-    for character in text {
-        let size = character.utf8.count
-        if count + size > limit { break }
-        result.append(character)
-        count += size
-    }
-    return result
 }

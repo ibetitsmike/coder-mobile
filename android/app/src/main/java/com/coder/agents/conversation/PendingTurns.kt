@@ -1,6 +1,8 @@
 package com.coder.agents.conversation
 
 import org.json.JSONArray
+import org.json.JSONException
+import org.json.JSONObject
 
 internal data class PendingTurn(
     val token: Long,
@@ -8,7 +10,39 @@ internal data class PendingTurn(
     val row: QueuedMessage? = null,
     val change: QueueChange? = null,
     val editedId: Long? = null,
-)
+    val accepted: AcceptedSend? = null,
+) {
+    val isSend get() = change == null && editedId == null
+
+    fun sent(content: MessageContent, answerTo: String?): Boolean {
+        if (!isSend || accepted?.result != null) return false
+        return if (message != null) message.content == content && message.answerTo == answerTo
+        else row?.content == content && row.answerTo == answerTo
+    }
+}
+
+/** The message or queued row that the reply to a send names. */
+internal data class SendResult(val message: Long?, val row: Long?) {
+    fun isMessage(other: ChatMessage) = message == other.id || row != null && row == other.queuedId
+
+    companion object {
+        /** Null when the reply names nothing, as from an older server. */
+        fun decode(reply: String): SendResult? = try {
+            val body = JSONObject(reply)
+            fun id(key: String) = body.optJSONObject(key)?.optLong("id")?.takeIf { it > 0 }
+            SendResult(id("message"), id("queued_message")).takeIf { it.message != null || it.row != null }
+        } catch (_: JSONException) {
+            null
+        }
+    }
+}
+
+/** [version] is the newest the stream had brought when the reply came, [at] is in [monotonicMillis]. */
+internal data class AcceptedSend(val result: SendResult?, val version: Long, val at: Long)
+
+internal const val unconfirmedSendDelay = 5_000L
+
+internal fun monotonicMillis() = System.nanoTime() / 1_000_000
 
 internal data class PendingTurns(
     private val highestMessage: Long,
@@ -16,7 +50,11 @@ internal data class PendingTurns(
     private val delivered: Set<Long>,
     private val entries: List<PendingTurn> = emptyList(),
     val nextId: Long = firstPendingId,
+    private val unconfirmed: List<SendResult> = emptyList(),
 ) {
+    /** A message that the server accepted did not appear. */
+    val lostSend get() = unconfirmed.isNotEmpty()
+
     val editedId get() = entries.firstNotNullOfOrNull { it.editedId }
 
     fun messages(stored: List<ChatMessage>): List<ChatMessage> {
@@ -56,14 +94,14 @@ internal data class PendingTurns(
         val queued = active || entries.any { it.message != null } || row !in batch || batch.any { it.editing }
         val entry = if (queued) PendingTurn(nextId, row = row)
             else PendingTurn(nextId, message = ChatMessage(nextId, "user", row.content, answerTo = answerTo))
-        return copy(entries = entries + entry, nextId = nextId - 1)
+        return copy(entries = entries + entry, nextId = nextId - 1, unconfirmed = emptyList())
     }
 
     fun edit(id: Long, input: TurnInput, attachments: List<DraftFile> = emptyList()): PendingTurns {
         val (content, answerTo) = input.pendingParts(attachments).pendingContent()
         val message = ChatMessage(nextId, "user", content, answerTo = answerTo)
         val entry = PendingTurn(nextId, message = message, editedId = id)
-        return copy(entries = entries.filter { it.change != null } + entry, nextId = nextId - 1)
+        return copy(entries = entries.filter { it.change != null } + entry, nextId = nextId - 1, unconfirmed = emptyList())
     }
 
     fun change(action: QueueChange, stored: List<QueuedMessage>, attachments: List<DraftFile> = emptyList()): PendingTurns {
@@ -87,10 +125,20 @@ internal data class PendingTurns(
 
     fun failed(token: Long) = copy(entries = entries.filterNot { it.token == token })
 
+    fun withoutNotice() = if (lostSend) copy(unconfirmed = emptyList()) else this
+
+    /** The stream can bring the result before the reply that names it. */
+    fun accepted(token: Long, send: AcceptedSend, stored: List<ChatMessage>): PendingTurns {
+        val result = send.result
+        if (result != null && (result.row in received || stored.any(result::isMessage))) return failed(token)
+        return copy(entries = entries.map { if (it.token == token && it.isSend) it.copy(accepted = send) else it })
+    }
+
     fun message(message: ChatMessage, stored: List<ChatMessage>): PendingTurns {
         val id = message.queuedId
         val edited = editedId
         val fresh = if (id == null) message.id > highestMessage else id !in received
+        val unnamed = entries.filterNot { it.accepted?.result?.isMessage(message) == true }
         return copy(
             highestMessage = maxOf(message.id, highestMessage),
             received = if (id != null) received + id else received,
@@ -98,16 +146,28 @@ internal data class PendingTurns(
             entries = when {
                 message.role != "user" -> entries
                 edited != null && message.id > edited && stored.binarySearchBy(edited) { it.id } < 0 ->
-                    entries.filterNot { it.editedId == edited }
-                fresh -> acknowledge(1)
-                else -> entries
+                    unnamed.filterNot { it.editedId == edited }
+                fresh && unnamed.size == entries.size -> entries.withoutSend(message.content, message.answerTo)
+                else -> unnamed
             },
+            unconfirmed = unconfirmed.filterNot { it.isMessage(message) },
         )
     }
 
-    fun stored(queue: List<QueuedMessage>): PendingTurns {
+    /**
+     * A queue with a [version] follows every message up to it. An accepted send that is still missing from a later one
+     * is gone. The reply has no version, so a queue read before the send can come after it: soon after the reply a
+     * missing send is no sign yet.
+     */
+    fun stored(queue: List<QueuedMessage>, version: Long, now: Long): PendingTurns {
         val ids = queue.map { it.id }.toSet()
-        val remaining = acknowledge(ids.count { it !in received }).filterNot { entry ->
+        val named = entries.mapNotNull { it.accepted?.result?.row }
+        val waiting = queue.filter { it.id !in received && it.id !in named }
+            .fold(entries.filterNot { it.accepted?.result?.row in ids }) { left, row -> left.withoutSend(row.content, row.answerTo) }
+        val (lost, kept) = waiting.partition {
+            it.accepted != null && version > it.accepted.version && now - it.accepted.at >= unconfirmedSendDelay
+        }
+        val remaining = kept.filterNot { entry ->
             val change = entry.change ?: return@filterNot false
             val row = queue.firstOrNull { it.id == change.id } ?: return@filterNot true
             when (change) {
@@ -116,17 +176,8 @@ internal data class PendingTurns(
                 is QueueChange.Delete -> false
             }
         }
-        return copy(received = received + ids, entries = remaining)
-    }
-
-    private fun acknowledge(count: Int): List<PendingTurn> {
-        var left = count
-        if (left == 0) return entries
-        return entries.filterNot {
-            val remove = it.change == null && it.editedId == null && left > 0
-            if (remove) left--
-            remove
-        }
+        return copy(received = received + ids, entries = remaining,
+            unconfirmed = (unconfirmed + lost.mapNotNull { it.accepted?.result }).filterNot { it.row in ids })
     }
 
     companion object {
@@ -135,6 +186,11 @@ internal data class PendingTurns(
             return PendingTurns(messages.maxOfOrNull { it.id } ?: 0, delivered + queue.map { it.id }, delivered)
         }
     }
+}
+
+private fun List<PendingTurn>.withoutSend(content: MessageContent, answerTo: String?): List<PendingTurn> {
+    val match = firstOrNull { it.sent(content, answerTo) } ?: return this
+    return this - match
 }
 
 private fun JSONArray.pendingContent(): Pair<MessageContent, String?> {

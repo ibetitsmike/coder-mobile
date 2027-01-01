@@ -3427,6 +3427,17 @@ Both apps. Android leads the wording, iOS uses the same words.
 - A server that is not in the user's list is "an MCP server". Until the list is
   loaded, the card names no server.
 
+### P101 Android: a sent message that never appears (2027-01-01)
+
+The rule is the iPhone app's. A sent message waits for the message or the queued
+row that the server's reply names, so a message from another device no longer ends
+it. If the reply names nothing, equal content ends it.
+
+A queue update that is newer than the reply, comes at least 5 seconds after it and
+still lacks the message ends the wait. The message goes from the chat and a notice
+says that it did not appear. The notice goes when the message arrives after all, at
+the next send and when the chat opens again. The app does not send it again.
+
 ### P105 The iOS app lock covers every way into the app (2026-12-29)
 
 "The app lock is on" means the setting, not that the app is locked right now. The

@@ -57,9 +57,9 @@ internal data class ConversationState(
 
     // The live part stays until the stream is open again and repeats it.
     fun nextVisit() = copy(status = null, error = null, subagentStatus = emptyMap(), turnCompleted = false,
-        catchUpDone = false, nestedUnavailable = false)
+        catchUpDone = false, nestedUnavailable = false, pending = pending.withoutNotice())
 
-    fun reopened() = copy(live = MessageContent(), retry = null, catchUpDone = false)
+    fun reopened() = copy(live = MessageContent(), retry = null, catchUpDone = false, pending = pending.withoutNotice())
 
     fun nestedReads(): List<NestedRead> = findNestedReads(messages) { messageId, bashId ->
         nestedCovered[messageId]?.contains(bashId) == true
@@ -104,7 +104,7 @@ internal data class ConversationState(
             turnStartId = page.turnStartId()?.takeIf { earlier.isNotEmpty() } ?: turnStartId).mergeNested()
     }
 
-    fun frame(text: String): ConversationState {
+    fun frame(text: String, now: Long = monotonicMillis()): ConversationState {
         val events = JSONArray(text)
         var state = if (arrived.isEmpty()) this else copy(arrived = emptyList())
         var changed: MutableList<ChatMessage>? = null
@@ -144,7 +144,7 @@ internal data class ConversationState(
                     state.copy(pending = state.pending.message(message, changed ?: messages),
                         live = if (message.role == "assistant") MessageContent() else state.live, retry = null)
                 }
-                "queue_update" -> event.queue().let { state.copy(queue = it, pending = state.pending.stored(it)) }
+                "queue_update" -> event.queue().let { state.copy(queue = it, pending = state.pending.stored(it, version, now)) }
                 "history_reset" -> {
                     val from = event.optJSONObject("history_reset")?.getLong("from_message_id") ?: continue
                     if (version <= state.resetVersion) continue
