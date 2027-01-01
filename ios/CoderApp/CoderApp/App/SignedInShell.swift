@@ -272,6 +272,7 @@ struct SignedInShell: View {
         .onChange(of: !app.isLocked && shares?.opensShare == true, initial: true) { _, opens in
             guard opens, app.opensShare else { return }
             app.opensShare = false
+            closeLists()
             newChat()
         }
         .onChange(of: place.openChatIDs, initial: true) { _, ids in
@@ -1061,7 +1062,7 @@ struct SignedInShell: View {
         default: true
         }
         guard !needsAgents || session.canUseAgents != false else { return }
-        showsInbox = false
+        closeLists()
         switch route {
         case .chat(let id, let voiceMode):
             showsNewChat = false
@@ -1087,6 +1088,13 @@ struct SignedInShell: View {
                 openWorkspace(workspace)
             }
         }
+    }
+
+    /// The sheets that only lead to another page. They would cover one that opens from outside the app.
+    private func closeLists() {
+        showsInbox = false
+        showsJump = false
+        showingSwitcher = false
     }
 
     /// What the user read in the app becomes the starting point of the next
