@@ -57,9 +57,15 @@ private fun TranscriptRow.threadSteps(): List<ThreadItem.Step> {
 internal fun List<TranscriptRow>.rowWithFiles(message: Long, history: List<ChatMessage>): String? {
     find { it.role == "user" && it.messageId == message }?.let { return it.key }
     val prompt = history.lastOrNull { it.startsTurn && it.id < message }?.id
-    val turn = drop(indexOfFirst { it.role == "user" && it.messageId == prompt } + 1).takeWhile { it.role != "user" }
+    // The prompt can be on an older page. A message that is not stored yet has no ID either.
+    val start = if (prompt == null) 0 else indexOfFirst { it.messageId == prompt } + 1
+    val turn = drop(start).takeWhile { it.role != "user" }
     return (turn.findLast { it.attachments.isNotEmpty() } ?: turn.find { it.messageId == message } ?: turn.lastOrNull())?.key
 }
+
+/** The item that shows the files of [row]. Expanded, they are at its last step and not at its heading. */
+internal fun List<ThreadItem>.itemWithFiles(row: String): String =
+    find { it is ThreadItem.Step && it.key.startsWith("$row/") && it.pills?.attachments.orEmpty().isNotEmpty() }?.key ?: row
 
 // The user messages before and after a user message, by row key.
 internal data class MessageNeighbors(val previous: String?, val next: String?)

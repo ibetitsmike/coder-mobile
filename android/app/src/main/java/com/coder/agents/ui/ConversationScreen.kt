@@ -479,7 +479,7 @@ private fun BoxScope.ConversationThread(view: ConversationView, history: Convers
     LaunchedEffect(wantedMessage, start, view.paging, offline) {
         val message = wantedMessage ?: return@LaunchedEffect
         when {
-            history.messages.any { it.id == message } -> rows.rowWithFiles(message, history.messages).let { if (it == null) stopJump() else jumpTo(it) }
+            history.messages.any { it.id == message } -> rows.rowWithFiles(message, history.messages).let { if (it == null) stopJump() else jumpTo(items.itemWithFiles(it)) }
             view.paging == Paging.Ready && history.hasMore && !offline -> {
                 follow = false
                 // Shows that earlier messages load.

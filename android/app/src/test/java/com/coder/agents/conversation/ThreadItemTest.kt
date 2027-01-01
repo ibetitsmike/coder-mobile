@@ -65,6 +65,16 @@ class ThreadItemTest {
         assertEquals("6", rows.rowWithFiles(6, history))
         // The prompt of the turn is on an older page.
         assertEquals("4", rows.drop(1).rowWithFiles(2, history.drop(1)))
+        val unsent = TranscriptRow("pending", "user", emptyList())
+        assertEquals("4", (rows.subList(1, 3) + unsent).rowWithFiles(2, history.subList(1, 4)))
         assertNull(emptyList<TranscriptRow>().rowWithFiles(1, history))
+    }
+
+    @Test fun `the files of expanded work are at its last step`() {
+        val files = TurnPills(emptyList(), listOf(ChatAttachment("a.txt", "text/plain", "a")))
+        val rows = listOf(work(tool("a"), tool("b")).copy(pills = files))
+        assertEquals("work:1", rows.threadItems { false }.itemWithFiles("work:1"))
+        assertEquals("work:1/tool:b", rows.threadItems { true }.itemWithFiles("work:1"))
+        assertEquals("work:1", listOf(work(tool("a"))).threadItems { true }.itemWithFiles("work:1"))
     }
 }

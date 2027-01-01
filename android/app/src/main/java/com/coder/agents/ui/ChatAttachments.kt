@@ -1,7 +1,6 @@
 package com.coder.agents.ui
 
 import android.content.ClipData
-import android.content.ClipboardManager
 import android.text.format.Formatter
 import android.util.LruCache
 import android.widget.Toast
@@ -257,7 +256,7 @@ internal fun AttachmentActions(file: ViewerFile, loaded: FilePreview?, onShowInC
     val copy = rememberFileAction(file, loaded, stringResource(R.string.attach_copy_failed, name)) {
         if (file.media.rasterImage) {
             val item = ClipData.Item(context.shareableFile(File(root, "copy"), name, it))
-            context.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData(name, arrayOf(file.media), item))
+            context.copySensitive(ClipData(name, arrayOf(file.media), item))
         } else context.copyOrTell(copyLabel, it.decodeToString())
     }
     val message = file.messageId.takeIf { onShowInChat != null }
