@@ -18,7 +18,7 @@ public struct PageHeader: ToolbarContent {
             self.open = open
         }
 
-        /// A toolbar button drops its accessibility value.
+        /// A toolbar button with a system image drops its accessibility value.
         var spokenLabel: String { isActive && !value.isEmpty ? "\(label), \(value)" : label }
     }
 

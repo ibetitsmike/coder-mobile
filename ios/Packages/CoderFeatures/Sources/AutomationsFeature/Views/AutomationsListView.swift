@@ -105,7 +105,7 @@ public struct AutomationsListView<Page: View>: View {
                     group("filter.paused", rows: feed.rows.filter { !$0.isEnabled })
                 } else {
                     ForEach(feed.shownOrganizations) { organization in
-                        let rows = feed.rows(of: organization.id)
+                        let rows = shown(feed.rows(of: organization.id))
                         if !rows.isEmpty {
                             Section {
                                 ForEach(rows) { automation in
@@ -119,10 +119,10 @@ public struct AutomationsListView<Page: View>: View {
                         }
                     }
                 }
-                if feed.rows.isEmpty, !feed.isLoaded, !feed.organizationsFailed, !isOffline {
+                if shown(feed.rows).isEmpty, !feed.isLoaded, !feed.organizationsFailed, !isOffline {
                     ProgressView().frame(maxWidth: .infinity).surfaceListRow()
                 }
-                if feed.isLoaded, feed.rows.isEmpty, feed.failedOrganizations.isEmpty {
+                if feed.isLoaded, shown(feed.rows).isEmpty, feed.failedOrganizations.isEmpty {
                     let hasFilter = !feed.filter.search.isEmpty || hasStateFilter
                     ContentUnavailableView {
                         Label(
@@ -152,8 +152,6 @@ public struct AutomationsListView<Page: View>: View {
         .onAppear {
             query = feed.filter.search
             showsSearch = !query.isEmpty
-            // The phone's page shows both as groups.
-            if layout == .compact { feed.filter.isEnabled = nil }
         }
         .task(id: query) {
             if query != feed.filter.search {
@@ -221,7 +219,7 @@ public struct AutomationsListView<Page: View>: View {
         }
         ToolbarItem(placement: .topBarTrailing) {
             Menu {
-                Picker(L10n.string("filter.state"), selection: $feed.filter.isEnabled) {
+                Picker(L10n.string("filter.state"), selection: $feed.enabledFilter) {
                     Text(L10n.string("filter.all")).tag(Bool?.none)
                     Text(L10n.string("filter.enabled")).tag(Bool?.some(true))
                     Text(L10n.string("filter.paused")).tag(Bool?.some(false))
@@ -300,8 +298,14 @@ public struct AutomationsListView<Page: View>: View {
         }
     }
 
+    private var enabledFilter: Bool? { layout == .regular ? feed.enabledFilter : nil }
+
+    private func shown(_ rows: [Automation]) -> [Automation] {
+        rows.filter { enabledFilter == nil || $0.isEnabled == enabledFilter }
+    }
+
     private var hasStateFilter: Bool {
-        feed.filter.isEnabled != nil || feed.filter.isMine || feed.organizationID != nil
+        enabledFilter != nil || feed.filter.isMine || feed.organizationID != nil
     }
 
     private struct Load: Hashable {

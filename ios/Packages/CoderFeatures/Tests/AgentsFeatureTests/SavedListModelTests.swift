@@ -409,7 +409,7 @@ private final class Gate: Sendable {
         }, savedList: list, watch: { stream })
         model.start()
         try await waitFor { model.isListSaved && model.chats != nil }
-        #expect(model.shownConfirmedAt == confirmedAt)
+        #expect(model.shownConfirmedAt(in: nil) == confirmedAt)
         continuation.yield(disconnected(true))
         try await waitFor { model.isOffline }
         let search = ChatSearchModel(list: model)
@@ -431,8 +431,8 @@ private final class Gate: Sendable {
         model.setParams(ChatListParams(archived: true, sources: [.createdByMe]))
         model.start()
         try await waitFor { model.chats?.map(\.id) == ["z"] && model.listState.dataUpdatedAt != nil }
-        #expect(model.shownConfirmedAt != nil)
-        #expect(model.shownConfirmedAt != confirmedAt)
+        #expect(model.shownConfirmedAt(in: nil) != nil)
+        #expect(model.shownConfirmedAt(in: nil) != confirmedAt)
     }
 
     @Test func savedRowsStayUnconfirmedWhenALaterPageFails() async throws {

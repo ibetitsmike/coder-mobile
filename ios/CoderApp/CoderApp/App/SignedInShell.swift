@@ -1083,8 +1083,6 @@ struct SignedInShell: View {
             }
             return
         }
-        // A scoped Agents list creates in its project (SPEC 8.3).
-        if place.tab == .agents, !isProjectsContext { newChatPage.project = session.agentsList.scopedProject }
         showsNewChat = true
     }
 

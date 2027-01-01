@@ -89,23 +89,21 @@ public struct AgentsListView: View {
             })
         }
         .toolbar(layout == .regular ? .hidden : .automatic, for: .navigationBar)
-        .refreshable { await model.refresh() }
+        .refreshable { await model.refresh(in: projectID) }
         .safeAreaInset(edge: .top, spacing: 0) {
             if model.isOffline {
-                OfflineLine(savedAt: model.chats == nil ? nil : model.shownConfirmedAt)
+                OfflineLine(savedAt: model.chats(in: projectID) == nil ? nil : model.shownConfirmedAt(in: projectID))
                     .offlineBannerLayout()
             } else if model.isWatchConnected == false {
                 OfflineBanner()
             }
         }
         .onAppear {
-            model.showsAllChats = layout == .compact
             model.start()
             checkShareAuthorization()
         }
-        .onChange(of: layout) { model.showsAllChats = layout == .compact }
         .onChange(of: model.projects?.map(\.id), initial: true) {
-            if let lost = model.reconcileScope() {
+            if let lost = model.reconcileScope(), layout == .regular {
                 actions.toast = CoderToast(style: .info, text: L10n.format("scope.lost", lost))
             }
         }
@@ -121,7 +119,7 @@ public struct AgentsListView: View {
         .onChange(of: scenePhase) { old, new in
             if old == .background, new != .background { model.enterForeground() }
         }
-        .onChange(of: model.listKey) { isReordering = false }
+        .onChange(of: model.listKey(in: projectID)) { isReordering = false }
         .onDisappear { isReordering = false }
     }
 
@@ -185,14 +183,17 @@ public struct AgentsListView: View {
         }
     }
 
+    /// Narrow windows list every chat (DECISIONS O19).
+    private var projectID: String? { layout == .regular ? model.projectID : nil }
+    private var listState: QueryState { model.cache.state(model.listKey(in: projectID)) }
     private var activeChatID: String? { layout == .regular ? selectedChatID : model.activeChatID }
     private var searching: Bool { layout == .regular && search.hasActiveSearch }
 
     private func displayedContent(now: Date) -> ChatListContent? {
-        guard searching else { return model.content(now: now) }
+        guard searching else { return model.content(in: projectID, now: now) }
         guard let results = search.results, !search.isLoading else { return nil }
         return ChatListContent(chats: results, currentUserID: model.currentUserID,
-                               projects: model.projectID == nil ? model.projects : [], groupBy: model.groupBy, now: now)
+                               projects: projectID == nil ? model.projects : [], groupBy: model.groupBy, now: now)
     }
 
     private func sidebar(menu: ScopeMenu, now: Date, content: ChatListContent?, proxy: ScrollViewProxy) -> some View {
@@ -229,7 +230,7 @@ public struct AgentsListView: View {
         }
         .onAppear { search.setSidebarText(search.freeText) }
         .onDisappear { search.stop() }
-        .onChange(of: model.listKey) {
+        .onChange(of: model.listKey(in: projectID)) {
             search.setSidebarText(search.freeText)
             proxy.scrollTo(Self.topID, anchor: .top)
         }
@@ -287,12 +288,12 @@ public struct AgentsListView: View {
                 loaded(content, now: now)
             } else if model.isOffline {
                 Section {
-                    NeedsConnectionView(onRetry: searching ? search.retry : model.retry)
+                    NeedsConnectionView(onRetry: searching ? search.retry : { model.retry(in: projectID) })
                         .listRowBackground(Color.clear)
                 }
-            } else if searching ? search.error != nil : model.listState.status == .error {
+            } else if searching ? search.error != nil : listState.status == .error {
                 Section {
-                    LoadErrorView(error: searching ? search.error : model.listState.error, onRetry: searching ? search.retry : model.retry)
+                    LoadErrorView(error: searching ? search.error : listState.error, onRetry: searching ? search.retry : { model.retry(in: projectID) })
                         .listRowBackground(Color.clear)
                 }
             } else {
@@ -330,7 +331,7 @@ public struct AgentsListView: View {
             Section {
                 EmptyListView(
                     message: emptyMessage,
-                    detail: model.projectID != nil && !model.hasResultFilters && !model.params.archived
+                    detail: projectID != nil && !model.hasResultFilters && !model.params.archived
                         ? L10n.string("scope.empty.detail") : nil,
                     showsClearFilters: model.hasResultFilters,
                     showsNewChat: !model.hasResultFilters && !model.params.archived,
@@ -340,18 +341,18 @@ public struct AgentsListView: View {
                 .listRowBackground(Color.clear)
             }
         }
-        if !model.isOffline, !searching, model.listState.hasNextPage || model.listState.fetchStatus == .fetchingNextPage {
+        if !model.isOffline, !searching, listState.hasNextPage || listState.fetchStatus == .fetchingNextPage {
             Section {
                 LoadMoreSentinel(
-                    hasNextPage: model.listState.hasNextPage,
-                    isFetchingNextPage: model.listState.fetchStatus == .fetchingNextPage,
-                    lastFetchFailed: model.listState.status == .error,
-                    onLoadMore: model.loadMore
+                    hasNextPage: listState.hasNextPage,
+                    isFetchingNextPage: listState.fetchStatus == .fetchingNextPage,
+                    lastFetchFailed: listState.status == .error,
+                    onLoadMore: { model.loadMore(in: projectID) }
                 )
                 .listRowBackground(Color.clear)
             }
         }
-        if model.isOffline, !searching, model.listState.hasNextPage {
+        if model.isOffline, !searching, listState.hasNextPage {
             Section {
                 Text(L10n.string("offline.more"))
                     .coderTextStyle(.caption)
@@ -682,15 +683,25 @@ extension View {
         _ model: AgentsListModel,
         onOpenChat: @escaping (Chat) -> Void
     ) -> some View {
-        @Bindable var model = model
-        return sheet(isPresented: $model.isFilterPresented) {
-            ChatFilterSheet(model: model)
-        }
-        .sheet(isPresented: $model.isSearchPresented) {
-            ChatSearchView(model: ChatSearchModel(list: model), onOpenChat: { chat in
-                model.isSearchPresented = false
-                onOpenChat(chat)
-            })
-        }
+        modifier(AgentsListPresentations(model: model, onOpenChat: onOpenChat))
+    }
+}
+
+private struct AgentsListPresentations: ViewModifier {
+    @Bindable var model: AgentsListModel
+    let onOpenChat: (Chat) -> Void
+    @Environment(\.shellLayout) private var layout
+
+    func body(content: Content) -> some View {
+        content
+            .sheet(isPresented: $model.isFilterPresented) {
+                ChatFilterSheet(model: model)
+            }
+            .sheet(isPresented: $model.isSearchPresented) {
+                ChatSearchView(model: ChatSearchModel(list: model, followsProject: layout == .regular), onOpenChat: { chat in
+                    model.isSearchPresented = false
+                    onOpenChat(chat)
+                })
+            }
     }
 }
