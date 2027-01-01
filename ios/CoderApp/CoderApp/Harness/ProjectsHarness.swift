@@ -1,5 +1,6 @@
 #if DEBUG
 import AgentsFeature
+import CoderAPI
 import CoderModels
 import DesignKit
 import Foundation
@@ -152,7 +153,28 @@ enum ProjectsHarness {
         ]
     }
 
-    static func service(icons: [String: String] = [:]) -> ProjectsService {
+    /// What the page's search shows in the debug screens.
+    enum Search: String, CaseIterable { case results, none, loading, failed, offline }
+
+    /// Two that start chats in Platform API, one paused, and one of no project.
+    static func automations() -> [Automation] {
+        let rows: [(name: String, kind: String, enabled: Bool, project: String?)] = [
+            ("Morning API triage", "schedule", true, platformID),
+            ("Review new pull requests", "mcp_event", true, platformID),
+            ("Weekly migration report", "schedule", false, platformID),
+            ("Team digest", "schedule", true, nil),
+        ]
+        return rows.enumerated().map { index, row in
+            AgentsHarness.decode(Automation.self, [
+                "id": "6f1c2a0e-0000-4000-8000-0000000000a\(index)", "organization_id": organizationID, "owner_id": userID,
+                "name": row.name, "prompt": "", "kind": row.kind, "enabled": row.enabled,
+                "target_mode": "new_chat", "project_id": row.project ?? NSNull(),
+            ] as [String: Any])
+        }
+    }
+
+    static func service(icons: [String: String] = [:], search: Search = .results) -> ProjectsService {
+        let automations = automations()
         let projects = projects(icons: icons)
         let organizations = organizations()
         let chats = platformChats()
@@ -178,6 +200,16 @@ enum ProjectsHarness {
             organizations: { organizations },
             entitlements: { Entitlements(features: ["aibridge": Feature(entitlement: .entitled, enabled: true)], hasLicense: true) },
             chats: { projectID, _, offset in projectID == platformID && offset == 0 ? chats : [] },
+            search: { _, _ in
+                switch search {
+                case .results: return [chats[1], chats[2]]
+                case .none: return []
+                case .loading: try await Task.sleep(for: .seconds(3_600)); return []
+                case .failed: throw APIError.http(status: 500, response: APIErrorResponse(message: "Failed to list chats."), body: nil)
+                case .offline: throw URLError(.notConnectedToInternet)
+                }
+            },
+            automations: { _ in automations },
             cost: { id in
                 let micros: [Int64] = [1_284_500, 412_000, 86_300, 2_950_000]
                 let index = chats.firstIndex { $0.id == id } ?? 0
@@ -208,18 +240,25 @@ struct HarnessProjects: View {
     @State private var page: ProjectPageModel
     @State private var actions: ChatActionsModel
 
-    init(variant: Variant, icons: [String: String] = [:]) {
+    private let offersAutomations: Bool
+    private let isOffline: Bool
+
+    init(variant: Variant, icons: [String: String] = [:], offersAutomations: Bool = false, search: ProjectsHarness.Search? = nil) {
         self.variant = variant
+        self.offersAutomations = offersAutomations
+        isOffline = search == .offline
         let cache = QueryCache()
-        let service = ProjectsHarness.service(icons: icons)
+        let service = ProjectsHarness.service(icons: icons, search: search ?? .results)
         let known = ProjectsHarness.knownChats()
         _list = State(initialValue: ProjectsListModel(
             cache: cache, service: service, currentUserID: ProjectsHarness.userID, knownChats: { known },
             pins: ProjectsHarness.pins(cache: cache)
         ))
-        _page = State(initialValue: ProjectPageModel(
+        let page = ProjectPageModel(
             projectID: ProjectsHarness.platformID, cache: cache, service: service, currentUserID: ProjectsHarness.userID
-        ))
+        )
+        if search != nil { page.search.setText("auth") }
+        _page = State(initialValue: page)
         _actions = State(initialValue: AgentsHarness.actions(cache: cache))
     }
 
@@ -241,8 +280,12 @@ struct HarnessProjects: View {
             onOpenChat: { _ in },
             onNewChat: { _ in },
             chatMenu: { chat in AnyView(ChatActionsMenuContent(chat: chat, surface: .projectRow, actions: actions)) },
+            onOpenAutomation: offersAutomations ? { _ in } : nil,
+            isOffline: isOffline,
             onDeleted: {}
         )
+        // `-CoderScrollCenter` shows what large text moves off the screen.
+        .defaultScrollAnchor(ProcessInfo.processInfo.arguments.contains("-CoderScrollCenter") ? .center : nil)
         .chatActionsPresentations(actions)
     }
 }

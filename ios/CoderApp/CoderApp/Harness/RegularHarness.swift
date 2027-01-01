@@ -60,6 +60,8 @@ struct HarnessRegular: View {
     private let builds: HarnessBuilds?
     private let notices: HarnessNotices?
     private let batch: HarnessBatch?
+    private let offersAutomations: Bool
+    private let projectSearch: ProjectsHarness.Search?
 
     /// `conversation` and `composer` put a conversation harness screen in
     /// the shell; without them the variant shows the design's sample.
@@ -82,9 +84,13 @@ struct HarnessRegular: View {
         builds: HarnessBuilds? = nil,
         notices: HarnessNotices? = nil,
         batch: HarnessBatch? = nil,
-        panel: ChatPanelModel? = nil
+        panel: ChatPanelModel? = nil,
+        offersAutomations: Bool = false,
+        projectSearch: ProjectsHarness.Search? = nil
     ) {
         self.variant = variant
+        self.offersAutomations = offersAutomations
+        self.projectSearch = projectSearch
         self.batch = batch
         self.builds = builds
         self.notices = notices
@@ -115,15 +121,17 @@ struct HarnessRegular: View {
         _prefersPanelOpen = SceneStorage(wrappedValue: variant == .panel || variant == .overview, PanelPreference.openKey)
 
         let projectsCache = QueryCache()
-        let projectsService = ProjectsHarness.service()
+        let projectsService = ProjectsHarness.service(search: projectSearch ?? .results)
         let known = ProjectsHarness.knownChats()
         _projects = State(initialValue: ProjectsListModel(
             cache: projectsCache, service: projectsService, currentUserID: ProjectsHarness.userID, knownChats: { known },
             pins: ProjectsHarness.pins(cache: projectsCache)
         ))
-        _project = State(initialValue: ProjectPageModel(
+        let project = ProjectPageModel(
             projectID: ProjectsHarness.platformID, cache: projectsCache, service: projectsService, currentUserID: ProjectsHarness.userID
-        ))
+        )
+        if projectSearch != nil { project.search.setText("auth") }
+        _project = State(initialValue: project)
         _projectsCache = State(initialValue: projectsCache)
         _projectsService = State(initialValue: projectsService)
         _chatActions = State(initialValue: AgentsHarness.actions(cache: projectsCache))
@@ -261,6 +269,8 @@ struct HarnessRegular: View {
                             onOpenChat: { _ in },
                             onNewChat: { _ in },
                             chatMenu: { [chatActions] chat in AnyView(ChatActionsMenuContent(chat: chat, surface: .projectRow, actions: chatActions)) },
+                            onOpenAutomation: offersAutomations ? { _ in } : nil,
+                            isOffline: projectSearch == .offline,
                             onDeleted: {}
                         )
                         .id(project.projectID)
