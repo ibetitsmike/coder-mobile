@@ -47,57 +47,6 @@ struct AgentsListModelTests {
         )
     }
 
-    // MARK: Quick filters (docs/12 D8)
-
-    @Test("Unread quick filter maps onto the unread read filter")
-    func unreadQuickFilter() {
-        let model = makeListModel()
-        model.selectQuickFilter(.unread)
-        #expect(model.params.status == .unread)
-        #expect(model.params.sources == [.createdByMe])
-        #expect(model.params.archived == false)
-        #expect(model.quickFilter == .unread)
-    }
-
-    @Test("Open PR quick filter selects the open PR status")
-    func openPRQuickFilter() {
-        let model = makeListModel()
-        model.selectQuickFilter(.openPR)
-        #expect(model.params.prStatuses == [.open])
-        #expect(model.quickFilter == .openPR)
-    }
-
-    @Test("Working quick filter selects the running status")
-    func workingQuickFilter() {
-        let model = makeListModel()
-        model.selectQuickFilter(.working)
-        #expect(model.params.statuses == [.running])
-        #expect(model.quickFilter == .working)
-    }
-
-    @Test("Quick filters keep the archive status")
-    func quickFiltersKeepArchived() {
-        let model = makeListModel()
-        model.setArchived(true)
-        model.selectQuickFilter(.unread)
-        #expect(model.params.archived == true)
-        model.selectQuickFilter(.openPR)
-        #expect(model.params.archived == true)
-        model.selectQuickFilter(.working)
-        #expect(model.params.archived == true)
-        model.selectQuickFilter(.all)
-        #expect(model.params.archived == true)
-    }
-
-    @Test("A custom combination matches no quick filter segment")
-    func customCombinationMatchesNoSegment() {
-        let model = makeListModel()
-        model.selectQuickFilter(.openPR)
-        #expect(model.quickFilter == .openPR)
-        model.setUnread(true)
-        #expect(model.quickFilter == nil)
-    }
-
     // MARK: Chat status filter (docs/06 section 4.1)
 
     @Test("Unchecking the last selected status re-selects all and stores no filter")
@@ -229,7 +178,7 @@ struct AgentsListModelTests {
         }
         let server = Server()
         let model = makeListModel(chatFetch: { server.chats() })
-        model.selectQuickFilter(.unread)
+        model.setUnread(true)
         model.start()
         func unreadList(_ expected: [String]) async throws {
             for _ in 0..<100 where model.chats?.map(\.id) != expected { try await Task.sleep(for: .milliseconds(10)) }
