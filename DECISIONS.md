@@ -3234,7 +3234,8 @@ Each limit is far above what a real deployment or workspace needs.
 - **Skills:** front matter may have 32 levels and 64 KiB, the size limit of a skill.
 - **Large messages:** a message is formatted up to 2,000 blocks and spans and 500
   links. From the block that goes over, the rest shows as it was written, and later
-  links are plain text. Both apps should use the same limits. Added on 2027-01-01.
+  links are plain text. Both apps use the same limits. On iOS a code block counts as
+  four, because it takes that much longer. Added on 2027-01-01.
 - **Long texts:** a message shows its first 100,000 characters, and a code block or
   the output of a tool its first 64,000. Both end at the end of a line if one comes
   within 2,000 characters, and after 10,000 lines at the latest. A line below says

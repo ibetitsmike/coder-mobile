@@ -11,9 +11,11 @@ struct MessageMarkdown: View {
     var preservesSoftBreaks = false
     /// Text of the live row, still arriving.
     var isStreaming = false
+    /// The copy button below copies the whole message.
+    var copiesAll = false
 
     var body: some View {
-        MarkdownView(text, style: style, preservesSoftBreaks: preservesSoftBreaks, isStreaming: isStreaming)
+        MarkdownView(text, style: style, preservesSoftBreaks: preservesSoftBreaks, isStreaming: isStreaming, copiesAll: copiesAll)
     }
 }
 
@@ -201,6 +203,8 @@ struct BlockList: View {
     var thinkingDurations: [Int: TimeInterval] = [:]
     /// When the turn that ends with this message ended.
     var turnEndedAt: Date?
+    /// The message's copy button, which copies all of its text, is below.
+    var hasCopyButton = false
     /// The live row draws a running foreground command as the working row.
     var workingCommandToolID: String?
     @Environment(\.shellLayout) private var layout
@@ -239,7 +243,7 @@ struct BlockList: View {
                 // the web's do (`MessageBlocks.tsx:143-149`,
                 // `MessageText.tsx:142`).
                 let response = SmoothStreamingText(text: text, isStreaming: isLive) { visible in
-                    MessageMarkdown(text: visible, style: insideReceipt ? .step : .assistant, isStreaming: isLive)
+                    MessageMarkdown(text: visible, style: insideReceipt ? .step : .assistant, isStreaming: isLive, copiesAll: hasCopyButton)
                 }
                 if layout == .regular {
                     response.contextMenu {

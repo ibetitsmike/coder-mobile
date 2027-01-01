@@ -14,11 +14,7 @@ private final class SleepController: @unchecked Sendable {
     }
 
     func waitForSleeps(_ count: Int) async -> Bool {
-        for _ in 0..<200 {
-            if durations.count >= count { return true }
-            await Task.yield()
-        }
-        return durations.count >= count
+        await until { durations.count >= count }
     }
 
     func releaseAll() {
@@ -27,23 +23,29 @@ private final class SleepController: @unchecked Sendable {
         for continuation in pending { continuation.resume() }
     }
 
-    func drain() async -> Bool {
-        let initialCount = durations.count
-        var active = !continuations.isEmpty
-        var emptyYields = 0
-        for _ in 0..<200 {
-            await Task.yield()
-            if durations.count > initialCount || !continuations.isEmpty { active = true }
-            if continuations.isEmpty {
-                emptyYields += 1
-                if active && emptyYields == 4 { return true }
-            } else {
-                emptyYields = 0
-                releaseAll()
-            }
+    /// Lets every sleep end until the movement is over.
+    func drain(_ motion: CoderFigureMotion) async -> Bool {
+        var isOver = false
+        let movement = motion.running
+        Task {
+            await movement?.value
+            isOver = true
         }
-        return false
+        return await until {
+            releaseAll()
+            return isOver
+        }
     }
+}
+
+/// A yield alone gives up too early when other suites keep the main actor busy.
+@MainActor
+private func until(_ condition: () -> Bool) async -> Bool {
+    for _ in 0..<5_000 {
+        if condition() { return true }
+        try? await Task.sleep(for: .milliseconds(1))
+    }
+    return condition()
 }
 
 @Suite
@@ -55,7 +57,7 @@ struct CoderFigureMotionTests {
         motion.standUp()
         #expect(await sleeps.waitForSleeps(1))
         sleeps.releaseAll()
-        #expect(await sleeps.drain())
+        #expect(await sleeps.drain(motion))
         #expect(motion.pose.pose == 1)
         #expect(motion.pose.open == 1)
         #expect(motion.pose.press == 0)
@@ -71,7 +73,7 @@ struct CoderFigureMotionTests {
         #expect(await sleeps.waitForSleeps(2))
         motion.tap()
         #expect(await sleeps.waitForSleeps(3))
-        #expect(await sleeps.drain())
+        #expect(await sleeps.drain(motion))
         #expect(motion.pose.pose == 1)
         #expect(motion.pose.open == 1)
         #expect(motion.pose.press == 0)
@@ -81,10 +83,10 @@ struct CoderFigureMotionTests {
         let sleeps = SleepController()
         let motion = CoderFigureMotion(sleep: { try await sleeps.sleep($0) })
         motion.look(-1)
-        #expect(await sleeps.drain())
+        #expect(await sleeps.drain(motion))
         #expect(motion.pose.look == 0)
         motion.needsYou = true
-        #expect(await sleeps.drain())
+        #expect(await sleeps.drain(motion))
         #expect(motion.pose.rise == 1)
         #expect(motion.pose.look == 0.4)
         #expect(motion.pose.open == 1)
@@ -94,7 +96,7 @@ struct CoderFigureMotionTests {
         let sleeps = SleepController()
         let motion = CoderFigureMotion(sleep: { try await sleeps.sleep($0) })
         motion.needsYou = true
-        #expect(await sleeps.drain())
+        #expect(await sleeps.drain(motion))
         let count = sleeps.durations.count
         motion.needsYou = true
         await Task.yield()
@@ -131,7 +133,7 @@ struct CoderFigureMotionTests {
         motion.stop()
         #expect(motion.pose.pose == 1)
         #expect(motion.pose.open == 1)
-        #expect(await sleeps.drain())
+        #expect(await sleeps.drain(motion))
         #expect(motion.pose.pose == 1)
         #expect(motion.pose.open == 1)
         #expect(motion.pose.press == 0)
@@ -143,7 +145,7 @@ struct CoderFigureMotionTests {
         motion.standUp()
         #expect(await sleeps.waitForSleeps(1))
         motion.needsYou = true
-        #expect(await sleeps.drain())
+        #expect(await sleeps.drain(motion))
         #expect(motion.pose.pose == 1)
         #expect(motion.pose.rise == 1)
         #expect(motion.pose.look == 0.4)
@@ -155,7 +157,7 @@ struct CoderFigureMotionTests {
         let motion = CoderFigureMotion(sleep: { try await sleeps.sleep($0) })
         motion.standUp()
         motion.needsYou = true
-        #expect(await sleeps.drain())
+        #expect(await sleeps.drain(motion))
         #expect(motion.pose.pose == 1)
         #expect(motion.pose.rise == 1)
         #expect(motion.pose.look == 0.4)
@@ -168,7 +170,7 @@ struct CoderFigureMotionTests {
         motion.standUp()
         #expect(await sleeps.waitForSleeps(1))
         motion.tap()
-        #expect(await sleeps.drain())
+        #expect(await sleeps.drain(motion))
         #expect(motion.pose.pose == 1)
         #expect(motion.pose.press == 0)
         #expect(motion.pose.open == 1)
@@ -178,13 +180,9 @@ struct CoderFigureMotionTests {
         let sleeps = SleepController()
         let motion = CoderFigureMotion(sleep: { try await sleeps.sleep($0) })
         motion.needsYou = true
-        for _ in 0..<200 {
-            if motion.pose.open == 0.08 { break }
-            await Task.yield()
-        }
-        #expect(motion.pose.open == 0.08)
+        #expect(await until { motion.pose.open == 0.08 })
         motion.needsYou = false
-        #expect(await sleeps.drain())
+        #expect(await sleeps.drain(motion))
         #expect(motion.pose.open == 1)
         #expect(motion.pose.rise == 0)
         #expect(motion.pose.look == 0)
@@ -194,15 +192,11 @@ struct CoderFigureMotionTests {
         let sleeps = SleepController()
         let motion = CoderFigureMotion(sleep: { try await sleeps.sleep($0) })
         motion.standUp()
-        #expect(await sleeps.drain())
+        #expect(await sleeps.drain(motion))
         motion.tap()
-        for _ in 0..<200 {
-            if motion.pose.press == 1 { break }
-            await Task.yield()
-        }
-        #expect(motion.pose.press == 1)
+        #expect(await until { motion.pose.press == 1 })
         motion.look(1)
-        #expect(await sleeps.drain())
+        #expect(await sleeps.drain(motion))
         #expect(motion.pose.press == 0)
         #expect(motion.pose.look == 0)
         #expect(motion.pose.open == 1)
@@ -219,7 +213,7 @@ struct CoderFigureMotionTests {
         #expect(motion.pose.press == 0)
         #expect(motion.pose.look == 0)
         let count = sleeps.durations.count
-        #expect(await sleeps.drain())
+        #expect(await sleeps.drain(motion))
         #expect(motion.pose == CoderFigurePose())
         #expect(sleeps.durations.count == count)
     }
@@ -228,17 +222,13 @@ struct CoderFigureMotionTests {
         let sleeps = SleepController()
         let motion = CoderFigureMotion(sleep: { try await sleeps.sleep($0) })
         motion.needsYou = true
-        for _ in 0..<200 {
-            if motion.pose.open == 0.08 { break }
-            await Task.yield()
-        }
-        #expect(motion.pose.open == 0.08)
+        #expect(await until { motion.pose.open == 0.08 })
         motion.reduceMotion = true
         #expect(motion.pose.open == 1)
         #expect(motion.pose.rise == 1)
         #expect(motion.pose.look == 0.4)
         let count = sleeps.durations.count
-        #expect(await sleeps.drain())
+        #expect(await sleeps.drain(motion))
         #expect(motion.pose == CoderFigurePose(look: 0.4, rise: 1))
         #expect(sleeps.durations.count == count)
     }
@@ -251,7 +241,7 @@ struct CoderFigureMotionTests {
         motion.stop()
         #expect(motion.pose.pose == 1)
         motion.standUp()
-        #expect(await sleeps.drain())
+        #expect(await sleeps.drain(motion))
         #expect(motion.pose.pose == 1)
         #expect(motion.pose.open == 1)
         #expect(motion.pose.press == 0)
@@ -267,15 +257,11 @@ struct CoderFigureMotionTests {
         let sleeps = SleepController()
         let motion = CoderFigureMotion(sleep: { try await sleeps.sleep($0) })
         motion.standUp()
-        #expect(await sleeps.drain())
+        #expect(await sleeps.drain(motion))
         motion.look(1)
-        for _ in 0..<200 {
-            if motion.pose.look == 1 { break }
-            await Task.yield()
-        }
-        #expect(motion.pose.look == 1)
+        #expect(await until { motion.pose.look == 1 })
         motion.tap()
-        #expect(await sleeps.drain())
+        #expect(await sleeps.drain(motion))
         #expect(motion.pose.look == 0)
         #expect(motion.pose.press == 0)
         #expect(motion.pose.open == 1)
@@ -286,7 +272,7 @@ struct CoderFigureMotionTests {
         let sleeps = SleepController()
         let motion = CoderFigureMotion(sleep: { try await sleeps.sleep($0) })
         motion.standUp()
-        #expect(await sleeps.drain())
+        #expect(await sleeps.drain(motion))
         motion.needsYou = true
         switch movement {
         case .standUp:
@@ -296,7 +282,7 @@ struct CoderFigureMotionTests {
         case .tap:
             motion.tap()
         }
-        #expect(await sleeps.drain())
+        #expect(await sleeps.drain(motion))
         #expect(motion.pose.pose == 1)
         #expect(motion.pose.rise == 1)
         #expect(motion.pose.look == 0.4)
