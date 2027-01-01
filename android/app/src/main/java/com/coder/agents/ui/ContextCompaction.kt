@@ -14,8 +14,6 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.semantics.text
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
 import com.coder.agents.R
 import com.coder.agents.conversation.Compaction
@@ -52,11 +50,7 @@ internal fun ContextCompaction(setting: CompactionSetting, save: CompactionSave,
             Text("0%", Modifier.clearAndSetSemantics {}, style = type.caption, color = colors.contentSecondary)
             // It stays enabled during a save, or it would lose the focus of the keyboard.
             Slider(percent.toFloat(), { draft = it.roundToInt() },
-                Modifier.weight(1f).semantics {
-                    // A content description would be a second stop for TalkBack, because the slider has children.
-                    text = AnnotatedString(name)
-                    stateDescription = value
-                },
+                Modifier.weight(1f).sliderName(name).semantics { stateDescription = value },
                 valueRange = 0f..100f, steps = 19, onValueChangeFinished = {
                     val next = draft
                     if (next != null) scope.launch {
