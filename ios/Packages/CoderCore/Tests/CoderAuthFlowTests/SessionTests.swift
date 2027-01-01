@@ -118,6 +118,29 @@ struct SignOutTests {
         #expect((try? result.get()) == nil)
         #expect(try service.vault.tokens(for: localDeployment) == nil)
     }
+
+    @Test(arguments: [true, false])
+    func aRemovedDeploymentIsGoneAtOnceAndThenRevoked(isLive: Bool) async throws {
+        try seed()
+        server.on("POST", "/oauth2/revoke", status: 200)
+        let service = service
+        let session = isLive ? service.restore(localDeployment) : nil
+        let revocation = service.remove(localDeployment)
+        #expect(try service.vault.tokens(for: localDeployment) == nil)
+        #expect(try service.vault.registration(for: localDeployment) == nil)
+        #expect(service.accounts.accounts.isEmpty)
+        await revocation.value
+        let revoke = server.requests.first { $0.url?.path() == "/oauth2/revoke" }
+        #expect(revoke?.formFields == ["token": "coder_r_s", "client_id": sampleRegistration.clientID])
+        if let session { await #expect(throws: AuthFailure.sessionExpired) { try await session.refreshedToken(after: "access") } }
+    }
+
+    @Test func removingASignedOutDeploymentAsksTheServerNothing() async throws {
+        try seed()
+        try service.vault.setTokens(nil, for: localDeployment)
+        await service.remove(localDeployment).value
+        #expect(server.requests.isEmpty)
+    }
 }
 
 @Suite("Pasted session tokens (DECISIONS O18)")

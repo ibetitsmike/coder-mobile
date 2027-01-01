@@ -38,13 +38,13 @@ import Testing
         #expect(AutomationDraftStore.open(second, for: account, defaults: defaults) == "second")
     }
 
-    @Test func purgeClosesTheOldDraftAndTheNextSealGetsAnotherMark() throws {
+    @MainActor @Test func theCleanupClosesTheOldDraftAndTheNextSealGetsAnotherMark() throws {
         let suite = "automation-draft-store-\(UUID().uuidString)"
         let defaults = try #require(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
         let account = self.account()
         let old = AutomationDraftStore.seal("old", for: account, defaults: defaults)
-        AutomationDraftStore.purge(account, defaults: defaults)
+        AccountData.removeSession(account, defaults: defaults)
         #expect(AutomationDraftStore.open(old, for: account, defaults: defaults) == nil)
         let new = AutomationDraftStore.seal("new", for: account, defaults: defaults)
         #expect(mark(in: new) != mark(in: old))

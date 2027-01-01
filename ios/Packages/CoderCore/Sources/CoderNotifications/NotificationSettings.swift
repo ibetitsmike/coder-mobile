@@ -63,4 +63,10 @@ public struct NotificationSettings: Hashable, Sendable {
         defaults.set(completionSound, forKey: Self.key("completionSound", scope))
         defaults.set(workingChats, forKey: Self.key("workingChats", scope))
     }
+
+    public static func remove(from defaults: UserDefaults, scope: String) {
+        for name in ["interval", "questions", "finishedTurns", "buildFailures", "completionSound", "workingChats"] {
+            defaults.removeObject(forKey: key(name, scope))
+        }
+    }
 }

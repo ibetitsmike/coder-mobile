@@ -43,8 +43,19 @@ public enum FileExport {
         return ExportedFile(url: destination)
     }
 
+    private static let folderPrefix = "export-"
+
+    /// Deletes every file that was written for the share sheet.
+    public static func removeAll() {
+        let root = FileManager.default.temporaryDirectory
+        for name in (try? FileManager.default.contentsOfDirectory(atPath: root.path)) ?? [] where name.hasPrefix(folderPrefix) {
+            try? FileManager.default.removeItem(at: root.appendingPathComponent(name))
+        }
+    }
+
     private static func temporaryFolder() throws -> URL {
-        let url = FileManager.default.temporaryDirectory.appendingPathComponent("export-\(UUID().uuidString)", isDirectory: true)
+        let url = FileManager.default.temporaryDirectory
+            .appendingPathComponent(folderPrefix + UUID().uuidString, isDirectory: true)
         try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
         return url
     }

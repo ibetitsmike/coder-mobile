@@ -44,17 +44,12 @@ public struct ProxyChoiceStore: Sendable {
         "user-selected-proxy.\(deployment)"
     }
 
-    public static func userDefaults(deployment: String) -> ProxyChoiceStore {
-        let key = key(deployment: deployment)
-        return ProxyChoiceStore(
-            read: { UserDefaults.standard.data(forKey: key).flatMap { try? JSONDecoder().decode(ProxyChoice.self, from: $0) } },
-            write: { UserDefaults.standard.set(try? JSONEncoder().encode($0), forKey: key) }
+    /// Keeps the choice as JSON.
+    public init(data: @escaping @Sendable () -> Data?, write: @escaping @Sendable (Data?) -> Void) {
+        self.init(
+            read: { data().flatMap { try? JSONDecoder().decode(ProxyChoice.self, from: $0) } },
+            write: { write(try? JSONEncoder().encode($0)) }
         )
-    }
-
-    /// Forgets a removed account's choice.
-    public static func purge(deployment: String) {
-        UserDefaults.standard.removeObject(forKey: key(deployment: deployment))
     }
 
     public static func inMemory(_ initial: ProxyChoice? = nil) -> ProxyChoiceStore {
