@@ -40,6 +40,8 @@ struct ShellBottomBar: View {
                 .buttonStyle(.plain)
                 .disabled(!create.isEnabled)
                 .opacity(create.isEnabled ? 1 : 0.5)
+                // A disabled button lets touches through to the rows behind it.
+                .background(CoderColor.surfacePrimary, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                 .accessibilityShowsLargeContentViewer()
                 .padding(.trailing, 16)
             }
@@ -55,11 +57,12 @@ struct ShellBottomBar: View {
                 colors: [CoderColor.surfacePrimary.opacity(0), CoderColor.surfacePrimary], startPoint: .top, endPoint: .bottom
             )
             .frame(height: 12)
+            .allowsHitTesting(false)
+            // Takes the touches meant for the rows it hides.
             CoderColor.surfacePrimary
         }
         .padding(.top, -12)
         .ignoresSafeArea(edges: .bottom)
-        .allowsHitTesting(false)
     }
 }
 
