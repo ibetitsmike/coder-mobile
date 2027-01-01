@@ -434,8 +434,43 @@ follow `ForkBashTool.tsx` and `forkBashRenderData.ts` in ibetitsmike/coder:
   command's result in its text. The server's `note` shows below the output.
 - A client tool can also be named `bash`. Without a `command` string, or
   without a `description` once it ended, it keeps the generic card.
-- A tool that runs through `bash`, such as `coder tool edit_files`, has no card
-  of its own yet, so its diff does not show. A question and a plan do.
+- While the chat waits for a client (`requires_action`), a running call says
+  "Waiting for a connected client." below it.
+
+#### Cards of the other tools that a `bash` command ran (2027-01-01)
+
+An opened `bash` card shows these calls below its output, each with the card that
+it has as a direct call, such as the diff of `edit_files`. The apps follow
+`forkNestedTools.ts` and `ForkNestedCalls.tsx` in ibetitsmike/coder (issue #367).
+`shared/fixtures/chat-nested-calls/cards.json` has a case for each card.
+
+- **When the apps read the journal:** when the card of a `bash` call that ended is
+  open, never because a chat opens. The cards are closed at first (P39), unless
+  the user's setting for commands opens them. One read covers the message, with
+  all pages, and its `bash` calls share it for the visit. It is read again when a
+  card opens whose call ended after the read, or had a call that still ran. There
+  is no stream yet.
+- **While it loads** the card has a quiet line, only after 0.4 seconds, because
+  most commands run no tool. A 403 or 404 says nothing and is not asked again in
+  this visit. Another error, also without a connection, is a quiet line with "Try
+  again".
+- **The group** says "4 tool calls, 1 failed". The web names failures only above
+  20. Up to 20 calls it is open, above that closed. Calls that run, and the
+  newest 20 that failed, show also in a closed group. An open group shows 100
+  calls and then "Show more". Reads next to each other share a row.
+- **Questions and plans** stay outside of the card, as described below. One that
+  failed or was denied is in the group.
+- **A tool of an MCP server** has its name as `<server>__<tool>`, so it never gets
+  the card of a builtin with the same name.
+- **When a policy changed the input,** `write_file` and `edit_files` show only the
+  original paths, never the content or the diff. The same holds while they run,
+  because the input can still change. Other tools show the original input.
+- **A quiet line below the card** says "Denied", "Canceled" or "Outcome unknown"
+  with the reason, "Details are no longer stored.", "The input was too large to
+  store." or what the policy changed, and the server's notices.
+- **A result that the journal dropped** comes from the `bash` call for the tools
+  that a command can run only alone (`WHOLE_CALL_TOOLS`).
+- **Saved copies** do not have these calls.
 
 #### Questions and plans that an agent sends through `bash` (2026-12-30)
 

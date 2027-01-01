@@ -146,6 +146,14 @@ internal class ConversationFeed(
     private val visit = Mutex()
     private val prompts = RecentPrompts(state) { parsePrompts(session.get(requests.prompts())) }
     private val nestedCalls = NestedCallReader(state) { message -> requests.readNestedCalls(message, session::get) }
+    private val inner = InnerCallReader({ state.value.history }) { message -> requests.readInnerCalls(message, session::get) }
+    val innerCalls get() = inner.state
+
+    /** The user opened the card of a `bash` call that has ended. */
+    fun openInnerCalls(messageId: Long, bashId: String) {
+        inner.open(visitScope?.takeIf { it.isActive } ?: return, messageId, bashId)
+    }
+
     private val overviewOrder = OverviewOrder(state) { order ->
         parsePreferences(JSONObject(session.request(PersonalSettingsRequests(origin).overviewOrder(order)))).overviewOrder
     }
@@ -498,6 +506,7 @@ internal class ConversationFeed(
         if (returning) {
             state.update { it.copy(composer = it.composer.copy(pickedMcp = visitMcp)).followQueue() }
             visitScope = this
+            inner.nextVisit()
             refresh()
         } else try {
             state.value = ConversationView()
