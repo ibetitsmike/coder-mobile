@@ -275,6 +275,41 @@ class ConversationCopyTest : ConversationServer() {
         }
     }
 
+    @Test fun `a question sent through bash is still there without a network`() = runBlocking {
+        val page = """{"snapshot_version":1,"messages":[
+            {"id":1,"role":"user","content":[{"type":"text","text":"Set up"}]},
+            {"id":2,"role":"assistant","content":[{"type":"tool-call","tool_call_id":"call-bash",
+                "tool_name":"bash","args":{"command":"coder tool ask_user_question"}}]},
+            {"id":3,"role":"tool","content":[{"type":"tool-result","tool_call_id":"call-bash",
+                "tool_name":"bash","result":{}}]}]}"""
+        val journal = """{"calls":[{"key":{"chat_id":"c","assistant_message_id":2,"provider_call_id":"call-bash",
+            "request_id":"00000000-0000-4000-8000-000000000001"},
+            "tool_id":"builtin:ask_user_question","state":"completed","seq":1,
+            "input":{"questions":[{"question":"Which one?","options":[{"label":"Yes"}]}]},
+            "result":{"status":"completed"}}]}"""
+        fun visit() = feed { url ->
+            when {
+                url.encodedPath.endsWith("/nested-calls") -> 200 to journal
+                url.encodedPath.endsWith("/messages") -> 200 to page
+                else -> 404 to ""
+            }
+        }
+        withTimeout(6000) {
+            for (network in listOf(true, false)) {
+                offline = !network
+                val feed = visit()
+                val job = launch { feed.run() }
+                try {
+                    val shown = feed.view.first { it.history?.openQuestions() != null }
+                    assertEquals("Which one?", shown.history?.openQuestions()?.questions?.single()?.question)
+                    assertEquals(network, shown.copiedAt == null)
+                } finally {
+                    job.cancelAndJoin()
+                }
+            }
+        }
+    }
+
     @Test fun `an offline saved copy saves a draft written before models load`() = runBlocking {
         saveCopy(copyPage())
         offline = true

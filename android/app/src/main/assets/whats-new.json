@@ -1,5 +1,10 @@
 [
   {
+    "number": 35,
+    "date": "2027-01-01",
+    "text": "Without a connection, a saved chat also shows the questions that an agent sent through a command."
+  },
+  {
     "number": 34,
     "date": "2026-12-31",
     "text": "On tablets and open foldables, Projects and Automate show the list and the chosen page side by side. Your open chat stays open.",
