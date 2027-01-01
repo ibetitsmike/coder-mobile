@@ -7,7 +7,6 @@ struct WorkspaceRequestCard: View {
     let composer: ComposerModel
     let request: ChatWorkspaceRequest
     let limit: CGFloat
-    @State private var controlsHeight: CGFloat = 0
 
     var body: some View {
         let workspace = request.workspace
@@ -19,7 +18,7 @@ struct WorkspaceRequestCard: View {
                 Text(verbatim: "\(workspace.owner)/\(workspace.name)")
                     .coderTextStyle(.rowTitle)
                     .foregroundStyle(CoderColor.contentPrimary)
-                // Above the template, so that large text does not push it out of view.
+                // Directly below the name, which it is about.
                 if workspace.shared == true {
                     Text(L10n.format("workspaceRequest.shared", workspace.owner))
                         .coderTextStyle(.caption)
@@ -34,8 +33,6 @@ struct WorkspaceRequestCard: View {
             .padding(.horizontal, 14)
             .padding(.vertical, 12)
             .id("request")
-            .scrollsPast(max(48, limit - controlsHeight), keepingInView: "request")
-            .clipped()
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: 8) { buttons }
                 VStack(spacing: 8) { buttons }
@@ -44,8 +41,11 @@ struct WorkspaceRequestCard: View {
             .padding(.horizontal, 12)
             .padding(.vertical, 8)
             .overlay(alignment: .top) { Rectangle().fill(CoderColor.border).frame(height: 1) }
-            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { controlsHeight = $0 }
         }
+        // The buttons scroll with the text, so nobody can approve before the line about the owner was on the screen.
+        .scrollsPast(max(48, limit), keepingInView: "request")
+        .scrollIndicatorsFlash(onAppear: true)
+        .clipped()
         .questionChrome()
         .padding(.bottom, 8)
     }
