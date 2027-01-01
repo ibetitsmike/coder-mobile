@@ -27,6 +27,7 @@ struct AccountPanel: View {
     @State private var size = CGSize.zero
     @State private var confirmingSignOut = false
     @State private var signingOut = false
+    @State private var offersFeedback = false
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -62,6 +63,12 @@ struct AccountPanel: View {
                 card
                 inboxRow
                 row("Settings", systemImage: "slider.horizontal.3", action: actions.openSettings) { EmptyView() }
+                if offersFeedback, !isDemo {
+                    row("Send feedback", systemImage: "exclamationmark.bubble") {
+                        Task { await TestFlightFeedback.open() }
+                    } trailing: { EmptyView() }
+                    .accessibilityHint("Opens TestFlight")
+                }
                 Spacer(minLength: CoderMetrics.space16)
                 Rectangle().fill(CoderColor.border).frame(height: 1)
                 Button { confirmingSignOut = true } label: {
@@ -105,6 +112,7 @@ struct AccountPanel: View {
         )
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Account")
+        .task { offersFeedback = await TestFlightFeedback.isOffered() }
         .task(id: username) { await usage.observe(username: username) }
     }
 
