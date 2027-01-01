@@ -291,10 +291,20 @@ struct InlineText: View {
     @Environment(\.markdownPortForward) private var portForward
     @Environment(\.markdownLinkBase) private var linkBase
     @Environment(\.markdownRepository) private var repository
+    @Environment(\.markdownKnownHosts) private var knownHosts
 
     var body: some View {
+        let text = attributed(size: style.size * scale)
+        if text.runs.contains(where: { $0.link?.scheme == AskedLink.scheme }) {
+            styled(text).modifier(AsksBeforeOpening())
+        } else {
+            styled(text)
+        }
+    }
+
+    private func styled(_ text: AttributedString) -> some View {
         let size = style.size * scale
-        Text(attributed(size: size))
+        return Text(text)
             .foregroundStyle(style.color)
             .lineSpacing(max(0, (style.lineHeight - 1.2) * size * unit))
             .tint(CoderColor.contentLink)
@@ -309,6 +319,7 @@ struct InlineText: View {
         context.portForward = portForward?.host
         context.linkBase = linkBase
         context.repository = repository
+        context.knownHosts = knownHosts
         if weight != .regular { context.strong = true }
         return render(inlines, context: context, size: size)
     }
@@ -323,6 +334,7 @@ struct InlineContext {
     var portForward: PortForwardHost?
     var linkBase: URL?
     var repository: URL?
+    var knownHosts: Set<String> = []
 
     private static let reference = try! NSRegularExpression(pattern: #"(?<![\w/#])(?:#[1-9][0-9]*|[a-fA-F0-9]{7,40})(?!\w)"#)
 
@@ -395,6 +407,10 @@ func render(_ inlines: [MarkdownInline], context: InlineContext, size: CGFloat) 
         case .link(let destination, let children):
             var next = context
             next.link = safeURL(context.linkDestination(destination))
+            // Compared before a local address becomes the forwarded one.
+            if let link = next.link, isMisleadingLabel(children.plainText, destination: safeURL(destination) ?? link, knownHosts: context.knownHosts) {
+                next.link = AskedLink.url(for: link)
+            }
             next.repository = nil
             var run = render(children, context: next, size: size)
             if next.link != nil {
@@ -426,9 +442,10 @@ private func styled(_ text: String, context: InlineContext, size: CGFloat) -> At
     return run
 }
 
-/// Only web and mail links open; anything else stays plain text.
+/// Only web and mail links open; anything else stays plain text, also an
+/// address with a user name.
 private func safeURL(_ destination: String) -> URL? {
-    guard let url = URL(string: destination), url.isWebLink || url.scheme?.lowercased() == "mailto"
+    guard let url = URL(string: destination), (url.isWebLink && url.user() == nil) || url.scheme?.lowercased() == "mailto"
     else { return nil }
     return url
 }
