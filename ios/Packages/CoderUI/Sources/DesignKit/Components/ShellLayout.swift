@@ -62,6 +62,8 @@ extension EnvironmentValues {
     /// The closed Duo: a short window with the status bar in the bar row. Each one alone is also
     /// true elsewhere, such as on a small or turned iPhone.
     public var usesTightShell: Bool { isShortCompact && sharesBarRowWithStatusBar }
+    /// The panes start beside the status bar, not below it (the opened Duo).
+    @Entry public var panesReachTop = false
     /// The window's height, insets included, for content sized by the
     /// room a window has rather than by device (0 before it is measured).
     @Entry public var windowHeight: CGFloat = 0
@@ -101,12 +103,38 @@ extension View {
     }
 }
 
+private struct PaneBarHidden: ViewModifier {
+    let isHidden: Bool
+    @Environment(\.panesReachTop) private var panesReachTop
+
+    func body(content: Content) -> some View {
+        content
+            .toolbar(isHidden ? .hidden : .automatic, for: .navigationBar)
+            .ignoresSafeArea(.container, edges: isHidden && panesReachTop ? .top : [])
+    }
+}
+
+private struct PlaceListStyle: ViewModifier {
+    @Environment(\.shellLayout) private var layout
+
+    func body(content: Content) -> some View {
+        if layout == .regular {
+            // The rows draw the outline of their card, which a grouped list would clip.
+            content.listStyle(.plain)
+                .contentMargins(.horizontal, CoderMetrics.space16, for: .scrollContent)
+                .contentMargins(.top, 0, for: .scrollContent)
+        } else {
+            content.listStyle(.insetGrouped)
+        }
+    }
+}
+
 private struct PaneListMargins: ViewModifier {
     @Environment(\.shellLayout) private var layout
 
     func body(content: Content) -> some View {
         if layout == .regular {
-            // Under the regular top bar a list starts at its top edge, not
+            // A list starts at the top edge of its pane, not
             // below the space a hidden large title would take.
             content.contentMargins(.top, CoderMetrics.space8, for: .scrollContent)
         } else {
@@ -116,6 +144,17 @@ private struct PaneListMargins: ViewModifier {
 }
 
 extension View {
+    /// A page that draws its own header in a pane of the regular layout. Its
+    /// navigation stack would keep the header below the status bar's row.
+    public func paneBarHidden(_ isHidden: Bool) -> some View {
+        modifier(PaneBarHidden(isHidden: isHidden))
+    }
+
+    /// The list of one of the four places.
+    public func placeListStyle() -> some View {
+        modifier(PlaceListStyle())
+    }
+
     /// The top margin of a list that leads a regular pane.
     public func paneListMargins() -> some View {
         modifier(PaneListMargins())

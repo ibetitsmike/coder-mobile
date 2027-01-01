@@ -66,7 +66,7 @@ public struct ChatPanelView: View {
             } else {
                 NavigationStack(path: path) {
                     content
-                        .toolbar(.hidden, for: .navigationBar)
+                        .paneBarHidden(true)
                         .navigationDestination(for: GitFileRoute.self) { route in
                             FileDiffScreen(model: model.git, fileName: route.name)
                         }

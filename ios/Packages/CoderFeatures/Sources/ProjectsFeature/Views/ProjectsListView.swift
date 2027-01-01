@@ -11,6 +11,9 @@ public struct ProjectsListView: View {
     let onDeleted: (String) -> Void
     /// The project open beside the list on regular.
     let selectedProjectID: String?
+    @State private var query = ""
+    @State private var showsSearch = false
+    @FocusState private var searchFocused: Bool
     @Environment(\.shellLayout) private var layout
 
     public init(
@@ -29,12 +32,18 @@ public struct ProjectsListView: View {
     @ViewBuilder
     private var wideTitle: some View {
         if layout == .regular {
-            SidebarTitleRow(
-                L10n.string("list.title"), createLabel: L10n.string("list.newProject"), systemImage: "plus",
-                onCreate: model.canCreate ? { model.presentCreateForm() } : nil
-            )
-            .padding(.horizontal, CoderMetrics.space12)
-            .padding(.top, CoderMetrics.space4)
+            VStack(spacing: 0) {
+                SidebarTitleRow(L10n.string("list.title"), search: .init(label: L10n.string("list.search"), open: toggleSearch))
+                if showsSearch {
+                    PageSearchField(
+                        L10n.string("list.search"), clearLabel: L10n.string("list.search.clear"), text: $query,
+                        isFocused: $searchFocused, onSubmit: {}, onClear: { query = "" }
+                    )
+                    .padding(.horizontal, CoderMetrics.space16)
+                    .padding(.bottom, CoderMetrics.space8)
+                    .onAppear { searchFocused = true }
+                }
+            }
             .background(CoderColor.surfacePrimary)
         }
     }
@@ -44,31 +53,17 @@ public struct ProjectsListView: View {
         let _ = StreamPerfSpans.count("body.ProjectsList")
 #endif
         List {
-            if layout == .regular {
-                Section {
-                    Picker(L10n.string("list.title"), selection: $model.tab) {
-                        Text(L10n.string("list.tab.yours")).tag(ProjectsListModel.Tab.yours)
-                        Text(L10n.string("list.shared")).tag(ProjectsListModel.Tab.shared)
-                    }
-                    .pickerStyle(.segmented)
-                    .labelsHidden()
-                }
-                .listRowInsets(EdgeInsets())
-                .listRowBackground(Color.clear)
-                .listRowSeparator(.hidden)
-            }
             content
         }
         .safeAreaInset(edge: .top, spacing: 0) { wideTitle }
-        .listStyle(.insetGrouped)
-        .paneListMargins()
+        .placeListStyle()
         .scrollContentBackground(.hidden)
         .scrollTopFade()
         .background(CoderColor.surfacePrimary.ignoresSafeArea())
         .pageHeaderTitle(L10n.string("list.title"))
         .toolbar { PageHeader(title: L10n.string("list.title")) }
         // On regular the list leads the pane under the shell's top bar.
-        .toolbar(layout == .regular ? .hidden : .automatic, for: .navigationBar)
+        .paneBarHidden(layout == .regular)
         .refreshable { await model.refresh() }
         .onAppear { model.start() }
         .onDisappear { model.stop() }
@@ -89,8 +84,22 @@ public struct ProjectsListView: View {
         }
     }
 
+    private func toggleSearch() {
+        withAnimation { showsSearch.toggle() }
+        if !showsSearch { query = "" }
+    }
+
+    private var shownGroups: [ProjectsListModel.Section] {
+        guard !query.isEmpty else { return model.groups }
+        return model.groups.compactMap { group in
+            var group = group
+            group.rows.removeAll { !$0.project.name.localizedStandardContains(query) }
+            return group.rows.isEmpty ? nil : group
+        }
+    }
+
     @ViewBuilder private var content: some View {
-        let sections = layout == .compact ? model.groups : model.sections
+        let sections = shownGroups
         if let error = model.loadError {
             Section {
                 ProjectLoadErrorView(error: error, onRetry: model.retry).listRowBackground(Color.clear)
@@ -99,6 +108,8 @@ public struct ProjectsListView: View {
             Section {
                 ForEach(0..<3, id: \.self) { _ in TileRowPlaceholder().surfaceListRow() }
             }
+        } else if sections.isEmpty, !query.isEmpty {
+            ContentUnavailableView.search(text: query).listRowBackground(Color.clear)
         } else if sections.isEmpty {
             Section {
                 emptyState
@@ -113,7 +124,7 @@ public struct ProjectsListView: View {
                         projectRow(row, index: index, of: section)
                     }
                 } header: {
-                    if !section.title.isEmpty { SectionLabel(section.title) }
+                    if !section.title.isEmpty { PlaceSectionLabel(section.title) }
                 }
             }
         }
@@ -124,7 +135,7 @@ public struct ProjectsListView: View {
             ProjectRowView(row: row).contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .surfaceListRow(background: row.project.id == selectedProjectID ? CoderColor.surfaceQuaternary.opacity(0.5) : CoderColor.surfaceSecondary)
+        .listRow(CardPosition(index: index, count: section.rows.count), isSelected: row.project.id == selectedProjectID, in: layout)
         // `ProjectActionsMenuItems`: pin, move, edit, then delete.
         .contextMenu {
             if model.canPin {
@@ -173,17 +184,14 @@ public struct ProjectsListView: View {
 
     /// The tab's empty state (`ProjectsPageView.tsx`).
     @ViewBuilder private var emptyState: some View {
-        let yours = layout == .compact || model.tab == .yours
         VStack(spacing: CoderMetrics.space8) {
-            Text(L10n.string(yours ? "list.empty.yours.title" : "list.empty.shared.title"))
+            Text(L10n.string("list.empty.yours.title"))
                 .coderTextStyle(.rowTitle)
                 .foregroundStyle(CoderColor.contentPrimary)
-            Text(L10n.string(yours ? "list.empty.yours.description" : "list.empty.shared.description"))
+            Text(L10n.string("list.empty.yours.description"))
                 .coderTextStyle(.callout)
                 .foregroundStyle(CoderColor.contentSecondary)
-            if yours {
-                newProjectButton.padding(.top, CoderMetrics.space4)
-            }
+            newProjectButton.padding(.top, CoderMetrics.space4)
         }
         .multilineTextAlignment(.center)
     }

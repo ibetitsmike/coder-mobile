@@ -216,7 +216,7 @@ public struct ConversationView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbarVisibility(.hidden, for: .tabBar)
         .toolbar { toolbar }
-        .toolbar(hidesNavigationBar ? .hidden : .automatic, for: .navigationBar)
+        .paneBarHidden(hidesNavigationBar)
         .environment(composer)
         .sheet(item: $browser) { browser in
             NavigationStack {
@@ -553,11 +553,10 @@ public struct ConversationView: View {
             }
         }
         .padding(.horizontal, CoderMetrics.space16)
-        .padding(.vertical, CoderMetrics.space4)
+        .padding(.vertical, CoderMetrics.space8)
         .frame(maxWidth: layout.chatColumnWidth)
         .frame(maxWidth: .infinity)
         .background(CoderColor.surfacePrimary, ignoresSafeAreaEdges: [])
-        .overlay(alignment: .bottom) { Divider() }
     }
 
     private func inspectorToggle(_ isPanelOpen: Binding<Bool>) -> some View {
@@ -611,11 +610,7 @@ public struct ConversationView: View {
     }
 
     private func titleBlock(parent: Chat? = nil) -> some View {
-        let inline = layout == .regular && !dynamicTypeSize.isAccessibilitySize
-        let stack = inline
-            ? AnyLayout(HStackLayout(spacing: CoderMetrics.space12))
-            : AnyLayout(VStackLayout(alignment: layout == .regular ? .leading : .center, spacing: 1))
-        return stack {
+        VStack(alignment: layout == .regular ? .leading : .center, spacing: 1) {
             HStack(spacing: 4) {
                 if let parent {
                     // `max-w-[16rem]` (`ChatTopBar.tsx:268`).
@@ -695,8 +690,9 @@ public struct ConversationView: View {
         }
         .font(CoderTextStyle.meta.font(size: 12))
         .foregroundStyle(CoderColor.contentSecondary)
-        .frame(minHeight: CoderMetrics.touchTarget)
-        .contentShape(Rectangle())
+        .frame(minHeight: 20)
+        // Reaches below the line, as the header's height holds both.
+        .contentShape(Rectangle().inset(by: -8))
     }
 
     private func workspaceMenuButton(_ menu: ConversationWorkspaceMenu) -> some View {

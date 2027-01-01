@@ -13,6 +13,7 @@ public struct AgentsListView: View {
 
     @State private var search: ChatSearchModel
     @State private var cursor: String?
+    @State private var showsSearch = false
     @State private var dragListID = UUID()
     @FocusState private var searchFocused: Bool
     @FocusState private var listFocused: Bool
@@ -57,7 +58,7 @@ public struct AgentsListView: View {
         .background(CoderColor.surfacePrimary.ignoresSafeArea())
         .pageHeaderTitle(L10n.string("chats.title"))
         .toolbar { toolbar }
-        .toolbar(layout == .regular ? .hidden : .automatic, for: .navigationBar)
+        .paneBarHidden(layout == .regular)
         .refreshable { await model.refresh() }
         .safeAreaInset(edge: .top, spacing: 0) {
             if model.isOffline {
@@ -133,8 +134,8 @@ public struct AgentsListView: View {
     private func sidebar(now: Date, content: ChatListContent?, proxy: ScrollViewProxy) -> some View {
         let rows = content?.visibleRows(collapsed: model.collapsedSections, expanded: model.expandedChatIDs) ?? []
         return VStack(spacing: 0) {
-            ChatSidebarHeader(model: model, onNewChat: onNewChat, search: search,
-                              searchFocus: $searchFocused,
+            ChatSidebarHeader(model: model, search: search,
+                              searchFocus: $searchFocused, showsSearch: $showsSearch,
                               onDoneReordering: isReordering ? { withAnimation { isReordering = false } } : nil) {
                 cursor = rows.first?.id
                 listFocused = true
@@ -144,7 +145,7 @@ public struct AgentsListView: View {
             })
             chatList(now: now, content: content)
                 .listStyle(.plain)
-                .contentMargins(.horizontal, CoderMetrics.space12, for: .scrollContent)
+                .contentMargins(.horizontal, CoderMetrics.space16, for: .scrollContent)
                 .listSectionSpacing(0)
                 .listSectionMargins(.vertical, 0)
                 .environment(\.defaultMinListHeaderHeight, 0)
@@ -169,7 +170,7 @@ public struct AgentsListView: View {
             proxy.scrollTo(Self.topID, anchor: .top)
         }
         .onChange(of: search.freeText) { proxy.scrollTo(Self.topID, anchor: .top) }
-        .onChange(of: findInSidebar) { searchFocused = true }
+        .onChange(of: findInSidebar) { showsSearch = true; searchFocused = true }
         .onChange(of: sidebarFocused, initial: true) {
             listFocused = sidebarFocused
             if !sidebarFocused { searchFocused = false }
@@ -311,11 +312,13 @@ public struct AgentsListView: View {
         let isCollapsed = model.collapsedSections.contains(section.kind)
         // Pinned chats reorder by drag (`ChatsPanel.tsx:244-308`).
         let reorderable = isReordering && section.kind == .pinned
-        let separated = rowIDsWithSeparator(section.chats, content: content)
+        let ids = rowIDs(section.chats, content: content)
+        let separated = Self.separatedRowIDs(ids, active: activeChatID)
+        let cards = layout == .regular ? CardPosition.positions(of: ids) : [:]
         return Section {
             if !isCollapsed {
                 ForEach(section.chats) { chat in
-                    chatRows(chat, content: content, names: names, now: now, separated: separated,
+                    chatRows(chat, content: content, names: names, now: now, separated: separated, cards: cards,
                              pinMoves: pinMoves(chat, in: section))
                 }
                 .onMove(perform: reorderable ? { source, destination in
@@ -337,6 +340,15 @@ public struct AgentsListView: View {
         .listSectionSeparator(layout == .regular ? .hidden : .automatic)
     }
 
+    @ViewBuilder
+    private func rowBackground(_ card: CardPosition, isActive: Bool) -> some View {
+        if layout == .regular {
+            CardRowBackground(card, isSelected: isActive)
+        } else {
+            isActive ? CoderColor.surfaceQuaternary.opacity(0.5) : CoderColor.surfaceSecondary
+        }
+    }
+
     private func pin(_ id: String, in content: ChatListContent) {
         guard let chat = content.tree.chatByID[id], actions.menu(for: chat, surface: .topBar).pinToggle == .pin else { return }
         actions.setPinned(chat, true)
@@ -354,11 +366,10 @@ public struct AgentsListView: View {
         actions.movePinned(chats[from], to: chats[newIndex].id)
     }
 
-    private func rowIDsWithSeparator(_ chats: [Chat], content: ChatListContent) -> Set<String> {
-        let ids = chats.flatMap { chat in
+    private func rowIDs(_ chats: [Chat], content: ChatListContent) -> [String] {
+        chats.flatMap { chat in
             [chat.id] + (!isReordering && model.expandedChatIDs.contains(chat.id) ? content.tree.children(of: chat.id).map(\.id) : [])
         }
-        return Self.separatedRowIDs(ids, active: activeChatID)
     }
 
     /// Of a section's rows in display order, the ones that draw a separator
@@ -370,14 +381,15 @@ public struct AgentsListView: View {
 
     @ViewBuilder
     private func chatRows(
-        _ chat: Chat, content: ChatListContent, names: ChatModelNames, now: Date, separated: Set<String>, pinMoves: PinMoves
+        _ chat: Chat, content: ChatListContent, names: ChatModelNames, now: Date, separated: Set<String>,
+        cards: [String: CardPosition], pinMoves: PinMoves
     ) -> some View {
         let children = content.tree.children(of: chat.id)
         // While reordering, every row of Pinned is one pinned chat.
         let isExpanded = !isReordering && model.expandedChatIDs.contains(chat.id)
         let root = row(chat, project: content.project(of: chat), names: names, now: now,
             isExpanded: children.isEmpty ? nil : isExpanded, childCount: children.count,
-            showsSeparator: separated.contains(chat.id), pinMoves: pinMoves)
+            showsSeparator: separated.contains(chat.id), card: cards[chat.id] ?? .only, pinMoves: pinMoves)
         if layout == .regular, chat.pinOrder > 0, chat.ownerID == model.currentUserID {
             root.modifier(ChatPinDrop(list: dragListID) { pin($0, in: content) })
         } else {
@@ -387,7 +399,7 @@ public struct AgentsListView: View {
             ForEach(children) { child in
                 // Sub-agents sit under their tagged parent.
                 row(child, project: nil, names: names, now: now, isExpanded: nil, childCount: 0,
-                    showsSeparator: separated.contains(child.id))
+                    showsSeparator: separated.contains(child.id), card: cards[child.id] ?? .only)
                     // Children indent one level (`ChatTreeNode.tsx:53`).
                     .padding(.leading, 26)
             }
@@ -397,15 +409,14 @@ public struct AgentsListView: View {
     @ViewBuilder
     private func row(
         _ chat: Chat, project: ChatProject?, names: ChatModelNames, now: Date, isExpanded: Bool?, childCount: Int,
-        showsSeparator: Bool, pinMoves: PinMoves = .none
+        showsSeparator: Bool, card: CardPosition, pinMoves: PinMoves = .none
     ) -> some View {
         let surface = ChatMenuSurface.list(
             isActive: chat.id == activeChatID, subagentCount: childCount, isExpanded: isExpanded == true, pinMoves: pinMoves
         )
         let menu = actions.menu(for: chat, surface: surface)
-        let verticalInset: CGFloat = layout == .regular ? 4 : 10
-        let horizontalInset: CGFloat = layout == .regular ? 8 : 16
-        let background = layout == .regular ? Color.clear : CoderColor.surfaceSecondary
+        let verticalInset: CGFloat = layout == .regular ? 8 : 10
+        let horizontalInset: CGFloat = layout == .regular ? 12 : 16
         let button = Button {
             if listFocused { cursor = chat.id }
             onOpenChat(chat)
@@ -429,10 +440,7 @@ public struct AgentsListView: View {
         .opacity(isReordering && pinMoves == .none ? ReorderDimmed.opacity : 1)
         .frame(minHeight: layout == .regular ? CoderMetrics.touchTarget : CoderMetrics.rowMinHeight - 2 * verticalInset)
         .listRowInsets(EdgeInsets(top: verticalInset, leading: horizontalInset, bottom: verticalInset, trailing: horizontalInset))
-        .listRowBackground(
-            RoundedRectangle(cornerRadius: layout == .regular ? CoderMetrics.tileRadius : 0)
-                .fill(chat.id == activeChatID ? CoderColor.surfaceQuaternary.opacity(0.5) : background)
-        )
+        .listRowBackground(rowBackground(card, isActive: chat.id == activeChatID))
         .overlay {
             if listFocused, cursor == chat.id {
                 RoundedRectangle(cornerRadius: CoderMetrics.tileRadius)
@@ -529,16 +537,15 @@ struct SectionHeaderButton: View {
     var body: some View {
         Button(action: action) {
             HStack {
-                SectionLabel(label)
+                PlaceSectionLabel(label)
                 Spacer(minLength: 0)
             }
-            .frame(minHeight: layout == .regular ? CoderMetrics.touchTarget : nil)
+            .frame(minHeight: layout == .regular ? 36 : nil)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .hoverEffect(.highlight)
-        .padding(.horizontal, layout == .regular ? CoderMetrics.space12 : -16)
-        .listRowInsets(layout == .regular ? EdgeInsets() : nil)
+        .padding(.horizontal, layout == .regular ? 0 : -16)
         .accessibilityLabel(L10n.format(isCollapsed ? "section.expand" : "section.collapse", label))
     }
 }

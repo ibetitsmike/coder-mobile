@@ -3,13 +3,28 @@ import SwiftUI
 extension View {
     /// A grouped row on the surface color with the `k-row` padding (docs/09).
     public func surfaceListRow(minHeight: CGFloat = CoderMetrics.rowMinHeight, background: Color = CoderColor.surfaceSecondary) -> some View {
+        surfaceListRow(minHeight: minHeight) { background }
+    }
+
+    /// A row of the four places. In the regular layout it is part of an outlined card.
+    public func listRow(_ position: CardPosition, isSelected: Bool, in layout: ShellLayout) -> some View {
+        surfaceListRow {
+            if layout == .regular {
+                CardRowBackground(position, isSelected: isSelected)
+            } else {
+                isSelected ? CoderColor.surfaceQuaternary.opacity(0.5) : CoderColor.surfaceSecondary
+            }
+        }
+    }
+
+    private func surfaceListRow(minHeight: CGFloat = CoderMetrics.rowMinHeight, @ViewBuilder background: () -> some View) -> some View {
         let verticalInset: CGFloat = 10
         return self.frame(minHeight: minHeight - 2 * verticalInset)
             .listRowInsets(EdgeInsets(
                 top: verticalInset, leading: CoderMetrics.space16,
                 bottom: verticalInset, trailing: CoderMetrics.space16
             ))
-            .listRowBackground(background)
+            .listRowBackground(background())
             .listRowSeparatorTint(CoderColor.border)
     }
 

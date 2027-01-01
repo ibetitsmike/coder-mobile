@@ -306,8 +306,10 @@ public struct SettingsView: View {
         .background(CoderColor.surfacePrimary.ignoresSafeArea())
         .navigationTitle(L10n.string("settings.title"))
         .navigationBarTitleDisplayMode(.large)
-        // On regular the shell's top bar names the tab.
-        .toolbar(selection == nil ? .automatic : .hidden, for: .navigationBar)
+        .safeAreaInset(edge: .top, spacing: 0) {
+            if selection != nil { SidebarTitleRow(L10n.string("settings.title")) }
+        }
+        .paneBarHidden(selection != nil)
         .toolbar {
             // Every tab root has the account button (DECISIONS O9).
             if let onClose {

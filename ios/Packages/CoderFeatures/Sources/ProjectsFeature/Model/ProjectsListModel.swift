@@ -30,7 +30,7 @@ public final class ProjectsListModel {
         public let kind: Kind
         /// Empty for the section after "Pinned", which has no header.
         public let title: String
-        public let rows: [Row]
+        public internal(set) var rows: [Row]
         public var id: Kind { kind }
     }
 
