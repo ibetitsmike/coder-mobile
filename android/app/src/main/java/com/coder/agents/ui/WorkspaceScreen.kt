@@ -233,8 +233,8 @@ internal fun WorkspaceScreen(
     val none = page != null && rows.isEmpty() && feed.nextOffset == null && error == null
     val empty = none && !filtered
     val listed = selection.page?.let { id -> rows.firstOrNull { it.id == id } }
-    // Stopping a workspace drops it from a list of running ones. Its page stays.
-    if (filtered && listed != null) LaunchedEffect(listed) { linked = listed }
+    // A search, a filter or a stop can drop the open workspace from the list. Its page stays.
+    if (listed != null) LaunchedEffect(listed) { linked = listed }
     if (page != null && listed == null) selection.page?.let { id ->
         LaunchedEffect(lifecycle, id) {
             lifecycle.repeatOnStart {
