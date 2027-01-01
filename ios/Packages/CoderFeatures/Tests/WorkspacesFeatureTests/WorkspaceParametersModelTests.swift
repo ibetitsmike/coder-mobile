@@ -3,6 +3,7 @@ import CoderModels
 import CoderTestSupport
 import Foundation
 import QueryCache
+import PortsFeature
 import Testing
 @testable import WorkspacesFeature
 
@@ -151,7 +152,7 @@ struct WorkspaceParametersModelTests {
             cache: QueryCache(), service: service, deploymentURL: URL(string: "https://coder.example.com")!, isOwner: false, sleep: { _ in }
         )
         let detail = WorkspaceDetailModel(
-            ownerName: workspace.ownerName, workspaceName: workspace.name, actions: actions, service: service, canUseAgents: false,
+            ownerName: workspace.ownerName, workspaceName: workspace.name, actions: actions, service: service, canUseAgents: false, portPreferences: .inMemory(),
             sleep: { _ in try await Task.sleep(for: .seconds(3600)) }
         )
         detail.start()
@@ -217,7 +218,7 @@ struct WorkspaceParametersModelTests {
             cache: QueryCache(), service: service, deploymentURL: URL(string: "https://coder.example.com")!, isOwner: false, sleep: { _ in }
         )
         let detail = WorkspaceDetailModel(
-            ownerName: workspace.ownerName, workspaceName: workspace.name, actions: actions, service: service, canUseAgents: false,
+            ownerName: workspace.ownerName, workspaceName: workspace.name, actions: actions, service: service, canUseAgents: false, portPreferences: .inMemory(),
             sleep: { _ in try await Task.sleep(for: .seconds(3600)) }
         )
         let other = WorkspaceParametersRequest(workspaceID: "other", ownerName: workspace.ownerName, workspaceName: "other", templateVersionID: "v13")

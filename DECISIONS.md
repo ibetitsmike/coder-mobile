@@ -3556,3 +3556,20 @@ from the phone at once, and the app then asks the server to revoke it. Before th
 writing, in every window, so a delayed save brings nothing back. Uploads stop. A
 start does the cleanup once more for accounts that are signed out or gone, in case
 the app ended in the middle.
+
+**Drafts and choices** (2027-01-01). Message drafts, the draft and choices of New chat and
+the protocol of listening ports are kept per account, under the web's key with the
+account in front, and go with the session. Two accounts no longer share the draft of
+New chat.
+
+What an earlier version kept without the account:
+
+- With one account on the phone, all of it moves to that account at the first start.
+- With several, the draft of New chat, its organization and its workspace go to the
+  account that is open. What names a chat, project, workspace, organization or model
+  goes to the account that reads it. What no account read is deleted after seven days,
+  or when no account is signed in any more.
+
+The web data of previews stays on a list until it is deleted, because a preview that is
+still closing can hold it. The app tries again for a while and at the next start. A
+window that was open also forgets its last chat.

@@ -2,6 +2,7 @@ import CoderModels
 import CoderTestSupport
 import Foundation
 import QueryCache
+import PortsFeature
 import Testing
 @testable import WorkspacesFeature
 
@@ -11,7 +12,7 @@ struct BuildFailedAlertTests {
     private func detail(_ workspace: Workspace, service: WorkspacesService) -> WorkspaceDetailModel {
         let cache = QueryCache()
         let actions = WorkspaceActionsModel(cache: cache, service: service, deploymentURL: URL(string: "https://coder.example.com")!, isOwner: false, sleep: { _ in })
-        let model = WorkspaceDetailModel(ownerName: workspace.ownerName, workspaceName: workspace.name, actions: actions, service: service, canUseAgents: true)
+        let model = WorkspaceDetailModel(ownerName: workspace.ownerName, workspaceName: workspace.name, actions: actions, service: service, canUseAgents: true, portPreferences: .inMemory())
         cache.setData(model.key, as: Workspace.self) { _ in workspace }
         return model
     }

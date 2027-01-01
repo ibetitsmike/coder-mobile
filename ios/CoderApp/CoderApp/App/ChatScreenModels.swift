@@ -62,7 +62,7 @@ final class ChatScreenModels {
         )
         panel = ChatPanelModel.live(
             chatID: chatID, cache: session.cache, client: session.client, hasTerminal: !session.isDemo,
-            preferences: session.panelPreferences, proxies: session.proxies
+            preferences: session.panelPreferences, portPreferences: session.portPreferences, proxies: session.proxies
         )
         bridge = ComposerPanelBridge(composer: composer)
         panelAttachments = PanelAttachments(conversation: conversation, loader: session.attachments)

@@ -156,6 +156,11 @@ struct SignedInShell: View {
             if restored { savedChatID = id }
             if id != restoringChatID { restoringChatID = nil }
         }
+        .onDisappear {
+            guard session.store.isEnded else { return }
+            savedChatID = nil
+            automationDraft = nil
+        }
         .sheet(isPresented: $showsJump) {
             JumpSearchView(session: session, openChat: { id in
                 showsJump = false

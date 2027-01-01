@@ -3,6 +3,7 @@ import CoderModels
 import CoderTestSupport
 import Foundation
 import QueryCache
+import PortsFeature
 import Testing
 @testable import WorkspacesFeature
 
@@ -31,7 +32,7 @@ struct WorkspaceObservationTests {
     func detail(_ service: WorkspacesService) -> WorkspaceDetailModel {
         let actions = WorkspaceActionsModel(cache: QueryCache(), service: service, deploymentURL: URL(string: "https://coder.example.com")!, isOwner: false, sleep: { _ in })
         return WorkspaceDetailModel(
-            ownerName: "jordan", workspaceName: "dev", actions: actions, service: service, canUseAgents: false,
+            ownerName: "jordan", workspaceName: "dev", actions: actions, service: service, canUseAgents: false, portPreferences: .inMemory(),
             sleep: { duration in if duration > .seconds(1) { try await Task.sleep(for: .seconds(3600)) } }
         )
     }
@@ -126,7 +127,7 @@ struct WorkspaceObservationTests {
         }
         let actions = WorkspaceActionsModel(cache: QueryCache(), service: service, deploymentURL: URL(string: "https://coder.example.com")!, isOwner: false, sleep: { _ in })
         let model = WorkspaceDetailModel(
-            ownerName: "jordan", workspaceName: "dev", actions: actions, service: service, canUseAgents: true,
+            ownerName: "jordan", workspaceName: "dev", actions: actions, service: service, canUseAgents: true, portPreferences: .inMemory(),
             sleep: { duration in if duration > .seconds(1) { try await Task.sleep(for: .seconds(3600)) } }
         )
         model.start()

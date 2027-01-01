@@ -70,7 +70,7 @@ public final class WorkspaceDetailModel {
         actions: WorkspaceActionsModel,
         service: WorkspacesService,
         canUseAgents: Bool,
-        portPreferences: PortProtocolPreference = .shared,
+        portPreferences: PortProtocolPreference,
         sleep: @escaping @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) },
         now: @escaping @Sendable () -> Date = { Date() }
     ) {

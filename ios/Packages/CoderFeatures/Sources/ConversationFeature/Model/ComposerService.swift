@@ -235,13 +235,6 @@ public struct DraftStorage: Sendable {
         self.write = write
     }
 
-    public static let userDefaults = DraftStorage(
-        read: { UserDefaults.standard.string(forKey: $0) },
-        write: { key, value in
-            if let value { UserDefaults.standard.set(value, forKey: key) } else { UserDefaults.standard.removeObject(forKey: key) }
-        }
-    )
-
     public static func inMemory() -> DraftStorage {
         let box = LockedValue<[String: String]>([:])
         return DraftStorage(read: { box.value[$0] }, write: { key, value in box.withLock { $0[key] = value } })

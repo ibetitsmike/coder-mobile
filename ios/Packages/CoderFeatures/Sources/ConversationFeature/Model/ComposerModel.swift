@@ -192,7 +192,7 @@ public final class ComposerModel {
         service: ComposerService,
         cache: QueryCache,
         currentUserID: String?,
-        drafts: DraftStorage = .userDefaults,
+        drafts: DraftStorage,
         dictationEngine: (any DictationEngine)? = nil,
         voiceModeEngine: (any DictationEngine)? = nil,
         uploads: BackgroundUploads? = nil

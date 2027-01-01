@@ -132,7 +132,7 @@ public final class NewChatModel {
     public init(
         service: NewChatService,
         cache: QueryCache,
-        storage: DraftStorage = .userDefaults,
+        storage: DraftStorage,
         entryProject: ChatProject? = nil,
         debugBuildID: String? = nil,
         linkPrompt: String? = nil,

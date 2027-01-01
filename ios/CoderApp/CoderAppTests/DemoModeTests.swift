@@ -356,7 +356,7 @@ struct DemoModeTests {
 
         // A new chat: the page's lists, then the first message and its reply.
         let newChat = NewChatModel(
-            service: .live(client: session.client), cache: session.cache, currentUserID: session.account.userID
+            service: .live(client: session.client), cache: session.cache, storage: session.drafts, currentUserID: session.account.userID
         )
         running.append(Task {
             async let page: Void = newChat.load()
@@ -385,7 +385,7 @@ struct DemoModeTests {
         #expect(workspaces.listState.error == nil)
         let detail = WorkspaceDetailModel(
             ownerName: "demo", workspaceName: "storefront-api", actions: session.workspaceActions,
-            service: session.workspacesService, canUseAgents: true
+            service: session.workspacesService, canUseAgents: true, portPreferences: session.portPreferences
         )
         detail.start()
         await eventually("the workspace's page") {

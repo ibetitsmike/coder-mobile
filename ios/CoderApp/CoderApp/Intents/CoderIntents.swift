@@ -45,7 +45,7 @@ struct AskCoderIntent: AppIntent {
         let choices = QuickChat.Choices(workspaceID: workspace?.id, project: project?.project, modelID: model?.id)
         let chat: Chat
         do {
-            chat = try await QuickChat.create(prompt: HiddenCharacters.removed(from: prompt), choices: choices, service: .live(client: session.client), cache: session.cache)
+            chat = try await QuickChat.create(prompt: HiddenCharacters.removed(from: prompt), choices: choices, service: .live(client: session.client), cache: session.cache, storage: session.drafts)
         } catch {
             throw CoderIntentError.failed(error.message)
         }

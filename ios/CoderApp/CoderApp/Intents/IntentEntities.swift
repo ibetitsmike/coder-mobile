@@ -41,7 +41,7 @@ extension SignedInSession {
     /// The workspaces, projects and models the new chat page offers now.
     func newChatOptions() async throws -> QuickChat.Options {
         do {
-            return try await QuickChat.options(service: .live(client: client), cache: cache)
+            return try await QuickChat.options(service: .live(client: client), cache: cache, storage: drafts)
         } catch {
             throw CoderIntentError.failed(error.message)
         }

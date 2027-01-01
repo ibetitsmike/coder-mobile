@@ -33,7 +33,7 @@ enum AccountData {
     static func removeSession(_ account: SavedAccount, defaults: UserDefaults) {
         let scope = account.notificationScope
         AttachmentCache.purge(deployment: account.deployment.rawValue, userID: account.userID)
-        AppPreviewDataStore.purge(deployment: account.deployment.rawValue, userID: account.userID)
+        removePreviews([previewStore(account)], defaults: defaults)
         NotificationSchedule(scope: scope, defaults: defaults).remove()
         let keys = keysByScope.map { $0 + scope } + keysByDeployment.map { $0 + account.deployment.rawValue }
             + keysByUser.map { $0 + account.userID }
@@ -75,16 +75,124 @@ enum AccountData {
             } else if key.hasPrefix(notifications) {
                 !scopes.contains { key.hasPrefix("\(notifications)\($0).") }
             } else {
-                // The project scope and the panel put the account first.
-                key.hasPrefix("http") && key.contains(".agents.") && !scopes.contains { key.hasPrefix($0 + ".") }
+                // Everything else puts the account first.
+                key.hasPrefix("http") && key.contains("://") && !scopes.contains { key.hasPrefix($0 + ".") }
             }
             if isLeft { defaults.removeObject(forKey: key) }
         }
     }
 
     static func signedIn(_ account: SavedAccount, defaults: UserDefaults) {
+        keepPreview(previewStore(account), defaults: defaults)
         guard let removed = defaults.stringArray(forKey: removedKey), removed.contains(account.notificationScope) else { return }
         defaults.set(removed.filter { $0 != account.notificationScope }, forKey: removedKey)
+    }
+
+    // MARK: Keys without an account
+
+    /// When the first start of a version that names the account in every key was.
+    private static let assignedKey = "accountData.assigned"
+    private static let oldKeysStay: TimeInterval = 7 * 24 * 60 * 60
+    /// These name neither an account nor anything that belongs to one.
+    private static let oldKeysWithoutID = ["agents.empty-input", "agents.selected-organization-id", "agents.selected-workspace-id"]
+    /// The rest names a chat, project, workspace, organization or model, so the account that
+    /// reads it is the one it belongs to.
+    private nonisolated static let oldKeysWithID = [
+        "agents.draft-input.", "agents.empty-input:", "agents.selected-mcp-server-ids.", "agents.reasoning-effort.",
+        PortProtocolPreference.keyPrefix, RecentModels.key(userID: nil),
+    ]
+
+    nonisolated static func movesWhenRead(_ key: String) -> Bool { oldKeysWithID.contains { key.hasPrefix($0) } }
+
+    private static func oldKeys(_ defaults: UserDefaults) -> [String] {
+        defaults.dictionaryRepresentation().keys.filter { key in
+            movesWhenRead(key) || (key.hasPrefix("agents.") && !keysByScope.contains { key.hasPrefix($0) })
+        }
+    }
+
+    static func removeOldKeys(defaults: UserDefaults) {
+        for key in oldKeys(defaults) { defaults.removeObject(forKey: key) }
+    }
+
+    /// Earlier versions kept drafts and the choices of New chat without the account. At the first
+    /// start they move to the only account. With several, the open one gets what has no ID, and
+    /// `SessionDefaults` moves the others when an account reads them. What no account read goes
+    /// after a week.
+    static func assignOldKeys(accounts: [SavedAccount], current: SavedAccount?, defaults: UserDefaults, now: Date = .now) {
+        let signedIn = accounts.filter { !$0.signedOut }
+        guard let owner = signedIn.first(where: { $0.deployment == current?.deployment }) ?? signedIn.first else {
+            return removeOldKeys(defaults: defaults)
+        }
+        if let assigned = defaults.object(forKey: assignedKey) as? Date {
+            if now.timeIntervalSince(assigned) > oldKeysStay { removeOldKeys(defaults: defaults) }
+            return
+        }
+        for key in oldKeys(defaults) where oldKeysWithoutID.contains(key) || (accounts.count == 1 && movesWhenRead(key)) {
+            move(key, to: "\(owner.notificationScope).\(key)", defaults: defaults)
+        }
+        defaults.set(now, forKey: assignedKey)
+    }
+
+    nonisolated static func move(_ old: String, to new: String, defaults: UserDefaults) {
+        if defaults.object(forKey: new) == nil { defaults.set(defaults.object(forKey: old), forKey: new) }
+        defaults.removeObject(forKey: old)
+    }
+
+    // MARK: Previews
+
+    /// The web storages that have to go. They stay listed until WebKit has deleted them.
+    private static let previewsKey = "accountData.previews"
+
+    private static func previewStore(_ account: SavedAccount) -> UUID {
+        AppPreviewDataStore.identifier(deployment: account.deployment.rawValue, userID: account.userID)
+    }
+
+    private static func listedPreviews(_ defaults: UserDefaults) -> [UUID] {
+        (defaults.stringArray(forKey: previewsKey) ?? []).compactMap(UUID.init)
+    }
+
+    private static func listPreviews(_ ids: [UUID], _ defaults: UserDefaults) {
+        defaults.set(ids.isEmpty ? nil : ids.map(\.uuidString), forKey: previewsKey)
+    }
+
+    private static func keepPreview(_ id: UUID, defaults: UserDefaults) {
+        let listed = listedPreviews(defaults)
+        if listed.contains(id) { listPreviews(listed.filter { $0 != id }, defaults) }
+    }
+
+    private static func removePreviews(_ ids: [UUID], defaults: UserDefaults) {
+        let listed = listedPreviews(defaults)
+        listPreviews(listed + ids.filter { !listed.contains($0) }, defaults)
+        Task { await removeListedPreviews(defaults: defaults) }
+    }
+
+    /// Tries again for a while, because a closing preview can still hold its storage. The next
+    /// start goes on with what is left.
+    static func removeListedPreviews(
+        defaults: UserDefaults, waits: [Duration] = [.zero, .seconds(1), .seconds(5), .seconds(30)],
+        remove: (UUID) async -> Bool = { await AppPreviewDataStore.remove($0) }
+    ) async {
+        for wait in waits {
+            guard !listedPreviews(defaults).isEmpty else { return }
+            try? await Task.sleep(for: wait)
+            // A new sign-in takes its storage off the list.
+            for id in listedPreviews(defaults) where listedPreviews(defaults).contains(id) {
+                if await remove(id) { keepPreview(id, defaults: defaults) }
+            }
+        }
+    }
+
+    /// At a start: storages that an earlier version could not delete or no longer knows.
+    static func removeLeftPreviews(accounts: AccountDirectory, defaults: UserDefaults) async {
+        let checkedKey = "accountData.previewsChecked"
+        if !defaults.bool(forKey: checkedKey) {
+            let found = await AppPreviewDataStore.identifiers()
+            let kept = Set(accounts.accounts.filter { !$0.signedOut }.map(previewStore))
+            defaults.set(true, forKey: checkedKey)
+            removePreviews(found.subtracting(kept).sorted { $0.uuidString < $1.uuidString }, defaults: defaults)
+        } else {
+            await removeListedPreviews(defaults: defaults)
+        }
     }
 
     /// Texts and files made for a preview or the share sheet.
@@ -120,12 +228,38 @@ final class SessionDefaults: @unchecked Sendable {
         }
     }
 
-    var drafts: DraftStorage {
+    /// An earlier version kept `key` without the account.
+    private func read(_ key: String, scope: String) -> String? {
+        let own = "\(scope).\(key)"
+        if AccountData.movesWhenRead(key) {
+            lock.withLock {
+                if !ended, defaults.object(forKey: key) != nil { AccountData.move(key, to: own, defaults: defaults) }
+            }
+        }
+        return defaults.string(forKey: own)
+    }
+
+    private func write(_ value: String?, _ key: String, scope: String) {
+        write(value, "\(scope).\(key)")
+        if AccountData.movesWhenRead(key) { write(nil, key) }
+    }
+
+    func drafts(_ scope: String) -> DraftStorage {
+        DraftStorage(read: { self.read($0, scope: scope) }, write: { self.write($1, $0, scope: scope) })
+    }
+
+    @MainActor
+    func ports(_ scope: String) -> PortProtocolPreference {
+        PortProtocolPreference(read: { self.read($0, scope: scope) }, write: { self.write($1, $0, scope: scope) })
+    }
+
+    /// The names of unfinished uploads, whose key has the account at its end.
+    var uploads: DraftStorage {
         DraftStorage(read: { self.defaults.string(forKey: $0) }, write: { self.write($1, $0) })
     }
 
-    var panel: PanelPreferences {
-        PanelPreferences(read: { self.defaults.string(forKey: $0) }, write: { self.write($1, $0) })
+    func panel(_ scope: String) -> PanelPreferences {
+        PanelPreferences(read: { self.defaults.string(forKey: $0) }, write: { self.write($1, $0) }).scoped(to: scope)
     }
 
     func proxyChoice(_ deployment: DeploymentID) -> ProxyChoiceStore {

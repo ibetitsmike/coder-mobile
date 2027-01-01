@@ -111,7 +111,7 @@ public final class ChatPanelModel {
         terminal: TerminalService?,
         deploymentURL: URL,
         preferences: PanelPreferences,
-        portPreferences: PortProtocolPreference = .shared
+        portPreferences: PortProtocolPreference = .inMemory()
     ) {
         self.chatID = chatID
         self.cache = cache
@@ -151,6 +151,7 @@ public final class ChatPanelModel {
         client: APIClient,
         hasTerminal: Bool = true,
         preferences: PanelPreferences = .userDefaults,
+        portPreferences: PortProtocolPreference,
         proxies: WorkspaceProxyModel? = nil
     ) -> ChatPanelModel {
         let watcher = GitWatcher(service: .live(client: client, chatID: chatID))
@@ -167,7 +168,8 @@ public final class ChatPanelModel {
                 ? .live(client: client, proxyBase: { proxies.proxyBaseURL() }, onProxyFailure: { proxies.proxyHandshakeFailed() })
                 : nil,
             deploymentURL: client.baseURL,
-            preferences: preferences
+            preferences: preferences,
+            portPreferences: portPreferences
         )
     }
 

@@ -3,6 +3,7 @@ import CoderModels
 import CoderTestSupport
 import Foundation
 import QueryCache
+import PortsFeature
 import Testing
 @testable import WorkspacesFeature
 
@@ -15,7 +16,7 @@ struct WorkspaceOfflineTests {
             isOwner: false, sleep: { _ in }
         )
         let detail = WorkspaceDetailModel(
-            ownerName: workspace.ownerName, workspaceName: workspace.name, actions: actions, service: service, canUseAgents: false
+            ownerName: workspace.ownerName, workspaceName: workspace.name, actions: actions, service: service, canUseAgents: false, portPreferences: .inMemory()
         )
         return (actions, detail)
     }
@@ -67,7 +68,7 @@ struct WorkspaceOfflineTests {
         #expect(detail.shownConfirmedAt == confirmedAt)
         detail.stop()
         let reopened = WorkspaceDetailModel(
-            ownerName: workspace.ownerName, workspaceName: workspace.name, actions: actions, service: service, canUseAgents: false
+            ownerName: workspace.ownerName, workspaceName: workspace.name, actions: actions, service: service, canUseAgents: false, portPreferences: .inMemory()
         )
         reopened.start()
         #expect(reopened.shownConfirmedAt == confirmedAt)

@@ -297,7 +297,7 @@ struct HarnessWorkspaceDetail: View {
             actions: actions,
             service: service,
             canUseAgents: true,
-            portPreferences: ports?.preferences ?? .shared
+            portPreferences: ports?.preferences ?? .inMemory()
         ))
     }
 
