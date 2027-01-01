@@ -27,7 +27,7 @@ internal data class ChatRecord(
     val status: ChatStatus,
     val archived: Boolean,
     val workspaceId: String?,
-    val error: String?,
+    val error: TurnError?,
     val settings: ChatSettings? = null,
     val owned: Boolean = false,
     val titleUpdatedAt: Instant? = null,

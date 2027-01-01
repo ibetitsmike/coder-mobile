@@ -1,5 +1,10 @@
 [
   {
+    "number": 41,
+    "date": "2027-01-01",
+    "text": "When a reply fails, the chat says what kind of error it was, with the details the provider sent."
+  },
+  {
     "number": 40,
     "date": "2027-01-01",
     "text": "A search in the chat list keeps your filters, so you can find archived chats. Wide windows show a chat's pull requests at the top."

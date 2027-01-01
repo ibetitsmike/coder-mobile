@@ -740,7 +740,7 @@ internal class ConversationFeed(
             null
         }
         return ChatRecord(chat.getString("title"), ChatStatus.of(chat.getString("status")), chat.optBoolean("archived"),
-            chat.optional("workspace_id")?.takeIf(::validResourceId), chat.optJSONObject("last_error")?.optional("message"),
+            chat.optional("workspace_id")?.takeIf(::validResourceId), TurnError.decode(chat.optJSONObject("last_error")),
             settings, settings.owner == session.account.id, titleUpdatedAt, chat.optional("agent_id"),
             chat.optJSONObject("context")?.let(PinnedContext::decode), summary, chat.linkedChatFiles(),
             chat.string("build_id").takeIf(::validWorkspaceId), chat.opt("queued_for_capacity") == true, ServerRow(chat))
