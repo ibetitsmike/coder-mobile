@@ -95,21 +95,6 @@ struct MarkdownLimits: Hashable, Sendable {
     var isOver: Bool { pieces < 0 }
 }
 
-/// The blocks and spans of `node`, counted until there are more than `limit`.
-private func pieces(_ node: any Markup, limit: Int) -> Int {
-    var stack = [node], count = 0
-    while count <= limit, let node = stack.popLast() {
-        switch node {
-        // A code block takes as long as about four other blocks. A table has its own limit.
-        case is CodeBlock: count += 4
-        case is Text, is SoftBreak, is Table.Head, is Table.Body, is Table.Row, is Table.Cell: break
-        default: count += 1
-        }
-        stack.append(contentsOf: node.children)
-    }
-    return count
-}
-
 /// Whether the last block of `document`, parsed from `source`, is a fenced
 /// code block whose closing fence has not arrived yet: streamdown's
 /// `isIncomplete`, which holds for the last block of a streaming message only.
@@ -172,7 +157,7 @@ struct MarkdownConverter {
     func children(_ document: Document) -> [Child] {
         var result: [Child] = []
         for node in document.children {
-            left.limits.pieces -= pieces(node, limit: max(0, left.limits.pieces))
+            left.limits.pieces -= pieces(in: node, limit: max(0, left.limits.pieces))
             if left.limits.isOver, let line = node.range?.lowerBound.line {
                 result.append(Child(block: markdownAsWritten(source.text(fromLine: line)), limits: left.limits))
                 break
@@ -181,6 +166,34 @@ struct MarkdownConverter {
             result.append(Child(block: block, limits: left.limits))
         }
         return result
+    }
+
+    /// The blocks and spans of `node`, counted until there are more than `limit`.
+    private func pieces(in node: any Markup, limit: Int) -> Int {
+        var stack = [node], count = 0
+        while count <= limit, let node = stack.popLast() {
+            switch node {
+            // A code block takes as long as about four other blocks.
+            case is CodeBlock: count += 4
+            case let table as Table where oversizedSource(table) != nil:
+                count += 4
+                continue
+            // A table has its own limit.
+            case is Text, is SoftBreak, is Table.Head, is Table.Body, is Table.Row, is Table.Cell: break
+            default: count += 1
+            }
+            stack.append(contentsOf: node.children)
+        }
+        return count
+    }
+
+    /// The source of a table with too many cells, which shows as code.
+    private func oversizedSource(_ table: Table) -> String? {
+        let cells = table.columnAlignments.count * (table.body.childCount + 1)
+        guard cells > minTableCellsForSourceCheck, let lines = source.lines(table.range),
+              // An honest table has at least one byte per cell. Its source stays readable.
+              cells > maxTableCells || cells > lines.utf8.count else { return nil }
+        return lines
     }
 
     func blocks(_ markup: any Markup, depth: Int = 0) -> [MarkdownBlock] {
@@ -205,12 +218,7 @@ struct MarkdownConverter {
         case let quote as BlockQuote:
             return .quote(blocks(quote, depth: depth + 1))
         case let table as Table:
-            let cells = table.columnAlignments.count * (table.body.childCount + 1)
-            if let sourceLines = source.lines(table.range),
-               cells > maxTableCells || (cells > minTableCellsForSourceCheck && cells > sourceLines.utf8.count) {
-                // An honest table has at least one byte per cell. Its source stays readable.
-                return .code(language: nil, text: droppingLastNewline(sourceLines))
-            }
+            if let source = oversizedSource(table) { return .code(language: nil, text: droppingLastNewline(source)) }
             return .table(convertTable(table))
         case is ThematicBreak:
             return .thematicBreak
