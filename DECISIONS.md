@@ -3475,6 +3475,16 @@ actions to copy a pull request's link or the branch. These parts differ:
   row with the views and "View PR" while a file is open, so the diff has more lines.
   Back to the files brings it back.
 
+### P103 Android: the compaction threshold in the context sheet (2027-01-01)
+
+The context sheet has the slider, the source and Reset of the iOS sheet, with the same words.
+
+- The section takes the place of the "Compacts at" line, which said the same. The line comes
+  back below it while the organization's override could not be loaded.
+- When the user's own thresholds did not load, the section is hidden, because it would
+  call a saved threshold the model's default.
+- A failed save or reset uses the words of the settings page.
+
 ### P104 Android: the terminal's text size (2027-01-01)
 
 As P72 on iOS: a pinch changes the text size in whole steps, from 8 to 32 dp. Every terminal

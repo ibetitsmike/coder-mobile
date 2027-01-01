@@ -76,9 +76,7 @@ internal class CompactionModel(private val session: Session) {
         try {
             optionalRequest { session.request(session.account.origin.changeThreshold(model, percent)) } ?: return false
             groups = groups?.mapValues { (_, group) ->
-                val personal = group?.settings?.personal ?: return@mapValues group
-                group.copy(settings = group.settings.copy(
-                    personal = if (percent == null) personal - model else personal + (model to percent.toDouble())))
+                group?.copy(settings = group.settings.withPersonal(model, percent))
             }
             return true
         } finally {

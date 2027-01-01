@@ -6,6 +6,12 @@
     "try": "Open a terminal and move two fingers apart."
   },
   {
+    "number": 50,
+    "date": "2027-01-01",
+    "text": "Set when a chat compacts its context right where you see how full the context is.",
+    "try": "Tap the context bar below the message field and move the slider."
+  },
+  {
     "number": 49,
     "date": "2027-01-01",
     "text": "While an agent's command runs, its opened card shows the tools it uses as they happen.",

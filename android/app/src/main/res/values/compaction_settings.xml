@@ -12,4 +12,13 @@
     <string name="threshold_reset_failed">Failed to reset compaction threshold.</string>
     <string name="threshold_save_failed">Failed to save compaction threshold.</string>
     <string name="threshold_override_failed">Failed to load organization compaction settings.</string>
+    <string name="compaction_threshold">Compaction threshold</string>
+    <string name="compaction_off">Compaction off</string>
+    <string name="compaction_default">Model default</string>
+    <string name="compaction_saved">Saved for %1$s</string>
+    <string name="compaction_organization">Organization override</string>
+    <string name="compaction_organization_caption">Your setting: %1$s. The organization override compacts sooner, so it applies.</string>
+    <string name="compaction_organization_off">Your setting: Off. The organization override still applies.</string>
+    <string name="compaction_reset">Reset to model default</string>
+    <string name="compaction_footer">Saved per model. You can also type /compact.</string>
 </resources>
