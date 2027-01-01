@@ -691,7 +691,7 @@ the app does not save changes to this prompt.
 
 ## Build and run
 
-From this directory, use JDK 21 and an Android SDK with Platform 37.0, Build
+From this directory, use JDK 21 and an Android SDK with Platform 37.1, Build
 Tools 36.0.0, and Platform Tools. Set `ANDROID_HOME` to the SDK directory,
 or open `android/` in Android Studio. The Gradle wrapper downloads Gradle.
 
@@ -719,7 +719,8 @@ and do not share sessions or drafts. The OAuth redirect URI is
 ### Dependency verification
 
 When a dependency changes, regenerate `gradle/verification-metadata.xml` from
-this directory:
+this directory. Set `GRADLE_USER_HOME` to an empty directory first: Gradle does
+not list some parent files that its cache already has, and CI downloads them.
 
 ```sh
 ./gradlew --write-verification-metadata sha256 \
