@@ -14,6 +14,7 @@ struct DeploymentAddressTests {
         ("[::1]:3000", "https://[::1]:3000"),
         // Another script shows as the name that is looked up, also when it was pasted that way.
         ("c\u{043E}der.example.com", "https://xn--cder-55d.example.com"),
+        ("https://c%D0%BEder.example.com", "https://xn--cder-55d.example.com"),
         ("https://xn--cder-55d.example.com", "https://xn--cder-55d.example.com"),
         ("\u{FF43}oder.example.com", "https://coder.example.com"),
     ])
@@ -23,7 +24,7 @@ struct DeploymentAddressTests {
         #expect(expected.hasSuffix(address.displayHost))
     }
 
-    @Test(arguments: ["", "   ", "coder", "ftp://coder.example.com", "coder..", "has space.com", ".example.com"])
+    @Test(arguments: ["", "   ", "coder", "ftp://coder.example.com", "coder..", "has space.com", ".example.com", "a%2Fb.example.com", "a%40b.example.com", "%zz.example.com"])
     func rejects(input: String) {
         #expect(DeploymentAddress(input) == nil)
     }
