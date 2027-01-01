@@ -60,6 +60,8 @@ public final class DeploymentURLModel {
     /// Runs the capability check. Returns nil on success (the flow moves on)
     /// or the failure to show.
     private let check: @MainActor (DeploymentAddress) async -> ConnectFailureReport?
+    /// The check the user did not ask for.
+    private let pauseCheck: @MainActor (DeploymentAddress) async -> ConnectFailureReport?
     /// Enters a deployment that is still signed in. False when it has to
     /// sign in again.
     private let openSaved: @MainActor (DeploymentAddress) -> Bool
@@ -73,6 +75,7 @@ public final class DeploymentURLModel {
         phase: Phase = .editing,
         recents: [RecentDeployment] = [],
         check: @escaping @MainActor (DeploymentAddress) async -> ConnectFailureReport?,
+        pauseCheck: (@MainActor (DeploymentAddress) async -> ConnectFailureReport?)? = nil,
         openSaved: @escaping @MainActor (DeploymentAddress) -> Bool = { _ in false },
         removeRecent: @escaping @MainActor (RecentDeployment) -> Void = { _ in },
         onEdit: @escaping @MainActor () -> Void = {}
@@ -81,6 +84,7 @@ public final class DeploymentURLModel {
         self.phase = phase
         self.recents = recents
         self.check = check
+        self.pauseCheck = pauseCheck ?? check
         self.openSaved = openSaved
         self.removeRecent = removeRecent
         self.onEdit = onEdit
@@ -103,7 +107,7 @@ public final class DeploymentURLModel {
         }
         showsInvalidInput = false
         if openSaved(address) { return }
-        await runCheck(address)
+        await run(check, address)
     }
 
     /// Checks the address when the user stops typing. A session that is signed in opens
@@ -113,7 +117,7 @@ public final class DeploymentURLModel {
         do { try await Task.sleep(for: .milliseconds(700)) } catch { return }
         guard phase == .editing, let address else { return }
         // Not a child of the view's task, which ends when the view goes.
-        await Task { await runCheck(address) }.value
+        await Task { await run(pauseCheck, address) }.value
     }
 
     /// The user left the field.
@@ -121,7 +125,9 @@ public final class DeploymentURLModel {
         if address == nil, !input.isEmpty { showsInvalidInput = true }
     }
 
-    private func runCheck(_ address: DeploymentAddress) async {
+    private func run(
+        _ check: @MainActor (DeploymentAddress) async -> ConnectFailureReport?, _ address: DeploymentAddress
+    ) async {
         guard phase != .checking else { return }
         phase = .checking
         let edit = edits

@@ -75,6 +75,16 @@ struct DeploymentProbeTests {
         #expect(try vault.registration(for: localDeployment)?.clientID == "10000084-0000-4000-8000-000000000132")
     }
 
+    /// 404 is not an answer of Coder's for an unknown client, and a proxy can answer 401 too.
+    @Test(arguments: [(401, "<html></html>"), (403, "denied"), (404, "{}"), (429, "{}"), (502, "<html></html>")])
+    func anAnswerThatDoesNotNameTheClientKeepsIt(status: Int, body: String) async throws {
+        try vault.setRegistration(sampleRegistration, for: localDeployment)
+        server.on("GET", sampleRegistration.registrationClientURI.path(), status: status, Data(body.utf8))
+        await #expect(throws: AuthFailure.self) { try await probe.run(baseURL: localBase) }
+        #expect(try vault.registration(for: localDeployment) == sampleRegistration)
+        #expect(server.count("POST", "/oauth2/register") == 0)
+    }
+
     @Test func providerOffInBuildInfo() async throws {
         server.on("GET", "/api/v2/buildinfo", status: 200, buildInfo(oauth2: false))
         await #expect(throws: AuthFailure.providerDisabled) { try await probe.run(baseURL: localBase) }

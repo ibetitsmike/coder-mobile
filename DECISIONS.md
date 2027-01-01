@@ -3793,6 +3793,9 @@ into the sheet and back with everything in it.
 - The check after a pause never opens a session that is signed in. Return, a recent
   deployment, "Try Again" and "Continue in browser" do (P127).
   Return and a recent deployment do so also while a check runs.
+- Typing the address of a deployment that is signed in does not check its client again. The
+  client belongs to the tokens of the session. Only Coder's own "invalid_token" makes the app
+  register a new client. Any other answer is an error and changes nothing.
 - The demo says "Signs in with your identity provider" and "No client secret is stored". The
   app does not know how the deployment signs people in, so it says that the browser does it.
 - The sheet can be closed at any time. It keeps the address, and a sign-in that runs ends as

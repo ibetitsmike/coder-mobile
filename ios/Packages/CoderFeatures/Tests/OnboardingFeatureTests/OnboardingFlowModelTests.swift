@@ -363,6 +363,46 @@ struct OnboardingFlowModelTests {
         #expect(server.requests.count == requests && flow.model.result == nil && flow.accounts.accounts.isEmpty)
     }
 
+    /// Typing its address must not cost a session its client, whatever the server answers.
+    @Test(arguments: [200, 401, 404, 502])
+    func aCheckAfterAPauseLeavesALiveSessionAlone(status: Int) async throws {
+        let server = StubTransport(), store = InMemorySecureStore()
+        try scriptHappyDeployment(server)
+        _ = scriptTokenAndUser(server)
+        var opened = 0, opens = false
+        let defaults = try #require(UserDefaults(suiteName: "test-\(UUID())"))
+        let flow = makeFlow(server: server, store: store, accountDefaults: defaults)
+        await runCheck(flow.model)
+        await signInThroughBrowser(flow.model)
+        let session = try #require(flow.model.result?.session)
+        let vault = CredentialVault(store: store), deployment = session.deployment
+        let client = try #require(try vault.registration(for: deployment))
+        let body = #"{"error":"invalid_token","error_description":"Client not found"}"#
+        server.on("GET", client.registrationClientURI.path(), status: status, json: body)
+        let registrations = server.count("POST", "/oauth2/register")
+
+        let again = makeFlow(server: server, store: store, accountDefaults: defaults, onOpenSaved: { _ in
+            if opens { opened += 1 }
+            return opens
+        })
+        again.model.urlModel.input = "http://127.0.0.1:3000"
+        await again.model.urlModel.checkAfterPause()
+        #expect(again.model.urlModel.phase == .found && again.model.report != nil)
+        #expect(try vault.registration(for: deployment) == client)
+        #expect(try await session.accessToken() == "coder_access")
+        #expect(server.count("POST", "/oauth2/register") == registrations)
+        #expect(server.count("GET", client.registrationClientURI.path()) == 0)
+
+        opens = true
+        await signInThroughBrowser(again.model)
+        #expect(opened == 1 && again.model.result == nil)
+        // A session that does not open signs in after the whole check.
+        opens = false
+        await signInThroughBrowser(again.model)
+        #expect((again.model.result != nil) == (status == 200 || status == 401))
+        if status == 404 || status == 502 { #expect(try vault.registration(for: deployment) == client) }
+    }
+
     @Test func textThatIsNoTokenIsNotSent() async throws {
         let server = StubTransport()
         try scriptHappyDeployment(server)

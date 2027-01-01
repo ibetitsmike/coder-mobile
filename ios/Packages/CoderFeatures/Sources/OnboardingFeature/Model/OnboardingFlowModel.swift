@@ -118,6 +118,7 @@ public final class OnboardingFlowModel {
             input: DeploymentAddress(prefill)?.fieldText ?? prefill,
             recents: Self.recents(auth.accounts),
             check: { address in await owner.model?.check(address) },
+            pauseCheck: { address in await owner.model?.checkAfterPause(address) },
             openSaved: { address in DeploymentID(baseURL: address.baseURL).map(onOpenSaved) ?? false },
             removeRecent: { recent in owner.model?.removeRecent(recent) },
             onEdit: { owner.model?.forgetCheck() }
@@ -195,7 +196,11 @@ public final class OnboardingFlowModel {
     /// Opens the authentication sheet, exchanges the code, then loads the
     /// user (docs/03 sections 2.3 to 2.6 and 5).
     public func signIn(present: @escaping WebAuthenticationPresenter) async {
-        guard let capabilities, let report, !isSigningIn, !onOpenSaved(capabilities.deployment) else { return }
+        guard let report, !isSigningIn else { return }
+        if let deployment = DeploymentID(baseURL: report.address.baseURL), onOpenSaved(deployment) { return }
+        // The session that the check after a pause left alone does not open.
+        if capabilities == nil { await urlModel.submit() }
+        guard let capabilities, !isSigningIn else { return }
         let host = report.address.displayHost
         isSigningIn = true
         signInError = nil
@@ -320,7 +325,14 @@ public final class OnboardingFlowModel {
         onFinish(result, false)
     }
 
-    func check(_ address: DeploymentAddress) async -> ConnectFailureReport? {
+    /// The client of a deployment with a session belongs to its tokens, so typing the
+    /// address does not touch it. "Continue in browser" opens the session.
+    private func checkAfterPause(_ address: DeploymentAddress) async -> ConnectFailureReport? {
+        let account = DeploymentID(baseURL: address.baseURL).flatMap { auth.accounts.account(for: $0) }
+        return await check(address, identifiesOnly: account?.signedOut == false)
+    }
+
+    func check(_ address: DeploymentAddress, identifiesOnly: Bool = false) async -> ConnectFailureReport? {
         let probe = auth.makeProbe()
         forgetCheck()
         let check = checks
@@ -328,6 +340,10 @@ public final class OnboardingFlowModel {
             let identified = try await probe.identify(baseURL: address.baseURL)
             guard check == checks else { return nil }
             tokenAddress = address
+            if identifiesOnly {
+                report = DeploymentCheckReport(address: address, version: identified.buildInfo.version)
+                return nil
+            }
             let capabilities = try await probe.capabilities(of: identified)
             guard check == checks else { return nil }
             self.capabilities = capabilities
