@@ -136,21 +136,27 @@ private fun MarkdownBlocks(blocks: List<MarkdownBlock>, style: TextStyle, color:
 
 @Composable
 internal fun MarkdownSection(section: MarkdownBlock.Section, style: TextStyle, color: Color, modifier: Modifier = Modifier) {
+    // Compose does not make a text with links a stop of its own, and TalkBack would read it before the rest of the message.
+    val oneStop = if (section.text.hasLinkAnnotations(0, section.text.length)) Modifier.semantics(mergeDescendants = true) {} else Modifier
     when {
         section.image != null -> Box(modifier) { MarkdownImage(section.image, section.text.text) }
         section.language == "mermaid" -> DiagramPreview(section.text.text, section.incomplete) {
             CodeBlock(section.text, section.language)
         }
         section.language != null -> CodeBlock(section.text, section.language, section.incomplete)
-        section.heading == 0 -> Text(section.text, modifier, style = style, color = color)
+        section.heading == 0 -> Text(section.text, modifier.then(oneStop), style = style, color = color)
         else -> {
             val scale = when (section.heading) { 1 -> 1.3f; 2 -> 1.18f; 3 -> 1.08f; else -> 1f }
-            Text(section.text, modifier.padding(top = if (section.heading <= 2) 4.dp else 0.dp).semantics { heading() },
+            Text(section.text, modifier.then(oneStop).padding(top = if (section.heading <= 2) 4.dp else 0.dp).semantics { heading() },
                 style = style.copy(fontSize = style.fontSize * scale, lineHeight = style.lineHeight * scale,
                     fontWeight = FontWeight.SemiBold), color = color)
         }
     }
 }
+
+// TalkBack can read the marker with the text.
+private val MarkdownBlock.Item.isOneText get() = (blocks.singleOrNull() as? MarkdownBlock.Section)
+    ?.let { it.image == null && it.language == null && !it.text.hasLinkAnnotations(0, it.text.length) } == true
 
 @Composable
 private fun MarkdownList(list: MarkdownBlock.Items, style: TextStyle, color: Color) {
@@ -160,7 +166,8 @@ private fun MarkdownList(list: MarkdownBlock.Items, style: TextStyle, color: Col
     val widest = list.items.maxOf { it.marker.length }
     val gutter = with(LocalDensity.current) { (style.fontSize * (0.6f * widest - 0.3f)).toDp() }.coerceAtLeast(16.dp)
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        for (item in list.items) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        for (item in list.items) Row(if (item.isOneText) Modifier.semantics(mergeDescendants = true) {} else Modifier,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (item.checked == null) {
                 Text(item.marker, Modifier.widthIn(min = gutter), style = style, color = colors.contentSecondary,
                     textAlign = TextAlign.End, softWrap = false)

@@ -170,7 +170,7 @@ private fun SliderField(parameter: FormParameter, value: String, enabled: Boolea
     val current = (value.toFloatOrNull() ?: min.toFloat()).coerceIn(min.toFloat(), max.toFloat())
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Slider(current, { onChange(it.roundToInt().toString()) },
-            Modifier.weight(1f).semantics { contentDescription = parameter.title }, enabled, min.toFloat()..max.toFloat())
+            Modifier.weight(1f).sliderName(parameter.title), enabled, min.toFloat()..max.toFloat())
         Text(value.ifEmpty { min.toString() }, style = CoderTheme.type.listTitle)
     }
 }

@@ -2,7 +2,11 @@ package com.coder.agents.ui
 
 import android.view.accessibility.AccessibilityManager
 import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.text
+import androidx.compose.ui.text.AnnotatedString
 
 @Composable
 internal fun touchExplorationEnabled(): Boolean {
@@ -16,3 +20,6 @@ internal fun touchExplorationEnabled(): Boolean {
     }
     return exploration
 }
+
+/** A content description would be a second stop for TalkBack, because a slider has children. */
+internal fun Modifier.sliderName(name: String) = semantics { text = AnnotatedString(name) }
