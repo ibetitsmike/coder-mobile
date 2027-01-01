@@ -142,4 +142,14 @@ class MarkdownStreamTest {
             assertEquals(full(text), stream.render(text))
         }
     }
+
+    @Test fun `a very large answer keeps its blocks and all of its text`() = runBlocking {
+        val stream = stream()
+        val text = "**a**\n\n".repeat(1_500)
+        var blocks = emptyList<MarkdownBlock>()
+        for (end in (0..text.length step 700) + text.length) blocks = stream.render(text.substring(0, end))
+        // Only the part that arrived together with the limit stays apart from the rest.
+        assertTrue(blocks.size in 1_001..1_002)
+        assertEquals(1_500, blocks.sumOf { block -> (block as MarkdownBlock.Section).text.count { it == 'a' } })
+    }
 }

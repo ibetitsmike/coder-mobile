@@ -20,7 +20,16 @@ internal data class ThinkingTitle(
 private class Line(val text: String, val start: Int, val nextStart: Int)
 private class HeadingMatch(val title: String, val start: Int, val end: Int)
 
-private val lines = Regex("""([^\r\n]*)(?:\r\n?|\n|$)""")
+// Android copies the whole text for each match of a Regex, so finding every line that way takes quadratic time.
+private fun lines(text: String) = sequence {
+    var start = 0
+    while (start < text.length) {
+        val end = text.indexOfAny(charArrayOf('\r', '\n'), start).let { if (it < 0) text.length else it }
+        val next = minOf(text.length, if (text.startsWith("\r\n", end)) end + 2 else end + 1)
+        yield(Line(text.substring(start, end), start, next))
+        start = next
+    }
+}
 
 // JavaScript trims the BOM but not Kotlin's extra file separators.
 internal fun Char.isJsWhitespace(): Boolean =
@@ -103,8 +112,7 @@ private fun findHeading(text: String): HeadingMatch? {
     var candidate: Line? = null
     val first = text.indexOfFirst { !it.isJsWhitespace() }
     if (first < 0) return null
-    for (match in lines.findAll(text)) {
-        val line = Line(match.groupValues[1], match.range.first, match.range.last + 1)
+    for (line in lines(text)) {
         val active = fence
         if (active != null) {
             val close = FENCE_CLOSE.matcher(line.text)

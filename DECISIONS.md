@@ -3199,6 +3199,9 @@ Each limit is far above what a real deployment or workspace needs.
   counts as no time, as in log lines already. A chat without a valid time of its
   last change sorts as the oldest.
 - **Skills:** front matter may have 32 levels and 64 KiB, the size limit of a skill.
+- **Large messages:** a message is formatted up to 2,000 blocks and spans and 500
+  links. From the block that goes over, the rest shows as it was written, and later
+  links are plain text. Both apps should use the same limits. Added on 2027-01-01.
 
 ### P98 Android: one cleanup for every end of a session (2026-12-29)
 
