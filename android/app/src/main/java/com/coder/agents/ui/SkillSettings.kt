@@ -173,11 +173,12 @@ private fun SkillFile(initial: SkillEditor, readOnly: Boolean, busy: Boolean, er
         }
     }
     AgentSheet(close, canHide = { !busy }) {
-        Column(Modifier.fillMaxWidth().imePadding().verticalScroll(rememberScrollState()).padding(16.dp),
+        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(initial.name ?: stringResource(R.string.skills_add), style = CoderTheme.type.heading)
             if (readOnly) Text(stringResource(R.string.skills_readonly), style = CoderTheme.type.caption)
-            if (!readOnly && value == initial.content) OutlinedButton(enabled = !busy && !reading, onClick = {
+            // Stays in place, or the line that is typed would leave the view.
+            if (!readOnly) OutlinedButton(enabled = !busy && !reading && value == initial.content, onClick = {
                 try {
                     picker.launch(arrayOf("text/*", "application/octet-stream"))
                 } catch (_: ActivityNotFoundException) {
