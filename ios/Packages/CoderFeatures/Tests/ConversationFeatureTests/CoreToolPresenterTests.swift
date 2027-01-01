@@ -65,6 +65,15 @@ struct CoreToolPresenterTests {
         #expect(origin("execute", "1", names: nil) == nil)
         #expect(origin("execute", nil) == nil)
         #expect(origin("process_list", nil) == nil)
+        #expect(origin("github__delete\u{200B}_branch", "1", intent: "clean up") == "Delete\u{FFFD} branch, through GitHub")
+    }
+
+    @Test("A tool name from a server shows its hidden characters in the row", arguments: [
+        ("github__list\u{202E}_issues", "List\u{FFFD} issues"), ("list\u{200B}issues", "list\u{FFFD}issues"),
+    ])
+    func hiddenCharactersInName(name: String, label: String) {
+        let tool = MergedTool(id: "call", name: name, args: nil, result: nil, isError: false, status: .completed)
+        #expect(presentTool(tool, context: ToolPresentationContext())?.label == label)
     }
 
     @Test("A finished command shows the parsed command summary, then its duration as a suffix")
