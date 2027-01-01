@@ -27,6 +27,7 @@
     <string name="composer_cancel">Cancel editing</string>
     <string name="composer_cancel_paused">Cancel edit and send unchanged</string>
     <string name="composer_queue_retry">Retry queue permissions</string>
+    <string name="composer_send_unconfirmed">A message you sent didn\'t appear in this chat. It may have been removed on another device.</string>
     <string name="composer_queue_gone">Queued message was already sent or removed.</string>
     <string name="composer_queue_delete_failed">Failed to delete the queued message.</string>
     <string name="composer_queue_edit_failed">Failed to start editing the queued message.</string>

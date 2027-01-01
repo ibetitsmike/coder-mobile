@@ -384,9 +384,9 @@ internal class ConversationFeed(
             // A screen transition cancels the socket, not a write already accepted by the user.
             withContext(NonCancellable) {
                 try {
-                    session.request(submission.request(requests))
+                    val reply = session.request(submission.request(requests))
                     if (resolved == Submission.Send || resolved is Spoken || resolved is ToolReply) recentModels.record(view.selectedModel?.id)
-                    state.update { submission.finish(it) }
+                    state.update { submission.finish(it, reply = reply) }
                 } catch (e: IOException) {
                     state.update { submission.finish(it, e) }
                 }
