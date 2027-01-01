@@ -15,6 +15,7 @@ internal data class NestedCall(
     val args: Payload?,
     val result: Payload?,
     val rewritten: Boolean,
+    val server: ServerRow? = null,
 )
 
 internal data class NestedRead(val messageId: Long, val bashIds: Set<String>)
@@ -29,12 +30,14 @@ private val nestedToolNames = mapOf(
 
 internal fun decodeNestedCalls(chatId: String, text: String): NestedCallPage {
     val page = JSONObject(text)
-    val rows = page.optJSONArray("calls")
-    val calls = if (rows == null) emptyList() else (0 until rows.length()).mapNotNull { index ->
+    return NestedCallPage(decodeNestedCalls(chatId, page.optJSONArray("calls")),
+        (page.opt("next_page") as? String)?.takeIf { it.isNotEmpty() })
+}
+
+internal fun decodeNestedCalls(chatId: String, rows: JSONArray?): List<NestedCall> =
+    if (rows == null) emptyList() else (0 until rows.length()).mapNotNull { index ->
         rows.optJSONObject(index)?.nestedCall(chatId)
     }
-    return NestedCallPage(calls, (page.opt("next_page") as? String)?.takeIf { it.isNotEmpty() })
-}
 
 private fun JSONObject.nestedCall(chatId: String): NestedCall? {
     val key = optJSONObject("key") ?: return null
@@ -48,7 +51,7 @@ private fun JSONObject.nestedCall(chatId: String): NestedCall? {
     val completed = result != null && opt("state") as? String == "completed" &&
         result.opt("status") as? String == "completed" && !result.has("error")
     return NestedCall(id, messageId, bashId, integer("seq") ?: 0, name, completed,
-        nestedArgs(), nestedResult(), opt("rewritten_by")?.let { it != JSONObject.NULL } == true)
+        nestedArgs(), nestedResult(), opt("rewritten_by")?.let { it != JSONObject.NULL } == true, ServerRow(this))
 }
 
 private fun JSONObject.integer(key: String): Long? {
