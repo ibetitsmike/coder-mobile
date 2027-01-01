@@ -19,6 +19,9 @@ public final class ChatStore {
     @ObservationIgnored public private(set) var revision = 0
     /// When the server last confirmed the saved copy this store was opened from. Nil once the stream or a new page has confirmed it.
     public internal(set) var savedAt: Date?
+    /// The journal's entries for the questions and plans sent through `bash`, and the calls they were read for. They stay with the store, so a next visit saves them again.
+    var nestedCalls: [ChatNestedCall] = []
+    var readNestedInputCalls: Set<NestedInputCall> = []
     /// The copy was written by another build, which can have dropped fields this one knows. Its snapshot version must not be used.
     @ObservationIgnored var isFromAnotherBuild = false
 

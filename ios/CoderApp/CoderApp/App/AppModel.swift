@@ -192,7 +192,7 @@ final class SignedInSession: Identifiable {
             cache: cache,
             service: projectsService,
             currentUserID: account.userID,
-            knownChats: { agentsList.chats ?? [] },
+            knownChats: { agentsList.loadedChats },
             pins: pins
         )
         usageIndicator = UsageIndicatorModel(cache: cache, service: .live(client: client))

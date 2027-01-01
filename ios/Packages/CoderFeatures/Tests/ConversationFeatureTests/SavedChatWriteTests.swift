@@ -24,6 +24,13 @@ private func writeDisconnected() -> RealtimeEvent {
     .disconnected(ReconnectSchedule(attempt: 1, delayMilliseconds: 1000, retryingAt: .now))
 }
 
+private final class NestedFetchCount: @unchecked Sendable {
+    private let lock = NSLock()
+    private var count = 0
+    var value: Int { lock.withLock { count } }
+    func add() { lock.withLock { count += 1 } }
+}
+
 @MainActor
 private func makeSharedModel(
     chat: Chat, page: ChatMessagesResponse, copies: SavedCopies, registry: ChatStoreRegistry
@@ -190,6 +197,47 @@ private func makeSharedModel(
         }))
         #expect(saved.copy.page.messages.contains { $0.id == 12 })
         #expect(saved.copy.chat.status == .running)
+    }
+
+    @Test func aQuestionSentThroughBashIsThereWithoutAConnection() async throws {
+        let (copies, folder) = try open.makeCopies()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let chat = try open.chat()
+        let page = ChatMessagesResponse(
+            messages: nestedFetchMessages().reversed(), queuedMessages: [], hasMore: false, snapshotVersion: 7
+        )
+        let offline = URLError(.notConnectedToInternet)
+        let fetches = NestedFetchCount()
+        func visit(online: Bool) -> ConversationModel {
+            open.makeModel(
+                chat: chat, copies: copies, script: SavedChatScript(),
+                getChat: { _ in if online { chat } else { throw offline } },
+                fetchMessages: { _, _, _, _ in if online { page } else { throw offline } },
+                events: { _ in online ? [.open] : [writeDisconnected()] },
+                fetchNestedCalls: { _ in
+                    fetches.add()
+                    guard online else { throw offline }
+                    return ChatNestedCallSnapshot(calls: [nestedFetchCall(input: nestedFetchQuestionInput, result: nestedFetchTextResult("sent"))])
+                }
+            )
+        }
+        func question(_ model: ConversationModel) -> String? {
+            guard case .question(let form) = model.transcript?.pendingQuestion?.interaction else { return nil }
+            return form.questions.first?.question
+        }
+        let first = visit(online: true)
+        let run = Task { await first.run() }
+        try await open.until { question(first) == "Which database?" }
+        run.cancel()
+        await run.value
+        _ = try #require(await waitForSaved(copies, chatID: chat.id, matching: { copy, _ in copy.nestedCalls.count == 1 }))
+
+        let second = visit(online: false)
+        let secondRun = Task { await second.run() }
+        defer { secondRun.cancel() }
+        try await open.until { question(second) == "Which database?" }
+        #expect(second.store?.savedAt != nil)
+        #expect(fetches.value == 1)
     }
 
     @Test func leavingWhileTheSocketOpensSavesTheChat() async throws {
