@@ -51,6 +51,8 @@ import kotlinx.coroutines.withContext
 import okhttp3.HttpUrl
 
 internal val LocalPortForwardHost = compositionLocalOf<PortForwardHost?> { null }
+// The last code block of a message that is cut does not hold all of its code.
+private val LocalCutMessage = compositionLocalOf { false }
 internal val LocalKnownDeploymentHosts = compositionLocalOf<Set<String>> { emptySet() }
 
 @Composable
@@ -64,16 +66,20 @@ internal fun KnownDeployments(accounts: List<Account>, content: @Composable () -
 // Longer messages parse in the background.
 private const val immediateLimit = 16 * 1024
 
+/** `copied` is the text of the copy button that belongs to this message. */
 @Composable
 internal fun MessageMarkdown(
-    text: String,
+    source: String,
     modifier: Modifier = Modifier,
     secondary: Boolean = false,
     streaming: Boolean = false,
     smooth: Boolean = true,
     preserveBreaks: Boolean = false,
     style: TextStyle = if (secondary) CoderTheme.type.bodySmall.copy(textDirection = TextDirection.Content) else CoderTheme.type.prose,
+    copied: String? = null,
 ) {
+    val text = remember(source) { source.take(shownLength(source, messageLimit)) }
+    val cut = remember(source) { hidesText(source, text.length) }
     val colors = CoderTheme.colors
     val type = CoderTheme.type
     val host = LocalPortForwardHost.current
@@ -97,12 +103,17 @@ internal fun MessageMarkdown(
         }.value
     }
     SelectionContainer {
-        MarkdownBlocks(rendered, style, if (secondary) colors.contentSecondary else colors.contentPrimary, modifier)
+        CompositionLocalProvider(LocalCutMessage provides cut) {
+            MarkdownBlocks(rendered, style, if (secondary) colors.contentSecondary else colors.contentPrimary, modifier) {
+                if (cut) RestTooLong(copied)
+            }
+        }
     }
 }
 
 @Composable
-private fun MarkdownBlocks(blocks: List<MarkdownBlock>, style: TextStyle, color: Color, modifier: Modifier = Modifier) {
+private fun MarkdownBlocks(blocks: List<MarkdownBlock>, style: TextStyle, color: Color, modifier: Modifier = Modifier,
+    after: @Composable () -> Unit = {}) {
     val colors = CoderTheme.colors
     Column(modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
         for (block in blocks) when (block) {
@@ -119,6 +130,7 @@ private fun MarkdownBlocks(blocks: List<MarkdownBlock>, style: TextStyle, color:
             is MarkdownBlock.Table -> MarkdownTable(block, style, color)
             MarkdownBlock.Rule -> HorizontalDivider(Modifier.padding(vertical = 4.dp), color = colors.borderDefault)
         }
+        after()
     }
 }
 
@@ -166,7 +178,8 @@ private fun CodeBlock(content: AnnotatedString, language: String, incomplete: Bo
     val colors = CoderTheme.colors
     val shape = RoundedCornerShape(8.dp)
     Row(Modifier.fillMaxWidth().background(colors.surfacePrimary, shape).border(1.dp, colors.borderDefault, shape)) {
-        CodeViewport(content, Modifier.weight(1f), language = language, incomplete = incomplete)
+        CodeViewport(content, Modifier.weight(1f), language = language, incomplete = incomplete,
+            copied = content.text.takeUnless { LocalCutMessage.current })
         CopyButton(content.text, stringResource(R.string.markdown_copy_code))
     }
 }

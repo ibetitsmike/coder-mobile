@@ -2,6 +2,7 @@ package com.coder.agents.ui
 
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -22,12 +23,14 @@ import kotlinx.coroutines.withContext
 
 @Composable
 internal fun CodeViewport(
-    source: AnnotatedString,
+    whole: AnnotatedString,
     modifier: Modifier,
     language: String? = null,
     path: String? = null,
     incomplete: Boolean = false,
+    copied: String? = null,
 ) {
+    val source = remember(whole) { shownLength(whole, codeLimit).let { if (it < whole.length) whole.subSequence(0, it) else whole } }
     val displayedSource = remember(source) {
         val text = shownText(source.text)
         if (text === source.text) source else AnnotatedString(text, source.spanStyles, source.paragraphStyles)
@@ -51,10 +54,13 @@ internal fun CodeViewport(
         content
     }
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-        Box(modifier.heightIn(max = 256.dp).verticalScroll(rememberScrollState())
-            .horizontalScroll(rememberScrollState()).padding(12.dp)) {
-            Text(styled, style = if (path == null) CoderTheme.type.code else CoderTheme.type.diff,
-                color = colors.contentPrimary, softWrap = false)
+        Column(modifier) {
+            Box(Modifier.heightIn(max = 256.dp).verticalScroll(rememberScrollState())
+                .horizontalScroll(rememberScrollState()).padding(12.dp)) {
+                Text(styled, style = if (path == null) CoderTheme.type.code else CoderTheme.type.diff,
+                    color = colors.contentPrimary, softWrap = false)
+            }
+            if (hidesText(whole, source.length)) RestTooLong(copied, Modifier.padding(horizontal = 12.dp, vertical = 8.dp))
         }
     }
 }

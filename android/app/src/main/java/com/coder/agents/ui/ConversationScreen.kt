@@ -91,6 +91,7 @@ internal fun ConversationRoute(feed: ConversationFeed, onBack: () -> Unit, actio
     val pick = rememberFilePicker(view.canAttach, view.composer.draft.files,
         feed::edit, feed::upload)
     var focusComposer by remember { mutableStateOf(false) }
+    var writing by remember { mutableStateOf(false) }
     val panel = feed.git.panel.collectAsState().value
     val chat = view.record?.summary
     val focus = LocalFocusManager.current
@@ -142,6 +143,7 @@ internal fun ConversationRoute(feed: ConversationFeed, onBack: () -> Unit, actio
                     val showList = LocalShowList.current
                     ConversationScreen(view, onBack.takeUnless { split && !fromPage || showList != null }, onList = showList, onRetry = { retry++ }, onOlder = feed::older, feed = feed, offline = !online,
                         onPanel = if (chat == null) null else ::togglePanel, panelOpen = panelContent != null, unread = unread,
+                        writing = writing && imeVisible,
                         onActions = if (chat != null && feed.id !in actions.pending) ({ actions.show(feed.id) }) else null,
                         onWorkspace = {
                             focus.clearFocus()
@@ -152,9 +154,13 @@ internal fun ConversationRoute(feed: ConversationFeed, onBack: () -> Unit, actio
                             VoiceModePanel(voice.mode, view, stop, voice.close, keyboard)
                             return@ConversationScreen
                         }
-                        WorkspaceRequestCard(view, feed::submit)
-                        PinnedQuestions(view, feed::submit, questionDraft)
-                        ComposerBar(view, feed, pick, if (focusComposer) ({ focusComposer = false }) else null, voice.open, offline = !online)
+                        Column(Modifier.givesWay(writing && imeVisible, smallestCard)) {
+                            WorkspaceRequestCard(view, feed::submit)
+                            PinnedQuestions(view, feed::submit, questionDraft)
+                        }
+                        Column(Modifier.onFocusChanged { writing = it.hasFocus }) {
+                            ComposerBar(view, feed, pick, if (focusComposer) ({ focusComposer = false }) else null, voice.open, offline = !online)
+                        }
                     }
                 }
             }, panel = panelContent, onAutoOpenLayout = { beside, panelHasFocus ->
@@ -181,7 +187,7 @@ private fun statusAnnouncement(chatId: String?, status: ChatStatus?): String? {
 @Composable
 internal fun ConversationScreen(view: ConversationView, onBack: (() -> Unit)?, onRetry: () -> Unit, onOlder: () -> Unit,
     onPanel: (() -> Unit)? = null, panelOpen: Boolean = false, unread: Int = 0, onList: (() -> Unit)? = null,
-    feed: ConversationFeed? = null, offline: Boolean = false, onActions: (() -> Unit)? = null, onWorkspace: () -> Unit = {}, composer: @Composable () -> Unit) {
+    feed: ConversationFeed? = null, offline: Boolean = false, onActions: (() -> Unit)? = null, onWorkspace: () -> Unit = {}, writing: Boolean = false, composer: @Composable () -> Unit) {
     val colors = CoderTheme.colors
     val type = CoderTheme.type
     // Keep composition in reading order. LazyColumn clamps the initial index to the last item.
@@ -189,6 +195,7 @@ internal fun ConversationScreen(view: ConversationView, onBack: (() -> Unit)?, o
     val threadState = rememberSaveableStateHolder()
     Column(Modifier.fillMaxSize().screenInsets()) {
         TopAppBar(
+            modifier = Modifier.givesWay(writing, chatHeader),
             windowInsets = WindowInsets(0),
             navigationIcon = {
                 val showList = onList ?: onPanel?.takeIf { panelOpen && onBack == null }
@@ -580,10 +587,11 @@ private fun ConversationRow(item: ThreadItem.Row, view: ConversationView, transc
                     if (row.role == "user" && block is MessageBlock.Text) {
                         CompositionLocalProvider(LocalPortForwardHost provides view.portForwardHost,
                             LocalTranscriptMessage provides row.messageId) {
-                            UserBubble(block.value, row.editableId != null && row.editableId == view.composer.editing?.historyId)
+                            UserBubble(block.value, row.editableId != null && row.editableId == view.composer.editing?.historyId, row.copyText)
                         }
                     } else if (row.role != "user" || block !is MessageBlock.Reference || block.attachment == null && block.upload == null) {
-                        ConversationBlock(group, row.messageId, row.endsLive && index == groups.lastIndex, view, transcript, tools, feed, files)
+                        ConversationBlock(group, row.messageId, row.endsLive && index == groups.lastIndex, view, transcript, tools, feed, files,
+                            row.copyText)
                     }
                 }
             }
@@ -647,14 +655,14 @@ private fun TurnPillButtons(pills: TurnPills) {
 @Composable
 private fun ConversationBlock(group: List<MessageBlock>, messageId: Long?, endsLive: Boolean, view: ConversationView,
     transcript: Transcript, tools: Transcript.Tools, feed: ConversationFeed?,
-    files: List<ChatAttachment> = emptyList()) {
+    files: List<ChatAttachment> = emptyList(), copied: String? = null) {
     when (val block = group.last()) {
         MessageBlock.Citations -> Unit
         is MessageBlock.Text -> CompositionLocalProvider(LocalPortForwardHost provides view.portForwardHost,
             LocalTranscriptMessage provides messageId) {
             val streaming = block.live && view.notice == null && view.history?.retry == null && view.status != ChatStatus.Interrupting
             if (block.reasoning) ThinkingBlock(block.value, view.preferences.thinking, streaming = streaming && endsLive)
-            else MessageMarkdown(block.value, streaming = streaming)
+            else MessageMarkdown(block.value, streaming = streaming, copied = copied)
         }
         is MessageBlock.Reference -> if (block.attachment == null) {
             Text(block.label, style = CoderTheme.type.code, color = CoderTheme.colors.contentSecondary)
