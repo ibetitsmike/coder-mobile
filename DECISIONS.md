@@ -3639,6 +3639,22 @@ workspace needs.
   service that does not allow web views inside apps, such as Google, cannot be used
   there.
 
+### P127 iOS: no sign-in runs over a live session (2027-01-01)
+
+As on Android. The address of a deployment that is signed in opens its session, typed or
+chosen from the recent ones, by browser or with a token. With the app lock on it stays
+behind the lock. Nothing is deleted, drafts stay, and a token that was pasted is not used.
+Who wants another user on that deployment signs out first, which cleans up as in P124. A
+session that the server refuses asks to sign in again.
+
+A new sign-in is stored once the server has said who it belongs to. Until then the phone
+does not change. If that request fails, the tokens cannot be stored, or the user leaves the
+page, the app asks the server to revoke the new tokens. A pasted token stays valid, so the
+user can try it again.
+
+- Limit: if the app ends in those seconds, the new tokens stay valid on the server until
+  they expire, or until the same user signs in again.
+
 ### P128 iOS: addresses in another script, and which regions are checked (2027-01-01)
 
 - The name of a deployment in another script shows as `xn--…`, the name that is looked up,

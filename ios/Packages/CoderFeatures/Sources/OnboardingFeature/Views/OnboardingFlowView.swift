@@ -86,7 +86,7 @@ public struct OnboardingFlowView: View {
                     pageURL: pageURL,
                     isSigningIn: model.isSigningIn,
                     errorMessage: model.tokenError,
-                    onSignIn: { token in Task { await model.signIn(token: token) } },
+                    onSignIn: { await model.signIn(token: $0) },
                     onBack: { _ = model.path.popLast() }
                 )
             }
