@@ -29,7 +29,8 @@ struct OnboardingFlowModelTests {
     }
 
     private func makeFlow(server: StubTransport,
-        onSessionEnded: @escaping @MainActor (SavedAccount) -> Void = { _ in }) -> Flow {
+        onSessionEnded: @escaping @MainActor (SavedAccount) -> Void = { _ in },
+        onOpenSaved: @escaping @MainActor (DeploymentID) -> Bool = { _ in false }) -> Flow {
         let finish = FinishBox()
         let defaults = UserDefaults(suiteName: "test-\(UUID())")!
         let accounts = AccountDirectory(defaults: UserDefaults(suiteName: "test-\(UUID())")!)
@@ -38,6 +39,7 @@ struct OnboardingFlowModelTests {
             auth: auth,
             startAtURL: true,
             onSessionEnded: onSessionEnded,
+            onOpenSaved: onOpenSaved,
             onSessionExpired: { _ in },
             defaults: defaults
         ) { result, biometry in
@@ -104,13 +106,16 @@ struct OnboardingFlowModelTests {
         #expect(reachable.detail?.hasSuffix(" ms") == true)
     }
 
-    @Test(arguments: [(signedOut: false, opens: true), (true, true), (false, false)])
-    func aRecentDeploymentOpensWithoutACheckWhileSignedIn(signedOut: Bool, opens: Bool) async throws {
+    @Test(arguments: [true, false])
+    func aSignedInDeploymentOpensWithoutACheck(opens: Bool) async throws {
         let address = try #require(DeploymentAddress("https://coder.example.com"))
         var checks = 0
         let model = DeploymentURLModel(check: { _ in checks += 1; return nil }, openSaved: { _ in opens })
-        await model.choose(RecentDeployment(address: address, lastUsedAt: .now, signedOut: signedOut))
-        #expect(checks == (opens && !signedOut ? 0 : 1))
+        await model.choose(RecentDeployment(address: address, lastUsedAt: .now, signedOut: !opens))
+        #expect(checks == (opens ? 0 : 1))
+        model.input = "coder.example.com"
+        await model.submit()
+        #expect(checks == (opens ? 0 : 2) && model.phase == .editing)
     }
 
     @Test func aMetadata404ReportsOAuthDisabledWithDiagnostics() async throws {
@@ -209,6 +214,22 @@ struct OnboardingFlowModelTests {
         #expect(ended == 0)
         #expect(flow.accounts.current?.signedOut == false)
         #expect(try await session.accessToken() == "coder_access")
+    }
+
+    /// The deployment can be signed in to while its page is open, in another window.
+    @Test func noSignInRunsOverALiveSession() async throws {
+        let server = StubTransport()
+        try scriptHappyDeployment(server)
+        _ = scriptTokenAndUser(server)
+        var opens = false
+        let flow = makeFlow(server: server, onOpenSaved: { _ in opens })
+        await runCheck(flow.model)
+        flow.model.showToken()
+        opens = true
+        let requests = server.requests.count
+        #expect(await flow.model.signIn(token: "id-secret"))
+        await signInThroughBrowser(flow.model)
+        #expect(server.requests.count == requests && flow.model.result == nil && flow.accounts.accounts.isEmpty)
     }
 
     @Test func textThatIsNoTokenIsNotSent() async throws {

@@ -8,7 +8,8 @@ public struct SessionTokenView: View {
     let pageURL: URL
     let isSigningIn: Bool
     let errorMessage: String?
-    let onSignIn: (String) -> Void
+    /// True when the token can leave the field.
+    let onSignIn: (String) async -> Bool
     let onBack: () -> Void
     @State private var token = ""
     @FocusState private var focused: Bool
@@ -20,7 +21,7 @@ public struct SessionTokenView: View {
         pageURL: URL,
         isSigningIn: Bool,
         errorMessage: String? = nil,
-        onSignIn: @escaping (String) -> Void,
+        onSignIn: @escaping (String) async -> Bool,
         onBack: @escaping () -> Void
     ) {
         self.host = host
@@ -77,7 +78,7 @@ public struct SessionTokenView: View {
     private func submit() {
         guard canSignIn else { return }
         focused = false
-        onSignIn(token)
+        Task { if await onSignIn(token) { token = "" } }
     }
 
     private var signInButton: some View {

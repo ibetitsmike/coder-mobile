@@ -63,13 +63,14 @@ public final class OnboardingFlowModel {
     private let auth: AuthService
     private let onForget: @MainActor (SavedAccount) -> Void
     private let onSessionEnded: @MainActor (SavedAccount) -> Void
+    private let onOpenSaved: @MainActor (DeploymentID) -> Bool
     private let onSessionExpired: @Sendable (DeploymentID) async -> Void
     private let onFinish: @MainActor (OnboardingResult, _ requireBiometry: Bool) -> Void
     private let defaults: UserDefaults
 
     /// `startAtURL` makes 02 the root, for adding a deployment or signing in
-    /// again, so Welcome is not reachable. `onOpenSaved` enters a recent
-    /// deployment that is still signed in, or returns false.
+    /// again, so Welcome is not reachable. `onOpenSaved` enters a deployment
+    /// that is still signed in, or returns false: no sign-in replaces a live session.
     public init(
         auth: AuthService,
         startAtURL: Bool,
@@ -90,6 +91,7 @@ public final class OnboardingFlowModel {
         notifications = NotificationSettings()
         self.onForget = onForget
         self.onSessionEnded = onSessionEnded
+        self.onOpenSaved = onOpenSaved
         self.onSessionExpired = onSessionExpired
         self.onFinish = onFinish
         startsAtURL = startAtURL
@@ -101,7 +103,7 @@ public final class OnboardingFlowModel {
             input: DeploymentAddress(prefill)?.fieldText ?? prefill,
             recents: Self.recents(auth.accounts),
             check: { address in await owner.model?.check(address) },
-            openSaved: { recent in DeploymentID(baseURL: recent.address.baseURL).map(onOpenSaved) ?? false },
+            openSaved: { address in DeploymentID(baseURL: address.baseURL).map(onOpenSaved) ?? false },
             removeRecent: { recent in owner.model?.removeRecent(recent) }
         )
         owner.model = self
@@ -141,13 +143,15 @@ public final class OnboardingFlowModel {
     }
 
     /// Signs in with a pasted session token. Nothing changes on the device
-    /// until the server accepted it.
-    public func signIn(token text: String) async {
-        guard let tokenAddress, let deployment = DeploymentID(baseURL: tokenAddress.baseURL), !isSigningIn else { return }
+    /// until the server accepted it. True when the page does not need the token any more.
+    @discardableResult
+    public func signIn(token text: String) async -> Bool {
+        guard let tokenAddress, let deployment = DeploymentID(baseURL: tokenAddress.baseURL), !isSigningIn else { return false }
+        if onOpenSaved(deployment) { return true }
         let host = tokenAddress.displayHost
         guard let token = SessionToken.parse(text) else {
             tokenError = L10n.string("token.error.invalid")
-            return
+            return false
         }
         isSigningIn = true
         tokenError = nil
@@ -161,7 +165,7 @@ public final class OnboardingFlowModel {
             case .unauthenticated, .http(status: 401, _, _): L10n.format("token.error.rejected", host)
             default: Self.message(for: error, host: host)
             }
-            return
+            return false
         }
         let session: SessionCredentials
         do {
@@ -170,16 +174,17 @@ public final class OnboardingFlowModel {
             })
         } catch {
             tokenError = SignInFailureMessage.message(for: error, host: host)
-            return
+            return false
         }
         let previous = endPreviousSession(on: deployment)
         complete(session, client: auth.apiClient(for: session), user: user, previous: previous)
+        return true
     }
 
     /// Opens the authentication sheet, exchanges the code, then loads the
     /// user (docs/03 sections 2.3 to 2.6 and 5).
     public func signIn(present: @escaping WebAuthenticationPresenter) async {
-        guard let capabilities, let report, !isSigningIn else { return }
+        guard let capabilities, let report, !isSigningIn, !onOpenSaved(capabilities.deployment) else { return }
         let host = report.address.displayHost
         isSigningIn = true
         signInError = nil

@@ -819,7 +819,7 @@ final class AppModel {
     // MARK: Account actions
 
     func select(_ account: SavedAccount) {
-        guard !isSigningOut else { return }
+        guard !isSigningOut, account.signedOut || account.deployment != currentSession?.account.deployment else { return }
         startGuard?.release()
         if account.signedOut || !enter(account) {
             signInAgain(account)
