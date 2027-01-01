@@ -13,8 +13,8 @@ internal const val messageLimit = 100_000
 internal const val codeLimit = 64_000
 private const val longestLastLine = 2_000
 private const val lineLimit = 10_000
-// Android refuses a larger text for the clipboard. It allows about one MiB, with two bytes for each unit.
-private const val clipboardLimit = 400_000
+// The clipboard takes about one MiB of UTF-8, which has at most three bytes for each unit.
+private const val clipboardLimit = 300_000
 
 /**
  * Where a text stops to show: at the end of the line that reaches `limit`, unless that line is very long, or after
