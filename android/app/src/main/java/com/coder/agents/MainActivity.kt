@@ -87,10 +87,11 @@ class MainActivity : AppWindow() {
             return AccountHome(model, demo, demo.home, selection, onLeave = {})
         }
         val route = entries.pending
-        val owner = remember(route, model.deployments) {
+        val owner = remember(route, model.deployments, model.choices) {
             when (route) {
                 is AlertRoute -> model.deployments.alertOwner(this, route.key)
                 is HomeChat -> model.deployments.accounts.singleOrNull { it.windowKey == route.account }
+                is IncomingShare -> model.choices.accounts.singleOrNull { it.windowKey == route.chat?.account }
                 else -> null
             }
         }
@@ -157,6 +158,19 @@ private fun OpenEntry(target: AppEntry, entries: AppEntries, signedIn: SignedIn,
             text = { Text(stringResource(R.string.conversation_failed)) },
             confirmButton = { TextButton(onClick = { failed = false }) { Text(stringResource(R.string.conversation_retry)) } },
             dismissButton = { TextButton(onClick = entries::clear) { Text(stringResource(R.string.back)) } },
+        )
+        return
+    }
+    val account = signedIn.session.account
+    val picked = (target as? IncomingShare)?.chat
+    var starts by retain(target) { mutableStateOf(picked == null || picked.account == account.windowKey) }
+    if (!starts) {
+        AlertDialog(
+            onDismissRequest = entries::clear,
+            title = { Text(stringResource(R.string.share_chat_ended_title)) },
+            text = { Text(stringResource(R.string.share_chat_ended, account.host)) },
+            confirmButton = { TextButton(onClick = { starts = true }) { Text(stringResource(R.string.share_new_chat)) } },
+            dismissButton = { TextButton(onClick = entries::clear) { Text(stringResource(R.string.share_discard)) } },
         )
         return
     }
@@ -251,9 +265,8 @@ private fun OpenEntry(target: AppEntry, entries: AppEntries, signedIn: SignedIn,
                 entries.clear()
                 return@LaunchedEffect
             }
-            val picked = target.shortcut?.let { ShareTargets(context).chat(signedIn.session.account.windowKey, it) }?.let(signedIn::conversation)
             // A new chat takes what the picked one no longer can.
-            val chat = picked?.takeIf { it.takesShares() }
+            val chat = picked?.takeIf { it.account == account.windowKey }?.let { signedIn.conversation(it.chat) }?.takeIf { it.takesShares() }
             if (entries.pending !== target) return@LaunchedEffect
             if (chat != null) {
                 leaveChat(chat.id)

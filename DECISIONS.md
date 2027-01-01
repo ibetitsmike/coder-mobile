@@ -2160,6 +2160,9 @@ This follows P61 for iOS, with these differences:
   enables it, also with the app lock on. A shortcut that the app does not know
   opens nothing.
 - An ID in a share counts only if the app offered that chat itself.
+- A share for a chat of another signed-in account opens that account first. If the
+  account has ended, the app asks before it copies anything: a new chat on the open
+  account, or discard (2027-01-01).
 - There is no list of all chats in the share sheet, as PR #198 adds on iOS.
 
 ### P67 Android keeps the web's attachments (2026-12-25)
