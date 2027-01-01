@@ -3,7 +3,9 @@ import CoderModels
 import CoderNotifications
 import Foundation
 import Intents
+import SwiftUI
 import Testing
+import UIKit
 @testable import CoderApp
 
 @MainActor
@@ -193,6 +195,43 @@ struct ShareInboxTests {
         #expect(app.endedShare == nil && inbox.nextTarget() == nil)
         #expect(app.hasShares == newChat && app.opensShare == newChat && inbox.hasShares() == newChat)
         #expect(try FileManager.default.contentsOfDirectory(atPath: inbox.directory.path).isEmpty == !newChat)
+    }
+
+    @Test func theQuestionShowsAboveASheetInEveryWindowUntilAnAnswer() async throws {
+        let (h, app, accountID) = try await signedIn()
+        let account = try #require(app.accountSession?.account)
+        _ = try? await #require(app.notificationCredentials(account)).refresh()
+        app.select(try h.add("two.test", .init()))
+        try add("private", for: .init(accountID: accountID, chatID: "same"))
+
+        let scene = try #require(UIApplication.shared.connectedScenes.lazy.compactMap { $0 as? UIWindowScene }.first)
+        let roots = (0..<2).map { _ in UIHostingController(rootView: Color.clear.modifier(ShareQuestion(model: app))) }
+        let windows = roots.map { root in
+            let window = UIWindow(windowScene: scene)
+            window.rootViewController = root
+            window.makeKeyAndVisible()
+            return window
+        }
+        defer { windows.forEach { $0.isHidden = true } }
+        func wait(_ done: () -> Bool) async throws {
+            for _ in 0..<300 where !done() { try await Task.sleep(for: .milliseconds(20)) }
+            #expect(done())
+        }
+        func sheet() -> UIViewController {
+            let sheet = UIViewController()
+            roots[0].present(sheet, animated: false)
+            return sheet
+        }
+        let first = sheet()
+        app.receiveShares()
+        try await wait { first.presentedViewController is UIAlertController && roots[1].presentedViewController is UIAlertController }
+
+        // The sheet closes with the question on it.
+        roots[0].dismiss(animated: false)
+        try await wait { roots[0].presentedViewController is UIAlertController }
+
+        app.discardEndedShare()
+        try await wait { roots.allSatisfy { $0.presentedViewController == nil } }
     }
 
     @Test(arguments: [false, true])
