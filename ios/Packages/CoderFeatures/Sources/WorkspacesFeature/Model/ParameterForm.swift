@@ -116,6 +116,8 @@ public final class ParameterForm {
     /// Names the user or the build set; a response leaves their values alone
     /// (`WorkspaceParametersPageView.tsx:102-127`, `useSyncFormParameters.ts`).
     @ObservationIgnored private var editedNames: Set<String> = []
+    /// The value each field had before the user changed it.
+    private var valuesBeforeEdit: [String: String] = [:]
     /// The newest evaluation sent. The evaluate endpoint answers every
     /// request with id 0 (`coderd/parameters.go:125-139`), so each request
     /// keeps its own number and a response to an older one is dropped.
@@ -153,6 +155,12 @@ public final class ParameterForm {
         }
     }
 
+    /// The user entered something that leaving would lose.
+    var hasEdits: Bool {
+        tagDrafts.values.contains { !$0.isEmpty }
+            || valuesBeforeEdit.contains { name, before in values[name].map { $0 != before } ?? false }
+    }
+
     /// No error diagnostic, and every value passes its validation.
     var isValid: Bool {
         guard !diagnostics.contains(where: { $0.severity == .error }) else { return false }
@@ -183,6 +191,7 @@ public final class ParameterForm {
             return (parameter.name, value)
         }) { _, later in later }
         editedNames = Set(built.map(\.name))
+        valuesBeforeEdit = [:]
         self.parameters = parameters
         diagnostics = response.diagnostics
     }
@@ -199,6 +208,7 @@ public final class ParameterForm {
         guard canEdit(), presetValues[name] == nil, let parameter = parameters.first(where: { $0.name == name }),
               parameter.mutable || creates, parameter.styling.disabled != true else { return }
         editedNames.insert(name)
+        if valuesBeforeEdit[name] == nil { valuesBeforeEdit[name] = values[name] ?? "" }
         values[name] = value
         debounce?.cancel()
         let typed = parameter.formType == "input" || parameter.formType == "textarea"
