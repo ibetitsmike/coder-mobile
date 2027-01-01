@@ -4,13 +4,15 @@ import com.coder.agents.wire.parseableJson
 import java.io.IOException
 import kotlin.math.roundToLong
 import kotlin.random.Random
+import kotlinx.coroutines.channels.ProducerScope
 import kotlinx.coroutines.channels.awaitClose
-import kotlinx.coroutines.channels.trySendBlocking
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.buffer
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.job
+import kotlinx.coroutines.runBlocking
 import okhttp3.HttpUrl
 import okhttp3.Request
 import okhttp3.Response
@@ -108,6 +110,13 @@ internal sealed interface SocketFrame {
 // Keep a slow collector from letting a large stream queue without bound.
 private const val waitingFrames = 4
 
+// Holds the OkHttp reader back while the queue is full. trySendBlocking would hold it for ever
+// when the collector is cancelled meanwhile.
+private fun ProducerScope<SocketFrame>.pass(frame: SocketFrame) {
+    if (trySend(frame).isSuccess) return
+    runCatching { runBlocking(coroutineContext.job) { runCatching { send(frame) } } }
+}
+
 internal fun WebSocket.Factory.frames(request: Request) = callbackFlow<SocketFrame> {
     val budget = MessageBudget()
     val socket = newWebSocket(request.newBuilder().tag(MessageBudget::class.java, budget).build(), object : WebSocketListener() {
@@ -118,16 +127,16 @@ internal fun WebSocket.Factory.frames(request: Request) = callbackFlow<SocketFra
         override fun onMessage(webSocket: WebSocket, text: String) {
             budget.reset()
             // Backpressure the OkHttp reader. A full channel must not truncate a finite log stream.
-            trySendBlocking(SocketFrame.Text(text.parseableJson()))
+            pass(SocketFrame.Text(text.parseableJson()))
         }
 
         override fun onMessage(webSocket: WebSocket, bytes: ByteString) {
             budget.reset()
-            trySendBlocking(SocketFrame.Bytes(bytes))
+            pass(SocketFrame.Bytes(bytes))
         }
 
         override fun onClosing(webSocket: WebSocket, code: Int, reason: String) {
-            trySendBlocking(SocketFrame.Closing(code, reason))
+            pass(SocketFrame.Closing(code, reason))
             close()
         }
 
