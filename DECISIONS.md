@@ -1631,7 +1631,7 @@ iOS uses SwiftTerm, which has no Android version. Android uses
   deployment itself until a socket opens.
 
 Pasted text goes in as plain text: the app replaces escape characters in it with
-the visible sign for them (2027-01-01).
+the visible sign for them (2027-01-01), on iOS too.
 
 ### P39 Android always collapses the agent's steps (2026-12-22)
 
