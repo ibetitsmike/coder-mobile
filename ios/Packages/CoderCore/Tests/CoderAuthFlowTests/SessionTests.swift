@@ -184,6 +184,22 @@ struct EarlierInstallTests {
         #expect(server.requests.first?.formFields == ["token": "coder_r_s", "client_id": sampleRegistration.clientID])
     }
 
+    @Test func anUnfinishedSignInOfThisInstallKeepsItsRegistration() throws {
+        service.removeUnlisted()
+        try service.vault.setRegistration(sampleRegistration, for: localDeployment)
+        #expect(service.removeUnlisted() == nil)
+        #expect(try service.vault.registration(for: localDeployment) == sampleRegistration)
+    }
+
+    @Test func aStartThatCouldNotReadTheListLeavesItToTheNextOne() throws {
+        try store(localDeployment)
+        defaults.set("text", forKey: "coder.accounts.v1")
+        #expect(service.removeUnlisted() == nil)
+        defaults.removeObject(forKey: "coder.accounts.v1")
+        #expect(service.removeUnlisted() != nil)
+        #expect(try service.vault.tokens(for: localDeployment) == nil)
+    }
+
     @Test func aSignedOutDeploymentInTheListKeepsItsRegistration() throws {
         try service.vault.setRegistration(sampleRegistration, for: localDeployment)
         list(localDeployment, signedOut: true)

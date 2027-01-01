@@ -47,6 +47,7 @@ public final class AccountDirectory: @unchecked Sendable {
     private let lock = NSLock()
     private static let accountsKey = "coder.accounts.v1"
     private static let currentKey = "coder.accounts.current"
+    private static let cleanInstallKey = "coder.accounts.cleanInstall"
 
     public init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
@@ -55,6 +56,12 @@ public final class AccountDirectory: @unchecked Sendable {
     /// Most recently used first.
     public var accounts: [SavedAccount] {
         lock.withLock { load() }.sorted { $0.lastUsedAt > $1.lastUsedAt }
+    }
+
+    /// Nothing of an earlier install is left. It goes with the app, unlike the Keychain.
+    var isInstallClean: Bool {
+        get { defaults.bool(forKey: Self.cleanInstallKey) }
+        set { defaults.set(newValue, forKey: Self.cleanInstallKey) }
     }
 
     /// Throws where `accounts` is empty because the stored list cannot be read.
