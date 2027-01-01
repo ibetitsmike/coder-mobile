@@ -1,6 +1,7 @@
 import CoderAuth
 import CoderModels
 import Foundation
+import OnboardingFeature
 import PanelFeature
 import PortsFeature
 import Testing
@@ -113,6 +114,89 @@ struct AccountDataTests {
         #expect(h.defaults.object(forKey: "\(one.notificationScope).agents.project-scope") == nil)
         #expect(h.defaults.object(forKey: ProxyChoiceStore.key(deployment: one.deployment.rawValue)) == nil)
         #expect(after.isSuperset(of: session(two)))
+    }
+
+    @Test(arguments: ["current", "other", "behind the lock"])
+    func aTypedAddressThatIsSignedInOpensIt(from place: String) async throws {
+        let (h, app, one, two) = try await twoAccounts()
+        let open = try #require(app.accountSession)
+        let wanted = place == "other" ? two : one
+        let flow: OnboardingFlowModel
+        if place == "behind the lock" {
+            app.requireBiometry = true
+            app.switchDeployment()
+            guard case .onboarding(let shown) = app.phase else { Issue.record("no sign-in page"); return }
+            flow = shown
+        } else {
+            app.addDeployment()
+            flow = try #require(app.addingDeployment)
+        }
+        flow.urlModel.input = wanted.deployment.baseURL.absoluteString + "/"
+        await flow.urlModel.submit()
+
+        #expect(app.accountSession?.account.deployment == wanted.deployment && app.addingDeployment == nil)
+        #expect((app.accountSession === open) == (place == "current") && app.isLocked == (place == "behind the lock"))
+        #expect(left(h, of: one, two) == session(one).union(settings(one)).union(session(two)).union(settings(two)))
+        let paths = await h.server.requests.compactMap { $0.url?.path() }
+        #expect(!paths.contains { $0.contains("buildinfo") || $0.contains("oauth") })
+    }
+
+    @Test func aRefusedSessionSignsInAgainInsteadOfOpening() async throws {
+        let (_, app, one, _) = try await twoAccounts()
+        app.addDeployment()
+        let typed = try #require(app.addingDeployment).urlModel
+        typed.input = one.deployment.rawValue
+        await typed.submit()
+        _ = try? await #require(app.notificationCredentials(one)).refresh()
+        let expired = try #require(app.expiredAccount)
+        app.signInAgain(expired)
+        guard case .onboarding(let flow) = app.phase else { Issue.record("no sign-in page"); return }
+        for _ in 0..<200 where flow.urlModel.phase == .editing || flow.urlModel.phase == .checking { try await Task.sleep(for: .milliseconds(10)) }
+        // The check ran: this server does not answer it.
+        guard case .failed = flow.urlModel.phase else { Issue.record("no check"); return }
+        await flow.urlModel.submit()
+        #expect(app.currentSession == nil && app.expiredAccount == nil)
+    }
+
+    @Test(arguments: [true, false])
+    func closingTheSignInPageEndsASignInThatRuns(inSheet: Bool) async throws {
+        let h = try await RefreshHarness()
+        let account = try h.add("one.test", .init())
+        try h.app.auth.vault.setTokens(nil, for: account.deployment)
+        h.app.auth.accounts.markSignedOut(account.deployment)
+        let flow: OnboardingFlowModel
+        if inSheet {
+            h.app.addDeployment()
+            flow = try #require(h.app.addingDeployment)
+        } else {
+            h.app.switchDeployment()
+            guard case .onboarding(let shown) = h.app.phase else { Issue.record("no sign-in page"); return }
+            flow = shown
+        }
+        // Every answer but the one for the user comes at once.
+        await h.server.answerChecks()
+        flow.urlModel.input = account.deployment.rawValue
+        await flow.urlModel.submit()
+        flow.showToken()
+        await h.server.hold()
+        let signIn = Task { await flow.signIn(token: "id-secret") }
+        for _ in 0..<200 where await !h.server.waiting { try await Task.sleep(for: .milliseconds(10)) }
+        if inSheet { h.app.addingDeployment = nil } else { h.app.switchDeployment() }
+        await h.server.resume()
+        #expect(await !signIn.value)
+        #expect(flow.result == nil && h.app.auth.accounts.account(for: account.deployment)?.signedOut == true)
+        #expect(try h.app.auth.vault.tokens(for: account.deployment) == nil)
+    }
+
+    @Test func aRefreshedTokenKeepsTheScreens() async throws {
+        let h = try await RefreshHarness()
+        let account = try h.add("one.test", .init())
+        try h.app.auth.vault.setTokens(TokenSet(accessToken: "first", refreshToken: "first", expiresAt: nil, scope: nil), for: account.deployment)
+        h.app.select(account)
+        let open = try #require(h.app.accountSession)
+        #expect(try await #require(h.app.auth.restore(account.deployment)).refresh().accessToken == "next")
+        h.app.select(account)
+        #expect(h.app.accountSession === open)
     }
 
     @Test func aNewSignInWritesAgain() async throws {
