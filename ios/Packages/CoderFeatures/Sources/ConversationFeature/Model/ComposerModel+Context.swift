@@ -67,9 +67,12 @@ extension ComposerModel {
     }
 
     /// The organization override's point on the displayed window, whether
-    /// or not it binds; nil without one or past the window.
+    /// or not it binds; nil without one or past the window. Until usage
+    /// reports a window, the chat model's own window counts.
     var contextOrganizationCompactionPercent: Double? {
-        guard let organizationID, let limit = displayedContextLimit, let catalog = modelCatalog else { return nil }
+        guard let organizationID, let catalog = modelCatalog,
+              let limit = displayedContextLimit ?? catalog.models.first(where: { $0.id == chat?.lastModelConfigID })?.contextLimit
+        else { return nil }
         let overrides = cache.data(.organizationChatModelOverrides(organizationID: organizationID), as: ChatModelOverridesResponse.self)
         guard let trigger = resolveOrganizationCompactionTrigger(
             modelConfigID: compactionOverrideModelConfigID(overrides),

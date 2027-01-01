@@ -10,8 +10,8 @@ import Testing
 @MainActor
 @Suite("Compact and the threshold in the context sheet")
 struct ContextCompactionTests {
-    private func started(_ chat: [String: Any] = [:], overrides modelConfigID: String? = nil) async throws -> ComposerFixture {
-        let fixture = try ComposerFixture(chat: chat)
+    private func started(_ chat: [String: Any] = [:], overrides modelConfigID: String? = nil, messages: [[String: Any]]? = nil) async throws -> ComposerFixture {
+        let fixture = try ComposerFixture(chat: chat, messages: messages)
         try await fixture.start()
         let rows = modelConfigID.map { "[{\"context\":\"compaction\",\"model_config_id\":\"\($0)\"}]" } ?? "[]"
         let overrides = try WireJSON.decoder.decode(ChatModelOverridesResponse.self, from: Data("{\"overrides\":\(rows)}".utf8))
@@ -179,6 +179,21 @@ struct ContextCompactionTests {
         let off = contextCompactionDisplay(setting, percent: 100, isDragging: true, organizationPercent: organization)
         #expect(off.headline == "Compacts at 61%")
         #expect(off.caption == "Your setting: Off. The organization override still applies.")
+    }
+
+    @Test func overrideWithoutUsageTakesTheModelsWindow() async throws {
+        let fixture = try await started(overrides: opusID, messages: [])
+        defer { fixture.stop() }
+        saveThreshold(fixture, 100)
+        let composer = fixture.composer
+        #expect(composer.contextUsage == nil)
+        let setting = try #require(composer.contextCompactionSetting)
+        let display = contextCompactionDisplay(
+            setting, percent: setting.percent, isDragging: false, organizationPercent: composer.contextOrganizationCompactionPercent
+        )
+        #expect(display.headline == "Compacts at 61%")
+        #expect(display.caption == "Your setting: Off. The organization override still applies.")
+        #expect(composer.contextCompactionLabel == nil)
     }
 
     @Test func draggingPastTheOverrideHandsItTheThreshold() async throws {
