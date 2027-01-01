@@ -71,7 +71,7 @@ final class MarkdownRepair {
                 }
             }
             func isStar(_ index: Int) -> Bool { bytes.indices.contains(index) && bytes[index] == UInt8(ascii: "*") }
-            // Before a "$" or "\\(", each marker may be inside a formula.
+            // After a "$" or "\(", each marker may be inside a formula.
             let hasMath = bytes.contains(UInt8(ascii: "$")) || bytes.contains(UInt8(ascii: "\\"))
             // remend looks for the first star that opens something.
             var hasOpeningStar = false
