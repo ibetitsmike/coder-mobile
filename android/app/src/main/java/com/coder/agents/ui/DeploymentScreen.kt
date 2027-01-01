@@ -35,6 +35,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
@@ -90,7 +91,9 @@ internal fun DeploymentScreen(
     val form: @Composable ColumnScope.() -> Unit = {
         Text(title, style = type.title, modifier = Modifier.padding(top = 8.dp).semantics { heading() })
         Text(stringResource(R.string.deployment_body), style = type.body, modifier = Modifier.padding(top = 12.dp, bottom = 24.dp))
-        AddressField(field, busy, signInError?.let { stringResource(it) } ?: (status as? Discovery.Failed)?.message(), takesFocus = sheet)
+        AddressField(field, busy, signInError?.let { stringResource(it) } ?: (status as? Discovery.Failed)?.message(), takesFocus = sheet) {
+            (status as? Discovery.Found)?.let { if (!busy) onContinue(it) }
+        }
         val result = status
         val retryable = result is Discovery.Failed && result.reason != Failure.Address
         val host = deploymentOrigin(address)?.displayHost
@@ -245,7 +248,7 @@ private fun InfoRow(title: String, detail: String, modifier: Modifier = Modifier
 }
 
 @Composable
-private fun AddressField(field: TextFieldState, busy: Boolean, error: String?, takesFocus: Boolean) {
+private fun AddressField(field: TextFieldState, busy: Boolean, error: String?, takesFocus: Boolean, onGo: () -> Unit) {
     val colors = CoderTheme.colors
     val type = CoderTheme.type
     val label = stringResource(R.string.deployment_url)
@@ -272,7 +275,8 @@ private fun AddressField(field: TextFieldState, busy: Boolean, error: String?, t
         lineLimits = TextFieldLineLimits.SingleLine,
         contentPadding = PaddingValues(12.dp),
         isError = error != null,
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, autoCorrectEnabled = false),
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, autoCorrectEnabled = false, imeAction = ImeAction.Go),
+        onKeyboardAction = { onGo() },
         colors = OutlinedTextFieldDefaults.colors(
             focusedBorderColor = colors.contentLink,
             unfocusedBorderColor = colors.borderDefault,

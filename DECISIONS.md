@@ -3809,7 +3809,8 @@ open. What the page did before stays:
 
 - The check starts half a second after the last key and needs no tap. It registers nothing:
   the app registers with the deployment (Q7) after "Continue in browser".
-- "Continue in browser" works when the check found a deployment. An edit drops the answer.
+- "Continue in browser", or Go on the keyboard, works when the check found a deployment. An
+  edit drops the answer.
 - The session token (O18), the other address of a deployment (P95), what to check after a
   failure and the recent deployments are where they were.
 - A signed-in deployment opens instead of a new sign-in, as before.
