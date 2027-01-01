@@ -10,9 +10,9 @@ public protocol SpeechOutput: AnyObject {
     func stop()
 }
 
-/// `AVSpeechSynthesizer` with the voice and speed chosen in Settings. Each utterance
-/// is logged as it starts, under `com.coder.ios` `voice`, so `log stream`
-/// shows what was read aloud.
+/// `AVSpeechSynthesizer` with the voice and speed chosen in Settings. Debug
+/// builds log each utterance as it starts, under `com.coder.ios` `voice`.
+/// Release builds do not: the text is chat content.
 @MainActor
 public final class SystemSpeechOutput: NSObject, SpeechOutput {
     private let synthesizer = AVSpeechSynthesizer()
@@ -64,9 +64,11 @@ public final class SystemSpeechOutput: NSObject, SpeechOutput {
 }
 
 extension SystemSpeechOutput: AVSpeechSynthesizerDelegate {
+    #if DEBUG
     public nonisolated func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didStart utterance: AVSpeechUtterance) {
         voiceLog.info("Speaking: \(utterance.speechString, privacy: .public)")
     }
+    #endif
 
     public nonisolated func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didFinish utterance: AVSpeechUtterance) {
         let id = ObjectIdentifier(utterance)
