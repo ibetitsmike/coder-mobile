@@ -355,7 +355,7 @@ struct CreateWorkspaceForm: View {
                 }
                 // Stays on while waiting: the user may have closed the page.
                 Button {
-                    guard let url = URL(string: auth.authenticateURL) else { return }
+                    guard let url = URL.webLink(auth.authenticateURL) else { return }
                     openURL(url)
                     model.waitForSignIn(auth.id)
                 } label: {

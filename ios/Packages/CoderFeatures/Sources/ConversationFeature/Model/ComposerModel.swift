@@ -771,7 +771,7 @@ public final class ComposerModel {
         let shown = attachments
         warnAboutSkippedUploads(shown)
         let uploaded = shown.filter { $0.isUploaded }
-        let turn = ComposerTurn(message: message, chips: chips, attachments: uploaded, target: requestTarget, busyBehavior: busyBehavior)
+        let turn = ComposerTurn(message: message, chips: chips, attachments: uploaded, target: requestTarget, busyBehavior: busyBehavior, isFromEditor: true)
 
         let snapshot = RequestInFlight(
             content: EditorContent(text: message, chips: chips),
@@ -894,7 +894,7 @@ public final class ComposerModel {
         let options = modelOptions
         let mcpServerIDs = self.mcpServerIDs
 
-        if let command = builtInChatCommand(content, target: turn.target) {
+        if turn.isFromEditor, let command = builtInChatCommand(content, target: turn.target) {
             switch chatSlashCommandAvailability(command, skillLists: skillLists) {
             case .pending:
                 showNotice(L10n.format("composer.slash.commandPending", command.triggerText), style: .info)
@@ -1266,6 +1266,9 @@ struct ComposerTurn {
     var target: ComposerTarget?
     var busyBehavior: ChatBusyBehavior?
     var clearPlanMode = false
+    /// Only what the user wrote in the editor can be "/clear" or "/compact".
+    /// An answer's text comes from the agent, so it is always a message.
+    var isFromEditor = false
 }
 
 /// `submitTurn` started no request: another submission was in flight, the

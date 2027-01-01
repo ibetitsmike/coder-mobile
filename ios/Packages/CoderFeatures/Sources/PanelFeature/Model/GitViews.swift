@@ -188,10 +188,7 @@ enum GitViews {
     }
 
     static func pullRequestURL(_ status: ChatDiffStatus) -> URL? {
-        guard let raw = status.url, let url = URL(string: raw),
-              let scheme = url.scheme?.lowercased(), ["http", "https"].contains(scheme),
-              url.host() != nil else { return nil }
-        return url
+        URL.webLink(status.url)
     }
 
     static func pullRequestNumber(_ status: ChatDiffStatus?) -> String? {

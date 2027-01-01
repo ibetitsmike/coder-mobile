@@ -265,8 +265,7 @@ private struct AddPanelMenu: View {
             Button { openURL(url) } label: { Label(item.label, systemImage: "arrow.up.right.square") }
                 .disabled(!model.isRunning)
         case .blocked:
-            Button {} label: { Label(item.label, systemImage: "lock") }
-                .disabled(true)
+            BlockedAppButton(item: item)
         }
     }
 }

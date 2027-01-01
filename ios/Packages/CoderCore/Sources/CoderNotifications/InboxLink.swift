@@ -1,3 +1,4 @@
+import CoderModels
 import Foundation
 
 /// Where an inbox notification's action or content link leads. The
@@ -15,12 +16,12 @@ public enum InboxLink: Hashable, Sendable {
     case workspaces(filter: String?)
     case browser(URL)
 
-    /// Nil for a link that is not a URL.
+    /// Nil for a link that is neither a web nor a mail address.
     public init?(_ link: String, deployment: URL) {
         guard let url = URL(string: link, relativeTo: deployment)?.absoluteURL,
-              let scheme = url.scheme?.lowercased()
+              url.isWebLink || url.scheme?.lowercased() == "mailto"
         else { return nil }
-        guard scheme == "http" || scheme == "https", Self.isSameOrigin(url, deployment) else {
+        guard Self.isSameOrigin(url, deployment) else {
             self = .browser(url)
             return
         }
