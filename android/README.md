@@ -5,7 +5,7 @@ This is the native Kotlin and Jetpack Compose client. It runs on Android 13
 
 ## Try it offline
 
-Choose **Try the Demo** on Welcome to explore sample chats, send a message,
+Choose **Try a demo** on Welcome to explore sample chats, send a message,
 review a diff, or restart a workspace. Replies are scripted and commands do
 not run. The Demo badge identifies the sample account. **Settings > Exit Demo**
 returns to Welcome. A new demo starts with the original samples.
@@ -40,7 +40,7 @@ Keystore protects the key used to encrypt registrations and saved sessions.
 Open the token page, copy the token and paste it. Signing out revokes it.
 
 The bar at the bottom of a phone, or at the side of a wide window, has **Chats**,
-**Projects**, **Automate** and **Workspaces**. Automate shows only when the deployment has automations. Your
+**Projects**, **Automations** and **Workspaces**. Automations shows only when the deployment has automations. Your
 picture at the top opens a panel with your usage,
 notifications, **Settings** and sign out. An orange mark on it says that AI
 spend or the workspace quota is near its limit.
@@ -144,9 +144,9 @@ In a wide window, drag the handle between two panes to resize them, and
 double-tap it to go back to the default width. The app remembers the widths on
 this device. When a fold separates the panes, they keep to the fold.
 
-**Projects** and **Automate** show their list and the chosen page side by side there
+**Projects** and **Automations** show their list and the chosen page side by side there
 too. Each place keeps what is open in it while you look at another one. Tap
-**Projects** or **Automate** a second time to close the page.
+**Projects** or **Automations** a second time to close the page.
 
 On a tablet or an open foldable, hold a chat or a workspace in its list and
 choose **Open in new window**. The same choice later goes back to that window.
@@ -302,8 +302,7 @@ marks it read on the deployment. Scroll up to load earlier messages, expand
 reasoning or tool output, and use the down arrow to return to the latest
 message. The conversation follows new replies until you scroll up. Sending a
 message returns you to the latest turn. The stream closes when you leave the
-chat. On reconnect, it resumes from the last applied snapshot. The chats on
-Welcome are examples.
+chat. On reconnect, it resumes from the last applied snapshot.
 
 The newest answer shows when it was finished. For an earlier one, hold the
 buttons under your message.

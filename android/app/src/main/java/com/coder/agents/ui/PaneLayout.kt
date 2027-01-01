@@ -18,7 +18,7 @@ internal data class PaneSplit(val first: Dp, val gap: Dp, val stacked: Boolean =
 internal data class RailMetrics(val width: Dp, val endInset: Dp)
 
 internal fun railLayout(windowWidth: Dp, label: Dp): RailMetrics {
-    // The widest label, Workspaces, measures 5.77 em in Geist Medium.
+    // The widest label, Automations, measures 5.93 em in Geist Medium.
     val desired = (label * 6 + 8.dp).coerceAtLeast(railMinWidth)
     val paneSpace = paneMinWidth * 2 + paneGap
     val endInset = (windowWidth - paneSpace - desired).coerceIn(railEndInsetMin, railEndInset)

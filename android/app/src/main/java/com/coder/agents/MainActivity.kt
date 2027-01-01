@@ -1,5 +1,6 @@
 package com.coder.agents
 
+import android.animation.ValueAnimator
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.os.Bundle
@@ -48,6 +49,7 @@ import com.coder.agents.ui.HomeTab
 import com.coder.agents.ui.KnownDeployments
 import com.coder.agents.ui.SessionEndedScreen
 import com.coder.agents.ui.SharedFile
+import com.coder.agents.ui.StartAnimation
 import com.coder.agents.ui.StartHeldScreen
 import com.coder.agents.ui.WelcomeScreen
 import com.coder.agents.ui.compactWindow
@@ -123,7 +125,8 @@ class MainActivity : AppWindow() {
                         StartHeldScreen(it.host, model.choices.others.isNotEmpty(), model::openHeld,
                             { switching = true }, model::signOutHeld)
                     } ?: key(model.adding) {
-                        Onboarding(model, { switching = true }.takeIf { model.choices.others.isNotEmpty() })
+                        Onboarding(model, { switching = true }.takeIf { model.choices.others.isNotEmpty() },
+                            linked = entries.pending != null, covered = switching || model.error != null)
                     }
                 }
                 // What was shared waits for an account, also for the one that is picked here.
@@ -292,7 +295,10 @@ private const val welcomeRoute = "welcome"
 private const val deploymentRoute = "deployment"
 
 @Composable
-private fun Onboarding(model: SignInModel, onSwitch: (() -> Unit)?) {
+private fun Onboarding(model: SignInModel, onSwitch: (() -> Unit)?, linked: Boolean, covered: Boolean) {
+    // Kept out of the page's route, so it plays once for each time that the start page newly comes up.
+    val start = retain { StartAnimation(plays = !linked && ValueAnimator.areAnimatorsEnabled()) }
+    LaunchedEffect(linked) { if (linked) start.end() }
     val nav = rememberNavController()
     val context = LocalContext.current
     val docs = "https://coder.com/docs"
@@ -321,16 +327,17 @@ private fun Onboarding(model: SignInModel, onSwitch: (() -> Unit)?) {
     LaunchedEffect(nav) {
         if (model.reconnectHost != null && nav.currentDestination?.route == welcomeRoute) nav.navigate(deploymentRoute)
         nav.currentBackStackEntryFlow.collect { entry ->
-            if (entry.destination.route == welcomeRoute) model.resetSignInRecovery()
+            if (entry.destination.route == welcomeRoute) model.resetSignInRecovery() else start.end()
         }
     }
     NavHost(nav, startDestination = if (model.adding) deploymentRoute else welcomeRoute) {
         composable(welcomeRoute) {
             WelcomeScreen(
+                start, covered = covered || shownLink != null,
                 onSwitch = onSwitch,
                 onDemo = model::tryDemo,
                 onConnect = { nav.navigate(deploymentRoute) { launchSingleTop = true } },
-                onDocs = { open(docs) },
+                onAbout = { open(docs) },
             )
         }
         composable(deploymentRoute) {
