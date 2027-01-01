@@ -187,7 +187,7 @@ struct HarnessWorkspaces: View {
                 onOpenChat: { _ in },
                 batch: batchModel
             )
-            .bottomBarRoom(withButton: true)
+            .bottomBarRoom(.list(.workspaces))
             .navigationDestination(for: String.self) { name in
                 HarnessWorkspaceDetail(name: name, actions: actions, service: service, debugsBuilds: debugsBuilds, startupLogs: startupLogs, sharing: sharing, schedule: schedule, ports: ports, builds: builds, notices: notices)
             }

@@ -62,9 +62,11 @@ extension CoderFigurePose {
 
 public struct CoderFigure: View, Animatable {
     var pose: CoderFigurePose
+    private let hasGlow: Bool
 
-    public init(pose: CoderFigurePose) {
+    public init(pose: CoderFigurePose, hasGlow: Bool = true) {
         self.pose = pose
+        self.hasGlow = hasGlow
     }
 
     nonisolated public var animatableData: AnimatablePair<CGFloat, AnimatablePair<CGFloat, AnimatablePair<CGFloat, AnimatablePair<CGFloat, CGFloat>>>> {
@@ -90,7 +92,7 @@ public struct CoderFigure: View, Animatable {
             }
             let fillAlpha = clamp((pose.pose - 0.02) / 0.22)
             let outlineAlpha = 1 - clamp((pose.pose - 0.2) / 0.5)
-            let glow = clamp((pose.pose - 0.55) / 0.45)
+            let glow = hasGlow ? clamp((pose.pose - 0.55) / 0.45) : 0
             let glowColor = dark ? Color.white : Color.black
             if glow > 0 {
                 var far = context

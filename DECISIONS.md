@@ -643,7 +643,8 @@ owner.
 
 - It rises with a small dip when the app comes to the front and when the bar
   returns, and then blinks from time to time. It looks to a tab that was tapped. A
-  tap on the figure makes it dip and blink, and does nothing else.
+  tap on the figure makes it dip and blink, and does nothing else, except on the
+  closed Duo of iOS when the bar stepped aside.
 - When a chat needs the user it stands 8 dp higher, blinks once and looks to Chats,
   until the chat was opened. A chat needs the user when it is unread and waits for an
   answer or an approval, or ended with an error. Agents that work or have finished
@@ -699,6 +700,17 @@ On iOS:
 
 - On the closed Duo the header has no room for the title, so it is the large title
   below the header there.
+- On the closed Duo the bar is lower and smaller, so that more of the list shows
+  (product owner, 2027-01-01). It is 60 pt tall and 20 pt from the screen's edge.
+  The button above it is a 48 pt "+" without text. Screen readers still say "New
+  chat", "New project", "New automation" or "New workspace".
+- On the closed Duo the bar also steps aside while the user scrolls down, and comes
+  back when the user scrolls up. Only the figure in the corner and the "+" stay,
+  lower than before, and the rows behind the bar can be tapped. Near the top and the
+  end of a list the bar always shows. It also comes back with a tap on the figure,
+  with another tab, after a page or the keyboard closes, and when the Duo opens. What
+  the app scrolls by itself does not move it. With less motion, VoiceOver or Switch
+  Control it stays. The room at the end of a list never changes with it.
 - Search and filter stand together, and the search field opens below the header.
   Selecting workspaces is the button beside that field and in a row's menu.
 - In the demo the badge "Demo" stands in the place of the picture.
