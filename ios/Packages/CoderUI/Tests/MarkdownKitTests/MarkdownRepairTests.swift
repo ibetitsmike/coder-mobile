@@ -74,4 +74,55 @@ struct MarkdownRepairTests {
         let text = "**" + String(repeating: "a", count: MarkdownRepair.limit)
         #expect(MarkdownRepair.shared(text, finished: false) == text)
     }
+
+    /// What remend gets as still open: the last item, paragraph or table row.
+    @Test(arguments: [
+        ("- a **x\n- **b", "- a **x\n", "- **b"),
+        ("1. a\n\n   b\n\n   *c\nd", "1. a\n\n   b\n\n", "   *c\nd"),
+        ("> a\n>\n> - b\n> - `c", "> a\n>\n> - b\n", "> - `c"),
+        ("| a | b |\n|---|---|\n| *c | d |\n| **e", "| a | b |\n|---|---|\n| *c | d |\n", "| **e"),
+        // A list marker inside a fence starts no item.
+        ("- a\n- b\n  ```\n  - c\n  - **d", "- a\n- b\n", "  ```\n  - c\n  - **d"),
+        // The dash may start an item or underline "a".
+        ("- b\n- a\n-", nil, "- b\n- a\n-"),
+        ("one *two\nthree", nil, "one *two\nthree"),
+    ])
+    func onlyTheLastPartIsOpen(text: String, finished: String?, open: String) {
+        var calls: [(text: String, finished: Bool)] = []
+        let parser = MarkdownStreamParser { calls.append(($0, $1)); return $0 }
+        _ = parser.parse(text, options: MarkdownParseOptions())
+        #expect(calls.filter(\.finished).map(\.text) == [finished].compactMap { $0 })
+        #expect(calls.filter { !$0.finished }.map(\.text) == [open])
+    }
+
+    @Test func anEarlierItemDoesNotChangeTheLast() {
+        let list = String(repeating: "* 5 < 6 costs $5 or a*b\n", count: 400)
+        let last = Self.blocks(list + "* **bold")
+        guard case .list(_, _, let items)? = last.last else { Issue.record("no list"); return }
+        #expect(items.last?.blocks == [.paragraph([.strong([.text("bold")])])])
+    }
+
+    /// From real texts: a repair of the whole block adds the mark at its end.
+    @Test(arguments: [
+        ("| name | rule |\n|---|---|\n| `code` | the set [A-Za-z0-9-._~]. |\n| ", "_"),
+        ("- two stars ** or a link\n- [PR 192, P58] ", "**"),
+    ])
+    func aMarkInAnEarlierPartAddsNothing(text: String, mark: String) {
+        #expect(MarkdownRepair.shared(text, finished: false).hasSuffix(mark))
+        #expect(Self.blocks(text) == parseMarkdown(text))
+    }
+
+    @Test(arguments: [
+        String(repeating: "a*", count: 4096), String(repeating: "_a_ b ", count: 1024), "$x " + String(repeating: "*a* b ", count: 1024),
+        "(" + String(repeating: "a _b ", count: 1024), "> a" + String(repeating: "\n", count: 4096) + "b", String(repeating: "</a ", count: 4096),
+    ])
+    func aTextThatTakesRemendLongStaysAsItIs(text: String) {
+        #expect(MarkdownRepair.cost(text, finished: false) > MarkdownRepair.maxCost)
+        #expect(MarkdownRepair.shared(text, finished: false) == text)
+    }
+
+    @Test func aLongParagraphIsStillRepaired() {
+        let text = String(repeating: "Some **bold** and *soft* text with `code` and [a](http://b.c). ", count: 200) + "**end"
+        #expect(MarkdownRepair.shared(text, finished: false) == text + "**")
+    }
 }

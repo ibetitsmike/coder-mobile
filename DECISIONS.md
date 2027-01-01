@@ -448,12 +448,26 @@ it has as a direct call, such as the diff of `edit_files`. The apps follow
   open, never because a chat opens. The cards are closed at first (P39), unless
   the user's setting for commands opens them. One read covers the message, with
   all pages, and its `bash` calls share it for the visit. It is read again when a
-  card opens whose call ended after the read, or had a call that still ran. There
-  is no stream yet.
+  card opens whose call ended after the read, or had a call that still ran.
+- **While a command runs,** its open card follows the calls live, through the
+  server's watch of the chat (`nested-calls/watch`). The same holds after the
+  command ended, as long as one of its calls runs in the background.
+  - One watch serves all open cards of a chat. Without such a card there is none,
+    unlike on the web, because the server reads its database once a second for
+    each watch.
+  - It starts at the cursor of the oldest read of these cards, and after a lost
+    connection at the last event, so nothing is lost. The copy of a call with the
+    highest `seq` counts. The screen changes at most four times a second.
+  - It stays 5 seconds after the last reason, as on the web. If the connection is
+    lost then, or was lost before, the calls are read once more instead.
+  - It ends with the visit: when the user leaves the chat, the account or the app.
+  - When the server refuses the cursor, the calls are read again, once. When it
+    refuses the watch in another way, the card shows the calls of its first read
+    and the rest after the command ended. Neither is a message on screen.
 - **While it loads** the card has a quiet line, only after 0.4 seconds, because
-  most commands run no tool. A 403 or 404 says nothing and is not asked again in
-  this visit. Another error, also without a connection, is a quiet line with "Try
-  again".
+  most commands run no tool. While the command runs there is no such line. A 403
+  or 404 says nothing and is not asked again in this visit. Another error, also
+  without a connection, is a quiet line with "Try again".
 - **The group** says "4 tool calls, 1 failed". The web names failures only above
   20. Up to 20 calls it is open, above that closed. Calls that run, and the
   newest 20 that failed, show also in a closed group. An open group shows 100
@@ -3673,3 +3687,14 @@ user can try it again.
 - Latency checks run 6 at a time, for at most 64 regions. A check does not follow a redirect.
 - A link that opens New chat to debug a workspace build attaches the user's own build log
   in the user's own organization, as on the web.
+
+### P129 iOS: how much of an arriving block is repaired (2027-01-01)
+
+The app closes open bold text, links and code marks of a reply that still arrives, with
+the web's own remend. The web repairs the whole block. The app repairs the last item,
+paragraph or table row only, since these marks do not reach into the next one. The parts
+before it get remend's escapes.
+
+remend reads a text again for each of some markers. A part for which that would take about
+10 ms shows its open marks as written. The estimate counts characters and no time, so the
+same text always shows the same way.

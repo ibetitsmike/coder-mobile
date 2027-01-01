@@ -64,18 +64,32 @@ private val wholeCallTools = userControlTools + setOf(
 // A page has 200 calls.
 private const val maxPages = 50
 
-internal suspend fun ConversationRequests.readInnerCalls(messageId: Long, get: suspend (HttpUrl) -> String): List<InnerCall> {
-    val latest = linkedMapOf<String, InnerCall>()
+/** [cursor] is the one of the first page, so a watch after it misses no change of a later page. */
+internal class InnerSnapshot(val calls: List<InnerCall>, val cursor: Long)
+
+internal suspend fun ConversationRequests.readInnerCalls(messageId: Long, get: suspend (HttpUrl) -> String): InnerSnapshot {
+    var calls = emptyList<InnerCall>()
+    var cursor: Long? = null
     var page: String? = null
     repeat(maxPages) {
         val body = JSONObject(get(nestedCalls(messageId, page)))
-        for (row in body.objects("calls")) {
-            val call = row.innerCall(chatId) ?: continue
-            val old = latest[call.id]
-            if (old == null || call.seq > old.seq) latest[call.id] = call
-        }
-        page = body.optional("next_page")?.takeIf { it.isNotEmpty() } ?: return latest.values.ordered()
+        if (cursor == null) cursor = body.integer("cursor") ?: 0
+        calls = body.objects("calls").mapNotNull { it.innerCall(chatId) }.newest(calls)
+        page = body.optional("next_page")?.takeIf { it.isNotEmpty() } ?: return InnerSnapshot(calls, cursor ?: 0)
     }
+    return InnerSnapshot(calls, cursor ?: 0)
+}
+
+/** ChatNestedCallEvent. Null for an event that the app cannot read. */
+internal fun ConversationRequests.innerEvent(text: String): InnerEvent? = parsedOrNull {
+    val event = JSONObject(text)
+    event.integer("cursor")?.let { InnerEvent(it, event.optJSONObject("call")?.innerCall(chatId)) }
+}
+
+/** Keeps the newest copy of each call. These calls win over [others] that are as new. */
+internal fun List<InnerCall>.newest(others: List<InnerCall>): List<InnerCall> {
+    val latest = linkedMapOf<String, InnerCall>()
+    for (call in this + others) if (call.seq > (latest[call.id]?.seq ?: -1)) latest[call.id] = call
     return latest.values.ordered()
 }
 

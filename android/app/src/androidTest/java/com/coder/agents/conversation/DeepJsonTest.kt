@@ -36,6 +36,6 @@ class DeepJsonTest {
                 .put("content", JSONArray().put(JSONObject().put("type", "text").put("text", lists))))
         val read = ConversationRequests("https://coder.example.com".toHttpUrl(), chatId)
             .readInnerCalls(2) { JSONObject().put("calls", JSONArray().put(call)).toString() }
-        assertEquals(lists, read.single().value.fields()!!.getString("output"))
+        assertEquals(lists, read.calls.single().value.fields()!!.getString("output"))
     }
 }

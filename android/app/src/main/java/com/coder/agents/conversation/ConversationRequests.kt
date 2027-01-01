@@ -41,6 +41,10 @@ internal class ConversationRequests(private val origin: HttpUrl, internal val ch
         return builder.build()
     }
 
+    fun watchNestedCalls(after: Long): HttpUrl = origin.resolve("/api/v2/chats/fork")!!.newBuilder()
+        .addPathSegment(chatId).addPathSegment("nested-calls").addPathSegment("watch")
+        .addQueryParameter("after", after.toString()).build()
+
     suspend fun page(beforeId: Long? = null, fetch: suspend (HttpUrl) -> String): JSONObject {
         val page = JSONObject(fetch(messages(beforeId, null, 50)))
         val rows = page.getJSONArray("messages")
