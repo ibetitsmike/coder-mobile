@@ -95,6 +95,7 @@ public final class DeploymentURLModel {
         input.contains("://") ? nil : "https://"
     }
 
+    /// A session that is signed in opens also while a check runs.
     public func submit() async {
         guard let address else {
             showsInvalidInput = true

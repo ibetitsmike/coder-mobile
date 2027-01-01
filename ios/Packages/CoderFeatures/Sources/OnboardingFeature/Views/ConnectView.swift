@@ -246,7 +246,6 @@ public struct ConnectView: View {
                 } label: {
                     RecentRow(recent: recent)
                 }
-                .disabled(model.phase == .checking)
                 .surfaceListRow()
                 .swipeActions {
                     Button(L10n.string("url.recent.remove"), systemImage: "trash", role: .destructive) {
@@ -311,22 +310,19 @@ public struct ConnectView: View {
             .submitLabel(.go)
             .focused($fieldFocused)
             .disabled(isSigningIn)
-            .onSubmit { submitOnce() }
+            .onSubmit { submit() }
             .onChange(of: model.input) { _, input in
                 guard input.contains(where: \.isNewline) else { return }
                 model.input = input.filter { !$0.isNewline }
-                submitOnce()
+                submit()
             }
             .accessibilityLabel(L10n.string("url.field.label"))
     }
 
-    /// A Return can reach both `onSubmit` and the newline filter; the second
-    /// finds the check running.
-    private func submitOnce() {
-        Task {
-            guard model.phase != .checking else { return }
-            await model.submit()
-        }
+    /// A Return can reach both `onSubmit` and the newline filter; the model
+    /// starts no second check.
+    private func submit() {
+        Task { await model.submit() }
     }
 
     private var fieldBorderColor: Color {
