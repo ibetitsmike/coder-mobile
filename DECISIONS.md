@@ -1125,7 +1125,7 @@ stream that ends shows "Unable to watch …" inline with Retry, not a toast.
 On Android the stream reconnects by itself, so the notice shows only after 30
 seconds without one, as on the web since coder/coder#33452.
 
-### P22 A sub-agent's parent and pull requests in the chat header (iOS only, 2026-12-10)
+### P22 A sub-agent's parent and pull requests in the chat header (2026-12-10, Android 2027-01-01)
 
 The web's chat top bar shows a sub-agent's title as "Parent › Child", with
 the parent as a link, and a pull request pill beside it
@@ -1145,6 +1145,10 @@ request at the default text size, 12 at the largest accessibility size, and
 10 with three pull requests ("N PRs") at that size, which is below the 12
 the title needs to stay readable. The pull requests stay in the chat's …
 menu there, each with its state glyph in color.
+
+On Android the pull request button is in the header from 600 dp, while the
+panel is closed. Several pull requests share one button with their count, which
+opens the same list as the chat's menu. A narrow window has them only in the menu.
 
 ### P23 Workspace sharing opens as a sheet with a read-only view (2026-12-10)
 

@@ -50,6 +50,7 @@ import com.coder.agents.automations.AutomationRef
 import com.coder.agents.chats.ChatAction
 import com.coder.agents.chats.ChatDiff
 import com.coder.agents.chats.ChatStatus
+import com.coder.agents.chats.pullRequest
 import com.coder.agents.conversation.*
 import com.coder.agents.git.GitPanel
 import com.coder.agents.ui.theme.CoderTheme
