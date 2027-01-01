@@ -349,7 +349,6 @@ struct TwoPane<Leading: View, Detail: View>: View {
     @ViewBuilder var leading: Leading
     @ViewBuilder var detail: Detail
     @Environment(\.windowWidth) private var width
-    @Environment(\.windowHeight) private var height
     @Environment(\.sidebarFigure) private var figure
 
     private var sidebarWidth: CGFloat {
@@ -360,10 +359,8 @@ struct TwoPane<Leading: View, Detail: View>: View {
 
     var body: some View {
         HStack(spacing: 0) {
-            VStack(spacing: 0) {
-                leading
-                if let figure, height >= 480 { SidebarFigure(motion: figure) }
-            }
+            leading
+                .modifier(SidebarFigure(motion: figure))
                 .environment(\.scrollTopFadeInset, CoderMetrics.space16)
                 .frame(width: sidebarWidth)
                 .frame(width: showsLeading ? sidebarWidth : 0, alignment: .trailing)
@@ -404,34 +401,55 @@ struct TwoPane<Leading: View, Detail: View>: View {
 }
 
 extension EnvironmentValues {
-    /// The figure below the list of the regular layout.
+    /// The figure in front of the list of the regular layout.
     @Entry var sidebarFigure: CoderFigureMotion?
 }
 
-/// The figure of the phone's bar on a field of its own. It has a strip below the list,
-/// so it never covers a row or takes its taps.
-private struct SidebarFigure: View {
-    let motion: CoderFigureMotion
-    @Environment(\.colorScheme) private var colorScheme
+/// The figure looks over the lower edge of the window in front of the list, as it does on the
+/// closed Duo when the bar steps aside. The list ends with room for it.
+private struct SidebarFigure: ViewModifier {
+    let motion: CoderFigureMotion?
+    /// Of the window, which the room is added to.
+    @State private var safeAreaBottom: CGFloat = 0
 
-    var body: some View {
-        let shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
-        Button(action: { motion.tap() }) {
-            CoderFigure(pose: motion.pose, hasGlow: true)
-                .frame(width: 96, height: 72, alignment: .bottomLeading)
-                .clipShape(shape)
-                .background {
-                    shape.fill(CoderColor.surfaceSecondary).overlay {
-                        if colorScheme == .light { shape.strokeBorder(CoderColor.border, lineWidth: 1) }
+    func body(content: Content) -> some View {
+        content
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                Color.clear
+                    .frame(height: motion == nil ? 0 : max(0, TuckingFigure.tuckedHeight + 16 - safeAreaBottom))
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+            }
+            .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.bottom } action: { safeAreaBottom = $0 }
+            .overlay(alignment: .bottomLeading) {
+                if let motion {
+                    ZStack(alignment: .bottomLeading) {
+                        LinearGradient(
+                            colors: [CoderColor.surfacePrimary.opacity(0), CoderColor.surfacePrimary],
+                            startPoint: .top, endPoint: .bottom
+                        )
+                        .frame(height: 40)
+                        .allowsHitTesting(false)
+                        TuckingFigure(motion: motion)
+                            .overlay(alignment: .bottomLeading) { target(motion) }
+                            .padding(.leading, TuckingFigure.leading)
+                            .padding(.bottom, TuckingFigure.bottom)
                     }
+                    .frame(maxHeight: .infinity, alignment: .bottom)
+                    .ignoresSafeArea(.container, edges: .bottom)
+                    .accessibilityHidden(true)
                 }
-                .contentShape(shape)
-        }
-        .buttonStyle(.plain)
-        .accessibilityHidden(true)
-        .padding(.leading, CoderMetrics.space12)
-        .padding(.vertical, CoderMetrics.space8)
-        .frame(maxWidth: .infinity, alignment: .leading)
+            }
+    }
+
+    /// The body alone, so the rows beside it keep their taps.
+    private func target(_ motion: CoderFigureMotion) -> some View {
+        Color.clear
+            .frame(width: 96, height: 72)
+            .contentShape(CoderFigureBody())
+            .onTapGesture { motion.tap() }
+            .scaleEffect(TuckingFigure.scale, anchor: .bottomLeading)
+            .offset(TuckingFigure.tuckedOffset)
     }
 }
 
