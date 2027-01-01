@@ -3485,7 +3485,7 @@ on the device then uses it, also after a restart. Until then the size follows th
   change of the size.
 - **The magnifier** of the terminal library is gone. It made the picture larger only while
   two fingers were down.
-- **While text is selected** two fingers do nothing, so the selection stays.
+- **While text is selected** two fingers do not change the size.
 
 ### P105 The iOS app lock covers every way into the app (2026-12-29)
 
