@@ -85,6 +85,8 @@ public struct ToolPresentationContext: Hashable, Sendable {
     public var mcpSlugs: [String: String] = [:]
     /// The server has not confirmed the chat, so no card may look live (DECISIONS.md P82).
     public var isStale = false
+    /// The chat waits for a client (`requires_action`), so its running `bash` calls do too (DECISIONS.md O17).
+    public var waitsForClient = false
     /// The card belongs to the transcript of an agent. It does not open a transcript of its own.
     public var isInsideTranscript = false
 
@@ -337,6 +339,8 @@ public struct ToolPresentation: Hashable, Sendable {
     public var origin: String?
     /// Set on a `bash` call that ended. Its opened card shows the tools it ran.
     var innerCalls: InnerCallHost?
+    /// A quiet line below the card says so.
+    var waitsForClient = false
     /// The web's header label, also the start of the accessibility label.
     public var label: String
     /// Text after the label that stays whole while the label truncates:
@@ -429,10 +433,17 @@ public func presentTool(_ tool: MergedTool, context: ToolPresentationContext = T
     if tool.name == "bash", tool.isShellCall, tool.status != .running, tool.result != nil, let messageID = tool.messageID {
         presentation?.innerCalls = InnerCallHost(messageID: messageID, bash: tool)
     }
+    presentation?.waitsForClient = tool.waitsForClient(context)
     if context.isStale, presentation?.status == .running {
         presentation?.status = .completed
     }
     return presentation
+}
+
+extension MergedTool {
+    func waitsForClient(_ context: ToolPresentationContext) -> Bool {
+        context.waitsForClient && !context.isStale && name == "bash" && isShellCall && status == .running && providerExecuted != true
+    }
 }
 
 private func toolOrigin(_ tool: MergedTool, label: String, names: [String: String]?) -> String? {

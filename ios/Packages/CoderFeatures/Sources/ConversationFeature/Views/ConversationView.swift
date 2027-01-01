@@ -62,6 +62,11 @@ public struct ConversationView: View {
     @State private var hostBarBottom: CGFloat?
     @State private var capacityNoticeHeight: CGFloat = 0
     @State private var pinnedHeight: CGFloat = 0
+    /// Of the card when it was last shown, so that a card without room stays hidden.
+    @State private var pinnedCardHeight: CGFloat = 0
+    @State private var typingHeight: CGFloat?
+    /// Stays until the message field loses the focus, as the room is larger without the header.
+    @State private var headerGivesWay = false
     @State private var screenRoom: ScreenRoom?
     @State private var composerBarInset: CGFloat?
     @State private var confirmsDetach = false
@@ -123,11 +128,22 @@ public struct ConversationView: View {
     private static let capacityNoticeID = "capacity-notice"
 
     private var capacityNoticeLimit: CGFloat? {
-        screenRoom.map { ($0.bottom - max($0.top, hostBarBottom ?? $0.top) - ComposerView.roomMargin) / 2 }
+        bottomRoom.map { ($0 - ComposerView.roomMargin) / 2 }
     }
 
     private var hidesNavigationBar: Bool {
-        layout == .regular || (pinnedHeight > 0 && SoftwareKeyboard.shared.isShown && verticalSizeClass == .compact)
+        layout == .regular || headerGivesWay || (pinnedHeight > 0 && SoftwareKeyboard.shared.isShown && verticalSizeClass == .compact)
+    }
+
+    /// In landscape with the keyboard up the bars can take the room of the message field.
+    private var lacksTypingRoom: Bool {
+        guard verticalSizeClass == .compact, let bottomRoom else { return false }
+        return !ComposerView.fitsCard(0, room: bottomRoom, typingHeight: typingHeight)
+    }
+
+    /// Between the bars and the keyboard.
+    private var bottomRoom: CGFloat? {
+        screenRoom.map { $0.bottom - max($0.top, hostBarBottom ?? $0.top) }
     }
 
     private var isLoaded: Bool { model.pageState == .loaded }
@@ -164,7 +180,7 @@ public struct ConversationView: View {
         // bar the transcript scrolls under it behind the scroll edge effect.
         .safeAreaBar(edge: .top, spacing: 0) {
             VStack(spacing: 0) {
-                if layout == .regular { regularHeader } else if let parent = openableParent { parentStrip(parent) }
+                if headerGivesWay { EmptyView() } else if layout == .regular { regularHeader } else if let parent = openableParent { parentStrip(parent) }
                 if isLoaded, let composer {
                     if let error = composer.modelCatalogError {
                         // The bar squeezed it ("If you believe thi…").
@@ -247,7 +263,7 @@ public struct ConversationView: View {
                                 .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { pinnedHeight = $0 }
                             ComposerView(
                                 model: composer, hostBarBottom: hostBarBottom,
-                                heightAbove: noticeHeight + pinnedHeight
+                                heightAbove: noticeHeight + pinnedHeight, typingHeight: $typingHeight
                             )
                         }
                     }
@@ -261,6 +277,12 @@ public struct ConversationView: View {
         .padding(.bottom, composerBarInset ?? 0)
         .ignoresSafeArea(.keyboard, edges: composerBarInset == nil ? [] : .bottom)
         .onPreferenceChange(ComposerBarInset.self) { composerBarInset = $0 }
+        .task(id: lacksTypingRoom) {
+            // The heights it comes from arrive one after the other while the keyboard or a card moves.
+            guard lacksTypingRoom, (try? await Task.sleep(for: .milliseconds(150))) != nil else { return }
+            headerGivesWay = true
+        }
+        .onChange(of: typingHeight == nil || verticalSizeClass != .compact) { _, ended in if ended { headerGivesWay = false } }
         .fullScreenCover(item: Binding(
             get: { layout == .regular ? nil : voiceMode },
             set: { if $0 == nil, layout != .regular { closeVoiceMode() } }
@@ -309,21 +331,30 @@ public struct ConversationView: View {
     }
 
     private func pinnedQuestion(_ composer: ComposerModel, noticeHeight: CGFloat) -> some View {
-        VStack(spacing: 0) {
-            let room = screenRoom.map { $0.bottom - max($0.top, hostBarBottom ?? $0.top) - noticeHeight } ?? 640
-            let limit = min(460, room * (verticalSizeClass == .compact ? 0.72 : 0.55))
-            if let request = composer.workspaceRequest {
-                WorkspaceRequestCard(composer: composer, request: request, limit: limit)
-            } else if let presentation = model.shownTranscript?.pendingQuestion,
-               case .question(let form) = presentation.interaction, composer.canEditAnswer(to: form) {
-                AskUserQuestionCard(presentation: presentation, form: form, pinnedLimit: limit)
-                    .id(form.cardID)
-                    .environment(composer)
-                    .environment(\.rowStateScope, RowStateScope(store: transcriptController.rowStore, path: RowStateScope.toolPath(form.cardID)))
+        let room = bottomRoom.map { $0 - noticeHeight }
+        let limit = min(460, (room ?? 640) * (verticalSizeClass == .compact ? 0.72 : 0.55))
+        let isShown = room.map { ComposerView.fitsCard(pinnedCardHeight, room: $0, typingHeight: typingHeight) } ?? true
+        return VStack(spacing: 0) {
+            if isShown {
+                pinnedCard(composer, limit: limit)
+                    .onGeometryChange(for: CGFloat.self) { ComposerView.settled($0.size.height) } action: { pinnedCardHeight = $0 }
             }
         }
         .padding(.horizontal, layout == .regular ? 16 : 10)
         .background(CoderColor.surfacePrimary)
+    }
+
+    @ViewBuilder
+    private func pinnedCard(_ composer: ComposerModel, limit: CGFloat) -> some View {
+        if let request = composer.workspaceRequest {
+            WorkspaceRequestCard(composer: composer, request: request, limit: limit)
+        } else if let presentation = model.shownTranscript?.pendingQuestion,
+           case .question(let form) = presentation.interaction, composer.canEditAnswer(to: form) {
+            AskUserQuestionCard(presentation: presentation, form: form, pinnedLimit: limit)
+                .id(form.cardID)
+                .environment(composer)
+                .environment(\.rowStateScope, RowStateScope(store: transcriptController.rowStore, path: RowStateScope.toolPath(form.cardID)))
+        }
     }
 
     /// Voice mode stays open until it is closed, so a chat left with voice
@@ -801,6 +832,7 @@ public struct ConversationView: View {
         }
         var context = context
         context.isStale = model.isStale
+        context.waitsForClient = transcript.chatStatus == .requiresAction
         context.mcpIcons = composer?.mcpIcons ?? [:]
         context.mcpNames = composer?.mcpNames
         context.mcpSlugIcons = composer?.mcpSlugIcons ?? [:]

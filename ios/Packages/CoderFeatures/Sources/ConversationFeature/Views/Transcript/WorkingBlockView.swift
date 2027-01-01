@@ -302,6 +302,13 @@ private struct ReceiptLabel<Content: View>: View {
     }
 
     private func row(_ line: ReceiptLine, single: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            stepRow(line, single: single)
+            if line.waitsForClient { ClientWaitNote().environment(\.insideReceipt, true) }
+        }
+    }
+
+    private func stepRow(_ line: ReceiptLine, single: Bool) -> some View {
         StepRow(
             facts: StepFacts(
                 added: line.added,
