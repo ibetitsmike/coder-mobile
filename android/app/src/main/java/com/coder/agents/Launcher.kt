@@ -1,7 +1,6 @@
 package com.coder.agents
 
 import android.content.Context
-import android.content.Intent
 import android.content.pm.ShortcutInfo
 import android.content.pm.ShortcutManager
 import android.graphics.drawable.Icon
@@ -42,7 +41,7 @@ internal class ChatRoute(val key: String) : AppEntry {
     }
 }
 
-internal fun Context.chatIntent(key: String) = Intent(this, MainActivity::class.java).setAction(routePrefix + key)
+internal fun Context.chatIntent(key: String) = internalIntent(routePrefix + key)
 
 internal object Launcher {
     private val refresh = Mutex()

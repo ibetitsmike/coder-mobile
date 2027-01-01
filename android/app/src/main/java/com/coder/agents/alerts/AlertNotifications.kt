@@ -13,6 +13,7 @@ import androidx.core.app.RemoteInput
 import com.coder.agents.AlertRoute
 import com.coder.agents.MainActivity
 import com.coder.agents.R
+import com.coder.agents.internalIntent
 import com.coder.agents.auth.Account
 import com.coder.agents.windowKey
 import com.coder.agents.chats.ChatStatus
@@ -250,7 +251,7 @@ internal class AlertNotifications(
     }
 
     private fun post(alert: Alert, locked: Boolean, background: Boolean = false, watchedUntil: Instant? = null) {
-        val intent = Intent(context, MainActivity::class.java).setAction(AlertRoute.prefix + alert.key)
+        val intent = context.internalIntent(AlertRoute.prefix + alert.key)
         val open = PendingIntent.getActivity(context, 0, intent, PendingIntent.FLAG_IMMUTABLE)
         val notification = builder(alert).setContentIntent(open)
         val workingText = if (alert is ChatAlert && alert.kind == NotificationKind.Working) {

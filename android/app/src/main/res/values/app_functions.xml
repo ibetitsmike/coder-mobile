@@ -1,0 +1,4 @@
+<resources>
+    <!-- Older versions do not define the permission that guards the service. -->
+    <bool name="app_functions">false</bool>
+</resources>

@@ -112,6 +112,13 @@ class AgentsDigestTest {
         assertThrows(SessionExpired::class.java) { digest(idle = listOf(chat("c", "waiting"))) { throw SessionExpired() } }
     }
 
+    @Test fun `an assistant gets a title as one short line`() {
+        assertEquals("Fix the build", assistantTitle("  Fix\n\nthe\u200b\tbuild "))
+        val rocket = "\uD83D\uDE80"
+        assertEquals(rocket.repeat(100), assistantTitle(rocket.repeat(100)))
+        assertEquals(rocket.repeat(99) + "…", assistantTitle(rocket.repeat(101)))
+    }
+
     @Test fun `a locked phone or app gives counts without titles`() {
         val digest = digest(active = listOf(chat("a", "requires_action"), chat("b", "error"), chat("c", "running")))
         val open = digest.report(hideTitles = false)
