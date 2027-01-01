@@ -21,33 +21,35 @@ public struct AuthService: Sendable {
         DeploymentProbe(http: OAuth2HTTP(transport: transport), vault: vault)
     }
 
-    /// Runs the browser sign-in and stores the tokens. The caller then loads
-    /// the user and records the account.
+    /// Runs the browser sign-in. It changes nothing on the phone: the caller loads the user with
+    /// `user(of:)`, then stores the tokens with `start` or gives them back with `discard`.
     public func signIn(
         _ capabilities: DeploymentCapabilities,
-        present: WebAuthenticationPresenter,
-        onExpired: @escaping @Sendable () async -> Void = {}
-    ) async throws(AuthFailure) -> SessionCredentials {
+        present: WebAuthenticationPresenter
+    ) async throws(AuthFailure) -> NewSignIn {
         let http = OAuth2HTTP(transport: transport)
         let tokens = try await Authorizer(http: http).signIn(registration: capabilities.registration, present: present)
-        return try await startSession(tokens, deployment: capabilities.deployment, registration: capabilities.registration, onExpired: onExpired)
+        return NewSignIn(deployment: capabilities.deployment, tokens: tokens, registration: capabilities.registration)
     }
 
-    /// The user a pasted token belongs to. Stores nothing, so a token the
-    /// server rejects leaves a live session to the deployment alone.
-    public func user(ofPastedToken token: String, on deployment: DeploymentID) async throws(APIError) -> User {
-        let client = APIClient(baseURL: deployment.baseURL, credentials: PastedToken(token: token), transport: transport)
-        return try await client.send(API.getAuthenticatedUser())
+    public func user(of signIn: NewSignIn) async throws(APIError) -> User {
+        let credentials = NewToken(token: signIn.tokens.accessToken)
+        return try await APIClient(baseURL: signIn.deployment.baseURL, credentials: credentials, transport: transport)
+            .send(API.getAuthenticatedUser())
     }
 
-    /// Stores a pasted token that `user(ofPastedToken:on:)` accepted and
-    /// starts its session (DECISIONS O18).
-    public func signIn(
-        pastedToken token: String,
-        on deployment: DeploymentID,
+    /// Stores the tokens and starts the session.
+    public func start(
+        _ signIn: NewSignIn,
         onExpired: @escaping @Sendable () async -> Void = {}
     ) async throws(AuthFailure) -> SessionCredentials {
-        try await startSession(TokenSet(pasted: token), deployment: deployment, registration: nil, onExpired: onExpired)
+        try await startSession(signIn.tokens, deployment: signIn.deployment, registration: signIn.registration, onExpired: onExpired)
+    }
+
+    /// Revokes a sign-in that did not start. A pasted token stays valid, the user can try it again.
+    public func discard(_ signIn: NewSignIn) async {
+        guard !signIn.tokens.isPasted else { return }
+        try? await revoke(signIn.tokens, of: signIn.deployment, registration: signIn.registration)
     }
 
     /// Stores a new sign-in's pair and makes its object the live one. "Add
@@ -170,6 +172,24 @@ public struct AuthService: Sendable {
     }
 }
 
+/// Tokens that no account has yet and that are not stored.
+public struct NewSignIn: Sendable {
+    public let deployment: DeploymentID
+    let tokens: TokenSet
+    let registration: ClientRegistration?
+
+    init(deployment: DeploymentID, tokens: TokenSet, registration: ClientRegistration?) {
+        self.deployment = deployment
+        self.tokens = tokens
+        self.registration = registration
+    }
+
+    /// A session token that the user pasted (DECISIONS O18).
+    public init(pastedToken token: String, on deployment: DeploymentID) {
+        self.init(deployment: deployment, tokens: TokenSet(pasted: token), registration: nil)
+    }
+}
+
 /// Session tokens as the user pastes them.
 public enum SessionToken {
     /// The page that creates and shows a token, the one `coder login` opens.
@@ -186,7 +206,7 @@ public enum SessionToken {
     }
 }
 
-private struct PastedToken: CredentialProvider {
+private struct NewToken: CredentialProvider {
     let token: String
 
     func accessToken() -> String { token }

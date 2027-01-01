@@ -28,16 +28,19 @@ struct OnboardingFlowModelTests {
         var finish: FinishBox
     }
 
-    private func makeFlow(server: StubTransport, accountDefaults: UserDefaults = UserDefaults(suiteName: "test-\(UUID())")!,
-        onSessionEnded: @escaping @MainActor (SavedAccount) -> Void = { _ in }) -> Flow {
+    private func makeFlow(server: StubTransport, store: any SecureStore = InMemorySecureStore(),
+        accountDefaults: UserDefaults = UserDefaults(suiteName: "test-\(UUID())")!,
+        onSessionEnded: @escaping @MainActor (SavedAccount) -> Void = { _ in },
+        onOpenSaved: @escaping @MainActor (DeploymentID) -> Bool = { _ in false }) -> Flow {
         let finish = FinishBox()
         let defaults = UserDefaults(suiteName: "test-\(UUID())")!
         let accounts = AccountDirectory(defaults: accountDefaults)
-        let auth = AuthService(store: InMemorySecureStore(), accounts: accounts, transport: server)
+        let auth = AuthService(store: store, accounts: accounts, transport: server)
         let model = OnboardingFlowModel(
             auth: auth,
             startAtURL: true,
             onSessionEnded: onSessionEnded,
+            onOpenSaved: onOpenSaved,
             onSessionExpired: { _ in },
             defaults: defaults
         ) { result, biometry in
@@ -104,13 +107,16 @@ struct OnboardingFlowModelTests {
         #expect(reachable.detail?.hasSuffix(" ms") == true)
     }
 
-    @Test(arguments: [(signedOut: false, opens: true), (true, true), (false, false)])
-    func aRecentDeploymentOpensWithoutACheckWhileSignedIn(signedOut: Bool, opens: Bool) async throws {
+    @Test(arguments: [true, false])
+    func aSignedInDeploymentOpensWithoutACheck(opens: Bool) async throws {
         let address = try #require(DeploymentAddress("https://coder.example.com"))
         var checks = 0
         let model = DeploymentURLModel(check: { _ in checks += 1; return nil }, openSaved: { _ in opens })
-        await model.choose(RecentDeployment(address: address, lastUsedAt: .now, signedOut: signedOut))
-        #expect(checks == (opens && !signedOut ? 0 : 1))
+        await model.choose(RecentDeployment(address: address, lastUsedAt: .now, signedOut: !opens))
+        #expect(checks == (opens ? 0 : 1))
+        model.input = "coder.example.com"
+        await model.submit()
+        #expect(checks == (opens ? 0 : 2) && model.phase == .editing)
     }
 
     /// The stored text is what earlier versions wrote.
@@ -232,6 +238,22 @@ struct OnboardingFlowModelTests {
         #expect(try await session.accessToken() == "coder_access")
     }
 
+    /// The deployment can be signed in to while its page is open, in another window.
+    @Test func noSignInRunsOverALiveSession() async throws {
+        let server = StubTransport()
+        try scriptHappyDeployment(server)
+        _ = scriptTokenAndUser(server)
+        var opens = false
+        let flow = makeFlow(server: server, onOpenSaved: { _ in opens })
+        await runCheck(flow.model)
+        flow.model.showToken()
+        opens = true
+        let requests = server.requests.count
+        #expect(await flow.model.signIn(token: "id-secret"))
+        await signInThroughBrowser(flow.model)
+        #expect(server.requests.count == requests && flow.model.result == nil && flow.accounts.accounts.isEmpty)
+    }
+
     @Test func textThatIsNoTokenIsNotSent() async throws {
         let server = StubTransport()
         try scriptHappyDeployment(server)
@@ -337,32 +359,96 @@ struct OnboardingFlowModelTests {
         #expect(flow.finish.notifications == NotificationSettings())
     }
 
-    @Test(arguments: [true, false])
-    func aNewSignInEndsTheOldSession(givenUp: Bool) async throws {
+    private static let jordan = SavedAccount(
+        deployment: localDeployment, userID: "10000023-0000-4000-8000-000000000035", username: "jordan", name: "Jordan Lee",
+        avatarURL: nil, lastUsedAt: .distantPast, signedOut: false
+    )
+
+    @Test func anEarlierAccountEndsOnceTheUserIsKnown() async throws {
         let server = StubTransport()
         try scriptHappyDeployment(server)
         _ = scriptTokenAndUser(server)
         let ended = Mutex([SavedAccount]())
-        let userResponseSawEnd = Mutex(false)
         let userData = try Fixture.data("users-me")
         server.on("GET", "/api/v2/users/me") { _ in
-            let accounts = ended.withLock { $0 }
-            userResponseSawEnd.withLock { $0 = !accounts.isEmpty }
-            return givenUp ? (500, Data(#"{"message":"failed"}"#.utf8)) : (200, userData)
+            #expect(ended.withLock { $0.isEmpty })
+            return (200, userData)
         }
         let flow = makeFlow(server: server, onSessionEnded: { account in
             ended.withLock { $0.append(account) }
         })
-        flow.accounts.upsert(SavedAccount(deployment: localDeployment,
-            userID: "10000023-0000-4000-8000-000000000035", username: "jordan", name: "Jordan Lee",
-            avatarURL: nil, lastUsedAt: .now, signedOut: false))
+        flow.accounts.upsert(Self.jordan)
         let previous = try #require(flow.accounts.account(for: localDeployment))
 
         await runCheck(flow.model)
         await signInThroughBrowser(flow.model)
 
         #expect(ended.withLock { $0 } == [previous])
-        #expect(userResponseSawEnd.withLock { $0 })
-        #expect(flow.accounts.account(for: localDeployment)?.signedOut == givenUp)
+        #expect(flow.accounts.account(for: localDeployment)?.signedOut == false)
+        #expect(server.count("POST", "/oauth2/revoke") == 0)
+    }
+
+    enum Failure: CaseIterable { case status, connection, answer, storage, back, close }
+
+    @Test(arguments: Failure.allCases)
+    func aSignInThatFailsIsRevokedOnceAndChangesNothing(_ failure: Failure) async throws {
+        let server = StubTransport()
+        try scriptHappyDeployment(server)
+        _ = scriptTokenAndUser(server)
+        let revoked = Mutex([String]())
+        server.on("POST", "/oauth2/revoke") { request in
+            revoked.withLock { $0.append(request.formFields["token"] ?? "") }
+            return (200, Data())
+        }
+        let store = FullStore()
+        var ended = 0
+        let flow = makeFlow(server: server, store: store, onSessionEnded: { _ in ended += 1 })
+        flow.accounts.upsert(Self.jordan)
+        let before = flow.accounts.accounts
+        await runCheck(flow.model)
+        let asked = AsyncStream.makeStream(of: Void.self)
+        switch failure {
+        case .status: server.on("GET", "/api/v2/users/me", status: 500, json: #"{"message":"failed"}"#)
+        case .connection: server.on("GET", "/api/v2/users/me") { _ in throw URLError(.networkConnectionLost) }
+        case .answer: server.on("GET", "/api/v2/users/me", status: 200, json: "[]")
+        case .storage: store.isFull.withLock { $0 = true }
+        case .back, .close:
+            server.on("GET", "/api/v2/users/me") { _ in
+                asked.continuation.yield()
+                try await Task.sleep(for: .seconds(30))
+                throw URLError(.timedOut)
+            }
+        }
+        let signIn = Task { await signInThroughBrowser(flow.model) }
+        if failure == .back || failure == .close {
+            for await _ in asked.stream { break }
+            if failure == .back { flow.model.useDifferentDeployment() } else { flow.model.leaveSignIn() }
+        }
+        await signIn.value
+        for _ in 0..<200 where revoked.withLock({ $0.isEmpty }) { try await Task.sleep(for: .milliseconds(10)) }
+
+        #expect(revoked.withLock { $0 } == ["coder_refresh"])
+        #expect((flow.model.signInError == nil) == (failure == .back || failure == .close))
+        #expect(flow.model.result == nil && !flow.model.isSigningIn && flow.model.path.last != .ready)
+        #expect(ended == 0 && flow.accounts.accounts == before)
+        #expect(!store.wroteTokens)
+    }
+}
+
+/// Takes no tokens once it is full.
+private final class FullStore: SecureStore {
+    private let items = InMemorySecureStore()
+    private let wrote = Mutex(false)
+    let isFull = Mutex(false)
+    var wroteTokens: Bool { wrote.withLock { $0 } }
+
+    func read(_ key: SecureStoreKey) throws -> Data? { try items.read(key) }
+    func delete(_ key: SecureStoreKey) throws { try items.delete(key) }
+    func write(_ data: Data, for key: SecureStoreKey) throws {
+        if key.item == .tokens {
+            if isFull.withLock({ $0 }) { throw CocoaError(.fileWriteOutOfSpace) }
+            wrote.withLock { $0 = true }
+        }
+        try items.write(data, for: key)
     }
 }
