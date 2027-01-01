@@ -146,6 +146,9 @@ class ConversationFeedTest : ConversationServer() {
             opened.receive()
             feed.view.first { it.editable && it.contextSettings != null }
             fun personal() = feed.view.value.contextSettings!!.personal
+            feed.saveCompaction("m", 75)
+            assertTrue(methods.isEmpty())
+            feed.saveCompaction("m", 40)
             feed.saveCompaction("m", 40)
             assertEquals(mapOf("m" to 40.0), personal())
             assertEquals(CompactionSave.Idle, feed.view.value.compactionSave)

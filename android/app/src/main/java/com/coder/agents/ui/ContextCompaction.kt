@@ -61,7 +61,6 @@ internal fun ContextCompaction(setting: CompactionSetting, save: CompactionSave,
                 },
                 valueRange = 0f..100f, steps = 19, onValueChangeFinished = {
                     if (sending) changed = true
-                    else if (draft == setting.percent) draft = null
                     else scope.launch {
                         sending = true
                         do {

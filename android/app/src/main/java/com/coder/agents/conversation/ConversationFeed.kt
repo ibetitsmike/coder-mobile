@@ -221,6 +221,9 @@ internal class ConversationFeed(
     /** Null returns the model to its default. The visit owns the request, so closing the sheet does not stop it. */
     suspend fun saveCompaction(model: String, percent: Int?) {
         val scope = visitScope?.takeIf { it.isActive } ?: return
+        val view = state.value
+        val current = view.composer.catalog?.let { view.contextSettings?.setting(it, model, null)?.percent }
+        if (percent != null && percent == current) return
         val before = state.getAndUpdate { it.copy(compactionSave = CompactionSave.Saving) }
         if (before.compactionSave == CompactionSave.Saving) return
         scope.launch {
