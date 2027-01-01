@@ -1,6 +1,7 @@
 package com.coder.agents.ui
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -31,28 +32,31 @@ internal fun WorkspaceRequestCard(view: ConversationView, submit: (WorkspaceAnsw
     val request = view.workspaceRequest ?: return
     val colors = CoderTheme.colors
     val type = CoderTheme.type
-    Column(Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, top = 8.dp).questionCard()) {
-        // With large fonts the text would take the transcript's room.
-        Column(Modifier.heightIn(max = 200.dp).verticalScroll(rememberScrollState()).padding(horizontal = 14.dp, vertical = 12.dp),
-            Arrangement.spacedBy(4.dp)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                ToolIcon(requestWorkspaceTool)
-                Text(stringResource(R.string.workspace_request_title), style = type.bodySmall, color = colors.contentSecondary)
+    BoxWithConstraints(Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, top = 8.dp)) {
+        val limit = (maxHeight * 0.4f).coerceIn(48.dp, 280.dp)
+        Column(Modifier.fillMaxWidth().questionCard()) {
+            Column(Modifier.heightIn(max = limit).verticalScroll(rememberScrollState()).padding(horizontal = 14.dp, vertical = 12.dp),
+                Arrangement.spacedBy(4.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    ToolIcon(requestWorkspaceTool)
+                    Text(stringResource(R.string.workspace_request_title), style = type.bodySmall, color = colors.contentSecondary)
+                }
+                Text("${request.owner}/${request.name}", style = type.listTitle)
+                // Above the template, so that large text does not push it out of view.
+                if (request.shared) Text(stringResource(R.string.workspace_request_shared, request.owner),
+                    style = type.bodySmall, color = colors.contentPrimary)
+                Text(stringResource(R.string.workspace_request_detail, request.template, request.status),
+                    style = type.bodySmall, color = colors.contentSecondary)
             }
-            Text("${request.owner}/${request.name}", style = type.listTitle)
-            Text(stringResource(R.string.workspace_request_detail, request.template, request.status),
-                style = type.bodySmall, color = colors.contentSecondary)
-            if (request.shared) Text(stringResource(R.string.workspace_request_shared, request.owner),
-                style = type.bodySmall, color = colors.contentSecondary)
-        }
-        HorizontalDivider(color = colors.borderDefault)
-        FlowRow(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp), Arrangement.spacedBy(8.dp)) {
-            val ready = view.canAnswerWorkspace
-            Button(onClick = { submit(WorkspaceAnswer(request.toolId, true)) }, enabled = ready) {
-                Text(stringResource(R.string.workspace_request_approve))
-            }
-            OutlinedButton(onClick = { submit(WorkspaceAnswer(request.toolId, false)) }, enabled = ready) {
-                Text(stringResource(R.string.workspace_request_decline))
+            HorizontalDivider(color = colors.borderDefault)
+            FlowRow(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp), Arrangement.spacedBy(8.dp)) {
+                val ready = view.canAnswerWorkspace
+                Button(onClick = { submit(WorkspaceAnswer(request.toolId, true)) }, enabled = ready) {
+                    Text(stringResource(R.string.workspace_request_approve))
+                }
+                OutlinedButton(onClick = { submit(WorkspaceAnswer(request.toolId, false)) }, enabled = ready) {
+                    Text(stringResource(R.string.workspace_request_decline))
+                }
             }
         }
     }

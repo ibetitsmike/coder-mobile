@@ -493,6 +493,7 @@ in ibetitsmike/coder (issue #367). Android has it, iOS follows.
   during an edit of an earlier message, which would delete the answer.
 - **The call in the chat** says "Asked to use owner/name", or "Now uses
   owner/name" when the server attached it without a question.
+  It stays outside of folded steps, like a question.
 - **Alerts** say that the agent asks for a workspace. They have no answer buttons.
 
 #### Questions and plans that an agent sends through `bash` (2026-12-30)
