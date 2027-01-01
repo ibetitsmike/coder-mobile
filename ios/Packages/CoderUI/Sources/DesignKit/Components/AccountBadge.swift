@@ -18,7 +18,7 @@ public struct AccountBadge: View {
                 .coderTextStyle(.meta, size: 11)
                 .foregroundStyle(CoderColor.warning)
                 .padding(.horizontal, 8)
-                .frame(height: 22)
+                .frame(minHeight: 22)
                 .background(Capsule().fill(CoderColor.warning.opacity(0.14)))
                 .overlay(Capsule().strokeBorder(CoderColor.borderWarning.opacity(0.4)))
                 .fixedSize()
