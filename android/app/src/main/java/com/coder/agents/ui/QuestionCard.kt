@@ -255,7 +255,7 @@ private fun AnswerRow(label: String, detail: String, selected: Boolean, enabled:
 }
 
 @Composable
-private fun Modifier.questionCard(): Modifier {
+internal fun Modifier.questionCard(): Modifier {
     val shape = RoundedCornerShape(12.dp)
     return clip(shape).background(CoderTheme.colors.surfaceSecondary).border(1.dp, CoderTheme.colors.borderDefault, shape)
 }

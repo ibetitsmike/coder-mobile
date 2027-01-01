@@ -1,4 +1,10 @@
 <resources xmlns:tools="http://schemas.android.com/tools">
+    <string name="workspace_request_title">The agent asks to use an existing workspace for this chat</string>
+    <string name="workspace_request_detail">Template %1$s, %2$s</string>
+    <string name="workspace_request_shared">This workspace belongs to %1$s. Its owner can read what this chat does there.</string>
+    <string name="workspace_request_approve">Approve</string>
+    <string name="workspace_request_decline">Decline</string>
+    <string name="workspace_request_failed">Failed to send the answer.</string>
     <string name="question_number">Question %1$d</string>
     <string name="question_progress">Question %1$d of %2$d</string>
     <string name="question_missing">No question provided.</string>
