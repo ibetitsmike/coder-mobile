@@ -36,8 +36,8 @@ internal class MarkdownStream(private val code: SpanStyle, private val link: Col
         // A link or footnote definition changes earlier blocks, and each one holds "]:".
         if ("]:" in source || '\r' in source) return State(source)
         val last = state.takeIf { source.startsWith(it.source) } ?: State()
-        // Only a new line can finish a block.
-        if (source.indexOf('\n', last.source.length) < 0) return State(source, last.finishedLength, last.finished, last.limits)
+        // Only a new line can finish a block, and none finishes once the rest shows as written.
+        if (last.limits.pieces < 0 || source.indexOf('\n', last.source.length) < 0) return State(source, last.finishedLength, last.finished, last.limits)
         val tail = source.substring(last.finishedLength)
         val nodes = (parseChatMarkdown(tail) as? Document)?.children()?.toList().orEmpty()
         val starts = nodes.map { it.sourceSpans.firstOrNull()?.inputIndex ?: return State(source) }
