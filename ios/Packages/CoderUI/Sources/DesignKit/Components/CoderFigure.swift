@@ -119,6 +119,19 @@ public struct CoderFigure: View, Animatable {
     }
 }
 
+/// The standing figure without its glow, which takes no touches.
+public struct CoderFigureBody: Shape {
+    public init() {}
+
+    public func path(in rect: CGRect) -> Path {
+        let pose = CoderFigurePose()
+        return Path { path in
+            for points in [pose.side, pose.front] { path.addLines(points); path.closeSubpath() }
+        }
+        .offsetBy(dx: rect.minX, dy: rect.minY)
+    }
+}
+
 #Preview {
     HStack(spacing: 16) {
         CoderFigure(pose: .init()).frame(width: 90, height: 72)

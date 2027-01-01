@@ -748,10 +748,11 @@ On iOS:
   the same panel from the right. The usage rings, the bell, the quick filters and the
   project menu are gone here too. A bar without room for the names shows the symbols
   alone, and then one menu.
-- The figure stands at the bottom left on a small field of the color of the phone's
-  bar, with the same rules. It has a strip of its own below the list, so it covers no
-  row and takes no taps from one. It is not there while the list is hidden or the
-  keyboard is open, or in a window lower than 480 pt.
+- The figure looks over the lower edge of the window at the bottom left, as it does on
+  the closed Duo when the bar steps aside, with the same rules (product owner,
+  2027-01-02). It has no field and no strip. The list runs to the edge behind it, fades
+  out there, and ends with room for it. Only the body of the figure takes a tap. It is
+  not there while the list is hidden or the keyboard is open.
 - Projects and Automate have their list on the left and the chosen page on the right.
   Without one the right side says to choose one. A second tap on the tab closes the
   page. A chat opened from a page stands over it, with the arrow back.
