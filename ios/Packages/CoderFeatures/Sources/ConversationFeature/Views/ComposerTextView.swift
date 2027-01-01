@@ -118,8 +118,12 @@ struct ComposerTextView: UIViewRepresentable {
         let maximum = max(min(lineLimit, maximumHeight ?? .greatestFiniteMagnitude), ceil(line))
         let height = min(max(fitted, ceil(line), minimumHeight), maximum)
         let scrolls = fitted > maximum
+        view.scrolls = scrolls
         if view.isScrollEnabled != scrolls {
             DispatchQueue.main.async {
+                // A later size in the same pass can have decided otherwise.
+                let scrolls = view.scrolls
+                guard view.isScrollEnabled != scrolls else { return }
                 view.isScrollEnabled = scrolls
                 // Text that arrives in one piece (a paste, a recalled
                 // prompt) grew the view while it could not scroll, so the
@@ -287,6 +291,9 @@ final class ComposerUITextView: UITextView {
     /// Keys the composer handled on press, so their release is not passed
     /// on either.
     private var handledKeys: Set<UIKeyboardHIDUsage> = []
+
+    /// What `isScrollEnabled` becomes after the layout pass.
+    var scrolls = false
 
     static func bodyFont(size: CGFloat? = nil) -> UIFont {
         let spec = CoderTextStyle.body.spec
