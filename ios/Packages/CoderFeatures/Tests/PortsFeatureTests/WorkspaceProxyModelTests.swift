@@ -52,6 +52,35 @@ struct WorkspaceProxyModelTests {
         return WorkspaceProxyModel(service: deployment.service, store: store ?? .inMemory(saved), now: { clock.value })
     }
 
+    @Test func aLongListIsCheckedAFewAtATimeAndOnlyInPart() async throws {
+        let ids = (0..<1000).map { "r\($0)" }
+        deployment.regions.withLock { $0 = [Self.region("primary")] + ids.map { Self.region($0) } }
+        deployment.held.withLock { $0 = Set(ids) }
+        let model = model()
+        let load = Task { await model.load() }
+        while deployment.probes.value.count < WorkspaceProxyModel.checksAtOnce { await Task.yield() }
+        try await Task.sleep(for: .milliseconds(50))
+        // The primary's check is over, so one more has started.
+        #expect(deployment.probes.value.count <= WorkspaceProxyModel.checksAtOnce + 1)
+        deployment.held.withLock { $0 = [] }
+        await load.value
+        #expect(deployment.probes.value.count == WorkspaceProxyModel.checkLimit)
+        #expect(model.regions.count == 1001)
+    }
+
+    @Test func aRegionOverHTTPIsNoRouteOfAnHTTPSDeployment() async {
+        var region = Self.region("sydney")
+        region.pathAppURL = "http://sydney.example.com"
+        deployment.regions.withLock { [region] in $0 = [Self.region("primary"), region] }
+        for allowsHTTP in [false, true] {
+            let model = WorkspaceProxyModel(
+                service: deployment.service, store: .inMemory(ProxyChoice(id: "sydney", auto: false)), allowsHTTP: allowsHTTP
+            )
+            await model.load()
+            #expect((model.proxyBaseURL() != nil) == allowsHTTP)
+        }
+    }
+
     @Test func loadsRegionsOncePerSession() async {
         let model = model(saved: ProxyChoice(id: "paris", auto: false))
         async let first: Void = model.load()

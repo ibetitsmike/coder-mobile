@@ -11,10 +11,16 @@ struct DeploymentAddressTests {
         ("http://127.0.0.1:3000", "http://127.0.0.1:3000"),
         ("localhost:3000", "https://localhost:3000"),
         ("HTTP://dev.example.com", "http://dev.example.com"),
+        ("[::1]:3000", "https://[::1]:3000"),
+        // Another script shows as the name that is looked up, also when it was pasted that way.
+        ("c\u{043E}der.example.com", "https://xn--cder-55d.example.com"),
+        ("https://xn--cder-55d.example.com", "https://xn--cder-55d.example.com"),
+        ("\u{FF43}oder.example.com", "https://coder.example.com"),
     ])
     func accepts(input: String, expected: String) throws {
         let address = try #require(DeploymentAddress(input))
         #expect(address.baseURL.absoluteString == expected)
+        #expect(expected.hasSuffix(address.displayHost))
     }
 
     @Test(arguments: ["", "   ", "coder", "ftp://coder.example.com", "coder..", "has space.com", ".example.com"])

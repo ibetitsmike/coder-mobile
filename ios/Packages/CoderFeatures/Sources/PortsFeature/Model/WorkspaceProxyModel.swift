@@ -79,6 +79,7 @@ public final class WorkspaceProxyModel {
 
     @ObservationIgnored private let service: WorkspaceProxyService
     @ObservationIgnored private let store: ProxyChoiceStore
+    @ObservationIgnored private let allowsHTTP: Bool
     @ObservationIgnored private let now: @Sendable () -> Date
     @ObservationIgnored private var loading: Task<Void, Never>?
     @ObservationIgnored private var lastRegionsRequest: Date?
@@ -86,10 +87,14 @@ public final class WorkspaceProxyModel {
 
     static let latencyLifetime: TimeInterval = 30
     static let refetchInterval: TimeInterval = 15
+    /// More regions than any real deployment has; the rest stay unmeasured.
+    static let checkLimit = 64
+    static let checksAtOnce = 6
 
-    public init(service: WorkspaceProxyService, store: ProxyChoiceStore = .inMemory(), now: @escaping @Sendable () -> Date = Date.init) {
+    public init(service: WorkspaceProxyService, store: ProxyChoiceStore = .inMemory(), allowsHTTP: Bool = false, now: @escaping @Sendable () -> Date = Date.init) {
         self.service = service
         self.store = store
+        self.allowsHTTP = allowsHTTP
         self.now = now
         choice = store.read()
     }
@@ -164,17 +169,21 @@ public final class WorkspaceProxyModel {
             guard region.healthy else { return false }
             guard !force, let last = latencies[region.id] else { return true }
             return current.timeIntervalSince(last.at) >= Self.latencyLifetime
-        }
+        }.prefix(Self.checkLimit)
         guard !due.isEmpty else { return }
         isRefreshingLatencies = true
         let probe = service.latency
         let results = await withTaskGroup(of: (String, ProxyLatency?).self) { group in
-            for region in due {
+            var waiting = due.makeIterator()
+            func checkNext() {
+                guard let region = waiting.next() else { return }
                 group.addTask { (region.id, await probe.measure(region)) }
             }
+            for _ in 0..<Self.checksAtOnce { checkNext() }
             var results: [(String, ProxyLatency?)] = []
-            for await result in group {
+            while let result = await group.next() {
                 results.append(result)
+                checkNext()
             }
             return results
         }
@@ -226,10 +235,7 @@ public final class WorkspaceProxyModel {
     }
 
     private func publishRoute() {
-        let base = region.flatMap { region -> URL? in
-            guard !region.isPrimary, let url = URL(string: region.pathAppURL), url.host() != nil else { return nil }
-            return url
-        }
+        let base = region.flatMap { $0.isPrimary ? nil : WorkspaceProxySelection.address(of: $0, allowsHTTP: allowsHTTP) }
         route.set(base)
     }
 }
