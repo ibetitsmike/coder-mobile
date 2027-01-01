@@ -74,6 +74,8 @@ struct SignedInShell: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var showsKeyboard = false
     @State private var windowAnchor = WindowAnchor()
+    @State private var barTucking = BarTucking()
+    @Environment(\.usesTightShell) private var usesTightShell
 
     init(app: AppModel, session: SignedInSession) {
         self.app = app
@@ -290,10 +292,14 @@ struct SignedInShell: View {
         // Leaving the tab leaves Select mode (a run keeps going).
         .onChange(of: place) { _, place in
             if place.tab != .workspaces || place.showsSettings { session.workspaceBatch.end() }
+            barTucking.show()
         }
         .onChange(of: layout, initial: true) { old, new in
             place.fold(into: new, settings: settingsNavigation)
-            if old != new { showsInbox = false }
+            if old != new {
+                showsInbox = false
+                barTucking.show()
+            }
             foldPanel(into: new)
         }
         .onChange(of: scenePhase) { old, new in
@@ -388,6 +394,20 @@ struct SignedInShell: View {
         }
     }
 
+    private var barPage: BarPage {
+        if place.tab == .automations, !place.automations.isEmpty { return .automation }
+        return .list(barTab)
+    }
+
+    private var barTab: BottomBarTab { BottomBarTab.allCases.first { $0.id == place.tab } ?? .chats }
+
+    private var barTransition: AnyTransition {
+        if reduceMotion { return .identity }
+        // The bar of the closed Duo fills the window for the layout.
+        let leaves: AnyTransition = usesTightShell ? .offset(y: ShellBottomBar.tightRoom(withButton: true)) : .move(edge: .bottom)
+        return leaves.combined(with: .opacity)
+    }
+
     /// The button above the bar, for those who may create one.
     private var create: ShellBottomBar.Create? {
         switch place.tab {
@@ -418,24 +438,24 @@ struct SignedInShell: View {
             ZStack(alignment: .bottom) {
                 TabView(selection: $place.tab) {
                     Tab(value: TabID.agents) {
-                        stack(\.agents) { agentsList.bottomBarRoom(withButton: true) }
+                        stack(\.agents) { agentsList.bottomBarRoom(.list(.chats)) }
                     }
                     Tab(value: TabID.projects) {
                         stack(\.projects) {
-                            projectsRoot.bottomBarRoom(withButton: true)
+                            projectsRoot.bottomBarRoom(.list(.projects))
                         }
                     }
                     if let automationsPage = automationsPage(in: \.automations) {
                         Tab(value: TabID.automations) {
                             stack(\.automations) {
-                                automationsPage().bottomBarRoom(withButton: true)
+                                automationsPage().bottomBarRoom(.list(.automations))
                             }
                         }
                     }
                     Tab(value: TabID.workspaces) {
                         NavigationStack(path: $workspacesPath) {
                             workspacesList
-                                .bottomBarRoom(withButton: true)
+                                .bottomBarRoom(.list(.workspaces))
                                 .navigationDestination(for: WorkspaceRoute.self) { route in
                                     // A link replacing the open workspace keeps the
                                     // destination's place in the stack, and with it the
@@ -448,14 +468,18 @@ struct SignedInShell: View {
                 }
                 if showsBar {
                     ShellBottomBar(
-                        tabs: barTabs, selection: BottomBarTab.allCases.first { $0.id == place.tab } ?? .chats,
-                        needsYou: session.agentsList.needsYouCount, create: create, onSelect: select
+                        tabs: barTabs, selection: barTab,
+                        needsYou: session.agentsList.needsYouCount, create: create, tucking: barTucking, onSelect: select
                     )
                     .ignoresSafeArea(.keyboard)
-                    .transition(reduceMotion ? .identity : .move(edge: .bottom).combined(with: .opacity))
+                    .transition(barTransition)
                 }
             }
             .animation(reduceMotion ? nil : .snappy(duration: 0.3), value: showsBar)
+            .environment(\.barTucking, barTucking)
+            .onChange(of: barPage, initial: true) { _, page in barTucking.page = page }
+            // Back from a page, and after the keyboard.
+            .onChange(of: showsBar) { barTucking.show() }
             .accessibilityHidden(place.showsSettings || place.showsPanel)
             .onAppear {
                 if session.canUseAgents != false { session.agentsList.start() }
@@ -728,7 +752,7 @@ struct SignedInShell: View {
         case .automation(let ref):
             let page = automationPage(ref: ref, known: session.automations.rows.first { $0.ref == ref }, in: stack)
             // The bar stays on this page in its own tab only.
-            if stack == \.automations { page.bottomBarRoom(withButton: false) } else { page }
+            if stack == \.automations { page.bottomBarRoom(.automation) } else { page }
         case .projects:
             projectsRoot
         case .project(let projectID):

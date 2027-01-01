@@ -18,16 +18,12 @@ struct BottomBarHarness: View {
             }
         }
         .background(CoderColor.surfacePrimary)
-        .safeAreaInset(edge: .bottom) {
-            ShellBottomBar(
-                tabs: BottomBarTab.allCases.filter { !defaults.bool(forKey: "CoderBarThree") || $0 != .automations },
-                selection: selection,
-                needsYou: defaults.bool(forKey: "CoderBarNeedsYou") ? 1 : 0,
-                create: .init(title: "New chat") {},
-                onSelect: { selection = $0 }
-            )
-            .frame(width: barWidth > 0 ? barWidth : nil)
-        }
+        .bottomBarRoom(.list(.chats))
+        .harnessBottomBar(
+            selection, create: "New chat",
+            tabs: BottomBarTab.allCases.filter { !defaults.bool(forKey: "CoderBarThree") || $0 != .automations },
+            width: barWidth > 0 ? barWidth : nil, onSelect: { selection = $0 }
+        )
         .background(CoderColor.surfacePrimary)
     }
 
@@ -55,16 +51,41 @@ struct BottomBarHarness: View {
 }
 
 extension View {
-    /// The shell's bar over a screen of the harness.
-    func harnessBottomBar(_ selection: BottomBarTab, create: LocalizedStringKey, isShown: Bool = true) -> some View {
-        overlay(alignment: .bottom) {
-            if isShown {
-                ShellBottomBar(
-                    tabs: BottomBarTab.allCases, selection: selection, needsYou: 0, create: .init(title: create) {}, onSelect: { _ in }
-                )
-                .ignoresSafeArea(.keyboard)
+    /// The shell's bar over a screen of the harness. `-CoderBarNeedsYou YES` lets the figure rise.
+    func harnessBottomBar(
+        _ selection: BottomBarTab, create: LocalizedStringKey, isShown: Bool = true,
+        tabs: [BottomBarTab] = BottomBarTab.allCases, width: CGFloat? = nil, onSelect: @escaping (BottomBarTab) -> Void = { _ in }
+    ) -> some View {
+        modifier(HarnessBottomBar(
+            selection: selection, create: create, isShown: isShown, tabs: tabs, width: width, onSelect: onSelect
+        ))
+    }
+}
+
+private struct HarnessBottomBar: ViewModifier {
+    let selection: BottomBarTab
+    let create: LocalizedStringKey
+    let isShown: Bool
+    let tabs: [BottomBarTab]
+    let width: CGFloat?
+    let onSelect: (BottomBarTab) -> Void
+    @State private var tucking = BarTucking()
+
+    func body(content: Content) -> some View {
+        content
+            .environment(\.barTucking, tucking)
+            .onAppear { tucking.page = .list(selection) }
+            .overlay(alignment: .bottom) {
+                if isShown {
+                    ShellBottomBar(
+                        tabs: tabs, selection: selection,
+                        needsYou: UserDefaults.standard.bool(forKey: "CoderBarNeedsYou") ? 1 : 0,
+                        create: .init(title: create) {}, tucking: tucking, onSelect: onSelect
+                    )
+                    .frame(width: width)
+                    .ignoresSafeArea(.keyboard)
+                }
             }
-        }
     }
 }
 #endif

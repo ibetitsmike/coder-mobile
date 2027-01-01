@@ -39,36 +39,56 @@ struct BottomBar: View {
     let selection: BottomBarTab
     var needsYou = 0
     let motion: CoderFigureMotion
+    var isTight = false
+    /// Only the figure is left, lower and closer to the edge.
+    var isTucked = false
     let onSelect: (BottomBarTab) -> Void
+
+    private var height: CGFloat { isTight ? Self.tightHeight : 72 }
+    static let tightHeight: CGFloat = 60
 
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
-        return GeometryReader { proxy in
+        GeometryReader { proxy in
             let layout = Self.layout(width: proxy.size.width, titles: tabs.map(\.title))
-            return HStack(spacing: 0) {
+            HStack(spacing: 0) {
                 Button(action: { motion.tap() }) {
-                    CoderFigure(pose: motion.pose).frame(width: 96, height: 72)
-                        .frame(width: layout.strip, alignment: .leading)
+                    figure(hasGlow: true).frame(width: layout.strip, height: height, alignment: .bottomLeading)
                 }
                 .buttonStyle(.plain)
                 .contentShape(Rectangle())
                 .accessibilityHidden(true)
                 ForEach(Array(tabs.enumerated()), id: \.element) { index, tab in
-                    self.tab(tab, index: index, labelSize: layout.label).frame(width: layout.tab, height: 72)
+                    self.tab(tab, index: index, labelSize: layout.label).frame(width: layout.tab, height: height)
                 }
             }
             .frame(maxHeight: .infinity)
             .padding(.trailing, Self.barEnd)
         }
-        .frame(height: 72)
+        .frame(height: height)
         .clipShape(shape)
         .background {
             shape.fill(CoderColor.surfaceSecondary).overlay {
                 if colorScheme == .light { shape.strokeBorder(CoderColor.border, lineWidth: 1) }
+            }
+        }
+        .allowsHitTesting(!isTucked)
+        .opacity(isTucked ? 0 : 1)
+        .animation(.easeInOut(duration: 0.2), value: isTucked)
+        .offset(y: isTucked ? Self.tuckedOffset.height : 0)
+        .overlay(alignment: .bottomLeading) {
+            // The glow has to end at the bar, and the figure may pass its top edge.
+            if isTight {
+                figure(hasGlow: false)
+                    .frame(height: height, alignment: .bottomLeading)
+                    .clipShape(OpenTop(cornerRadius: 16))
+                    // Without the bar the glow has no edge to end at. A black figure needs it on a dark page.
+                    .shadow(color: glow.opacity(isTucked ? (colorScheme == .dark ? 0.2 : 0.1) : 0), radius: 5, x: -3)
+                    .shadow(color: glow.opacity(isTucked ? (colorScheme == .dark ? 0.25 : 0.12) : 0), radius: 25, x: -14, y: -10)
+                    .offset(isTucked ? Self.tuckedOffset : .zero)
             }
         }
         .padding(.horizontal, 16)
@@ -85,6 +105,17 @@ struct BottomBar: View {
             motion.standUp()
         }
         .onDisappear { motion.stop() }
+    }
+
+    private static let tuckedOffset = CGSize(width: -14, height: 46)
+    private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: 16, style: .continuous) }
+
+    private var glow: Color { colorScheme == .dark ? .white : .black }
+
+    private func figure(hasGlow: Bool) -> some View {
+        CoderFigure(pose: motion.pose, hasGlow: hasGlow)
+            .frame(width: 96, height: 72)
+            .scaleEffect(isTight ? 1.05 : 1, anchor: .bottomLeading)
     }
 
     private static func titleWidth(_ titles: [String], size: CGFloat) -> CGFloat {
@@ -133,5 +164,15 @@ struct BottomBar: View {
         .accessibilityShowsLargeContentViewer {
             Label(tab.title, systemImage: tab.systemImage)
         }
+    }
+}
+
+/// The bar's lower left corner, without an edge at the top and the right.
+private struct OpenTop: Shape {
+    let cornerRadius: CGFloat
+
+    func path(in rect: CGRect) -> Path {
+        let open = CGRect(x: rect.minX, y: rect.minY - 40, width: rect.width + 40, height: rect.height + 40)
+        return UnevenRoundedRectangle(bottomLeadingRadius: cornerRadius, style: .continuous).path(in: open)
     }
 }
