@@ -115,6 +115,15 @@ internal class Transcript(
         ?.takeIf { it.role == "assistant" }
     private val pending = lastAssistant?.content?.blocks.orEmpty().filterIsInstance<MessageBlock.Tool>().map { it.id }.toSet()
 
+    /** The stored message that has the call. A provider can use the ID of a call again. */
+    fun messageId(tool: MessageBlock.Tool): Long? {
+        val owners = messages.filter { row -> row.durableId != null && row.content.blocks.any { it is MessageBlock.Tool && it.id == tool.id } }
+        return (owners.lastOrNull { row -> row.content.blocks.any { it is MessageBlock.Tool && it.id == tool.id && it.args == tool.args } }
+            ?: owners.lastOrNull())?.id
+    }
+
+    fun shows(id: String) = id in results
+
     fun pending(id: String) = id in pending && id !in results
 
     fun hasPending(live: MessageContent) = pending.any { pending(it) && it !in live.results } ||
