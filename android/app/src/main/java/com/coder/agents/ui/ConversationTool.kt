@@ -199,7 +199,7 @@ internal fun ConversationTool(tool: MessageBlock.Tool, result: ToolResult?, runn
         ToolCard(label, detail, running = running, failed = failed,
             initiallyExpanded = name == "advisor" && running || screenshot,
             leadingIcon = { ToolIcon(name, running, servers.running(tool, result)) },
-            proseHeader = name == "chat_summarized" || name == "chat_cleared", origin = origin,
+            proseHeader = name == "chat_summarized" || name == "chat_cleared" || name == "request_workspace", origin = origin,
             content = if (media == null) null else ({
                 if (!detail.isNullOrBlank()) ToolDetail(AnnotatedString(detail))
                 ToolMediaContent(media, stringResource(if (screenshot) R.string.tool_screenshot_image else R.string.tool_media_image))

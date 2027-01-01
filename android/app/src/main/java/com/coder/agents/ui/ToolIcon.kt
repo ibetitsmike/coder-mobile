@@ -30,7 +30,7 @@ internal fun toolIcon(name: String): Int = when (name) {
     "advisor" -> R.drawable.ic_receipt_compass
     "ask_user_question" -> R.drawable.ic_tool_question
     "find_tools" -> R.drawable.ic_search
-    "read_template", "list_templates", "create_workspace" -> R.drawable.ic_tool_server
+    "read_template", "list_templates", "create_workspace", "request_workspace" -> R.drawable.ic_tool_server
     "start_workspace" -> R.drawable.ic_tool_power
     "stop_workspace" -> R.drawable.ic_tool_power_off
     "chat_summarized" -> R.drawable.ic_tool_summarize
