@@ -124,14 +124,14 @@ public struct ReconnectingSocket: Sendable {
 
     /// Runs the connect loop while the returned stream is iterated.
     public func events() -> AsyncStream<RealtimeEvent> {
-        AsyncStream { continuation in
-            let task = Task { await run(continuation) }
-            continuation.onTermination = { _ in task.cancel() }
-        }
+        let queue = FrameQueue<RealtimeEvent>()
+        let task = Task { await run(queue) }
+        queue.setOnEnd { task.cancel() }
+        return queue.stream()
     }
 
-    private func run(_ continuation: AsyncStream<RealtimeEvent>.Continuation) async {
-        defer { continuation.finish() }
+    private func run(_ queue: FrameQueue<RealtimeEvent>) async {
+        defer { queue.finish() }
         // Retries since the last successful open (`reconnectingWebSocket.ts:48-57`).
         var attempt = 0
         while !Task.isCancelled {
@@ -139,7 +139,7 @@ public struct ReconnectingSocket: Sendable {
             do {
                 handshake = try await makeHandshake()
             } catch {
-                continuation.yield(.unauthorized)
+                queue.push(.unauthorized)
                 return
             }
             let connectionOutbox = trigger == nil ? outbox : outbox ?? SocketOutbox()
@@ -151,9 +151,10 @@ public struct ReconnectingSocket: Sendable {
                         switch signal {
                         case .open:
                             opened = true
-                            continuation.yield(.open)
+                            queue.push(.open)
                         case .frame(let frame):
-                            continuation.yield(.frame(frame))
+                            queue.push(.frame(frame))
+                            await queue.room()
                         }
                     }
                     return (opened, nil)
@@ -171,21 +172,21 @@ public struct ReconnectingSocket: Sendable {
             if opened { attempt = 0 }
             if Task.isCancelled { return }
             if let closed, stopsOn(closed) {
-                continuation.yield(.closed(closed))
+                queue.push(.closed(closed))
                 return
             }
             if closed?.httpStatus == 401, let token = handshake.token {
                 do {
                     _ = try await client.refreshedToken(after: token)
                 } catch {
-                    continuation.yield(.unauthorized)
+                    queue.push(.unauthorized)
                     return
                 }
             }
             Logger.realtime.debug("socket \(handshake.request.url?.path ?? "", privacy: .public) closed, status \(closed?.httpStatus ?? 0), code \(closed?.closeCode ?? 0)")
             attempt += 1
             let delay = backoff.delayMilliseconds(attempt: attempt, unitRandom: unitRandom())
-            continuation.yield(.disconnected(ReconnectSchedule(
+            queue.push(.disconnected(ReconnectSchedule(
                 attempt: attempt,
                 delayMilliseconds: delay,
                 retryingAt: now().addingTimeInterval(Double(delay) / 1000),

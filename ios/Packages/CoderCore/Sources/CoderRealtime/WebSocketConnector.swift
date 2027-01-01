@@ -90,14 +90,14 @@ public final class SocketOutbox: Sendable {
     }
 }
 
-/// `URLSessionWebSocketTask` with a 4 MiB message limit (docs/05 section 8
-/// note 9). URLSession answers server pings itself, which keeps coderd's
+/// `URLSessionWebSocketTask` with an 8 MiB message limit, as
+/// long as an HTTP answer (DECISIONS P125). URLSession answers server pings itself, which keeps coderd's
 /// 15 second liveness probe satisfied (note 7). No cookies and no `Origin`
 /// header are sent (notes 4 and 5).
 public struct URLSessionWebSocketConnector: WebSocketConnecting {
     public var maximumMessageSize: Int
 
-    public init(maximumMessageSize: Int = 4 * 1024 * 1024) {
+    public init(maximumMessageSize: Int = 8 * 1024 * 1024) {
         self.maximumMessageSize = maximumMessageSize
     }
 
@@ -106,28 +106,28 @@ public struct URLSessionWebSocketConnector: WebSocketConnecting {
     }
 
     public func connect(_ request: URLRequest, outbox: SocketOutbox) -> AsyncThrowingStream<SocketSignal, any Error> {
-        AsyncThrowingStream { continuation in
-            let delegate = SocketDelegate(continuation: continuation, outbox: outbox)
-            let session = URLSession(configuration: APIClient.sessionConfiguration(), delegate: delegate, delegateQueue: nil)
-            let task = session.webSocketTask(with: request)
-            task.maximumMessageSize = maximumMessageSize
-            continuation.onTermination = { _ in
-                outbox.install(nil)
-                outbox.installPing(nil)
-                task.cancel(with: .normalClosure, reason: nil)
-                session.invalidateAndCancel()
-            }
-            task.resume()
+        let queue = FrameQueue<SocketSignal>()
+        let delegate = SocketDelegate(queue: queue, outbox: outbox)
+        let session = URLSession(configuration: APIClient.sessionConfiguration(), delegate: delegate, delegateQueue: nil)
+        let task = session.webSocketTask(with: request)
+        task.maximumMessageSize = maximumMessageSize
+        queue.setOnEnd {
+            outbox.install(nil)
+            outbox.installPing(nil)
+            task.cancel(with: .normalClosure, reason: nil)
+            session.invalidateAndCancel()
         }
+        task.resume()
+        return queue.throwingStream()
     }
 }
 
 private final class SocketDelegate: NSObject, URLSessionWebSocketDelegate, Sendable {
-    private let continuation: AsyncThrowingStream<SocketSignal, any Error>.Continuation
+    private let queue: FrameQueue<SocketSignal>
     private let outbox: SocketOutbox
 
-    init(continuation: AsyncThrowingStream<SocketSignal, any Error>.Continuation, outbox: SocketOutbox) {
-        self.continuation = continuation
+    init(queue: FrameQueue<SocketSignal>, outbox: SocketOutbox) {
+        self.queue = queue
         self.outbox = outbox
     }
 
@@ -149,7 +149,7 @@ private final class SocketDelegate: NSObject, URLSessionWebSocketDelegate, Senda
                 if first { report(error == nil) }
             }
         }
-        continuation.yield(.open)
+        queue.push(.open)
         receive(webSocketTask)
     }
 
@@ -159,7 +159,7 @@ private final class SocketDelegate: NSObject, URLSessionWebSocketDelegate, Senda
         didCloseWith closeCode: URLSessionWebSocketTask.CloseCode,
         reason: Data?
     ) {
-        continuation.finish(throwing: SocketClosed(
+        queue.finish(throwing: SocketClosed(
             closeCode: closeCode.rawValue,
             reason: reason.flatMap { String(data: $0, encoding: .utf8) }
         ))
@@ -167,7 +167,7 @@ private final class SocketDelegate: NSObject, URLSessionWebSocketDelegate, Senda
 
     func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: (any Error)?) {
         let status = (task.response as? HTTPURLResponse)?.statusCode
-        continuation.finish(throwing: SocketClosed(
+        queue.finish(throwing: SocketClosed(
             httpStatus: status == 101 ? nil : status,
             reason: error.map { ($0 as NSError).localizedDescription }
         ))
@@ -179,16 +179,23 @@ private final class SocketDelegate: NSObject, URLSessionWebSocketDelegate, Senda
         newRequest request: URLRequest
     ) async -> URLRequest? { nil }
 
+    /// Without a pending receive the system reads no more, and the server has to wait.
+    private func pass(_ frame: SocketFrame, from task: URLSessionWebSocketTask) {
+        queue.push(.frame(frame))
+        Task {
+            await queue.room()
+            receive(task)
+        }
+    }
+
     private func receive(_ task: URLSessionWebSocketTask) {
         task.receive { [weak self] result in
             guard let self else { return }
             switch result {
             case .success(.string(let text)):
-                continuation.yield(.frame(.text(text)))
-                receive(task)
+                pass(.text(text), from: task)
             case .success(.data(let data)):
-                continuation.yield(.frame(.binary(data)))
-                receive(task)
+                pass(.binary(data), from: task)
             case .success:
                 receive(task)
             case .failure(let error):
@@ -197,7 +204,7 @@ private final class SocketDelegate: NSObject, URLSessionWebSocketDelegate, Senda
                 // `didCloseWith` runs, so the close frame's reason (a PTY's
                 // exit code) is only on the task here.
                 let isClosed = task.closeCode != .invalid
-                continuation.finish(throwing: SocketClosed(
+                queue.finish(throwing: SocketClosed(
                     httpStatus: status == 101 ? nil : status,
                     closeCode: isClosed ? task.closeCode.rawValue : nil,
                     reason: isClosed
