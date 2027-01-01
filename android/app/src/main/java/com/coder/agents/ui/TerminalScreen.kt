@@ -31,6 +31,8 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalViewConfiguration
+import androidx.compose.ui.platform.ViewConfiguration
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -47,7 +49,6 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.core.content.res.ResourcesCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -57,6 +58,7 @@ import com.coder.agents.conversation.PortForwardHost
 import com.coder.agents.terminal.TerminalAlert
 import com.coder.agents.terminal.TerminalHost
 import com.coder.agents.terminal.TerminalKey
+import com.coder.agents.terminal.TerminalTextSize
 import com.coder.agents.terminal.terminalAlert
 import com.coder.agents.terminal.opensTerminalLinkDirectly
 import com.coder.agents.terminal.terminalLink
@@ -73,9 +75,6 @@ private val ansiPalette = longArrayOf(
     0xFF2E3436, 0xFFCC0000, 0xFF4E9A06, 0xFFC4A000, 0xFF3465A4, 0xFF75507B, 0xFF06989A, 0xFFD3D7CF,
     0xFF555753, 0xFFEF2929, 0xFF8AE234, 0xFFFCE94F, 0xFF729FCF, 0xFFAD7FA8, 0xFF34E2E2, 0xFFEEEEEC,
 ).map(Long::toInt).toIntArray()
-
-private const val fontSize = 13f
-private const val largestFontSize = 22f
 
 // The share of the page an alert may take. A longer message scrolls in its
 // row (DECISIONS P30).
@@ -153,7 +152,30 @@ private fun TerminalSurface(host: TerminalHost, forward: PortForwardHost?, keybo
     val focus = remember { FocusRequester() }
     val shortcuts = LocalShortcutHandlers.current
     var selection by remember(emulator) { mutableStateOf<SelectionController?>(null) }
-    val size = with(LocalDensity.current) { minOf(fontSize * fontScale, largestFontSize) / fontScale }
+    val textSize = remember(context) { TerminalTextSize.of(context) }
+    val density = LocalDensity.current
+    val size = textSize.dp(density.fontScale)
+    val configuration = LocalViewConfiguration.current
+    var pinches by remember { mutableIntStateOf(0) }
+    // A new object ends the gesture that the first finger began in the emulator, or it would select text.
+    val touch = remember(configuration, pinches) { object : ViewConfiguration by configuration {} }
+    val pinch = remember(host, emulator, density) {
+        object : PinchListener {
+            private var wanted = 0f
+            override fun start(): Boolean {
+                if (selection?.isSelectionActive == true) return false
+                wanted = textSize.dp(density.fontScale)
+                host.holdSize(true)
+                pinches++
+                return true
+            }
+            override fun zoom(factor: Float) {
+                wanted *= factor
+                textSize.choose(wanted, density.fontScale)
+            }
+            override fun end() = host.holdSize(false)
+        }
+    }
     fun paste() {
         context.clipboardText()?.let { emulator.pasteText(pasteableText(it)) }
     }
@@ -161,45 +183,50 @@ private fun TerminalSurface(host: TerminalHost, forward: PortForwardHost?, keybo
         emulator.applyColorScheme(ansiPalette, colors.contentPrimary.toArgb(), colors.surfacePrimary.toArgb())
     }
     key(emulator) {
-        Terminal(
-            emulator,
-            modifier.fillMaxWidth().onFocusChanged { shortcuts.inTerminal = it.hasFocus },
-            typeface = typeface,
-            initialFontSize = size.sp,
-            backgroundColor = colors.surfacePrimary,
-            foregroundColor = colors.contentPrimary,
-            keyboardEnabled = true,
-            showSoftKeyboard = keyboard,
-            focusRequester = focus,
-            modifierManager = host.modifiers,
-            onTerminalTap = onTap,
-            onSelectionControllerAvailable = { selection = it },
-            onHyperlinkClick = { text ->
-                terminalLink(text, forward)?.let { url ->
-                    val urls = emulator.getUrls(UrlScanScope.ScreenAndScrollback)
-                    if (opensTerminalLinkDirectly(text, urls)) context.openWebLink(url) else question?.url = url
-                }
-            },
-            onPasteRequest = ::paste,
-            // The terminal gets every Ctrl key, so Shift makes Ctrl+C and Ctrl+V
-            // the clipboard's, as in desktop terminals, and the rest the app's.
-            onInterceptKey = { event ->
-                val app = if (event.isShiftPressed) event.nativeKeyEvent.let { KeyShortcut.of(it.keyCode, it.metaState) } else null
-                if (app != null) {
-                    if (event.type == KeyEventType.KeyDown && event.nativeKeyEvent.repeatCount == 0) shortcuts.handle(app)
-                    return@Terminal true
-                }
-                val shortcut = event.isCtrlPressed && event.isShiftPressed && (event.key == Key.C || event.key == Key.V)
-                if (shortcut && event.type == KeyEventType.KeyDown) {
-                    if (event.key == Key.V) paste()
-                    else selection?.takeIf { it.isSelectionActive }?.let {
-                        context.copyTerminalText(it.copySelection())
-                        it.clearSelection()
-                    }
-                }
-                shortcut
-            },
-        )
+        Box(modifier.fillMaxWidth()) {
+            CompositionLocalProvider(LocalViewConfiguration provides touch) {
+                Terminal(
+                    emulator,
+                    Modifier.fillMaxSize().onFocusChanged { shortcuts.inTerminal = it.hasFocus },
+                    typeface = typeface,
+                    initialFontSize = with(density) { size.dp.toSp() },
+                    backgroundColor = colors.surfacePrimary,
+                    foregroundColor = colors.contentPrimary,
+                    keyboardEnabled = true,
+                    showSoftKeyboard = keyboard,
+                    focusRequester = focus,
+                    modifierManager = host.modifiers,
+                    onTerminalTap = onTap,
+                    onSelectionControllerAvailable = { selection = it },
+                    onHyperlinkClick = { text ->
+                        terminalLink(text, forward)?.let { url ->
+                            val urls = emulator.getUrls(UrlScanScope.ScreenAndScrollback)
+                            if (opensTerminalLinkDirectly(text, urls)) context.openWebLink(url) else question?.url = url
+                        }
+                    },
+                    onPasteRequest = ::paste,
+                    // The terminal gets every Ctrl key, so Shift makes Ctrl+C and Ctrl+V
+                    // the clipboard's, as in desktop terminals, and the rest the app's.
+                    onInterceptKey = { event ->
+                        val app = if (event.isShiftPressed) event.nativeKeyEvent.let { KeyShortcut.of(it.keyCode, it.metaState) } else null
+                        if (app != null) {
+                            if (event.type == KeyEventType.KeyDown && event.nativeKeyEvent.repeatCount == 0) shortcuts.handle(app)
+                            return@Terminal true
+                        }
+                        val shortcut = event.isCtrlPressed && event.isShiftPressed && (event.key == Key.C || event.key == Key.V)
+                        if (shortcut && event.type == KeyEventType.KeyDown) {
+                            if (event.key == Key.V) paste()
+                            else selection?.takeIf { it.isSelectionActive }?.let {
+                                context.copyTerminalText(it.copySelection())
+                                it.clearSelection()
+                            }
+                        }
+                        shortcut
+                    },
+                )
+            }
+            PinchLayer(pinch, Modifier.matchParentSize())
+        }
         LaunchedEffect(emulator) { focus.requestFocus() }
         DisposableEffect(shortcuts) { onDispose { shortcuts.inTerminal = false } }
     }
