@@ -129,6 +129,25 @@ struct DefaultScheduleModelTests {
         DefaultScheduleModel(service: server.service, timeZone: "Europe/Berlin", delay: delay)
     }
 
+    @Test("A schedule that was cut is not sent back")
+    func nestedTooDeeply() async throws {
+        let deep = Data((#"{"a":"# + String(repeating: "[", count: 100) + String(repeating: "]", count: 100) + "}").utf8)
+        let cut = try WireJSON.decoder.decode([String: JSONValue].self, from: deep)
+        let unread = DefaultScheduleServer(body: scheduleBody().merging(cut) { $1 })
+        let first = makeModel(unread)
+        await first.refresh().value
+        #expect(first.form == nil && first.loadError != nil)
+
+        let server = DefaultScheduleServer()
+        let model = makeModel(server)
+        await model.refresh().value
+        server.body.merge(cut) { $1 }
+        model.edit { $0.autostop.hours = "9" }
+        await model.flush()?.value
+        #expect(model.saveError != nil)
+        #expect(server.puts.isEmpty)
+    }
+
     private func workspace(_ id: String) throws -> Workspace {
         try Fixture.workspace { $0.id = id; $0.name = id }
     }
