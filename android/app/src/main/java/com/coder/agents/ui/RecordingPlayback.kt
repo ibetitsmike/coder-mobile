@@ -19,8 +19,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
@@ -142,7 +140,7 @@ private fun VideoSurface(player: MediaPlayer, detach: () -> Unit) {
             Slider(position.toFloat(), {
                 seeking = true
                 position = it.roundToInt()
-            }, Modifier.weight(1f).semantics { contentDescription = seek }, valueRange = 0f..duration.toFloat(), onValueChangeFinished = {
+            }, Modifier.weight(1f).sliderName(seek), valueRange = 0f..duration.toFloat(), onValueChangeFinished = {
                 player.seekTo(position.toLong(), MediaPlayer.SEEK_CLOSEST)
                 seeking = false
             })
