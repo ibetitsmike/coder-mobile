@@ -76,14 +76,14 @@ class ChatActionsTest {
         assertEquals(listOf(ChatAction.ViewPullRequest, ChatAction.CopyId), chat.copy(diffs = listOf(diff)).actions("other", false))
     }
 
-    @Test fun `only the toolbar hides a selected row's pull request`() {
+    @Test fun `a selected chat keeps its pull request in the list and in its own menu`() {
         val link = ChatDiff(DiffRef("", ""), "open", "https://example.org/team/repo/pull/123", 1, 0)
         val row = chat.copy(diffs = listOf(link))
         for (user in listOf("me", "other")) {
             val selected = row.actions(user, current = true)
             assertTrue(ChatAction.ViewPullRequest in selected)
             assertFalse(ChatAction.MarkUnread in selected)
-            assertEquals(selected - ChatAction.ViewPullRequest, row.actions(user, current = true, listRow = false))
+            assertEquals(selected, row.actions(user, current = true, listRow = false))
         }
     }
 

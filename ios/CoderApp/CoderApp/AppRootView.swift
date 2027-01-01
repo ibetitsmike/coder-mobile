@@ -42,6 +42,18 @@ struct AppRootView: View {
         switch model.phase {
         case .launching:
             CoderColor.surfacePrimary.ignoresSafeArea()
+        case .held(let account):
+            StartHeldView(
+                host: account.deployment.displayHost,
+                hasOthers: model.accounts.contains { $0.deployment != account.deployment },
+                isSigningOut: model.isSigningOut,
+                onRetry: {
+                    model.select(account)
+                    model.receiveShares()
+                },
+                onSwitch: { model.switchDeployment() },
+                onSignOut: { Task { await model.signOut() } }
+            )
         case .onboarding(let flow):
             OnboardingFlowView(model: flow)
                 .id(ObjectIdentifier(flow))

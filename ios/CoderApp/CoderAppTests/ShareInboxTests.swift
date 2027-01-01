@@ -48,6 +48,31 @@ struct ShareInboxTests {
         #expect(try FileManager.default.contentsOfDirectory(atPath: inbox.directory.path()).isEmpty)
     }
 
+    @Test func aShareForAHeldDeploymentWaitsForTheUser() async throws {
+        let h = try await RefreshHarness()
+        let account = try h.add("one.test", .init())
+        h.app.select(account)
+        for _ in 1...2 {
+            let guarded = StartGuard(defaults: h.defaults, isInBackground: { false })
+            _ = guarded.holds(account.deployment)
+            guarded.opening(account.deployment)
+        }
+        let app = AppModel(
+            auth: h.app.auth, defaults: h.defaults, shareInbox: inbox,
+            startGuard: StartGuard(defaults: h.defaults, isInBackground: { false })
+        )
+        let accountID = try #require(h.app.accountSession?.notificationID)
+        let target = ShareInbox.Target(accountID: accountID, chatID: "same")
+        try add("for the chat", for: target)
+        app.receiveShares()
+        await app.sharedChatTask?.value
+        #expect(app.accountSession == nil && inbox.nextTarget() == target)
+        app.select(account)
+        app.receiveShares()
+        await app.sharedChatTask?.value
+        #expect(app.sharedChat == target)
+    }
+
     @Test func aShareWaitsForTheNewChatPage() async throws {
         let h = try await RefreshHarness()
         let app = AppModel(auth: h.app.auth, defaults: h.defaults, shareInbox: inbox)

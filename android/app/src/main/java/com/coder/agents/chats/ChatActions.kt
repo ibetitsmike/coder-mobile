@@ -54,7 +54,7 @@ internal fun ChatSummary.actions(
         add(if (subagentsExpanded) ChatAction.HideSubagents else ChatAction.ShowSubagents)
     }
     if (listRow && windows && validResourceId(id)) add(ChatAction.OpenWindow)
-    if (listRow && diffs.any { it.pullRequest != null }) add(ChatAction.ViewPullRequest)
+    if (diffs.any { it.pullRequest != null }) add(ChatAction.ViewPullRequest)
     add(ChatAction.CopyId)
     if (headBranch != null) add(ChatAction.CopyBranch)
     if (owned && root) add(if (archived) ChatAction.Unarchive else ChatAction.Archive)

@@ -244,7 +244,7 @@ The list always shows all chats, and **Projects** in the bar has the projects.
 Scroll to load older pages, expand subagents and pull to refresh. The foreground
 watch updates rows and reloads the pages you viewed after a reconnect. Search uses
 the deployment's search endpoint and shows up to 50 matches, including chats
-outside the current page. Search is not limited to active chats you created.
+outside the current page. The filters of the list also apply to a search. Search is not limited to active chats you created.
 
 Choose **Projects** in the bar to browse projects. Each row shows
 your own activity in the project and opens its page with the project's chats;
@@ -291,6 +291,7 @@ chat. If the delete fails, the chat stays archived and a notice says so.
 Search can find archived chats to unarchive. To request a suggested title,
 choose **Rename**, then **Generate**. Nothing changes until you tap **Save**.
 Copy the chat ID or branch and open linked pull requests from the same sheet.
+On a tablet or an open foldable, an open chat also has its pull requests in the header.
 Use **More actions** in an open conversation to manage it without leaving.
 Owners can also **Share** a chat with people or groups in its organization.
 The share sheet lists who already has access, adds or removes readers, and

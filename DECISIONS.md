@@ -490,6 +490,8 @@ in ibetitsmike/coder (issue #367). Both apps have it.
   controls do not both fit, the card leaves until the keyboard does. Its state is
   kept. Android's chat header leaves in the same way, because in landscape the
   header, the controls and the keyboard alone hid the text (2027-01-01).
+  So do the buttons at the top of the project and project skill forms, which hid
+  half of the line being typed.
 - **When the apps read the request:** in the user's own chat that waits and has no
   parent, when the turn after the last user message has such a call with the
   outcome `waiting`. The web asks for every chat that waits. A call through `bash`
@@ -1125,7 +1127,7 @@ stream that ends shows "Unable to watch …" inline with Retry, not a toast.
 On Android the stream reconnects by itself, so the notice shows only after 30
 seconds without one, as on the web since coder/coder#33452.
 
-### P22 A sub-agent's parent and pull requests in the chat header (iOS only, 2026-12-10)
+### P22 A sub-agent's parent and pull requests in the chat header (2026-12-10, Android 2027-01-01)
 
 The web's chat top bar shows a sub-agent's title as "Parent › Child", with
 the parent as a link, and a pull request pill beside it
@@ -1145,6 +1147,10 @@ request at the default text size, 12 at the largest accessibility size, and
 10 with three pull requests ("N PRs") at that size, which is below the 12
 the title needs to stay readable. The pull requests stay in the chat's …
 menu there, each with its state glyph in color.
+
+On Android the pull request button is in the header from 600 dp, while the
+panel is closed. Several pull requests share one button with their count, which
+opens the same list as the chat's menu. A narrow window has them only in the menu.
 
 ### P23 Workspace sharing opens as a sheet with a read-only view (2026-12-10)
 
@@ -1375,6 +1381,9 @@ Android keeps the same storage in a WebView profile per deployment and user
 app shares. A WebView without profiles shows no previews. WebView cannot delete
 a profile the running app loaded, so signing out clears it and the next launch
 deletes it.
+
+The preview host refuses service worker scripts, and the apps rely on that
+(2027-01-01).
 
 ### P30 Terminal alerts stack their action on a phone's narrow panel (2026-12-10)
 
@@ -3467,3 +3476,19 @@ the origin.
 - On iOS, "/clear" and "/compact" are commands only when they come from the
   editor. An answer to a question and a spoken message are always messages, also
   when their text is the same.
+
+### P123 iOS: a start that never locks out (2027-01-01)
+
+The rule is Android's (P96): when the app ended by itself twice in a row within 30
+seconds after it opened a deployment, the next start does not open it. A screen
+offers Try Again, Switch Deployment and Sign Out, and stays until the user chooses.
+After Try Again, two more ends bring it back.
+
+- iOS does not tell an app how its last run ended. The app writes a mark when it
+  opens a deployment and removes it after 30 seconds, or when it leaves the screen.
+  A start that finds the mark counts one failed start. Closing the app by hand
+  leaves the screen first, so it does not count. An empty battery in the first
+  seconds does.
+- A start in the background opens nothing on the screen and does not count.
+- Another deployment starts its own count. A notification or a share for a held
+  deployment does not open it. The share waits for Try Again.

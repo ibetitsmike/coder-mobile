@@ -74,7 +74,7 @@ internal data class ChatQuery(
             val text = search.replace("\"", "").trim().ifEmpty { " " }
             origin.resolve("/api/v2/chats")!!.newBuilder()
                 .addQueryParameter("limit", searchLimit.toString())
-                .addQueryParameter("q", listOfNotNull(ChatFilter.presetOf(filters)?.term, "search:\"$text\"").joinToString(" "))
+                .addQueryParameter("q", (filters.qTerms - ChatFilters.default.qTerms.toSet() + "search:\"$text\"").joinToString(" "))
         } else origin.chats(offset, filters.qTerms.joinToString(" "))
         projectId?.let { builder.addQueryParameter("project_id", it) }
         return builder.build()
