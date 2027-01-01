@@ -204,6 +204,11 @@ private fun TerminalSurface(host: TerminalHost, forward: PortForwardHost?, keybo
         emulator.applyColorScheme(ansiPalette, colors.contentPrimary.toArgb(), colors.surfacePrimary.toArgb())
     }
     key(emulator) {
+        // Before the terminal, so that it goes after it.
+        DisposableEffect(emulator) {
+            val hide = host.show()
+            onDispose(hide)
+        }
         Box(modifier.fillMaxWidth()) {
             CompositionLocalProvider(LocalViewConfiguration provides touch) {
                 Terminal(
