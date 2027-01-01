@@ -110,6 +110,7 @@ internal fun AgentsHome(signedIn: SignedIn, home: Home, savedCount: Int, selecti
         lifecycle.repeatOnStart {
             if (!signedIn.settingsRows.known) launch { signedIn.settingsRows.load() }
             if (!demo) launch { signedIn.loadExperiments() }
+            if (!demo) launch { signedIn.loadSupportLinks() }
             if (signedIn.templates.all == null) launch { signedIn.templates.refresh() }
             if (!signedIn.proxies.state.value.loaded) signedIn.proxies.refetchIfStale()
         }

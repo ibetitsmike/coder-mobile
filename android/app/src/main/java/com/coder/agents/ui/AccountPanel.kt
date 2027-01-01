@@ -21,6 +21,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.MotionDurationScale
@@ -30,6 +31,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
@@ -38,6 +40,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
@@ -48,12 +51,14 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
 import com.coder.agents.R
 import com.coder.agents.SignedIn
+import com.coder.agents.SupportLink
 import com.coder.agents.conversation.UsageSeverity
 import com.coder.agents.conversation.formatBudgetUSD
 import com.coder.agents.conversation.formatUsageNumber
 import com.coder.agents.conversation.quotaSection
 import com.coder.agents.conversation.usageProgressPercentage
 import com.coder.agents.ui.theme.CoderTheme
+import okhttp3.HttpUrl
 import kotlin.coroutines.coroutineContext
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -194,6 +199,7 @@ private fun AccountPanelContent(
     val session = signedIn.session
     val account = session.account
     val demo = session.demo
+    val context = LocalContext.current
     val host = if (demo != null) stringResource(R.string.demo_deployment) else account.host
     val usage = listOfNotNull(
         signedIn.usage.menuSpend?.spend?.let { spend ->
@@ -309,7 +315,7 @@ private fun AccountPanelContent(
                         }
                         AccountPanelRow(
                             R.drawable.ic_bell,
-                            R.string.settings_notifications,
+                            stringResource(R.string.settings_notifications),
                             trailing = {
                                 if (unread > 0) {
                                     Text(
@@ -322,17 +328,18 @@ private fun AccountPanelContent(
                             },
                             onClick = { onAction { selection.inbox = true } },
                         )
-                        AccountPanelRow(R.drawable.ic_settings, R.string.settings_title) {
+                        AccountPanelRow(R.drawable.ic_settings, stringResource(R.string.settings_title)) {
                             onAction { selection.openSettingsFromPanel() }
                         }
                         if (feedbackAddress.isNotEmpty()) {
-                            AccountPanelRow(R.drawable.ic_external, R.string.feedback_title) {
+                            AccountPanelRow(R.drawable.ic_external, stringResource(R.string.feedback_title)) {
                                 onAction {
                                     selection.openSettingsFromPanel()
                                     selection.feedback = true
                                 }
                             }
                         }
+                        HelpRows(signedIn.supportLinks ?: SupportLink.fallback) { url -> onAction { context.openWebLink(url) } }
                     }
                 },
                 signOut = {
@@ -394,26 +401,53 @@ private fun AccountUsageRow(section: AccountUsage) {
     }
 }
 
+/** One link opens from the row itself. More links show below it. */
+@Composable
+private fun HelpRows(links: List<SupportLink>, onOpen: (HttpUrl) -> Unit) {
+    val single = links.singleOrNull()
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    val state = if (single != null) null else stringResource(if (expanded) R.string.receipt_expanded else R.string.receipt_collapsed)
+    AccountPanelRow(
+        R.drawable.ic_help,
+        stringResource(R.string.account_panel_help),
+        Modifier.semantics { if (state != null) stateDescription = state },
+        trailing = {
+            Icon(
+                painterResource(if (single != null) R.drawable.ic_external else R.drawable.ic_conversation_chevron),
+                null,
+                Modifier.size(18.dp).then(if (single != null) Modifier else Modifier.disclosure(expanded)),
+                tint = CoderTheme.colors.contentSecondary,
+            )
+        },
+    ) { if (single != null) onOpen(single.url) else expanded = !expanded }
+    if (single == null && expanded) links.forEach { link ->
+        AccountPanelRow(null, link.name.orEmpty(), trailing = {
+            Icon(painterResource(R.drawable.ic_external), null, Modifier.size(18.dp), tint = CoderTheme.colors.contentSecondary)
+        }) { onOpen(link.url) }
+    }
+}
+
 @Composable
 private fun AccountPanelRow(
-    icon: Int,
-    label: Int,
+    icon: Int?,
+    label: String,
+    modifier: Modifier = Modifier,
     trailing: @Composable (() -> Unit)? = null,
     onClick: () -> Unit,
 ) {
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Button, onClick = onClick)
+        modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Button, onClick = onClick)
             .padding(horizontal = 20.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Icon(
+        if (icon == null) Spacer(Modifier.width(20.dp)) else Icon(
             painterResource(icon),
             null,
             Modifier.size(20.dp),
             tint = CoderTheme.colors.contentSecondary,
         )
-        Text(stringResource(label), Modifier.weight(1f), style = CoderTheme.type.listTitle)
+        Text(label, Modifier.weight(1f), style = CoderTheme.type.listTitle)
         trailing?.invoke()
     }
 }
