@@ -176,6 +176,7 @@ internal class DemoChats(
     private fun list(url: HttpUrl): String {
         val query = url.queryParameter("q").orEmpty()
         val project = url.queryParameter("project_id")
+        val link = query.substringAfter("diff_url:\"", "").substringBefore('"')
         val term = query.substringAfter("search:\"", "").substringBefore('"')
         fun field(key: String): String? = query.substringBefore("search:").split(' ')
             .firstOrNull { it.startsWith("$key:") }?.substringAfter(':')
@@ -191,6 +192,7 @@ internal class DemoChats(
             (project == null || row.optString("project_id") == project) &&
                 (archived == null || chat.archived == archived) &&
                 (!unread || row.optBoolean("has_unread")) &&
+                (link.isEmpty() || row.optJSONObject("diff_status")?.optString("url").equals(link, true)) &&
                 (prStatuses == null || state in prStatuses || ("none" in prStatuses && state.isEmpty())) &&
                 (statuses == null || row.getString("status") in statuses) &&
                 (sources == null || (mine && "created_by_me" in sources) || (!mine && "shared_with_me" in sources)) &&

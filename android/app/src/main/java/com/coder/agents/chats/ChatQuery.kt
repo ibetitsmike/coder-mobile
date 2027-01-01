@@ -8,6 +8,9 @@ import org.json.JSONObject
 internal const val pageLimit = 50
 private const val searchLimit = 50
 
+// A pull or merge request. The server compares the whole address, so what follows the number is left out.
+private val pullRequestLink = Regex("""(https?://[^\s"]+?/(?:pull|pull-requests|merge_requests)/\d+)(?:[/?#]\S*)?""", RegexOption.IGNORE_CASE)
+
 internal fun HttpUrl.chats(offset: Int, q: String): HttpUrl.Builder = resolve("/api/v2/chats")!!.newBuilder()
     .addQueryParameter("limit", pageLimit.toString())
     .addQueryParameter("offset", offset.coerceAtLeast(0).toString())
@@ -66,15 +69,23 @@ internal data class ChatQuery(
     /** The one list the phone keeps. */
     val saved get() = !narrowsPins && !filters.archived
 
+    private val pullRequest get() = pullRequestLink.matchEntire(search.trim())?.groupValues?.get(1)
+    /** The server reads the text of new messages with a delay. */
+    val searchesText get() = pullRequest == null && search.any(Char::isLetterOrDigit)
+
+    /** A search has one page. */
+    fun cut(rawCount: Int) = search.isNotBlank() && rawCount >= searchLimit
+
     fun hasMore(rawCount: Int): Boolean = search.isBlank() && rawCount >= pageLimit
 
     fun url(origin: HttpUrl, offset: Int): HttpUrl {
         val builder = if (search.isNotBlank()) {
             // The web uses one space for quote-only input to avoid an invalid empty search token.
             val text = search.replace("\"", "").trim().ifEmpty { " " }
+            val term = pullRequest?.let { "diff_url:\"$it\"" } ?: "search:\"$text\""
             origin.resolve("/api/v2/chats")!!.newBuilder()
                 .addQueryParameter("limit", searchLimit.toString())
-                .addQueryParameter("q", (filters.qTerms - ChatFilters.default.qTerms.toSet() + "search:\"$text\"").joinToString(" "))
+                .addQueryParameter("q", (filters.qTerms - ChatFilters.default.qTerms.toSet() + term).joinToString(" "))
         } else origin.chats(offset, filters.qTerms.joinToString(" "))
         projectId?.let { builder.addQueryParameter("project_id", it) }
         return builder.build()

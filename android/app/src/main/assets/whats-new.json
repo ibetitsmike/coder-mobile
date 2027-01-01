@@ -1,5 +1,10 @@
 [
   {
+    "number": 43,
+    "date": "2027-01-01",
+    "text": "Paste the address of a pull request into the search to find its chats."
+  },
+  {
     "number": 42,
     "date": "2027-01-01",
     "text": "Attachments in a chat can be shared and copied, and the chat's overview can show where a file came from."
