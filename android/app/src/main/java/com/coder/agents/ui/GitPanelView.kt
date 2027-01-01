@@ -21,6 +21,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -117,6 +119,7 @@ internal fun GitPanelView(
     if (file != null) {
         val repo = views.local(selected)
         val tracked = repo?.let(views::tracked) ?: views.remote(selected)
+        val short = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() } < 480.dp
         key(selected) {
             GitFileView(file, panel.comment, pending, style, editable, pane, readFile?.takeIf { file.expandable },
                 onChange = { onNavigate(panel.copy(comment = it)) }, onAdd = onAdd, onBack = back,
@@ -131,11 +134,14 @@ internal fun GitPanelView(
                     Text(title, style = CoderTheme.type.listTitle,
                         modifier = Modifier.padding(start = 16.dp, top = 12.dp, bottom = 12.dp).semantics { heading() })
                     HorizontalDivider(color = colors.borderDefault)
-                    GitMetadataRow(Modifier.fillMaxWidth()) {
-                        GitChips(views, selected, ::select)
-                        if (tracked != null) PullRequestLink(tracked) { onViewPr(tracked) }
+                    // The diff needs the height. The list of files has the same row.
+                    if (!short) {
+                        GitMetadataRow(Modifier.fillMaxWidth()) {
+                            GitChips(views, selected, ::select)
+                            if (tracked != null) PullRequestLink(tracked) { onViewPr(tracked) }
+                        }
+                        HorizontalDivider(color = colors.borderDefault)
                     }
-                    HorizontalDivider(color = colors.borderDefault)
                 },
                 footer = { if (commit) CommitFooter(enabled, onCommit, outline = true) })
         }
