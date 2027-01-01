@@ -125,7 +125,8 @@ class MainActivity : AppWindow() {
                         Onboarding(model, { switching = true }.takeIf { model.choices.others.isNotEmpty() })
                     }
                 }
-                if (switching) DeploymentSwitcher(model, entries::clear, { switching = false })
+                // What was shared waits for an account, also for the one that is picked here.
+                if (switching) DeploymentSwitcher(model, { if (entries.pending !is IncomingShare) entries.clear() }, { switching = false })
             }
             else -> key(signedIn.session.account.preferenceKey) {
                 val selection = rememberSaveable(signedIn.session, saver = ChatSelection.saver) { ChatSelection() }
