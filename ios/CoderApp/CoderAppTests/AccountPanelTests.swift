@@ -33,20 +33,35 @@ struct AccountPanelTests {
 
     @Test func theBarKeepsTouchesFromTheRowsBehindIt() async throws {
         _ = try await labels(argument: "CoderInitialTab", value: "agents", until: "Search chats") { window in
-            @MainActor func reachesTheList(_ x: CGFloat, _ y: CGFloat) -> Bool {
-                var view = window.hitTest(CGPoint(x: x, y: y), with: nil)
-                while let current = view, !(current is UICollectionView) { view = current.superview }
-                return view != nil
-            }
-            #expect(reachesTheList(196, 400))
+            #expect(reachesTheList(196, 400, in: window))
             let bottom = window.bounds.maxY - window.safeAreaInsets.bottom
-            #expect(!reachesTheList(196, window.bounds.maxY - 4))
-            #expect(!reachesTheList(8, bottom - 44))
-            #expect(!reachesTheList(385, bottom - 44))
+            #expect(!reachesTheList(196, window.bounds.maxY - 4, in: window))
+            #expect(!reachesTheList(8, bottom - 44, in: window))
+            #expect(!reachesTheList(385, bottom - 44, in: window))
         }
     }
 
-    private func labels(argument: String, value: Any, until expected: String, check: (UIWindow) -> Void = { _ in }) async throws -> [String] {
+    /// The figure over a wide list takes touches with its body alone.
+    @Test func theFigureLeavesTheRowsBesideItTheirTouches() async throws {
+        _ = try await labels(
+            argument: "CoderInitialTab", value: "agents", until: "Collapse sidebar",
+            layout: .regular, size: CGSize(width: 1000, height: 420)
+        ) { window in
+            let bottom = window.bounds.maxY
+            #expect(!reachesTheList(42, bottom - 20, in: window))
+            for x in [6, 76, 120, 260] { #expect(reachesTheList(CGFloat(x), bottom - 20, in: window), "\(x)") }
+            #expect(reachesTheList(42, bottom - 60, in: window))
+        }
+    }
+
+    private func reachesTheList(_ x: CGFloat, _ y: CGFloat, in window: UIWindow) -> Bool {
+        var view = window.hitTest(CGPoint(x: x, y: y), with: nil)
+        while let current = view, !(current is UICollectionView) { view = current.superview }
+        return view != nil
+    }
+
+    private func labels(argument: String, value: Any, until expected: String,
+                        layout: ShellLayout = .compact, size: CGSize = CGSize(width: 393, height: 852), check: (UIWindow) -> Void = { _ in }) async throws -> [String] {
         // SwiftUI builds its accessibility tree only for an assistive
         // client; this is the switch XCUITest flips.
         if let lib = dlopen("/usr/lib/libAccessibility.dylib", RTLD_NOW), let sym = dlsym(lib, "_AXSSetAutomationEnabled") {
@@ -57,11 +72,11 @@ struct AccountPanelTests {
         defer { UserDefaults.standard.removeObject(forKey: argument) }
         let scene = try #require(UIApplication.shared.connectedScenes.lazy.compactMap { $0 as? UIWindowScene }.first)
         let window = UIWindow(windowScene: scene)
-        window.frame = CGRect(x: 0, y: 0, width: 393, height: 852)
+        window.frame = CGRect(origin: .zero, size: size)
         window.rootViewController = UIHostingController(rootView: HarnessDemo()
-            .environment(\.shellLayout, .compact)
-            .environment(\.windowWidth, 393)
-            .environment(\.windowHeight, 852))
+            .environment(\.shellLayout, layout)
+            .environment(\.windowWidth, size.width)
+            .environment(\.windowHeight, size.height))
         window.makeKeyAndVisible()
         defer { window.isHidden = true }
         var found: [String] = []
