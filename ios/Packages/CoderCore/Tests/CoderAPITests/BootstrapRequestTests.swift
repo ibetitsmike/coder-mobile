@@ -16,6 +16,23 @@ struct BootstrapRequestTests {
         #expect(!request.requiresAuth)
     }
 
+    @Test("getAppearance is an authenticated GET (api.ts:2577)")
+    func appearance() {
+        let request = API.getAppearance()
+        #expect(request.path == "/api/v2/appearance")
+        #expect(request.requiresAuth)
+    }
+
+    @Test("the account panel's links leave out the navbar's and fall back to the docs (UserSidebarFooter.tsx:41-45)")
+    func panelLinks() throws {
+        let json = #"{"docs_url":"https://docs.example.com","support_links":[{"name":"Bar","target":"https://a.example.com","icon":"bug","location":"navbar"},{"name":"Chat","target":"https://b.example.com","icon":"chat"}]}"#
+        var appearance = try WireJSON.decoder.decode(AppearanceConfig.self, from: Data(json.utf8))
+        #expect(appearance.panelLinks.map(\.name) == ["Chat"])
+        appearance.supportLinks?.removeLast()
+        #expect(appearance.panelLinks.map(\.target) == ["https://docs.example.com"])
+        #expect(AppearanceConfig(docsURL: "").panelLinks.isEmpty)
+    }
+
     @Test("getAuthenticatedUser is an authenticated GET (api.ts:522-523)")
     func authenticatedUser() {
         expectGolden(

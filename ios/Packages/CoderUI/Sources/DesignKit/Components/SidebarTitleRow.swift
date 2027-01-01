@@ -16,6 +16,7 @@ public struct SidebarTitleRow: View {
 
     public var body: some View {
         HStack {
+            ExitDemoBadge()
             Text(verbatim: title)
                 .coderTextStyle(.title, size: 20)
                 .foregroundStyle(CoderColor.contentPrimary)

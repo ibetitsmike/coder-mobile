@@ -1118,6 +1118,8 @@ handoff's voice for device-only screens. Approved copy:
 |---|---|
 | Start page | "Try a demo" (P131; Android until it follows: "Try the Demo") |
 | The account badge (replaces the avatar on narrow Android phones) | "Demo" |
+| iOS: a badge left of each page's title, which leaves the demo at once | "Demo" (spoken "Exit demo") |
+| iOS: the account panel's head, with a picture of a duck | "Demo user", "Signed into Coder demo" |
 | The Settings row that stands in for "Sign Out" | "Exit Demo" |
 | Where a deployment's host shows (the deployment pill, the Settings account row) | "Coder Demo" |
 | Android, unavailable deployment link or demo startup failure | "Not available in the demo." |

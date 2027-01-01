@@ -12,6 +12,17 @@
         }
       }
     },
+    "account.exitDemo": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Exit demo"
+          }
+        }
+      }
+    },
     "account.nearLimit": {
       "extractionState": "manual",
       "localizations": {

@@ -122,6 +122,17 @@
         }
       }
     },
+    "Demo user": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Demo user"
+          }
+        }
+      }
+    },
     "Deployment": {
       "extractionState": "manual",
       "localizations": {
@@ -129,6 +140,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Deployment"
+          }
+        }
+      }
+    },
+    "Documentation": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Documentation"
           }
         }
       }
@@ -184,6 +206,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Finished"
+          }
+        }
+      }
+    },
+    "Help & support": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Help & support"
           }
         }
       }
@@ -309,6 +342,17 @@
         }
       }
     },
+    "Opens in the browser": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opens in the browser"
+          }
+        }
+      }
+    },
     "Opens TestFlight": {
       "extractionState": "manual",
       "localizations": {
@@ -404,6 +448,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Sign in to Coder first."
+          }
+        }
+      }
+    },
+    "Signed into Coder demo": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Signed into Coder demo"
           }
         }
       }

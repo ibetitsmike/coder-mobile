@@ -43,7 +43,7 @@ extension EnvironmentValues {
 /// outside a shell.
 public struct AccountButton: View {
     public enum Detail: Sendable {
-        /// The avatar, or the badge in its place, for `PageHeader`.
+        /// The avatar alone with the limit's mark, where `ExitDemoBadge` shows the demo.
         case picture
         /// The avatar alone, where the bar row is shared with the status bar.
         case avatar
@@ -70,10 +70,8 @@ public struct AccountButton: View {
 #endif
             Button(action: context.open) {
                 HStack(spacing: CoderMetrics.space8) {
-                    if detail != .picture || badge == nil {
-                        AvatarView(name: context.name, picture: context.picture, size: CoderMetrics.topBarAvatar)
-                    }
-                    if detail != .avatar { AccountBadge() }
+                    AvatarView(name: context.name, picture: context.picture, size: CoderMetrics.topBarAvatar)
+                    if detail == .badge || detail == .host { AccountBadge() }
                     if detail == .host, badge == nil {
                         Text(verbatim: context.host)
                             .coderTextStyle(.code, size: 14)

@@ -11,6 +11,11 @@ extension API {
         APIRequest(method: .get, path: "/api/v2/buildinfo", requiresAuth: false)
     }
 
+    /// `getAppearance` (`api.ts`), `GET /api/v2/appearance`.
+    public static func getAppearance() -> APIRequest<AppearanceConfig> {
+        APIRequest(method: .get, path: "/api/v2/appearance")
+    }
+
     /// `getAuthenticatedUser` (`api.ts:522-523`), `GET /api/v2/users/me`.
     public static func getAuthenticatedUser() -> APIRequest<User> {
         APIRequest(method: .get, path: "/api/v2/users/me")

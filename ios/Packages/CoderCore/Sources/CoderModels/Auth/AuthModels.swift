@@ -307,6 +307,50 @@ public enum RBACResource: WireEnum {
     }
 }
 
+/// The parts of `AppearanceConfig` (codersdk/deployment.go) the app reads.
+public struct AppearanceConfig: Codable, Hashable, Sendable {
+    public var docsURL: String?
+    public var supportLinks: [LinkConfig]?
+
+    enum CodingKeys: String, CodingKey {
+        case docsURL = "docs_url"
+        case supportLinks = "support_links"
+    }
+
+    public init(docsURL: String? = nil, supportLinks: [LinkConfig]? = nil) {
+        self.docsURL = docsURL
+        self.supportLinks = supportLinks
+    }
+
+    /// The links of the Agents page's account menu: those not meant for the
+    /// navbar (`UserSidebarFooter.tsx:41-45`), else the deployment's docs.
+    public var panelLinks: [LinkConfig] {
+        let links = (supportLinks ?? []).filter { $0.location != "navbar" && $0.url != nil }
+        if !links.isEmpty { return links }
+        return [LinkConfig(name: "Documentation", target: docsURL ?? "")].filter { $0.url != nil }
+    }
+}
+
+/// `LinkConfig` from codersdk/deployment.go.
+public struct LinkConfig: Codable, Hashable, Sendable {
+    public var name: String
+    public var target: String
+    public var icon: String?
+    public var location: String?
+
+    public init(name: String, target: String, icon: String? = nil, location: String? = nil) {
+        self.name = name
+        self.target = target
+        self.icon = icon
+        self.location = location
+    }
+
+    /// Nil for a target the app cannot open, such as a path.
+    public var url: URL? {
+        URL(string: target).flatMap { $0.scheme == nil ? nil : $0 }
+    }
+}
+
 /// `BuildInfoResponse` from codersdk/deployment.go.
 public struct BuildInfoResponse: Codable, Hashable, Sendable {
     public var externalURL: String

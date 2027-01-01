@@ -13,10 +13,15 @@ struct WorkspaceSidebarHeader: View {
     var body: some View {
         VStack(alignment: .leading, spacing: CoderMetrics.space8) {
             StackingRow(fills: true, spacerMinLength: CoderMetrics.space8) {
-                Text(L10n.string("list.title"))
-                    .coderTextStyle(.rowTitle, size: 22)
-                    .foregroundStyle(CoderColor.contentPrimary)
-                    .accessibilityAddTraits(.isHeader)
+                HStack {
+                    ExitDemoBadge()
+                    Text(L10n.string("list.title"))
+                        .coderTextStyle(.rowTitle, size: 22)
+                        .foregroundStyle(CoderColor.contentPrimary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                        .accessibilityAddTraits(.isHeader)
+                }
             } trailing: {
                 if let onCreate {
                     Button(action: onCreate) {
