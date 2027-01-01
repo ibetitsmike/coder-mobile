@@ -1376,6 +1376,9 @@ app shares. A WebView without profiles shows no previews. WebView cannot delete
 a profile the running app loaded, so signing out clears it and the next launch
 deletes it.
 
+The preview host refuses service worker scripts, and the apps rely on that
+(2027-01-01).
+
 ### P30 Terminal alerts stack their action on a phone's narrow panel (2026-12-10)
 
 The web shows each terminal alert as one row: icon, text, action, Dismiss
