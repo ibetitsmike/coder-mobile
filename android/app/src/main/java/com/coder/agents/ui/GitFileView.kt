@@ -112,7 +112,7 @@ internal fun GitFileView(current: DiffFile, comment: LineComment?, pending: List
             Column(Modifier.weight(1f)) {
                 GitMetadataRow(Modifier.fillMaxWidth()) {
                     Text(title, style = type.code, modifier = Modifier.padding(end = 8.dp),
-                        maxLines = 3, overflow = TextOverflow.Ellipsis)
+                        maxLines = 6, overflow = TextOverflow.Ellipsis)
                     if (file.additions != 0 || file.deletions != 0) LineCounts(file.additions, file.deletions)
                 }
                 if (hasHidden) Text(stringResource(R.string.git_contains_hidden_characters),
