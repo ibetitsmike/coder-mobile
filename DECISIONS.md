@@ -728,8 +728,10 @@ On iOS:
 - Search and filter stand together, and the search field opens below the header.
   Selecting workspaces is the button beside that field and in a row's menu.
 - In the demo the badge "Demo" stands in the place of the picture.
-- Send feedback is not in the panel. It is only on Android (P86, product owner,
-  2026-12-31).
+- Send feedback is in the panel only in a build from TestFlight, not in the demo. It
+  opens the app's page in TestFlight, which has the form, so the app has none of its
+  own as Android does (P86, product owner, 2027-01-01). Apple documents no link to
+  the form itself.
 - Settings lies over the tab where it was opened, with its own back button and the
   swipe from the edge.
 - Every tab keeps its own pages, as tabs do on iOS. A project or a chat that is open

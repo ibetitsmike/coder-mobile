@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.SliderState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
@@ -49,9 +50,11 @@ internal fun ContextCompaction(setting: CompactionSetting, save: CompactionSave,
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("0%", Modifier.clearAndSetSemantics {}, style = type.caption, color = colors.contentSecondary)
             // It stays enabled during a save, or it would lose the focus of the keyboard.
-            Slider(percent.toFloat(), { draft = it.roundToInt() },
+            val slider = remember { SliderState(percent.toFloat(), steps = 19, trackRange = 0f..100f) }
+            slider.value = percent.toFloat()
+            Slider(slider, { draft = it.roundToInt() },
                 Modifier.weight(1f).sliderName(name).semantics { stateDescription = value },
-                valueRange = 0f..100f, steps = 19, onValueChangeFinished = {
+                onValueChangeFinished = {
                     val next = draft
                     if (next != null) scope.launch {
                         onSave(next)
