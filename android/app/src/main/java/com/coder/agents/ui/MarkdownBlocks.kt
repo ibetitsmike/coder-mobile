@@ -107,7 +107,9 @@ internal class MarkdownFormatter(private val source: String, private val code: S
             for (node in root.children()) {
                 if (remainingPieces >= 0) remainingPieces -= node.pieces(remainingPieces)
                 if (remainingPieces < 0) {
-                    add(MarkdownBlock.Section(AnnotatedString(source.substring(node.sourceSpans.first().inputIndex).trimEnd())))
+                    val rest = source.substring(node.sourceSpans.first().inputIndex).trimEnd()
+                    // It can hold code, where hidden characters are marked.
+                    add(MarkdownBlock.Section(AnnotatedString(shownText(rest, file = false))))
                     break
                 }
                 addAll(block(node, 1, 0))

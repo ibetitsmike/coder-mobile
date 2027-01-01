@@ -454,6 +454,8 @@ class MessageMarkdownTest {
         val list = "- [x] a\n".repeat(1_200).trimEnd()
         val before = format("# Title\n\n$list").map { it as MarkdownBlock.Section }
         assertEquals(listOf("Title", list), before.map { it.text.text })
+        val hidden = (format("$many`a\u202Eb`").last() as MarkdownBlock.Section).text.text
+        assertTrue(hidden, hidden.endsWith("`a\uFFFDb`"))
     }
 
     @Test fun `links after the first 500 are plain text`() {
