@@ -6,6 +6,7 @@ import android.content.pm.ShortcutInfo
 import android.content.pm.ShortcutManager
 import android.graphics.drawable.Icon
 import androidx.core.net.toUri
+import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -37,6 +38,11 @@ internal fun shortcutIdsToEnable(
  * deployment. A shortcut is what Android calls such a suggestion.
  */
 internal class ShareTargets(private val context: Context) {
+    private companion object {
+        // An open share sheet still shows them. Nothing of an ended account may stay on disk for that.
+        val withdrawn: MutableSet<String> = ConcurrentHashMap.newKeySet()
+    }
+
     private val manager = context.getSystemService(ShortcutManager::class.java)
     private val all get() = manager.getShortcuts(ShortcutManager.FLAG_MATCH_DYNAMIC or ShortcutManager.FLAG_MATCH_CACHED)
         .filter { it.id.startsWith(prefix) }
@@ -85,18 +91,12 @@ internal class ShareTargets(private val context: Context) {
         }
     }
 
-    /** The chat of a shortcut that this app offered. Any app can put an ID in a share. */
-    suspend fun chat(account: String, shortcut: String): String? {
-        val target = destination(shortcut) ?: return null
-        return target.chat.takeIf { target.account == account }
-    }
-
-    /** A home-screen shortcut is valid only while this app still knows its ID. */
+    /** The chat of a shortcut that this app offered. Any app can put an ID in an intent. */
     suspend fun destination(shortcut: String?): HomeChat? {
         val id = shortcut ?: return null
         val target = parseShortcutChat(id) ?: return null
         val known = withContext(Dispatchers.IO) {
-            runCatching { (all + pinned).any { it.id == id } }.getOrDefault(false)
+            runCatching { id in withdrawn || (all + pinned).any { it.id == id } }.getOrDefault(false)
         }
         return if (known) target else null
     }
@@ -118,7 +118,10 @@ internal class ShareTargets(private val context: Context) {
     }
 
     private fun remove(shortcuts: List<ShortcutInfo>) {
-        if (shortcuts.isNotEmpty()) manager.removeLongLivedShortcuts(shortcuts.map { it.id })
+        if (shortcuts.isEmpty()) return
+        val ids = shortcuts.map { it.id }
+        withdrawn += ids
+        manager.removeLongLivedShortcuts(ids)
     }
 
     // The launcher service can refuse calls, and suggestions are not worth an error.

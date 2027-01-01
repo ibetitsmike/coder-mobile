@@ -107,13 +107,23 @@ internal class AppEntries(
             dispatch(intent.getStringExtra(shortcutExtra), find)
             return
         }
+        val share = intent.sharedContent()
+        if (share?.shortcut != null) {
+            dispatch(share, find)
+            return
+        }
         dispatchWithoutShortcut(intent)
     }
 
-    internal fun dispatch(shortcut: String?, find: suspend (String?) -> HomeChat?) {
+    internal fun dispatch(shortcut: String?, find: suspend (String?) -> HomeChat?) = lookUp { find(shortcut) }
+
+    /** Looked up at once, because another account can open before the share does. */
+    internal fun dispatch(share: IncomingShare, find: suspend (String?) -> HomeChat?) = lookUp { share.into(find(share.shortcut)) }
+
+    private fun lookUp(find: suspend () -> AppEntry?) {
         clear()
         lookup = (scope ?: viewModelScope).launch {
-            val entry = find(shortcut)
+            val entry = find()
             if (isActive) receive(entry)
         }
     }

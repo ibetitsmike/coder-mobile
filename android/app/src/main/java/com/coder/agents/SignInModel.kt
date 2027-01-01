@@ -31,6 +31,7 @@ import com.coder.agents.auth.registrationKey
 import com.coder.agents.auth.preferences
 import com.coder.agents.auth.sessionToken
 import com.coder.agents.conversation.ChatDraftStore
+import com.coder.agents.conversation.DraftStores
 import com.coder.agents.conversation.previewProfileName
 import com.coder.agents.conversation.RunningUploads
 import com.coder.agents.demo.DemoServer
@@ -185,9 +186,7 @@ internal class SignInModel(application: Application) : AndroidViewModel(applicat
     private suspend fun attach(account: Account) {
         val prefs = getApplication<Application>().preferences(account)
         val current = saved.session(account)
-        val draftKey = draftsKey(account)
-        val drafts = ChatDraftStore({ store.read(draftKey) }, { store.write(draftKey, it) })
-        signedIn = SignedIn(current, prefs, viewModelScope, getApplication(), drafts)
+        signedIn = SignedIn(current, prefs, viewModelScope, getApplication(), DraftStores.get(getApplication()).of(draftsKey(account)))
     }
 
     private suspend fun startAccount(account: Account) {
@@ -202,19 +201,19 @@ internal class SignInModel(application: Application) : AndroidViewModel(applicat
     }
 
     private fun closeActive() {
-        signedIn?.savedDrafts?.let { drafts -> viewModelScope.launch { runCatching { drafts.clear() } } }
         signedIn?.close()
         signedIn = null
     }
 
     // Sign out and expiry end the account's preview sessions too. Switching to
-    // another deployment keeps them (DECISIONS P29).
+    // another deployment keeps them (DECISIONS P29), and the account's drafts.
     private fun forgetActive() {
         val account = session?.account
         val app = getApplication<Application>()
         closeActive()
         if (account != null) {
             previewProfiles.clear(previewProfileName(account.origin, account.id))
+            viewModelScope.launch { runCatching { DraftStores.get(app).end(draftsKey(account)) } }
             viewModelScope.launch {
                 withContext(Dispatchers.IO) { discardActiveDraftFiles(app) }
             }

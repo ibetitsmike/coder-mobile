@@ -1,8 +1,13 @@
 [
   {
-    "number": 47,
+    "number": 48,
     "date": "2027-01-01",
     "text": "Diffs can wrap long lines and go to the next file. On a phone you can add several comments before you send."
+  },
+  {
+    "number": 47,
+    "date": "2027-01-01",
+    "text": "Unsent drafts stay when you switch to another deployment and back."
   },
   {
     "number": 46,

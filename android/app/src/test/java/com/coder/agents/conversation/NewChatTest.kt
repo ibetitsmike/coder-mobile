@@ -10,6 +10,7 @@ import com.coder.agents.workspaces.Workspace
 import com.coder.agents.workspaces.WorkspaceBuild
 import java.io.IOException
 import java.util.concurrent.CountDownLatch
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.yield
@@ -239,6 +240,19 @@ class NewChatTest {
         val restored = form(drafts = drafts)
         restored.restoreDraft()
         assertEquals("later", restored.state.draft.text)
+    }
+
+    @Test fun `the last words of a draft are saved when the form closes`() = runBlocking {
+        val first = form(drafts = store())
+        first.load()
+        val saving = launch { first.saveDrafts() }
+        yield()
+        first.edit { it.copy(text = "the last words") }
+        saving.cancelAndJoin()
+        first.edit { it.copy(text = "never shown") }
+        val restored = form(drafts = store())
+        restored.restoreDraft()
+        assertEquals("the last words", restored.state.draft.text)
     }
 
     @Test fun `a spoken chat dictates once and stays spoken until the form ends`() {

@@ -1,9 +1,13 @@
 package com.coder.agents.conversation
 
 import java.io.IOException
+import kotlinx.coroutines.joinAll
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.yield
 import org.json.JSONObject
 import org.junit.Assert.*
+import org.junit.Assert.assertSame
 import org.junit.Test
 
 class ChatDraftStoreTest {
@@ -33,6 +37,31 @@ class ChatDraftStoreTest {
         next.clear()
         next.save("two", draft)
         assertNull(saved)
+    }
+
+    @Test fun `accounts that save at the same time keep their own drafts, and an ended one saves nothing more`() = runTest {
+        val disk = mutableMapOf<String, String>()
+        val stores = DraftStores({ name -> disk[name]?.let(::JSONObject) }) { name, data ->
+            yield()
+            if (data == null) disk -= name else disk[name] = data.toString()
+        }
+        val first = stores.of("first")
+        first.save("chat", ComposerDraft("one"))
+        val second = stores.of("second")
+        // The same chat ID, as two users of one deployment can have.
+        listOf(launch { second.save("chat", ComposerDraft("two")) }, launch { first.save("chat", ComposerDraft("one, late")) }).joinAll()
+        assertSame(first, stores.of("first"))
+        assertEquals("one, late", stores.of("first").load("chat")?.text)
+        assertEquals("two", second.load("chat")?.text)
+
+        listOf(launch { stores.end("first") }, launch { first.save("chat", ComposerDraft("after the end")) }).joinAll()
+        first.save("new-chat", ComposerDraft("after the end"))
+        assertEquals(setOf("second"), disk.keys)
+        assertNull(stores.of("first").load("chat"))
+
+        disk["closed"] = disk.getValue("second")
+        stores.end("closed")
+        assertEquals(setOf("second"), disk.keys)
     }
 
     @Test fun `unavailable storage and corrupt chip ranges cannot block a chat`() = runTest {
