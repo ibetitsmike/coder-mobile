@@ -60,22 +60,22 @@ private func asyncChat(_ status: ChatStatus, id: String = "c1", waits: Bool? = t
             }
             return ChatAlertRules.snapshotOutcome(previous: previous, chat: current, userID: "me", since: stamp(500))
         }
-        #expect(try outcome(SeenChat(status: .running, hasUnread: false, lastTurnSummary: nil), .waiting) == .finished)
-        #expect(try outcome(SeenChat(status: .waiting, hasUnread: false, lastTurnSummary: nil), .error) == .failed)
-        #expect(try outcome(SeenChat(status: .waiting, hasUnread: true, lastTurnSummary: nil), .waiting) == nil)
-        #expect(try outcome(SeenChat(status: .running, hasUnread: false, lastTurnSummary: nil), .waiting, unread: false) == nil)
-        #expect(try outcome(SeenChat(status: .waiting, hasUnread: false, lastTurnSummary: nil), .running) == nil)
+        #expect(try outcome(SeenChat(status: .running, hasUnread: false, summaryDigest: nil), .waiting) == .finished)
+        #expect(try outcome(SeenChat(status: .waiting, hasUnread: false, summaryDigest: nil), .error) == .failed)
+        #expect(try outcome(SeenChat(status: .waiting, hasUnread: true, summaryDigest: nil), .waiting) == nil)
+        #expect(try outcome(SeenChat(status: .running, hasUnread: false, summaryDigest: nil), .waiting, unread: false) == nil)
+        #expect(try outcome(SeenChat(status: .waiting, hasUnread: false, summaryDigest: nil), .running) == nil)
         #expect(try outcome(nil, .waiting, created: 600) == .finished)
         #expect(try outcome(nil, .waiting, created: 400) == nil)
     }
 
     @Test func theBodyIsTheNewLabelOrTheErrorElseTheServersFallback() throws {
         let labelled = try chat(.waiting) { $0.lastTurnSummary = "Fixed the race in runner.go" }
-        #expect(ChatAlertRules.body(for: .finished, chat: labelled, previousSummary: nil) == "Fixed the race in runner.go")
-        #expect(ChatAlertRules.body(for: .finished, chat: labelled, previousSummary: "Fixed the race in runner.go") == "Finished latest turn")
+        #expect(ChatAlertRules.body(for: .finished, chat: labelled, previousDigest: nil) == "Fixed the race in runner.go")
+        #expect(ChatAlertRules.body(for: .finished, chat: labelled, previousDigest: SeenChat.digest(" Fixed the race in runner.go\n")) == "Finished latest turn")
         let failed = try chat(.error) { $0.lastError = ChatError(message: "Rate limited", retryable: true) }
-        #expect(ChatAlertRules.body(for: .failed, chat: failed, previousSummary: nil) == "Rate limited")
-        #expect(ChatAlertRules.body(for: .failed, chat: try chat(.error), previousSummary: nil) == "Hit an error")
+        #expect(ChatAlertRules.body(for: .failed, chat: failed, previousDigest: nil) == "Rate limited")
+        #expect(ChatAlertRules.body(for: .failed, chat: try chat(.error), previousDigest: nil) == "Hit an error")
     }
 }
 
@@ -304,6 +304,49 @@ private final class CountingDefaults: UserDefaults {
             "chat.c1 failedTurn Rate limited",
             "chat.c3 finishedTurn Finished latest turn",
         ])
+    }
+
+    @Test func theStoredRecordHasNoLabelAndTheNextRunStillKnowsAnEarlierOne() async throws {
+        let harness = Harness()
+        let first = harness.notifier()
+        first.receiveSnapshot([try chat(.running) { $0.lastTurnSummary = "Earlier label" }], announce: false)
+        await first.settle()
+        let stored = try #require(harness.defaults.data(forKey: Harness.memoryKey))
+        #expect(!String(decoding: stored, as: UTF8.self).contains("Earlier label"))
+
+        let next = harness.notifier()
+        next.receiveSnapshot([try chat(.waiting) {
+            $0.lastTurnSummary = "Earlier label"
+            $0.hasUnread = true
+        }], announce: true)
+        await next.settle()
+        #expect(harness.posted.map(\.body) == ["Finished latest turn"])
+    }
+
+    @Test func aRecordOfAnEarlierVersionLosesTheLabelAndAlertsNothingAgain() async throws {
+        let harness = Harness()
+        let other = "notifications.other.example.com.you.memory", broken = "notifications.third.example.com.x.memory"
+        let old = Data(#"{"chats":{"c1":{"status":"waiting","hasUnread":true,"lastTurnSummary":"Earlier label"},"c2":{"status":"running","hasUnread":false,"lastTurnSummary":"Earlier label"}},"announcedQuestions":{"c1":"q1"}}"#.utf8)
+        harness.defaults.set(old, forKey: Harness.memoryKey)
+        harness.defaults.set(old, forKey: other)
+        harness.defaults.set(Data(#"{"chats":{"c1":{"lastTurnSummary":"Earlier label"}}}"#.utf8), forKey: broken)
+        Notifier.removeStoredSummaries(defaults: harness.defaults)
+        for key in [Harness.memoryKey, other] {
+            let text = String(decoding: try #require(harness.defaults.data(forKey: key)), as: UTF8.self)
+            #expect(!text.contains("Earlier label") && text.contains("q1"))
+        }
+        #expect(harness.defaults.data(forKey: broken) == nil)
+        let writes = harness.defaults.memoryWrites
+        Notifier.removeStoredSummaries(defaults: harness.defaults)
+        #expect(harness.defaults.memoryWrites == writes)
+
+        let notifier = harness.notifier()
+        notifier.receive(event(.statusChange, try chat(.waiting) { $0.lastTurnSummary = "Earlier label" }))
+        await notifier.settle()
+        #expect(harness.posted.isEmpty)
+        notifier.receive(event(.statusChange, try chat(.waiting, id: "c2") { $0.lastTurnSummary = "Earlier label" }))
+        await notifier.settle()
+        #expect(harness.posted.map(\.body) == ["Finished latest turn"])
     }
 
     @Test func questionIDsAlertOnceAcrossTurnsAndRelaunches() async throws {
