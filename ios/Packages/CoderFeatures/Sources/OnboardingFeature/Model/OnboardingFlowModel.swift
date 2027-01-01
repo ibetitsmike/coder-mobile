@@ -233,7 +233,7 @@ public final class OnboardingFlowModel {
         }
         let session: SessionCredentials
         do {
-            session = try await auth.start(new, onExpired: { [onSessionExpired] in await onSessionExpired(new.deployment) })
+            session = try auth.start(new, onExpired: { [onSessionExpired] in await onSessionExpired(new.deployment) })
         } catch {
             return .notStored(error)
         }

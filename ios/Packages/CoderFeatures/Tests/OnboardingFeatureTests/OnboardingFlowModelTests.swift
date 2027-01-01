@@ -433,6 +433,30 @@ struct OnboardingFlowModelTests {
         #expect(ended == 0 && flow.accounts.accounts == before)
         #expect(!store.wroteTokens)
     }
+
+    @Test func nobodyLeavesWhileTheSessionIsStored() async throws {
+        let server = StubTransport()
+        try scriptHappyDeployment(server)
+        _ = scriptTokenAndUser(server)
+        let store = FullStore()
+        let flow = makeFlow(server: server, store: store)
+        await runCheck(flow.model)
+        let left = AsyncStream.makeStream(of: Bool.self)
+        store.onTokens.withLock {
+            $0 = {
+                Task { @MainActor in
+                    left.continuation.yield(flow.model.result != nil)
+                    flow.model.leaveSignIn()
+                }
+                Thread.sleep(forTimeInterval: 0.1)
+            }
+        }
+        await signInThroughBrowser(flow.model)
+        var wasSignedIn: Bool?
+        for await value in left.stream { wasSignedIn = value; break }
+        #expect(wasSignedIn == true)
+        #expect(flow.model.result != nil)
+    }
 }
 
 /// Takes no tokens once it is full.
@@ -440,6 +464,7 @@ private final class FullStore: SecureStore {
     private let items = InMemorySecureStore()
     private let wrote = Mutex(false)
     let isFull = Mutex(false)
+    let onTokens = Mutex<(@Sendable () -> Void)?>(nil)
     var wroteTokens: Bool { wrote.withLock { $0 } }
 
     func read(_ key: SecureStoreKey) throws -> Data? { try items.read(key) }
@@ -448,6 +473,7 @@ private final class FullStore: SecureStore {
         if key.item == .tokens {
             if isFull.withLock({ $0 }) { throw CocoaError(.fileWriteOutOfSpace) }
             wrote.withLock { $0 = true }
+            onTokens.withLock { $0 }?()
         }
         try items.write(data, for: key)
     }
