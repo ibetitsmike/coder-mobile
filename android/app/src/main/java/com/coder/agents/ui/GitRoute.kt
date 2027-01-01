@@ -100,7 +100,10 @@ internal fun gitPanelContent(feed: ConversationFeed, view: ConversationView, cha
                 focus()
             }, onAdd = { comment ->
                 feed.edit { it.addComment(comment) }
-                navigate(if (pane) panel.copy(comment = null) else null)
+                navigate(panel.copy(comment = null))
+                if (pane) focus()
+            }, onReview = {
+                navigate(null)
                 focus()
             }, onViewPr = { link ->
                 context.openWebLink(link.pullRequest)

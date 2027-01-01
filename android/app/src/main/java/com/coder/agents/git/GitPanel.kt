@@ -20,6 +20,10 @@ internal data class GitPanel(
     }
 }
 
+/** The file after [path], and the first one after the last. */
+internal fun List<DiffFile>.next(path: String): String? =
+    if (size < 2) null else get((indexOfFirst { it.path == path } + 1) % size).path
+
 internal fun WorkingTree.findFile(target: String): GitPanel? {
     val relative = target.removePrefix("./")
     return repositories.values.mapNotNull { repo ->

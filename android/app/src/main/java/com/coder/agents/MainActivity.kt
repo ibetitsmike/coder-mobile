@@ -26,6 +26,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.window.DialogProperties
 import androidx.core.net.toUri
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -172,6 +173,7 @@ private fun OpenEntry(target: AppEntry, entries: AppEntries, signedIn: SignedIn,
             text = { Text(stringResource(R.string.share_chat_ended, account.host)) },
             confirmButton = { TextButton(onClick = { starts = true }) { Text(stringResource(R.string.share_new_chat)) } },
             dismissButton = { TextButton(onClick = entries::clear) { Text(stringResource(R.string.share_discard)) } },
+            properties = DialogProperties(dismissOnClickOutside = false),
         )
         return
     }

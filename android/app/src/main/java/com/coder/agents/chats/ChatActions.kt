@@ -128,7 +128,8 @@ internal fun List<ChatSummary>.pinMoves(id: String, userId: String): PinMoves {
 internal sealed interface ChatEdit {
     data class Pin(val pinned: Boolean) : ChatEdit
     data class Read(val read: Boolean) : ChatEdit
-    data class Move(val projectId: String?) : ChatEdit
+    /** [offer] is the project that the user can pin afterwards. */
+    data class Move(val projectId: String?, val offer: ChatProject? = null) : ChatEdit
     data class Reorder(val position: Int) : ChatEdit
     data class Rename(val title: String) : ChatEdit
     data class Archive(val archived: Boolean) : ChatEdit

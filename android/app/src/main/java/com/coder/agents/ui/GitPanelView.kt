@@ -13,11 +13,14 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -57,6 +60,8 @@ internal fun GitPanelView(
     onCommit: () -> Unit,
     onAdd: (LineComment) -> Unit,
     onViewPr: (ChatDiff) -> Unit,
+    // Closes the panel for the comments in the composer.
+    onReview: () -> Unit,
     // Takes the place of the diff until the owner signs in to the Git provider.
     signIn: (@Composable () -> Unit)? = null,
     // Null where the diff cannot show more of its files.
@@ -112,9 +117,10 @@ internal fun GitPanelView(
     if (file != null) {
         val repo = views.local(selected)
         val tracked = repo?.let(views::tracked) ?: views.remote(selected)
-        key(selected, file.path) {
+        key(selected) {
             GitFileView(file, panel.comment, pending, style, editable, pane, readFile?.takeIf { file.expandable },
                 onChange = { onNavigate(panel.copy(comment = it)) }, onAdd = onAdd, onBack = back,
+                onNext = files.next(file.path)?.let { { onNavigate(panel.copy(path = it)) } }, onReview = onReview,
                 previewList = {
                     Column {
                         tabs()
@@ -127,10 +133,7 @@ internal fun GitPanelView(
                     HorizontalDivider(color = colors.borderDefault)
                     GitMetadataRow(Modifier.fillMaxWidth()) {
                         GitChips(views, selected, ::select)
-                        if (tracked?.pullRequest != null) TextButton(onClick = { onViewPr(tracked) }) {
-                            Text(stringResource(R.string.git_view_pr), style = CoderTheme.type.bodySmall,
-                                color = colors.contentLink)
-                        }
+                        if (tracked != null) PullRequestLink(tracked) { onViewPr(tracked) }
                     }
                     HorizontalDivider(color = colors.borderDefault)
                 },
@@ -209,13 +212,19 @@ private fun GitBranch(repo: LocalRepository?, tracked: ChatDiff?, waiting: Boole
     Row(Modifier.padding(start = 20.dp, end = 8.dp, top = 12.dp, bottom = 4.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
         Icon(painterResource(R.drawable.ic_action_copy_branch), null, tint = colors.contentSecondary)
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        val context = LocalContext.current
+        val copy = stringResource(R.string.action_copy_branch)
+        val actions = branch?.let { listOf(RowAction(copy, R.drawable.ic_action_copy_branch) { context.copySensitive(copy, it) }) }.orEmpty()
+        val menu = remember { mutableStateOf(false) }
+        Column(Modifier.weight(1f).then(if (actions.isEmpty()) Modifier else Modifier.holdFor(actions, menu)),
+            verticalArrangement = Arrangement.spacedBy(2.dp)) {
             val name = branch ?: if (tracked != null) stringResource(R.string.git_branch)
                 else stringResource(if (waiting) R.string.git_waiting else R.string.git_unavailable)
             Text(name, style = type.code, maxLines = 2, overflow = TextOverflow.Ellipsis)
             val details = listOfNotNull(label, ahead).joinToString(" · ")
             if (details.isNotEmpty()) Text(details, style = type.mono,
                 color = colors.contentSecondary, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            RowActionMenu(actions, menu)
         }
         IconButton(onClick = onRefresh) { Icon(painterResource(R.drawable.ic_git_refresh), stringResource(R.string.git_refresh)) }
     }
@@ -266,9 +275,18 @@ private fun PullRequestRow(tracked: ChatDiff, number: String, working: Int, onVi
                     maxLines = if (working > 0) Int.MAX_VALUE else 2, overflow = TextOverflow.Ellipsis)
             }
         }
-        if (tracked.pullRequest != null) TextButton(onClick = onViewPr) {
-            Text(stringResource(R.string.git_view_pr), style = type.bodySmall, color = colors.contentLink)
-        }
+        PullRequestLink(tracked, onViewPr)
+    }
+}
+
+@Composable
+private fun PullRequestLink(tracked: ChatDiff, onViewPr: () -> Unit) {
+    val actions = pullRequestActions(tracked.pullRequest ?: return)
+    val menu = remember { mutableStateOf(false) }
+    Box(Modifier.clip(RoundedCornerShape(8.dp)).holdFor(actions, menu, onViewPr).heightIn(min = 48.dp).padding(horizontal = 12.dp),
+        contentAlignment = Alignment.Center) {
+        Text(stringResource(R.string.git_view_pr), style = CoderTheme.type.bodySmall, color = CoderTheme.colors.contentLink)
+        RowActionMenu(actions, menu)
     }
 }
 

@@ -10,6 +10,7 @@ internal const val styleKey = "agents.diff-view-style"
 internal class DiffStyle(read: (String) -> String? = { null }, private val save: (String, String?) -> Unit = { _, _ -> }) {
     var split by mutableStateOf(read(styleKey) == "split")
         private set
+    var wraps by mutableStateOf(false)
 
     fun choose(split: Boolean) {
         this.split = split
