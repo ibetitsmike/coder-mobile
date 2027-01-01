@@ -31,6 +31,22 @@ struct AccountPanelTests {
         #expect(read == ["Chats", "New chat", "Agents", "Projects", "Workspaces"], "\(read)")
     }
 
+    @Test func theBadgeLeavesTheDemoAtOnce() async throws {
+        _ = try await labels(argument: "CoderInitialTab", value: "agents", until: "Exit demo") { window in
+            var seen: Set<ObjectIdentifier> = []
+            let badge = find("Exit demo", in: window, seen: &seen)
+            #expect(badge.map { $0.accessibilityFrame.height >= 44 } == true)
+            #expect(badge?.accessibilityActivate() == true)
+            var left = false
+            for _ in 0..<40 where !left {
+                try? await Task.sleep(for: .milliseconds(100))
+                seen = []
+                left = find("Try a demo", in: window, seen: &seen) != nil
+            }
+            #expect(left)
+        }
+    }
+
     @Test func theBarKeepsTouchesFromTheRowsBehindIt() async throws {
         _ = try await labels(argument: "CoderInitialTab", value: "agents", until: "Search chats") { window in
             @MainActor func reachesTheList(_ x: CGFloat, _ y: CGFloat) -> Bool {
@@ -46,7 +62,7 @@ struct AccountPanelTests {
         }
     }
 
-    private func labels(argument: String, value: Any, until expected: String, check: (UIWindow) -> Void = { _ in }) async throws -> [String] {
+    private func labels(argument: String, value: Any, until expected: String, check: (UIWindow) async -> Void = { _ in }) async throws -> [String] {
         // SwiftUI builds its accessibility tree only for an assistive
         // client; this is the switch XCUITest flips.
         if let lib = dlopen("/usr/lib/libAccessibility.dylib", RTLD_NOW), let sym = dlsym(lib, "_AXSSetAutomationEnabled") {
@@ -71,12 +87,21 @@ struct AccountPanelTests {
             var seen: Set<ObjectIdentifier> = []
             read(window, into: &found, seen: &seen)
             if found.contains(expected) {
-                check(window)
+                await check(window)
                 return found
             }
         }
         Issue.record("\(expected) is not among \(found)")
         return found
+    }
+
+    private func find(_ label: String, in object: Any, seen: inout Set<ObjectIdentifier>) -> NSObject? {
+        guard let object = object as? NSObject, seen.insert(ObjectIdentifier(object)).inserted else { return nil }
+        if object.isAccessibilityElement { return object.accessibilityLabel == label ? object : nil }
+        for child in children(of: object) {
+            if let found = find(label, in: child, seen: &seen) { return found }
+        }
+        return nil
     }
 
     private func read(_ object: Any, into found: inout [String], seen: inout Set<ObjectIdentifier>) {
@@ -85,12 +110,17 @@ struct AccountPanelTests {
             found.append(object.accessibilityLabel ?? "")
             return
         }
-        // A plain view counts `NSNotFound` elements.
-        let count = object.accessibilityElementCount()
-        var children = object.accessibilityElements
-            ?? (count == NSNotFound ? [] : (0..<max(0, count)).compactMap { object.accessibilityElement(at: $0) })
-        if children.isEmpty, let view = object as? UIView { children = view.subviews.filter { !$0.isHidden } }
+        var children = children(of: object)
         if let modal = children.last(where: { ($0 as? NSObject)?.accessibilityViewIsModal == true }) { children = [modal] }
         for child in children { read(child, into: &found, seen: &seen) }
+    }
+
+    private func children(of object: NSObject) -> [Any] {
+        // A plain view counts `NSNotFound` elements.
+        let count = object.accessibilityElementCount()
+        let children = object.accessibilityElements
+            ?? (count == NSNotFound ? [] : (0..<max(0, count)).compactMap { object.accessibilityElement(at: $0) })
+        if children.isEmpty, let view = object as? UIView { return view.subviews.filter { !$0.isHidden } }
+        return children
     }
 }

@@ -64,16 +64,16 @@ public struct PageHeader: ToolbarContent {
         }
         if !titleIsBelow {
             ToolbarItem(placement: .topBarLeading) {
-                HStack(spacing: CoderMetrics.space8) {
+                HStack(spacing: 6) {
                     ExitDemoBadge()
                     Text(verbatim: title)
-                        .coderTextStyle(.rowTitle, size: exitDemo == nil || windowWidth >= 420 ? 24 : 20)
+                        .coderTextStyle(.rowTitle, size: exitDemo == nil || windowWidth >= 420 ? 24 : 18)
                         .foregroundStyle(CoderColor.contentPrimary)
                         .lineLimit(1)
                         .fixedSize()
                         .accessibilityAddTraits(.isHeader)
                 }
-                .padding(.leading, CoderMetrics.space4)
+                .padding(.leading, exitDemo == nil ? CoderMetrics.space4 : 0)
             }
             .sharedBackgroundVisibility(.hidden)
         }

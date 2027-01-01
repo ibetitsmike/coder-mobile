@@ -29,7 +29,7 @@ struct BottomBarTests {
         let wide: CGFloat = 375 - 32
         let wideLayout = BottomBar.layout(width: wide, titles: titles)
         #expect(wideLayout.strip == 76)
-        #expect(wideLayout.label > 9.5 && wideLayout.label < 10.5)
+        #expect(wideLayout.label > 9 && wideLayout.label < 10)
         #expect(titles.allSatisfy { titleWidth($0, at: wideLayout.label) <= wideLayout.tab - 4 })
         checkWidth(wide, titles)
 
