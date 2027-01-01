@@ -144,8 +144,9 @@ struct DemoModeTests {
             deployment: try #require(DeploymentID(baseURL: address)), userID: "u", username: "ada", name: "Ada",
             avatarURL: nil, lastUsedAt: .now, signedOut: true
         )
-        AccountDirectory(defaults: defaults).upsert(saved)
-        let known = makeApp(defaults)
+        let accounts = AccountDirectory(defaults: defaults)
+        accounts.upsert(saved)
+        let known = AppModel(auth: AuthService(store: MemoryStore(), accounts: accounts, transport: Offline()), defaults: defaults)
         #expect(isAtRest(known) == false)
         known.signInAgain(saved)
         #expect(isAtRest(known) == false)
