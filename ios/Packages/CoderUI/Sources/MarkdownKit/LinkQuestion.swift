@@ -89,44 +89,70 @@ enum AskedLink {
 
 struct AsksBeforeOpening: ViewModifier {
     @Environment(\.openURL) private var openURL
+    #if canImport(UIKit)
+    @State private var anchor = UIView()
+    #endif
 
     func body(content: Content) -> some View {
+        #if canImport(UIKit)
+        asking(content).background { LinkAnchor(view: anchor).accessibilityHidden(true) }
+        #else
+        asking(content)
+        #endif
+    }
+
+    private func asking(_ content: Content) -> some View {
         content.environment(\.openURL, OpenURLAction { url in
             guard let destination = AskedLink.destination(of: url) else {
                 openURL(url)
                 return .handled
             }
-            LinkQuestion.ask(destination) { openURL(destination) }
+            #if canImport(UIKit)
+            LinkQuestion.ask(destination, in: anchor.window) { openURL(destination) }
+            #endif
             return .handled
         })
     }
 }
 
-/// "Open This Link?" as an alert of the window in use, which is below the app
+#if canImport(UIKit)
+/// Tells which window the link is in. An iPad can show several.
+private struct LinkAnchor: UIViewRepresentable {
+    let view: UIView
+
+    func makeUIView(context: Context) -> UIView {
+        view.isUserInteractionEnabled = false
+        return view
+    }
+
+    func updateUIView(_ uiView: UIView, context: Context) {}
+}
+#endif
+
+/// "Open This Link?" as an alert of the link's window, which is below the app
 /// lock's window. Not a SwiftUI alert: a transcript cell can go away while the
 /// question shows, and a page under a sheet cannot present one.
 @MainActor
 public enum LinkQuestion {
     #if canImport(UIKit)
-    private static weak var current: UIAlertController?
+    private static let shown = NSHashTable<UIAlertController>.weakObjects()
 
-    static func ask(_ url: URL, open: @escaping @MainActor () -> Void) {
-        let window = UIApplication.shared.connectedScenes.lazy.compactMap { ($0 as? UIWindowScene)?.keyWindow }.first(where: \.isKeyWindow)
-        guard current == nil, var presenter = window?.rootViewController else { return }
+    static func ask(_ url: URL, in window: UIWindow?, open: @escaping @MainActor () -> Void) {
+        guard var presenter = window?.rootViewController else { return }
         while let presented = presenter.presentedViewController { presenter = presented }
+        if let alert = presenter as? UIAlertController, shown.contains(alert) { return }
         let alert = UIAlertController(title: String(localized: "markdown.link.question", bundle: .module), message: url.absoluteString, preferredStyle: .alert)
         alert.addAction(UIAlertAction(title: String(localized: "markdown.link.cancel", bundle: .module), style: .cancel))
         alert.addAction(UIAlertAction(title: String(localized: "markdown.link.open", bundle: .module), style: .default) { _ in open() })
-        current = alert
+        shown.add(alert)
         presenter.present(alert, animated: true)
     }
 
-    /// The question ends with the session it belongs to.
+    /// The questions end with the session they belong to.
     public static func dismiss() {
-        current?.dismiss(animated: false)
+        shown.allObjects.forEach { $0.dismiss(animated: false) }
     }
     #else
-    static func ask(_ url: URL, open: @escaping @MainActor () -> Void) {}
     public static func dismiss() {}
     #endif
 }
