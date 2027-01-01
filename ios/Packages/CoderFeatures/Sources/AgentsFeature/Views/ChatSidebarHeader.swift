@@ -3,12 +3,9 @@ import SwiftUI
 
 struct ChatSidebarHeader: View {
     let model: AgentsListModel
-    let menu: ScopeMenu
-    let actions: ScopeMenuActions
     let onNewChat: () -> Void
     let search: ChatSearchModel
     let searchFocus: FocusState<Bool>.Binding
-    let titleFocus: AccessibilityFocusState<Bool>.Binding
     /// Set while "Change order" is on, which only this can end.
     let onDoneReordering: (() -> Void)?
     let focusFirstRow: () -> Void
@@ -35,50 +32,19 @@ struct ChatSidebarHeader: View {
                 }
                 .frame(minHeight: CoderMetrics.touchTarget)
             } else {
-                titleRow
-            }
-            Group {
-                if let project = model.scopedProject, !project.description.isEmpty {
-                    Text(verbatim: project.description)
-                        .coderTextStyle(.caption)
-                        .foregroundStyle(CoderColor.contentSecondary)
-                        .lineLimit(1, atAccessibilitySizes: 3)
-                }
-                HStack(spacing: CoderMetrics.space8) {
-                    searchField
-                    filterButton
-                }
-                QuickFilterBar(
-                    selection: model.quickFilter,
-                    hasUnread: (model.chats ?? []).contains(where: \.hasUnread),
-                    onSelect: model.selectQuickFilter
+                SidebarTitleRow(
+                    L10n.string("chats.title"), createLabel: L10n.string("empty.new_chat"), systemImage: "square.and.pencil",
+                    onCreate: onNewChat
                 )
+            }
+            HStack(spacing: CoderMetrics.space8) {
+                searchField
+                filterButton
             }
             .modifier(ReorderDimmed(isOn: onDoneReordering != nil))
         }
         .padding(.horizontal, CoderMetrics.space12)
         .padding(.top, CoderMetrics.space4)
-    }
-
-    private var titleRow: some View {
-        HStack {
-            ScopeTitleButton(menu: menu, actions: actions)
-                .accessibilityFocused(titleFocus)
-                .hoverEffectDisabled()
-            Spacer(minLength: 0)
-            Button(action: onNewChat) {
-                Label(L10n.string("empty.new_chat"), systemImage: "square.and.pencil")
-                    .labelStyle(.iconOnly)
-                    .font(.system(size: 18, weight: .medium))
-                    .foregroundStyle(CoderColor.contentPrimary)
-                    .frame(width: CoderMetrics.touchTarget, height: CoderMetrics.touchTarget)
-                    .contentShape(Circle())
-            }
-            .buttonStyle(.plain)
-            .hoverEffect(.highlight)
-            .help(L10n.string("empty.new_chat"))
-            .accessibilityShowsLargeContentViewer()
-        }
     }
 
     private var searchField: some View {

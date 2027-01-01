@@ -6,8 +6,8 @@ struct ParentLinkTests {
     typealias Route = SignedInShell.AgentsRoute
 
     @Test func returnsToTheParentThatOpenedTheChat() {
-        let path: [Route] = [.projects, .chat("parent"), .chat("child")]
-        #expect(Route.openingParent("parent", in: path) == [.projects, .chat("parent")])
+        let path: [Route] = [.chat("parent"), .chat("child")]
+        #expect(Route.openingParent("parent", in: path) == [.chat("parent")])
     }
 
     @Test(arguments: [

@@ -782,13 +782,46 @@
         }
       }
     },
-    "Account and usage": {
+    "Choose a project": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Account and usage"
+            "value": "Choose a project"
+          }
+        }
+      }
+    },
+    "Open a project to see its chats and instructions.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open a project to see its chats and instructions."
+          }
+        }
+      }
+    },
+    "Choose an automation": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose an automation"
+          }
+        }
+      }
+    },
+    "Open an automation to see its schedule and its runs.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open an automation to see its schedule and its runs."
           }
         }
       }
@@ -822,17 +855,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Toggle sidebar"
-          }
-        }
-      }
-    },
-    "Usage": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Usage"
           }
         }
       }

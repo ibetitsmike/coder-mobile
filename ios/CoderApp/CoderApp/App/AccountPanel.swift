@@ -4,7 +4,7 @@ import SettingsFeature
 import SwiftUI
 import UsageKit
 
-/// Phones: the account picture opens this panel from the right (DECISIONS O19).
+/// The account picture opens this panel from the right (DECISIONS O19).
 struct AccountPanel: View {
     struct Actions {
         let close: () -> Void
@@ -180,6 +180,11 @@ struct AccountPanel: View {
         .accessibilityElement(children: .combine)
     }
 
+    /// `InboxButton.tsx:19-23`.
+    static func inboxLabel(_ count: Int) -> LocalizedStringKey {
+        count > 0 ? "Notifications, \(count) unread" : "Notifications"
+    }
+
     private var inboxRow: some View {
         row("Notifications", systemImage: "bell", action: actions.openInbox) {
             if let unread = InboxModel.badgeLabel(unreadCount) {
@@ -189,7 +194,7 @@ struct AccountPanel: View {
                 Circle().fill(CoderColor.contentLink).frame(width: 8, height: 8)
             }
         }
-        .accessibilityLabel(InboxBellButton.label(unreadCount))
+        .accessibilityLabel(Self.inboxLabel(unreadCount))
     }
 
     private func row(

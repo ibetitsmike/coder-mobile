@@ -10,9 +10,6 @@ public struct AgentsListView: View {
     let actions: ChatActionsModel
     let onNewChat: () -> Void
     let onOpenChat: (Chat) -> Void
-    let onOpenProject: (ChatProject) -> Void
-    let onNewProject: () -> Void
-    let onManageProjects: () -> Void
 
     @State private var search: ChatSearchModel
     @State private var cursor: String?
@@ -28,43 +25,28 @@ public struct AgentsListView: View {
     /// "Change order" is on: the pinned rows show drag handles and nothing
     /// else in the list responds.
     @State private var isReordering = false
-    @AccessibilityFocusState private var isTitleFocused: Bool
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.shellLayout) private var layout
-    @Environment(\.windowHeight) private var windowHeight
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-    @Environment(\.remoteIcons) private var icons
 
     public init(
         model: AgentsListModel,
         actions: ChatActionsModel,
         onNewChat: @escaping () -> Void,
-        onOpenChat: @escaping (Chat) -> Void,
-        onOpenProject: @escaping (ChatProject) -> Void,
-        onNewProject: @escaping () -> Void = {},
-        onManageProjects: @escaping () -> Void = {}
+        onOpenChat: @escaping (Chat) -> Void
     ) {
         self.model = model
         _search = State(initialValue: ChatSearchModel(list: model))
         self.actions = actions
         self.onNewChat = onNewChat
         self.onOpenChat = onOpenChat
-        self.onOpenProject = onOpenProject
-        self.onNewProject = onNewProject
-        self.onManageProjects = onManageProjects
     }
 
     public var body: some View {
 #if DEBUG
         let _ = StreamPerfSpans.count("body.AgentsList")
 #endif
-        let menu = model.scopeMenu(capacity: ProjectScopeRules.menuCapacity(
-            windowHeight: windowHeight,
-            isAccessibilitySize: dynamicTypeSize.isAccessibilitySize,
-            showsProjectSettings: model.projectID != nil
-        ))
         TimelineView(.periodic(from: .now, by: 30)) { _ in
-            list(now: model.clock(), menu: menu)
+            list(now: model.clock())
         }
         .listStyle(.insetGrouped)
         .scrollContentBackground(.hidden)
@@ -75,19 +57,6 @@ public struct AgentsListView: View {
         .background(CoderColor.surfacePrimary.ignoresSafeArea())
         .pageHeaderTitle(L10n.string("chats.title"))
         .toolbar { toolbar }
-        .popover(
-            isPresented: $model.isAllProjectsPresented,
-            attachmentAnchor: .rect(.rect(CGRect(x: 0, y: 0, width: 280, height: 56))),
-            arrowEdge: .top
-        ) {
-            AllProjectsSheet(model: model, onSelect: { projectID in
-                model.isAllProjectsPresented = false
-                select(projectID)
-            }, onNewProject: {
-                model.isAllProjectsPresented = false
-                onNewProject()
-            })
-        }
         .toolbar(layout == .regular ? .hidden : .automatic, for: .navigationBar)
         .refreshable { await model.refresh(in: projectID) }
         .safeAreaInset(edge: .top, spacing: 0) {
@@ -102,16 +71,6 @@ public struct AgentsListView: View {
             model.start()
             checkShareAuthorization()
         }
-        .onChange(of: model.projects?.map(\.id), initial: true) {
-            if let lost = model.reconcileScope(), layout == .regular {
-                actions.toast = CoderToast(style: .info, text: L10n.format("scope.lost", lost))
-            }
-        }
-        // The title menu's rows are images drawn when it opens, so its
-        // icons load before then.
-        .onChange(of: model.projects?.map(\.icon), initial: true) { _, projectIcons in
-            for icon in projectIcons ?? [] { icons?.load(icon) }
-        }
         .onChange(of: model.organizations?.map(\.id)) {
             model.syncOrganizationQueries()
             checkShareAuthorization()
@@ -121,28 +80,6 @@ public struct AgentsListView: View {
         }
         .onChange(of: model.listKey(in: projectID)) { isReordering = false }
         .onDisappear { isReordering = false }
-    }
-
-    private var menuActions: ScopeMenuActions {
-        ScopeMenuActions(
-            select: select,
-            showAllProjects: { model.isAllProjectsPresented = true },
-            newProject: onNewProject,
-            manageProjects: onManageProjects,
-            projectSettings: { if let project = model.scopedProject { onOpenProject(project) } },
-            retry: model.retryProjects,
-            opened: model.refreshProjectsIfStale
-        )
-    }
-
-    private func select(_ projectID: String?) {
-        model.selectScope(projectID)
-        let announcement = projectID == nil
-            ? L10n.string("scope.showing_all")
-            : L10n.format("scope.showing", model.scopeLabel ?? "")
-        AccessibilityNotification.Announcement(announcement).post()
-        // The rows under the title are replaced; keep VoiceOver on the title.
-        isTitleFocused = true
     }
 
     @ToolbarContentBuilder
@@ -172,19 +109,19 @@ public struct AgentsListView: View {
     }
 
     @ViewBuilder
-    private func list(now: Date, menu: ScopeMenu) -> some View {
+    private func list(now: Date) -> some View {
         ScrollViewReader { proxy in
             let content = displayedContent(now: now)
             if layout == .regular {
-                sidebar(menu: menu, now: now, content: content, proxy: proxy)
+                sidebar(now: now, content: content, proxy: proxy)
             } else {
                 chatList(now: now, content: content)
             }
         }
     }
 
-    /// Narrow windows list every chat (DECISIONS O19).
-    private var projectID: String? { layout == .regular ? model.projectID : nil }
+    /// The list shows every chat (DECISIONS O19).
+    private let projectID: String? = nil
     private var listState: QueryState { model.cache.state(model.listKey(in: projectID)) }
     private var activeChatID: String? { layout == .regular ? selectedChatID : model.activeChatID }
     private var searching: Bool { layout == .regular && search.hasActiveSearch }
@@ -193,14 +130,14 @@ public struct AgentsListView: View {
         guard searching else { return model.content(in: projectID, now: now) }
         guard let results = search.results, !search.isLoading else { return nil }
         return ChatListContent(chats: results, currentUserID: model.currentUserID,
-                               projects: projectID == nil ? model.projects : [], groupBy: model.groupBy, now: now)
+                               projects: model.projects, groupBy: model.groupBy, now: now)
     }
 
-    private func sidebar(menu: ScopeMenu, now: Date, content: ChatListContent?, proxy: ScrollViewProxy) -> some View {
+    private func sidebar(now: Date, content: ChatListContent?, proxy: ScrollViewProxy) -> some View {
         let rows = content?.visibleRows(collapsed: model.collapsedSections, expanded: model.expandedChatIDs) ?? []
         return VStack(spacing: 0) {
-            ChatSidebarHeader(model: model, menu: menu, actions: menuActions, onNewChat: onNewChat, search: search,
-                              searchFocus: $searchFocused, titleFocus: $isTitleFocused,
+            ChatSidebarHeader(model: model, onNewChat: onNewChat, search: search,
+                              searchFocus: $searchFocused,
                               onDoneReordering: isReordering ? { withAnimation { isReordering = false } } : nil) {
                 cursor = rows.first?.id
                 listFocused = true
