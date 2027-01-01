@@ -318,6 +318,17 @@ import Testing
         #expect(fixture.server.calls == [.clear])
     }
 
+    @Test(arguments: ["/clear", "/compact"])
+    func anAnswerNamedLikeACommandIsSentAsText(command: String) async throws {
+        let fixture = try await started()
+        defer { fixture.stop() }
+        try load(fixture)
+        try await fixture.composer.submitAnswer(command)
+        try await fixture.composer.sendSpoken(command)
+        #expect(fixture.server.calls.count == 2)
+        #expect(fixture.server.calls.allSatisfy { if case .send(let body) = $0 { body.contains(command.dropFirst()) } else { false } })
+    }
+
     @Test func aFailedCompactPutsTheTextBack() async throws {
         let fixture = try await started()
         defer { fixture.stop() }

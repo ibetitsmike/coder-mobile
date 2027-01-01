@@ -278,7 +278,7 @@ struct ChatMenuTests {
         #expect(menu(chat: generic).prLinks.first?.label == "Pull request")
 
         let filtered = makeChat(id: "c3", updatedAt: updated, extra: [
-            "diff_statuses": [pr(state: nil), pr(state: ""), pr(url: ""), pr(state: "open", url: nil)],
+            "diff_statuses": [pr(state: nil), pr(state: ""), pr(url: ""), pr(state: "open", url: nil), pr(url: "ssh://github.com/acme/repo/pull/7")],
         ])
         #expect(menu(chat: filtered).prLinks.isEmpty)
     }
