@@ -56,7 +56,6 @@ import com.coder.agents.automations.AutomationRef
 import com.coder.agents.conversation.VoiceSettings
 import com.coder.agents.conversation.models
 import com.coder.agents.ui.theme.CoderTheme
-import java.time.ZoneId
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import okhttp3.HttpUrl
@@ -102,11 +101,12 @@ private enum class SettingsRoute { General, Agents, Skills, Compaction, Mcp, Sec
 @Composable
 internal fun SettingsScreen(account: SignedIn, savedCount: Int, scroll: ScrollState,
     selection: ChatSelection, onSwitch: () -> Unit, onSignOut: () -> Unit, onChat: (String) -> Unit,
-    feedbackAddress: String, onShow: (HomeTab) -> Unit, width: Dp) {
+    feedbackAddress: String, onShow: (HomeTab) -> Unit, width: Dp, onTake: (HomeTab) -> Unit = {}) {
+    val listAlone = LocalListAlone.current
     val online by account.session.online.collectAsState()
     var route by rememberSaveable { mutableStateOf<SettingsRoute?>(null) }
     var feedbackFromPanel by rememberSaveable { mutableStateOf(false) }
-    if (selection.feedback) {
+    if (selection.feedback && !listAlone) {
         LaunchedEffect(Unit) {
             selection.feedback = false
             selection.automations = false
@@ -119,17 +119,17 @@ internal fun SettingsScreen(account: SignedIn, savedCount: Int, scroll: ScrollSt
         }
         return
     }
-    if (selection.automations) {
+    if (selection.automations || listAlone) {
         val feed = account.automations
         val acts = account.automationActs
         val forms = account.automationForms
         if (feed != null && acts != null && forms != null) {
             val editor = forms.open
             val choices = forms.choices
-            val formVisible = automationFormVisible(
+            val formVisible = !listAlone && !selection.formHidden && automationFormVisible(
                 editor, selection.automationChatId, selection.automation,
             )
-            if (editor != null) {
+            if (editor != null && !listAlone) {
                 LaunchedEffect(editor, editor.result, formVisible, selection.automation,
                     selection.automationChatId) {
                     val saved = editor.result as? SaveResult.Saved ?: return@LaunchedEffect
@@ -156,33 +156,26 @@ internal fun SettingsScreen(account: SignedIn, savedCount: Int, scroll: ScrollSt
             }
             if (formVisible && editor != null && choices != null) {
                 val automation = editor.edited?.let { feed.version(it.ref) }
-                AutomationFormScreen(editor, choices, feed.organizations, automation, online,
-                    onClose = {
-                        forms.close()
-                        selection.automationForm = null
-                    })
+                WholeRoom(width, editor) {
+                    AutomationFormScreen(editor, choices, feed.organizations, automation, online,
+                        onClose = {
+                            forms.close()
+                            selection.automationForm = null
+                        })
+                }
                 return
             }
-            val ref = selection.automation
+            val ref = selection.automation.takeUnless { listAlone }
             AgentPanes(width, ref != null, list = {
                 AutomationsScreen(feed, acts, account.session, account.session.account.id, selection.automationsList,
                     onOpen = {
-                        selection.leaveChatAutomation(it.ref)
+                        onTake(HomeTab.Automate)
                         selection.automation = it.ref
                     }, onChat = onChat, onBack = {
                         onShow(HomeTab.Chats)
-                    }, forms = forms, onCreate = {
-                        val allowed = forms.createOrganizations.orEmpty()
-                        val organization = automationCreateOrganization(
-                            feed.organization, feed.organizations, allowed,
-                        )
-                        if (organization != null) {
-                            selection.leaveChatAutomation(null)
-                            forms.create(organization.id, ZoneId.systemDefault().id)
-                        }
-                    }, onEdit = {
-                        selection.leaveChatAutomation(it.ref)
+                    }, forms = forms, onCreate = { createAutomation(feed, forms, selection) }, onEdit = {
                         forms.edit(it)
+                        selection.openForm(HomeSection.Settings)
                     }, selected = ref)
             }, chat = { split ->
                 if (ref == null) EmptyPane(R.string.automations_choose)
@@ -192,8 +185,11 @@ internal fun SettingsScreen(account: SignedIn, savedCount: Int, scroll: ScrollSt
                             projects = account.chats::projects)
                     }
                     AutomationScreen(page, acts, account.session, account.session.account.id,
-                        onBack = selection::backFromAutomation, beside = split && selection.automationChatId == null,
-                        onChat = onChat, onEdit = forms::edit, form = editor)
+                        onBack = selection::backFromAutomation, beside = split && !selection.covers,
+                        onChat = onChat, onEdit = {
+                            forms.edit(it)
+                            selection.formHidden = false
+                        }, form = editor)
                 }
             })
             return

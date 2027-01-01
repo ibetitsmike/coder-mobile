@@ -76,6 +76,8 @@
     <string name="projects_picker_grid">Emojis and icons</string>
     <string name="projects_picker_skin_tone">Skin tone: %1$s</string>
     <string name="projects_picker_skin_tone_default">default</string>
+    <string name="projects_search">Search projects</string>
+    <string name="projects_no_matches">No projects match your search</string>
     <string name="projects_new">New project</string>
     <string name="projects_edit">Edit project</string>
     <string name="projects_delete">Delete project</string>

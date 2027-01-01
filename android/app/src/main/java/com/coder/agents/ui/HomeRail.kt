@@ -1,12 +1,13 @@
 package com.coder.agents.ui
 
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
@@ -18,6 +19,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
@@ -36,7 +38,6 @@ import com.coder.agents.R
 import com.coder.agents.ui.theme.CoderTheme
 
 private val railGap = 14.dp
-private val railButton = 52.dp
 private val railTarget = 48.dp
 private val placeIcon = 32.dp
 private val placeGap = 4.dp
@@ -44,10 +45,8 @@ private val railTop = 4.dp
 private val railBottom = 8.dp
 
 /** The height of everything in the rail. In a lower window the places scroll. */
-internal fun railContent(places: Int, labelHeight: Dp, search: Boolean): Dp {
-    val buttons = railTarget + railGap + railButton + if (search) railGap + railTarget else 0.dp
-    return railTop + buttons + (railGap + placeIcon + placeGap + labelHeight) * places + railBottom
-}
+internal fun railContent(places: Int, labelHeight: Dp): Dp =
+    railTop + railTarget + (railGap + placeIcon + placeGap + labelHeight) * places + railBottom
 
 @Composable
 internal fun railLabelStyle(tabs: List<HomeTab>, width: Dp): TextStyle {
@@ -57,7 +56,7 @@ internal fun railLabelStyle(tabs: List<HomeTab>, width: Dp): TextStyle {
     return if (scale < 1f) type.copy(fontSize = type.fontSize * scale * 0.99f, lineHeight = type.lineHeight * scale) else type
 }
 
-/** The bar of a wide window: the picture, New chat, search and the places. */
+/** The places at the side of a wide window, until the user closes it. */
 @Composable
 internal fun HomeRail(
     tabs: List<HomeTab>,
@@ -65,35 +64,35 @@ internal fun HomeRail(
     needsYou: Int,
     style: TextStyle,
     motion: FigureMotionState?,
-    account: @Composable () -> Unit,
-    onCreate: () -> Unit,
-    onSearch: (() -> Unit)?,
+    onClose: () -> Unit,
     onSelect: (HomeTab) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val colors = CoderTheme.colors
     Column(modifier.fillMaxHeight().padding(top = railTop, bottom = railBottom), horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(railGap)) {
-        account()
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()),
-            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(railGap)) {
-            FilledIconButton(onClick = onCreate, modifier = Modifier.size(railButton), shape = RoundedCornerShape(12.dp),
-                colors = IconButtonDefaults.filledIconButtonColors(
-                    containerColor = colors.surfaceInvert, contentColor = colors.contentInvert)) {
-                Icon(painterResource(R.drawable.ic_queue_edit), stringResource(R.string.new_chat))
-            }
-            if (onSearch != null) IconButton(onClick = onSearch, modifier = Modifier.size(railTarget)) {
-                Icon(painterResource(R.drawable.ic_search), stringResource(R.string.jump_title))
-            }
-            Column(Modifier.fillMaxWidth().selectableGroup(), verticalArrangement = Arrangement.spacedBy(railGap)) {
-                tabs.forEachIndexed { index, tab ->
-                    RailPlace(tab, tab == selected, style, tab.needsYouLabel(needsYou)) {
-                        motion?.taps?.trySend(FigureTap.Tab(lookAt(index, tabs.size)))
-                        onSelect(tab)
-                    }
+        RoundButton(R.drawable.ic_cross, stringResource(R.string.rail_close), onClick = onClose)
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).selectableGroup(),
+            verticalArrangement = Arrangement.spacedBy(railGap)) {
+            tabs.forEachIndexed { index, tab ->
+                RailPlace(tab, tab == selected, style, tab.needsYouLabel(needsYou)) {
+                    motion?.taps?.trySend(FigureTap.Tab(lookAt(index, tabs.size)))
+                    onSelect(tab)
                 }
             }
         }
+    }
+}
+
+/** A round button with a line around it, or filled when it creates something. */
+@Composable
+internal fun RoundButton(icon: Int, label: String, filled: Boolean = false, onClick: () -> Unit) {
+    val colors = CoderTheme.colors
+    IconButton(onClick = onClick, modifier = Modifier.size(railTarget), shape = CircleShape,
+        colors = IconButtonDefaults.iconButtonColors(
+            containerColor = if (filled) colors.surfaceInvert else Color.Transparent,
+            contentColor = if (filled) colors.contentInvert else colors.contentPrimary)) {
+        Box(Modifier.fillMaxSize().then(if (filled) Modifier else Modifier.border(1.dp, colors.borderDefault, CircleShape)),
+            contentAlignment = Alignment.Center) { Icon(painterResource(icon), label, Modifier.size(20.dp)) }
     }
 }
 

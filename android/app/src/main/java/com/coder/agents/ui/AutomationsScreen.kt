@@ -9,7 +9,6 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -18,7 +17,6 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.painterResource
@@ -29,7 +27,6 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -40,6 +37,7 @@ import com.coder.agents.auth.deploymentUnreachable
 import com.coder.agents.ui.theme.CoderTheme
 import com.coder.agents.wire.Organization
 import java.time.Instant
+import java.time.ZoneId
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -58,6 +56,15 @@ internal fun automationCreateOrganization(
         allowedOrganizations.firstOrNull { it.id == organization.id }
     }
     return selected ?: default ?: allowedOrganizations.firstOrNull()
+}
+
+internal fun createAutomation(feed: AutomationFeed, forms: AutomationForms, selection: ChatSelection) {
+    val unfinished = selection.formHidden && forms.open?.creating == true
+    if (!unfinished) {
+        val organization = automationCreateOrganization(feed.organization, feed.organizations, forms.createOrganizations.orEmpty())
+        forms.create(organization?.id ?: return, ZoneId.systemDefault().id)
+    }
+    selection.openForm(HomeSection.Settings)
 }
 
 @Composable
@@ -121,7 +128,7 @@ internal fun AutomationsScreen(
             else -> onBack()
         }
     }
-    BackHandler(enabled = selected == null, onBack = back)
+    BackHandler(enabled = selected == null && !LocalListAlone.current, onBack = back)
     LaunchedEffect(sheetRef, loaded, sheetAutomation) {
         if (sheetRef != null && loaded && sheetAutomation == null) sheetState = AutomationSheetState()
     }
@@ -305,11 +312,9 @@ private fun AutomationGroup(
     onOpen: (Automation) -> Unit,
     onActions: (Automation) -> Unit,
 ) {
-    Column(Modifier.clip(RoundedCornerShape(14.dp))
-        .background(CoderTheme.colors.surfaceSecondary)) {
+    Column(Modifier.listCard(first = true, last = true, 14.dp)) {
         rows.forEachIndexed { index, row ->
-            if (index > 0) HorizontalDivider(Modifier.padding(start = 16.dp, end = 16.dp),
-                thickness = Dp.Hairline, color = CoderTheme.colors.borderDefault)
+            if (index > 0) ListDivider(16.dp)
             AutomationRow(row, acts, viewer, now, row.ref == selected, onOpen, onActions)
         }
     }

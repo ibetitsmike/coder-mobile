@@ -23,7 +23,7 @@ internal fun AccountHome(model: SignInModel, signedIn: SignedIn, home: Home, sel
     entry: (@Composable () -> Unit)? = null, news: WhatsNew? = null,
     feedbackAddress: String = BuildConfig.FEEDBACK_ADDRESS) {
     val wide = !compactWindow()
-    SideEffect { selection.wide = wide }
+    SideEffect { selection.fit(wide) }
     val session = signedIn.session
     if (session.demo != null) return AttachmentDownloads(session) {
         LinkQuestions {

@@ -11,7 +11,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -23,11 +22,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -37,7 +36,6 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.coder.agents.R
 import com.coder.agents.chats.ChatFeed
@@ -87,18 +85,24 @@ internal fun ProjectsScreen(
         refreshProjects()
         scope.loadPins(pins)
     }
-    BackHandler(enabled = !beside, onBack = onBack)
+    BackHandler(enabled = !beside && !LocalListAlone.current, onBack = onBack)
     val summaries = pins?.summaries
     val failure = pins?.failure
-    val groups = remember(projects, summaries, now) {
+    // Only a wide window has the search so far.
+    var search by rememberSaveable { mutableStateOf("") }
+    var searchOpen by rememberSaveable { mutableStateOf(false) }
+    val wide = LocalWideHeader.current != null
+    val groups = remember(projects, summaries, now, search, wide) {
         if (projects == null) emptyList()
-        else projectGroups(projects, summaries, source.userId,
+        else projectGroups(if (wide) projects.named(search) else projects, summaries, source.userId,
             loadedActivity(feed?.rows.orEmpty(), source.userId))
     }
     // The rows wait for the projects and, when the server has them, the summaries.
     val loading = projects == null || (pins != null && !pins.routesMissing && failure == null && summaries == null)
     Column(Modifier.fillMaxSize().pageInsets()) {
-        PageHeader(R.string.projects_title)
+        PageHeader(R.string.projects_title, if (!wide) null else {
+            PageSearch(search, { search = it }, R.string.projects_search, searchOpen, { searchOpen = it })
+        })
         PullToRefreshBox(isRefreshing = false, onRefresh = ::reload, modifier = Modifier.weight(1f)) {
             LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(
                 start = 16.dp, end = 16.dp, top = 4.dp, bottom = if (canCreate) 88.dp else 32.dp)) {
@@ -117,8 +121,9 @@ internal fun ProjectsScreen(
                     groups.isEmpty() -> item {
                         Column(Modifier.fillParentMaxWidth().padding(vertical = 48.dp),
                             horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(stringResource(R.string.projects_empty_yours_title), style = type.listTitle)
-                            Text(stringResource(R.string.projects_empty_yours_description),
+                            if (wide && search.isNotBlank()) Text(stringResource(R.string.projects_no_matches), style = type.listTitle)
+                            else Text(stringResource(R.string.projects_empty_yours_title), style = type.listTitle)
+                            if (!wide || search.isBlank()) Text(stringResource(R.string.projects_empty_yours_description),
                                 style = type.bodySmall, color = colors.contentSecondary)
                         }
                     }
@@ -148,6 +153,9 @@ internal fun ProjectsScreen(
     }
 }
 
+internal fun List<ChatProject>.named(search: String): List<ChatProject> =
+    if (search.isBlank()) this else filter { it.name.contains(search.trim(), ignoreCase = true) }
+
 @Composable
 private fun ProjectRowCard(
     row: ProjectRow,
@@ -162,15 +170,8 @@ private fun ProjectRowCard(
     onEdit: (ChatProject) -> Unit,
     onDelete: (ChatProject) -> Unit,
 ) {
-    val colors = CoderTheme.colors
-    val radius = 14.dp
-    val top = if (index == 0) radius else 0.dp
-    val bottom = if (index == rows.lastIndex) radius else 0.dp
-    Column(Modifier.clip(RoundedCornerShape(top, top, bottom, bottom))
-        .background(colors.surfaceSecondary)) {
-        if (index > 0) HorizontalDivider(
-            Modifier.padding(start = 52.dp, end = 16.dp),
-            thickness = Dp.Hairline, color = colors.borderDefault)
+    Column(Modifier.listCard(index == 0, index == rows.lastIndex, 14.dp)) {
+        if (index > 0) ListDivider(52.dp)
         ProjectItem(row, actionRows, now, current, pins, snackbar, onOpen, onEdit, onDelete)
     }
 }

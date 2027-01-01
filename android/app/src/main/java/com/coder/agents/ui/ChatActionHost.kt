@@ -98,6 +98,24 @@ internal fun rememberChatActions(source: ChatSource): ChatActionState {
     return remember(source) { ChatActionState(source, rename, window) }
 }
 
+/** Whether the user may share the chat. False while that is unknown. */
+@Composable
+internal fun rememberShares(source: ChatSource, chat: ChatSummary?, id: String? = chat?.id): Boolean {
+    var allowed by remember(id) { mutableStateOf(false) }
+    LaunchedEffect(id, chat != null) {
+        val summary = chat ?: return@LaunchedEffect
+        if (!summary.canActAsOwner(source.userId) || summary.parentId != null) return@LaunchedEffect
+        allowed = try {
+            summary.organizationId != null && source.shareAllowed(summary)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            false
+        }
+    }
+    return allowed
+}
+
 @Composable
 internal fun ChatActionHost(
     state: ChatActionState,
@@ -200,18 +218,7 @@ internal fun ChatActionHost(
     // Asked once per opening of the menu and hidden while unknown (docs/06
     // section 6.1). Keyed by the chat, not the target: choosing Share changes
     // the target and must keep the answer.
-    var shareAllowed by remember(id) { mutableStateOf<Boolean?>(null) }
-    LaunchedEffect(id, chat != null) {
-        val summary = chat ?: return@LaunchedEffect
-        if (!summary.canActAsOwner(source.userId) || summary.parentId != null) return@LaunchedEffect
-        shareAllowed = try {
-            if (summary.organizationId == null) false else source.shareAllowed(summary)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Exception) {
-            false
-        }
-    }
+    val shareAllowed = rememberShares(source, chat, id)
     val options = chat?.actions(source.userId, current != null, expanded, target.fromList, shareAllowed,
         windows = openWindow != null)
         .orEmpty().withPinMoves(moves)

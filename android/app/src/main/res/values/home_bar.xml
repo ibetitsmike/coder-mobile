@@ -5,4 +5,8 @@
         <item quantity="one">Agents, %d needs you</item>
         <item quantity="other">Agents, %d need you</item>
     </plurals>
+    <string name="rail_open">Open menu</string>
+    <string name="rail_close">Close menu</string>
+    <string name="column_workspace">Open workspace</string>
+    <string name="column_workspace_running">Running</string>
 </resources>

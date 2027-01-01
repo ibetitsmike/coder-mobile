@@ -33,14 +33,33 @@ import com.coder.agents.ui.theme.CoderTheme
 /** Brings back the list that Ctrl-Alt-S hid beside a chat. */
 internal val LocalShowList = compositionLocalOf<(() -> Unit)?> { null }
 
+/** The list of the chosen place, when the page beside it belongs to another one. [beside] is whether it also stands beside a page that took the whole room. */
+internal class PlaceList(val beside: Boolean, val onWhole: () -> Unit, val content: @Composable () -> Unit)
+
+internal val LocalPlaceList = compositionLocalOf<PlaceList?> { null }
+
+/** Whether a screen shows its list alone, beside a page of another screen. */
+internal val LocalListAlone = compositionLocalOf { false }
+
+/** A page that takes the whole room until the user chooses another place. [visit] is what makes it a new one. */
+@Composable
+internal fun WholeRoom(width: Dp, visit: Any, content: @Composable () -> Unit) {
+    val places by rememberUpdatedState(LocalPlaceList.current)
+    LaunchedEffect(visit) { places?.onWhole?.invoke() }
+    AgentPanes(width, true, list = {}, chat = { content() }, whole = places?.beside != true)
+}
+
+@Composable
+internal fun ShowListButton(onClick: () -> Unit) {
+    IconButton(onClick = onClick) { Icon(painterResource(R.drawable.ic_chat_list), stringResource(R.string.pane_show_list)) }
+}
+
 /** The way out of a page in a pane: the hidden list comes back, or Back. Beside the list there is nothing to leave. */
 @Composable
 internal fun PaneBackButton(beside: Boolean, onBack: () -> Unit) {
     val showList = LocalShowList.current
     when {
-        showList != null -> IconButton(onClick = showList) {
-            Icon(painterResource(R.drawable.ic_chat_list), stringResource(R.string.pane_show_list))
-        }
+        showList != null -> ShowListButton(showList)
         beside -> Spacer(Modifier.width(8.dp))
         else -> BackButton(onBack)
     }
@@ -87,7 +106,10 @@ internal fun AgentPanes(
     chat: @Composable (Boolean) -> Unit,
     panel: (@Composable (Boolean) -> Unit)? = null,
     onAutoOpenLayout: ((Boolean, Boolean) -> Unit)? = null,
+    whole: Boolean = false,
 ) {
+    if (LocalListAlone.current) return list(true)
+    val places = LocalPlaceList.current
     val rail = width >= railThreshold
     val fold = if (rail) separatingFold() else null
     var position by remember { mutableStateOf(Offset.Zero) }
@@ -101,40 +123,43 @@ internal fun AgentPanes(
         val panelKeyboard = open && WindowInsets.isImeVisible && panelFocused
         val widths = LocalPaneWidths.current
         val fitted = paneSplit(width, maxWidth, maxHeight, open, keyboard, hinge, widths[open])
-        val hidden = fitted != null && selected && !open && widths.listHidden
+        val hidden = fitted != null && selected && !open && (whole || widths.listHidden)
         val split = fitted.takeUnless { hidden }
         val beside = selected && (if (open) split != null else
             paneSplit(width, maxWidth, maxHeight, true, keyboard, hinge, widths[true]) != null)
         SideEffect { onAutoOpenLayout?.invoke(beside, panelKeyboard) }
         KeyShortcuts {
-            if (it != KeyShortcut.ToggleList || !selected || open || fitted == null) return@KeyShortcuts false
+            if (it != KeyShortcut.ToggleList || !selected || open || whole || fitted == null) return@KeyShortcuts false
             widths.toggleList()
             true
         }
         val shape = RoundedCornerShape(8.dp)
         val colors = CoderTheme.colors
-        val pane = if (!rail) Modifier else Modifier.clip(shape).background(colors.surfacePrimary)
-            .border(1.dp, colors.borderDefault, shape).padding(1.dp)
-        fun side(first: Boolean): Modifier {
-            val size = when {
-                split == null -> Modifier.fillMaxSize()
-                split.stacked && first -> Modifier.fillMaxWidth().height(split.first)
-                split.stacked -> Modifier.fillMaxSize().padding(top = split.first + split.gap)
-                first -> Modifier.fillMaxHeight().width(split.first)
-                else -> Modifier.fillMaxSize().padding(start = split.first + split.gap)
-            }
-            return size.then(pane)
+        fun side(first: Boolean): Modifier = when {
+            split == null -> Modifier.fillMaxSize()
+            split.stacked && first -> Modifier.fillMaxWidth().height(split.first)
+            split.stacked -> Modifier.fillMaxSize().padding(top = split.first + split.gap)
+            first -> Modifier.fillMaxHeight().width(split.first)
+            else -> Modifier.fillMaxSize().padding(start = split.first + split.gap)
         }
-        if (!selected || split != null && !open) Box(side(true)) { list(rail) }
+        if (!selected || split != null && !open) Box(side(true)) {
+            if (places != null) places.content() else list(rail)
+        }
+        if (split != null && !open) {
+            val middle = split.first + split.gap / 2
+            Box((if (split.stacked) Modifier.padding(top = middle).fillMaxWidth().height(1.dp)
+                else Modifier.padding(start = middle).fillMaxHeight().width(1.dp)).background(colors.borderDefault))
+        }
         if (selected || split != null) {
             Box(side(open).onFocusChanged { chatFocused = it.hasFocus }.focusGroup()) {
-                CompositionLocalProvider(LocalShowList provides if (hidden) widths::toggleList else null) { chat(split != null) }
+                CompositionLocalProvider(LocalShowList provides if (hidden && !whole) widths::toggleList else null) { chat(split != null) }
             }
         }
         if (panel != null) {
             val state = rememberSaveableStateHolder()
             if (!(rail && split == null && keyboard)) state.SaveableStateProvider("git") {
-                Box((if (split != null) side(false) else Modifier)
+                Box((if (split == null) Modifier else side(false).clip(shape).background(colors.surfacePrimary)
+                    .border(1.dp, colors.borderDefault, shape).padding(1.dp))
                     .onFocusChanged { panelFocused = it.hasFocus }) { panel(split != null) }
             }
         }

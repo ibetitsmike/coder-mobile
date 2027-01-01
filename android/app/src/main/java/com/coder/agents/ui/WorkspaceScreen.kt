@@ -1,6 +1,7 @@
 package com.coder.agents.ui
 
 import android.content.ActivityNotFoundException
+import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
@@ -20,6 +21,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -111,7 +113,14 @@ internal fun WorkspaceScreen(
     // The open workspace when the loaded rows may not hold it.
     linkedRow: MutableState<Workspace?> = retain { mutableStateOf(null) },
     signedIn: SignedIn? = null,
+    /** A row or its menu opens a page, which replaces what the right side shows. */
+    onTake: (Workspace) -> Unit = {},
+    /** Whether Back from the page leads to something else that is open. */
+    covers: Boolean = false,
 ) {
+    val listAlone = LocalListAlone.current
+    val ownList = LocalPlaceList.current == null
+    val context = LocalContext.current
     val icons = LocalProjectIcons.current
     val feed = controller.feed
     val online by detail.online.collectAsState()
@@ -126,7 +135,7 @@ internal fun WorkspaceScreen(
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
     var linked by linkedRow
-    if (requested != null) LaunchedEffect(requested) {
+    if (requested != null && !listAlone) LaunchedEffect(requested) {
         try {
             linked = if (page?.rows.orEmpty().any { it.id == requested }) null else detail.find(requested)
             creator?.close()
@@ -136,7 +145,9 @@ internal fun WorkspaceScreen(
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
-            scope.launch { snackbar.showSnackbar(resources.getString(R.string.ws_open_failed)) }
+            // The chat that asked for it comes back at once and takes this snackbar away.
+            if (covers) Toast.makeText(context, R.string.ws_open_failed, Toast.LENGTH_LONG).show()
+            else scope.launch { snackbar.showSnackbar(resources.getString(R.string.ws_open_failed)) }
         }
         onRequested()
     }
@@ -183,6 +194,7 @@ internal fun WorkspaceScreen(
         fun openForm(version: String?) {
             dismiss()
             selection.actions = null
+            onTake(failure.row)
             selection.page = failure.row.id
             controller.openParameters(failure.row, version)
         }
@@ -243,26 +255,28 @@ internal fun WorkspaceScreen(
             }
         }
     }
-    controller.files?.let { host ->
-        FilesPage(host, controller::closeFiles)
+    controller.files?.takeUnless { listAlone }?.let { host ->
+        WholeRoom(width, host) { FilesPage(host, controller::closeFiles) }
         return
     }
-    controller.terminal?.let { host ->
+    controller.terminal?.takeUnless { listAlone }?.let { host ->
         val workspace = (rows + listOfNotNull(linked)).firstOrNull { row -> row.agents.any { it.id == host.agentId } }
         val agent = workspace?.agents?.first { it.id == host.agentId }
         LaunchedEffect(lifecycle, host) { lifecycle.repeatOnStart { detail.followRegion() } }
-        TerminalPage(host, agent?.lifecycle, agent?.let { detail.forwardHost(workspace, it) }, controller::closeTerminal)
+        WholeRoom(width, host) {
+            TerminalPage(host, agent?.lifecycle, agent?.let { detail.forwardHost(workspace, it) }, controller::closeTerminal)
+        }
         return
     }
-    if (creator != null && creator.shown) {
-        Box(Modifier.fillMaxSize()) {
+    if (creator != null && creator.shown && !listAlone) {
+        WholeRoom(width, creator) { Box(Modifier.fillMaxSize()) {
             CreateWorkspacePage(creator, openLink = { link -> visit { link.toHttpUrl() } }, onCreated = { row ->
                 creator.close()
                 linked = row
                 selection.page = row.id
             })
             SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
-        }
+        } }
         return
     }
     val row = listed ?: linked?.takeIf { it.id == selection.page }
@@ -274,7 +288,7 @@ internal fun WorkspaceScreen(
         controller.closeParameters()
         unavailable = true
     }
-    val shown = row?.takeIf { it.templateLoaded }
+    val shown = row?.takeIf { it.templateLoaded && !listAlone }
     val title = stringResource(R.string.ws_actions)
     val grouped = !batch.selecting && query.status == null
     val workspaceGroups = if (grouped) WorkspaceGroupKind.entries.map { group ->
@@ -306,7 +320,7 @@ internal fun WorkspaceScreen(
         val content = row.rowData(controller.userId, icons?.image(row.templateIcon),
             caption?.let { stringResource(it) }, caption == R.string.ws_filter_outdated, stale = offline || feed.stale)
         if (batch.selecting) BatchRow(batch, row, content, now, enabled = error == null, narrow, modifier)
-        else LiveRow(content, modifier.semantics { if (current) selected = true }.combinedClickable(enabled = error == null || offline, onClick = { selection.page = row.id },
+        else LiveRow(content, modifier.semantics { if (current) selected = true }.combinedClickable(enabled = error == null || offline, onClick = { onTake(row); selection.page = row.id },
             onLongClick = if (error == null && row.templateLoaded) ({ selection.actions = row.id }) else null, onLongClickLabel = title)) { WorkspaceRow(it, now, narrow = narrow) }
     }
     AgentPanes(width, shown != null, list = {
@@ -412,8 +426,8 @@ internal fun WorkspaceScreen(
                 WorkspaceActions(controller, detail, detail.current(shown), now, icons?.image(shown.templateIcon), onChat,
                     dashboard = { version -> visit { dashboard(shown, version) } },
                     // The list and its selection stay beside the page, and Back ends the selection first.
-                    dismiss = { if (split && batch.selecting) batch.end() else selection.page = null },
-                    selection, asPage = true, beside = split, onAttach = onAttach, onDebug = onDebug)
+                    dismiss = { if (split && ownList && batch.selecting) batch.end() else selection.page = null },
+                    selection, asPage = true, beside = split && !covers, onAttach = onAttach, onDebug = onDebug)
                 SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
             }
         }
