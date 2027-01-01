@@ -102,7 +102,8 @@ private struct NewChatPage: View {
         .task(id: model.effectiveOrganization?.id) { await model.loadOrganization() }
         .task(id: [model.organizationID, model.skillProjectID]) { await model.observeSlashQueries() }
         .onChange(of: [model.organizationID, model.skillProjectID], initial: true) { model.reconcileSkillChipScope() }
-        .onAppear { if !isInline { isPromptFocused = true } }
+        // At accessibility sizes the keyboard would scroll a link's caution away.
+        .onAppear { if !isInline, !(dynamicTypeSize.isAccessibilitySize && model.linkPrompt != nil) { isPromptFocused = true } }
         .onChange(of: model.focusRequest) { isPromptFocused = true }
         .modifier(ProjectActionsForegroundRefetch(host: model))
         .alert(
