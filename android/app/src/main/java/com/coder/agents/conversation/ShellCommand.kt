@@ -1,7 +1,6 @@
 package com.coder.agents.conversation
 
 import org.json.JSONArray
-import org.json.JSONException
 import org.json.JSONObject
 
 internal data class ShellCommand(
@@ -86,15 +85,13 @@ internal fun MessageBlock.Tool.shell(result: ToolResult?, running: Boolean, sign
 // formatResultOutput (tools/utils.ts).
 private fun Payload?.formatted(): String {
     val text = this?.raw?.trim().orEmpty()
-    return try {
+    return parsedOrNull {
         when (text.firstOrNull()) {
             '{' -> JSONObject(text).let { it.string("content").trim().ifEmpty { it.toString(2).plainSlashes() } }
             '[' -> JSONArray(text).toString(2).plainSlashes()
             else -> text
         }
-    } catch (_: JSONException) {
-        text
-    }
+    } ?: text
 }
 
 // Android's JSON writer escapes every slash.

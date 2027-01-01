@@ -118,8 +118,7 @@ internal class Transcript(
     /** The stored message that has the call. A provider can use the ID of a call again. */
     fun messageId(tool: MessageBlock.Tool): Long? {
         val owners = messages.filter { row -> row.durableId != null && row.content.blocks.any { it is MessageBlock.Tool && it.id == tool.id } }
-        return (owners.lastOrNull { row -> row.content.blocks.any { it is MessageBlock.Tool && it.id == tool.id && it.args == tool.args } }
-            ?: owners.lastOrNull())?.id
+        return (owners.find { row -> row.content.blocks.any { it === tool } } ?: owners.lastOrNull())?.id
     }
 
     fun shows(id: String) = id in results

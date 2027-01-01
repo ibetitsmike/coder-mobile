@@ -11,13 +11,19 @@ internal fun JSONObject.toolError(): Any? = opt("error")?.takeUnless {
     it == JSONObject.NULL || it == "" || it == false || it is Number && it.toDouble() == 0.0
 }
 
+/** Null for text that is not JSON. Android's parser overflows the stack when the text is nested too deeply. */
+internal inline fun <T : Any> parsedOrNull(parse: () -> T?): T? = try {
+    parse()
+} catch (_: JSONException) {
+    null
+} catch (_: StackOverflowError) {
+    null
+}
+
 internal fun Payload?.fields(): JSONObject? {
     if (this == null || !raw.trimStart().startsWith('{')) return null
-    try {
-        return JSONObject(raw)
-    } catch (_: JSONException) {
-        if (!acceptsDelta) return null
-    }
+    parsedOrNull { JSONObject(raw) }?.let { return it }
+    if (!acceptsDelta) return null
     // A streamed command can be useful before the closing quote or brace arrives.
     var quoted = false
     var escaped = false
@@ -35,12 +41,8 @@ internal fun Payload?.fields(): JSONObject? {
         }
     }
     val partial = raw.dropLast(if (escaped) 1 else 0) + (if (quoted) "\"" else "") + "}"
-    try {
-        if (depth == 1) return JSONObject(partial)
-    } catch (_: JSONException) {
-        if (lastField < 0) return null
-    }
-    return if (lastField < 0) null else try { JSONObject(raw.take(lastField) + "}") } catch (_: JSONException) { null }
+    if (depth == 1) parsedOrNull { JSONObject(partial) }?.let { return it }
+    return if (lastField < 0) null else parsedOrNull { JSONObject(raw.take(lastField) + "}") }
 }
 
 internal fun JSONObject?.objects(key: String): List<JSONObject> {

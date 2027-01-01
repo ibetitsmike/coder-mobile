@@ -5,7 +5,6 @@ import com.coder.agents.wire.partTime
 import java.time.Instant
 import okhttp3.HttpUrl
 import org.json.JSONArray
-import org.json.JSONException
 import org.json.JSONObject
 import org.json.JSONTokener
 
@@ -62,21 +61,25 @@ private val wholeCallTools = userControlTools + setOf(
     "wait_for_events", "workflow_report",
 )
 
+// A page has 200 calls.
+private const val maxPages = 50
+
 internal suspend fun ConversationRequests.readInnerCalls(messageId: Long, get: suspend (HttpUrl) -> String): List<InnerCall> {
     val latest = linkedMapOf<String, InnerCall>()
-    val seen = mutableSetOf<String>()
     var page: String? = null
-    do {
+    repeat(maxPages) {
         val body = JSONObject(get(nestedCalls(messageId, page)))
         for (row in body.objects("calls")) {
             val call = row.innerCall(chatId) ?: continue
             val old = latest[call.id]
             if (old == null || call.seq > old.seq) latest[call.id] = call
         }
-        page = body.optional("next_page")?.takeIf { it.isNotEmpty() && seen.add(it) }
-    } while (page != null)
-    return latest.values.sortedWith(compareBy<InnerCall> { it.createdAt }.thenBy { it.id })
+        page = body.optional("next_page")?.takeIf { it.isNotEmpty() } ?: return latest.values.ordered()
+    }
+    return latest.values.ordered()
 }
+
+private fun Collection<InnerCall>.ordered() = sortedWith(compareBy<InnerCall> { it.createdAt }.thenBy { it.id })
 
 private fun JSONObject.innerCall(chatId: String): InnerCall? {
     val key = nestedKey(chatId) ?: return null
@@ -102,13 +105,11 @@ private fun JSONObject.contentValue(): Payload? {
     return Payload(if (text.isJson()) text else JSONObject().put("output", text).toString(), false)
 }
 
-private fun String.isJson(): Boolean = try {
+private fun String.isJson(): Boolean = parsedOrNull {
     val tokens = JSONTokener(this)
     val value = tokens.nextValue()
     (value is JSONObject || value is JSONArray) && tokens.nextClean() == '\u0000'
-} catch (_: JSONException) {
-    false
-}
+} == true
 
 /** The name as a direct call has it, so a tool of an MCP server never gets the card of a builtin. */
 private fun toolIdentity(toolId: String, servers: List<McpServer>): Pair<String, String?> {
@@ -153,7 +154,7 @@ private fun InnerCall.notes(writesFiles: Boolean): List<InnerNote> = buildList {
 
 private fun InnerCall.failure(name: String): Payload? {
     val message = error ?: return null
-    val subagent = childAction(name) != null && message.isJson() && JSONObject(message).toolError() != null
+    val subagent = childAction(name) != null && Payload(message, false).fields()?.toolError() != null
     return Payload(if (subagent) message else JSONObject().put("error", message).toString(), false)
 }
 

@@ -86,6 +86,29 @@ class InnerCallsTest {
         assertFalse(read[0].running)
     }
 
+    @Test fun `paging ends and keeps what it read`() = runBlocking {
+        var pages = 0
+        val read = requests.readInnerCalls(2) { page(row(++pages), next = "p$pages") }
+        assertEquals(50, pages)
+        assertEquals(50, read.size)
+    }
+
+    @Test fun `an error text in brackets is a text`() {
+        val row = row(1, state = "failed").put("tool_id", "builtin:spawn_agent")
+        fun result(message: String) = calls(row.put("result", JSONObject().put("status", "failed").put("error",
+            JSONObject().put("message", message)))).single().tool(null, servers).result?.value.fields()
+        assertEquals("[canceled]", result("[canceled]")!!.getString("error"))
+        assertEquals("gone", result("""{"error":"gone"}""")!!.getString("error"))
+    }
+
+    @Test fun `a repeated call ID belongs to the message of its block`() {
+        val call = """{"type":"tool-call","tool_call_id":"a","tool_name":"bash","args":{"command":"x","description":"x"}}"""
+        val messages = ConversationState.seed(chatId, JSONObject().put("messages", JSONArray("""[
+            {"id":2,"role":"assistant","content":[$call]},{"id":4,"role":"assistant","content":[$call]}]"""))).messages
+        val transcript = Transcript(messages)
+        assertEquals(listOf(2L, 4L), messages.map { transcript.messageId(it.content.blocks.single() as MessageBlock.Tool) })
+    }
+
     private fun tools(count: Int, failed: IntRange = IntRange.EMPTY, running: Int? = null) = List(count) { index ->
         InnerTool(MessageBlock.Tool("$index", "edit_files", null, false),
             ToolResult(null, index in failed, false, "").takeIf { index != running }, running = index == running)
@@ -162,6 +185,17 @@ class InnerCallsTest {
         server.reader.nextVisit()
         server.open("a")
         assertEquals(2, server.reads)
+    }
+
+    @Test fun `try again also works under a command that was read before`() = server { server ->
+        server.open("a")
+        server.answer = { throw IOException() }
+        server.open("b")
+        assertTrue(server.entry!!.failed)
+        server.answer = { emptyList() }
+        server.open("a")
+        assertEquals(3, server.reads)
+        assertFalse(server.entry!!.failed)
     }
 
     @Test fun `another error can be tried again and a new visit keeps the cards until it has read`() = server { server ->

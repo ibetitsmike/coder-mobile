@@ -24,7 +24,7 @@ internal data class InnerCalls(
     private val covered: Set<String> = emptySet(),
     private val asked: Set<String> = emptySet(),
 ) {
-    private fun needs(bashId: String) = bashId !in covered || calls.any { it.bashId == bashId && it.running }
+    private fun needs(bashId: String) = failed || bashId !in covered || calls.any { it.bashId == bashId && it.running }
 
     fun ask(bashId: String) = if (needs(bashId)) copy(loading = true, failed = false, asked = asked + bashId) else this
 
@@ -81,6 +81,9 @@ internal class InnerCallReader(
                 journal.update { InnerJournal(visit = it.visit, unavailable = true) }
             } else fail(messageId)
         } catch (_: JSONException) {
+            fail(messageId)
+        } catch (_: StackOverflowError) {
+            // Android's parser, with a journal that is nested too deeply.
             fail(messageId)
         }
     }
