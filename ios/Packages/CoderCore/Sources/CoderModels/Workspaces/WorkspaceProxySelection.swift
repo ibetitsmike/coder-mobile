@@ -42,6 +42,17 @@ public enum WorkspaceProxySelection {
         return regions.first(where: \.isPrimary)
     }
 
+    /// Where the app connects to a region: an `https` address, or `http` when the deployment's own
+    /// address is `http`.
+    public static func address(of region: Region, allowsHTTP: Bool) -> URL? {
+        guard let url = URL(string: region.pathAppURL), url.host() != nil, url.user() == nil, url.password() == nil else { return nil }
+        switch url.scheme?.lowercased() {
+        case "https": return url
+        case "http": return allowsHTTP ? url : nil
+        default: return nil
+        }
+    }
+
     /// The healthy region with the lowest latency (`selectByLatency`).
     public static func fastest(_ regions: [Region], latencies: [String: ProxyLatency]) -> Region? {
         regions

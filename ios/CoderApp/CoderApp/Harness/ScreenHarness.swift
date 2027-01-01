@@ -65,7 +65,7 @@ enum ScreenHarness {
                     pageURL: URL(string: "https://coder.example.com/cli-auth")!,
                     isSigningIn: false,
                     errorMessage: id == "Debug-Token-Error" ? "coder.example.com did not accept this token. It may have expired. Copy a new one and try again." : nil,
-                    onSignIn: { _ in },
+                    onSignIn: { _ in false },
                     onBack: {}
                 )
             })

@@ -39,6 +39,8 @@ struct ShareInbox {
 
     /// A share nobody opened the app for does not turn up days later.
     static let lifetime: TimeInterval = 24 * 60 * 60
+    /// Shares are written and read only while the phone is unlocked.
+    static var protection: [FileAttributeKey: Any] { [.protectionKey: FileProtectionType.complete] }
     private static let manifestName = "share.json"
 
     let directory: URL
@@ -53,13 +55,15 @@ struct ShareInbox {
         self.init(directory: container.appending(path: "Shares", directoryHint: .isDirectory))
     }
 
-    /// Moves `files`, which are in `staging`, along with it.
+    /// Moves `files`, which are in `staging`, along with it. Removes the shares that are too old,
+    /// because the app may not be opened for a long time.
     func add(text: String, files: [URL], staging: URL, target: Target? = nil, date: Date = .now) throws {
+        _ = current(now: .now)
         let prefix = staging.standardizedFileURL.path(percentEncoded: false)
         let paths = files.map { String($0.standardizedFileURL.path(percentEncoded: false).dropFirst(prefix.count)) }
         try JSONEncoder().encode(Manifest(text: text, files: paths, date: date, target: target))
             .write(to: staging.appending(path: Self.manifestName), options: .completeFileProtection)
-        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true, attributes: Self.protection)
         try FileManager.default.moveItem(at: staging, to: directory.appending(path: UUID().uuidString, directoryHint: .isDirectory))
     }
 

@@ -30,6 +30,8 @@
     <string name="action_reorder_failed">Failed to reorder pinned agents.</string>
     <string name="action_read_failed">Failed to mark agent as read.</string>
     <string name="action_unread_failed">Failed to mark agent as unread.</string>
+    <string name="action_moved">Chat moved to %1$s.</string>
+    <string name="action_moved_pin">Pinned projects come first in the project menu.</string>
     <string name="action_move_failed">Failed to move chat.</string>
     <string name="action_archive_failed">Failed to archive agent.</string>
     <string name="action_archive_delete_lookup_failed">Failed to look up workspace for deletion.</string>

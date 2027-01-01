@@ -18,7 +18,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.coder.agents.R
@@ -74,8 +77,17 @@ internal fun GitFileRow(
     }
 }
 
+internal fun fileStatusLabel(status: String): Int? = when (status) {
+    "A" -> R.string.git_added
+    "M" -> R.string.git_modified
+    "D" -> R.string.git_deleted
+    "R" -> R.string.git_renamed
+    else -> null
+}
+
 @Composable
 internal fun StatusBadge(status: String) {
+    val label = fileStatusLabel(status)?.let { stringResource(it) } ?: status
     val colors = CoderTheme.colors
     val shape = RoundedCornerShape(6.dp)
     val (content, surface, border) = when (status) {
@@ -89,6 +101,7 @@ internal fun StatusBadge(status: String) {
         style = CoderTheme.type.caption,
         color = content,
         modifier = Modifier
+            .clearAndSetSemantics { contentDescription = label }
             .heightIn(min = 24.dp)
             .background(surface, shape)
             .border(1.dp, border, shape)

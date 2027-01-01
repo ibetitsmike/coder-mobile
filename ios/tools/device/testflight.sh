@@ -4,8 +4,9 @@
 #   tools/device/testflight.sh [--version x.y.z] [--no-upload | --export]
 #
 # Set CODER_BUILD_NUMBER to a positive integer. For each upload, reserve a
-# number higher than previous builds. HEAD's short SHA is stamped ("-dirty" for
-# a tree with uncommitted or untracked files), shown in Settings. --version
+# number higher than previous builds. An upload needs a clean tree at a commit
+# of origin/main. HEAD's short SHA is stamped, shown in Settings ("-dirty" for
+# an archive or export with uncommitted or untracked files). --version
 # overrides MARKETING_VERSION for this archive only. --no-upload stops after
 # the archive. --export signs and exports the ipa to build/TestFlight/Export
 # without uploading it. CODER_BUNDLE_ID (default com.coder.agents) picks the
@@ -45,13 +46,19 @@ while [ $# -gt 0 ]; do
     --version) VERSION=${2:?--version needs x.y.z}; shift ;;
     --no-upload) MODE=archive ;;
     --export) MODE="export" ;;
-    -h|--help) sed -n '2,37p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) sed -n '2,38p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "unknown option: $1" >&2; exit 2 ;;
   esac
   shift
 done
 
 fail() { echo "$1" >&2; exit 1; }
+
+# An argument for the command language of `security -i`.
+quoted() {
+  local value=${1//\\/\\\\}
+  printf '"%s"' "${value//\"/\\\"}"
+}
 
 readonly BUILD_NUMBER=${CODER_BUILD_NUMBER:-}
 [[ $BUILD_NUMBER =~ ^[1-9][0-9]*$ ]] || fail "Set CODER_BUILD_NUMBER to a positive integer."
@@ -117,7 +124,17 @@ if [ -n "$KEYCHAIN" ]; then
 fi
 
 COMMIT=$(git -C "$ROOT" rev-parse --short HEAD)
-if [ -n "$(git -C "$ROOT" status --porcelain)" ]; then COMMIT=$COMMIT-dirty; fi
+if [ -n "$(git -C "$ROOT" status --porcelain)" ]; then
+  if [ "$MODE" = upload ]; then
+    git -C "$ROOT" status --short >&2
+    fail "The tree has uncommitted changes, so the build would not match $COMMIT."
+  fi
+  COMMIT=$COMMIT-dirty
+fi
+if [ "$MODE" = upload ]; then
+  git -C "$ROOT" fetch --quiet origin main || fail "Could not fetch origin/main."
+  git -C "$ROOT" merge-base --is-ancestor HEAD FETCH_HEAD || fail "$COMMIT is not on origin/main."
+fi
 SETTINGS=(DEVELOPMENT_TEAM="$TEAM" CURRENT_PROJECT_VERSION="$BUILD_NUMBER" CODER_COMMIT="$COMMIT")
 if [ -n "$VERSION" ]; then SETTINGS+=(MARKETING_VERSION="$VERSION"); fi
 
@@ -131,6 +148,7 @@ echo "Archiving build $BUILD_NUMBER from $COMMIT"
 xcodebuild -project "$ROOT/CoderApp/CoderApp.xcodeproj" -scheme CoderApp \
   -configuration Release -destination generic/platform=iOS \
   -derivedDataPath "$OUT/DerivedData" -archivePath "$ARCHIVE" \
+  -onlyUsePackageVersionsFromResolvedFile \
   -xcconfig "$ROOT/tools/device/TestFlight.xcconfig" "${AUTH[@]}" "${SETTINGS[@]}" archive -quiet
 
 if [ "$MODE" = archive ]; then
@@ -142,8 +160,10 @@ DESTINATION=upload
 if [ "$MODE" = export ]; then DESTINATION="export"; fi
 if [ -n "$KEYCHAIN" ]; then
   # Unlocked here, not before the archive, so the keychain's idle lock
-  # cannot close it in between.
-  security unlock-keychain -p "$(<"$PASSWORD_FILE")" "$KEYCHAIN" 2>/dev/null \
+  # cannot close it in between. The password goes over stdin, because other
+  # processes can read the arguments of a command.
+  printf 'unlock-keychain -p %s %s\n' "$(quoted "$(<"$PASSWORD_FILE")")" "$(quoted "$KEYCHAIN")" \
+    | security -i >/dev/null 2>&1 \
     || fail "Could not unlock CODER_SIGNING_KEYCHAIN with CODER_SIGNING_KEYCHAIN_PASSWORD_FILE."
   APP_ID=${CODER_BUNDLE_ID:-com.coder.agents}
   /usr/libexec/PlistBuddy \

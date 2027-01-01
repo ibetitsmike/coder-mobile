@@ -3443,6 +3443,18 @@ still lacks the message ends the wait. The message goes from the chat and a noti
 says that it did not appear. The notice goes when the message arrives after all, at
 the next send and when the chat opens again. The app does not send it again.
 
+### P102 Android: more in the file diff and the Git panel (2027-01-01)
+
+This follows iOS: the next file, wrapped lines, the bar for comments that wait for
+the next message, the offer to pin a project after a chat moved there, and the
+actions to copy a pull request's link or the branch. These parts differ:
+
+- Wrap lines is a button in the header. Both sides of a split diff always wrap.
+- Next file is off while a comment is being written, so its text is not lost.
+- On a phone the diff stays open after a comment is added. Review closes the panel
+  and opens the keyboard for the message. A window with room for the panel shows
+  the comments in the composer beside it, so it has no bar.
+
 ### P105 The iOS app lock covers every way into the app (2026-12-29)
 
 "The app lock is on" means the setting, not that the app is locked right now. The
@@ -3610,3 +3622,48 @@ workspace needs.
 - **Live streams and terminals:** one message may have 8 MiB. At most four wait for the
   app to read them, then the app reads no more and the server has to wait. Nothing is
   dropped, and a terminal that prints faster than the phone can show it slows down.
+
+### P126 iOS: the sign-in page of an MCP server has no session (2027-01-01)
+
+- The app sends the connect and the callback request to the deployment itself. The web
+  view between them shows the provider's pages, keeps nothing and has no session of
+  the deployment. It opens web pages only and gives them no camera or microphone.
+- The app takes the provider's answer only at the address that the connect request
+  named, with the state of this attempt, and once. It sends the answer to the address
+  of the deployment that it uses itself.
+- Below the server's name the sheet shows the address of the open page: with a lock for
+  https, with "http://" otherwise, and foreign letters in their "xn--" form.
+- When the provider or the server refuses, the sheet closes and the page shows the
+  server's message.
+- A provider that is the deployment itself asks for a sign-in in the sheet. A sign-in
+  service that does not allow web views inside apps, such as Google, cannot be used
+  there.
+
+### P127 iOS: no sign-in runs over a live session (2027-01-01)
+
+As on Android. The address of a deployment that is signed in opens its session, typed or
+chosen from the recent ones, by browser or with a token. With the app lock on it stays
+behind the lock. Nothing is deleted, drafts stay, and a token that was pasted is not used.
+Who wants another user on that deployment signs out first, which cleans up as in P124. A
+session that the server refuses asks to sign in again.
+
+A new sign-in is stored once the server has said who it belongs to. Until then the phone
+does not change. If that request fails, the tokens cannot be stored, or the user leaves the
+page, the app asks the server to revoke the new tokens. A pasted token stays valid, so the
+user can try it again.
+
+- Limit: if the app ends in those seconds, the new tokens stay valid on the server until
+  they expire, or until the same user signs in again.
+
+### P128 iOS: addresses in another script, and which regions are checked (2027-01-01)
+
+- The name of a deployment in another script shows as `xn--…`, the name that is looked up,
+  as Safari shows a name that mixes scripts. It can look like a name that it is not.
+  This is so wherever the address says whom to trust: sign-in, the account panel, a
+  session that ended, a share and the sign-in of an MCP server.
+- The app connects to a region only over `https`, or over `http` when the address of the
+  deployment itself is `http`. Any other region stays in the list without a latency, and
+  a terminal goes through the primary region instead.
+- Latency checks run 6 at a time, for at most 64 regions. A check does not follow a redirect.
+- A link that opens New chat to debug a workspace build attaches the user's own build log
+  in the user's own organization, as on the web.

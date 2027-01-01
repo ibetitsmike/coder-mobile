@@ -30,10 +30,11 @@ public struct DeploymentAddress: Hashable, Sendable, Codable {
             text = String(text[text.index(after: at)...])
         }
         guard let components = URLComponents(string: "https://\(text)"),
-              let host = components.host, !host.isEmpty,
+              // A name in another script shows as `xn--…`, as in Safari: it can look like a name that it is not.
+              let host = components.encodedHost, !host.isEmpty,
               host.contains(".") || host == "localhost" || host.contains(":"),
               !host.hasPrefix("."), !host.hasSuffix("."),
-              host.allSatisfy({ $0.isLetter || $0.isNumber || $0 == "." || $0 == "-" || $0 == ":" || $0 == "[" || $0 == "]" })
+              host.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber) || $0 == "." || $0 == "-" || $0 == ":" || $0 == "[" || $0 == "]" })
         else { return nil }
         let lowerHost = host.lowercased()
         let bracketed = lowerHost.contains(":") && !lowerHost.hasPrefix("[") ? "[\(lowerHost)]" : lowerHost

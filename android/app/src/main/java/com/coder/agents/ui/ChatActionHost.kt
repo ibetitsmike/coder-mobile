@@ -139,6 +139,19 @@ internal fun ChatActionHost(
                     if (rename != null) state.dismiss()
                     if (write.edit is ChatEdit.ArchiveAndDelete && write.window === state.window && active?.belongsTo(id) == true) leave()
                     val stalled = (write.edit as? ChatEdit.ArchiveAndDelete)?.workspace?.takeIf { write.stalled && write.window === state.window }
+                    val project = (write.edit as? ChatEdit.Move)?.offer?.takeIf { write.window === state.window }
+                    if (project != null && pins?.isPinned(project.id) == false) scope.launch {
+                        val message = resources.getString(R.string.action_moved, project.name) + "\n" + resources.getString(R.string.action_moved_pin)
+                        val chosen = state.snackbar.showSnackbar(message, resources.getString(R.string.projects_pin),
+                            withDismissAction = true, duration = SnackbarDuration.Long)
+                        if (chosen == SnackbarResult.ActionPerformed) try {
+                            pins.pin(project)
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (_: Exception) {
+                            state.snackbar.showSnackbar(resources.getString(R.string.projects_pin_failed))
+                        }
+                    }
                     if (stalled != null) scope.launch {
                         state.snackbar.showSnackbar(resources.getString(R.string.action_archive_delete_stalled, stalled.name), duration = SnackbarDuration.Long)
                     }
@@ -256,7 +269,9 @@ internal fun ChatActionHost(
                 { source.propose(id) }, state::dismiss)
         }
         ChatAction.Move -> MoveChatSheet(chat, projects, projectError, onRetry, state::dismiss) { project ->
-            if (chat.projectId != project) write(ChatEdit.Move(project))
+            if (chat.projectId != project) {
+                write(ChatEdit.Move(project, projects?.find { it.id == project && pins?.offersPin(chat, it.id) == true }))
+            }
         }
         ChatAction.ViewPullRequest -> if (links.size == 1) {
             LaunchedEffect(target) { open(links.single()) }

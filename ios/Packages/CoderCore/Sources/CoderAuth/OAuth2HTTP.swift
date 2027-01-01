@@ -44,7 +44,8 @@ public final class OAuth2HTTP: Sendable {
         do {
             return try WireJSON.decoder.decode(T.self, from: data)
         } catch {
-            throw .unexpectedResponse(status: response.statusCode, body: Self.snippet(data))
+            // It can hold tokens, and the body of a failure is part of the diagnostics.
+            throw .unexpectedResponse(status: response.statusCode, body: nil)
         }
     }
 

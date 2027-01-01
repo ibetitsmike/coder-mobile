@@ -70,7 +70,7 @@ struct AppRootView: View {
                 .environment(\.markdownKnownHosts, Set(model.accounts.filter { !$0.signedOut }.compactMap { $0.deployment.baseURL.host() }))
                 .onDisappear { LinkQuestion.dismiss() }
                 .onChange(of: model.isLocked) { LinkQuestion.dismiss() }
-                .id(session.id)
+                .id(ObjectIdentifier(session))
                 .modifier(AppLockModifier(
                     isEnabled: model.requireBiometry, host: session.account.deployment.displayHost,
                     isSigningOut: model.isSigningOut, onSignOut: { Task { await model.signOut() } },

@@ -19,14 +19,15 @@ public struct LatencyProbe: Sendable {
 
     /// A cookie-less, credential-less session: the check goes to a proxy's
     /// host, which never gets the session token.
-    public static func live(now: @escaping @Sendable () -> Date = Date.init) -> LatencyProbe {
+    /// `allowsHTTP` is for a deployment that itself has an `http` address.
+    public static func live(allowsHTTP: Bool, now: @escaping @Sendable () -> Date = Date.init) -> LatencyProbe {
         let configuration = APIClient.sessionConfiguration()
         configuration.urlCredentialStorage = nil
         configuration.timeoutIntervalForRequest = timeout
         configuration.timeoutIntervalForResource = timeout
         let session = URLSession(configuration: configuration)
         return LatencyProbe { region in
-            guard let request = checkRequest(region) else { return nil }
+            guard let request = checkRequest(region, allowsHTTP: allowsHTTP) else { return nil }
             let metrics = MetricsCollector()
             let started = ContinuousClock.now
             guard let (body, response) = try? await session.bytes(for: request, delegate: metrics), response is HTTPURLResponse,
@@ -57,8 +58,8 @@ public struct LatencyProbe: Sendable {
 
     /// The check's request, from the region's origin like the web's
     /// `new URL("/latency-check?…", path_app_url)`.
-    static func checkRequest(_ region: Region, cacheBust: String = randomCacheBust()) -> URLRequest? {
-        guard let base = URL(string: region.pathAppURL), base.host() != nil,
+    static func checkRequest(_ region: Region, allowsHTTP: Bool = false, cacheBust: String = randomCacheBust()) -> URLRequest? {
+        guard let base = WorkspaceProxySelection.address(of: region, allowsHTTP: allowsHTTP),
               var components = URLComponents(url: base, resolvingAgainstBaseURL: false) else { return nil }
         components.path = "/latency-check"
         components.queryItems = [URLQueryItem(name: "cache_bust", value: cacheBust)]
@@ -80,6 +81,11 @@ private final class MetricsCollector: NSObject, URLSessionTaskDelegate, Sendable
     private let metrics = Mutex<URLSessionTaskMetrics?>(nil)
 
     var value: URLSessionTaskMetrics? { metrics.withLock { $0 } }
+
+    /// The check times the region's own address, so it does not follow an answer that leads elsewhere.
+    func urlSession(
+        _ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse, newRequest request: URLRequest
+    ) async -> URLRequest? { nil }
 
     func urlSession(_ session: URLSession, task: URLSessionTask, didFinishCollecting metrics: URLSessionTaskMetrics) {
         self.metrics.withLock { $0 = metrics }

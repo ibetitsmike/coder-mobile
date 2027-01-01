@@ -547,6 +547,12 @@ struct DemoModeTests {
         #expect(app.currentSession?.isDemo == true)
         #expect(saved.allSatisfy { UserDefaults.standard.object(forKey: $0) == nil })
         #expect(real.areIntact)
+
+        // So does the next start of the app.
+        for key in saved { UserDefaults.standard.set("git", forKey: key) }
+        _ = AppModel(auth: auth, defaults: defaults)
+        #expect(saved.allSatisfy { UserDefaults.standard.object(forKey: $0) == nil })
+        #expect(real.areIntact)
         app.exitDemo()
         await app.signOut()
     }

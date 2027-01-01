@@ -290,6 +290,21 @@ class ProjectsTest {
         assertEquals(listOf("p"), pins.summaries.orEmpty().pinnedIDs())
     }
 
+    @Test fun `a moved chat offers to pin its new project`() = runBlocking {
+        val pins = ProjectPins(ProjectPins.Service(
+            summaries = { """[{"project_id":"a"},{"project_id":"b"},{"project_id":"p","pinned":true,"pin_order":1}]""" },
+            pin = { _, _ -> }, unpin = { _, _ -> }, reorder = { }))
+        val chat = ChatSummary("c", "Chat", ChatStatus.Waiting, Instant.EPOCH)
+        assertFalse(pins.offersPin(chat, "a"))
+        pins.load()
+        assertTrue(pins.offersPin(chat, "a"))
+        assertTrue(pins.offersPin(chat.copy(projectId = "p"), "a"))
+        assertFalse(pins.offersPin(chat.copy(projectId = "b"), "a"))
+        assertFalse(pins.offersPin(chat.copy(pinOrder = 1), "a"))
+        assertFalse(pins.offersPin(chat, "p"))
+        assertFalse(pins.offersPin(chat, "unknown"))
+    }
+
     @Test fun `a missing pin route hides pinning without failing`() = runBlocking {
         val pins = ProjectPins(ProjectPins.Service(
             summaries = { """[{"project_id":"p","pinned":true,"pin_order":1}]""" },

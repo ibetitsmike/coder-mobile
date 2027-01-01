@@ -69,7 +69,8 @@ xcodebuild -project CoderApp/CoderApp.xcodeproj -scheme CoderApp \
   (`com.coder.ios`) on an iPhone. See the [local signing example](tools/device/Local.xcconfig.example).
   The script refuses a dirty working tree unless you pass `--dirty`.
 - [testflight.sh](tools/device/testflight.sh) archives and uploads the
-  TestFlight app (`com.coder.agents`, displayed as Coder.com).
+  TestFlight app (`com.coder.agents`, displayed as Coder.com). It uploads only
+  a clean tree at a commit of `origin/main`.
 - [feedback.swift](tools/device/feedback.swift) downloads tester feedback.
 
 Set `CODER_BUILD_NUMBER` to a positive integer before running the TestFlight
@@ -81,8 +82,8 @@ To sign and export to `build/TestFlight/Export/` without uploading, run
 `tools/device/testflight.sh --export` from `ios/` with that variable set.
 
 The install and TestFlight scripts stamp builds with the short commit SHA.
-Settings shows the SHA beside the version, with `-dirty` for uncommitted
-changes. Ordinary Xcode builds omit the SHA.
+Settings shows the SHA beside the version, with `-dirty` for a local build with
+uncommitted changes. Ordinary Xcode builds omit the SHA.
 
 Builds without the commercial brand fonts fall back to Geist and Geist Mono.
 See [Third-party notices](../THIRD-PARTY-NOTICES.md) before distributing files.
