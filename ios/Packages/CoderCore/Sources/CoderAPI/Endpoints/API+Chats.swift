@@ -63,13 +63,23 @@ extension API {
         return APIRequest(method: .get, path: "/api/v2/chats/\(encodeURIComponent(chatID))/attachments", query: params.items)
     }
 
-    /// The calls that `bash` commands of one assistant message made. A page is large enough for one message.
-    public static func getChatNestedCalls(chatID: String, messageID: Int64) -> APIRequest<ChatNestedCallSnapshot> {
+    /// The calls that `bash` commands of one assistant message made, in pages of 200.
+    public static func getChatNestedCalls(chatID: String, messageID: Int64, page: String? = nil) -> APIRequest<ChatNestedCallSnapshot> {
         var params = SearchParams()
         params.add("min_message_id", String(messageID))
         params.add("before_message_id", String(messageID + 1))
         params.add("limit", 200)
+        if let page { params.add("page", page) }
         return APIRequest(method: .get, path: "/api/v2/chats/fork/\(encodeURIComponent(chatID))/nested-calls", query: params.items)
+    }
+
+    /// The workspace that the agent waits for. The body is empty when it does not wait.
+    public static func getChatWorkspaceRequest(chatID: String) -> APIRequest<Data> {
+        APIRequest(method: .get, path: "/api/v2/chats/fork/\(encodeURIComponent(chatID))/workspace-request", decoding: .data)
+    }
+
+    public static func answerChatWorkspaceRequest(chatID: String, request: AnswerChatWorkspaceRequest) -> APIRequest<EmptyResponse> {
+        APIRequest.json(.post, "/api/v2/chats/fork/\(encodeURIComponent(chatID))/workspace-request/answer", body: request, decoding: .empty)
     }
 
     /// `getChatProjects` (`api.ts:3311-3316`), `GET /api/experimental/chats/projects`.

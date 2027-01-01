@@ -113,6 +113,7 @@ struct ToolCardView: View {
                     Rectangle().fill(CoderColor.border).frame(height: 1)
                 }
                 ToolBodyView(body: body, isCapped: current == .preview)
+                if let host = presentation.innerCalls { InnerToolCards(host: host) }
             }
         }
     }

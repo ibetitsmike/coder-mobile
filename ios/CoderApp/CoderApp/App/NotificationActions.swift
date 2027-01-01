@@ -20,6 +20,7 @@ extension PendingAlert {
                 questionID: asked.toolID
             )
         case .plan: self.init(body: String(localized: "notifications.plan.ready"))
+        case .workspace: self.init(body: String(localized: "notifications.workspace.asked"))
         case nil: return nil
         }
     }

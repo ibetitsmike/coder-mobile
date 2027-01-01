@@ -50,13 +50,25 @@ public struct ChatNestedCall: Codable, Hashable, Sendable {
     public struct Result: Codable, Hashable, Sendable {
         public var status: String
         public var content: [Content]?
+        public var error: Failure?
+        public var notices: [String]?
 
-        public init(status: String, content: [Content]?) {
+        public init(status: String, content: [Content]?, error: Failure? = nil, notices: [String]? = nil) {
             self.status = status
             self.content = content
+            self.error = error
+            self.notices = notices
         }
 
-        enum CodingKeys: String, CodingKey { case status, content }
+        enum CodingKeys: String, CodingKey { case status, content, error, notices }
+
+        public struct Failure: Codable, Hashable, Sendable {
+            public var message: String?
+
+            public init(message: String?) { self.message = message }
+
+            enum CodingKeys: String, CodingKey { case message }
+        }
 
         public struct Content: Codable, Hashable, Sendable {
             public var type: String
@@ -76,10 +88,12 @@ public struct ChatNestedCall: Codable, Hashable, Sendable {
 
 public struct ChatNestedCallSnapshot: Codable, Hashable, Sendable {
     public var calls: [ChatNestedCall]
+    public var nextPage: String?
 
-    public init(calls: [ChatNestedCall]) {
+    public init(calls: [ChatNestedCall], nextPage: String? = nil) {
         self.calls = calls
+        self.nextPage = nextPage
     }
 
-    enum CodingKeys: String, CodingKey { case calls }
+    enum CodingKeys: String, CodingKey { case calls, nextPage = "next_page" }
 }

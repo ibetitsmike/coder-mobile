@@ -6524,6 +6524,28 @@
         }
       }
     },
+    "tool.requestWorkspace.asked": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Asked to use %@"
+          }
+        }
+      }
+    },
+    "tool.requestWorkspace.attached": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Now uses %@"
+          }
+        }
+      }
+    },
     "tool.signal.kill": {
       "extractionState": "manual",
       "localizations": {
@@ -8247,6 +8269,259 @@
           "stringUnit": {
             "state": "translated",
             "value": "Shows less of the description."
+          }
+        }
+      }
+    },
+    "tool.inner.count.one": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld tool call"
+          }
+        }
+      }
+    },
+    "tool.inner.count.other": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld tool calls"
+          }
+        }
+      }
+    },
+    "tool.inner.failed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@, %2$lld failed"
+          }
+        }
+      }
+    },
+    "tool.inner.more": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show more (%lld hidden)"
+          }
+        }
+      }
+    },
+    "tool.inner.loading": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Loading tool calls…"
+          }
+        }
+      }
+    },
+    "tool.inner.loadFailed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tool calls could not be loaded."
+          }
+        }
+      }
+    },
+    "tool.inner.retry": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Try again"
+          }
+        }
+      }
+    },
+    "tool.inner.canceled": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Canceled."
+          }
+        }
+      }
+    },
+    "tool.inner.canceled.reason": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Canceled: %@."
+          }
+        }
+      }
+    },
+    "tool.inner.denied": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Denied."
+          }
+        }
+      }
+    },
+    "tool.inner.denied.reason": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Denied: %@."
+          }
+        }
+      }
+    },
+    "tool.inner.uncertain": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Outcome unknown."
+          }
+        }
+      }
+    },
+    "tool.inner.uncertain.reason": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Outcome unknown: %@."
+          }
+        }
+      }
+    },
+    "tool.inner.dropped": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Details are no longer stored."
+          }
+        }
+      }
+    },
+    "tool.inner.inputOmitted": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The input was too large to store."
+          }
+        }
+      }
+    },
+    "tool.inner.policyPaths": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A policy changed the input. The card shows only the original paths."
+          }
+        }
+      }
+    },
+    "tool.inner.policyInput": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A policy changed the input. The card shows the original."
+          }
+        }
+      }
+    },
+    "workspaceRequest.approve": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Approve"
+          }
+        }
+      }
+    },
+    "workspaceRequest.decline": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Decline"
+          }
+        }
+      }
+    },
+    "workspaceRequest.detail": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Template %1$@, %2$@"
+          }
+        }
+      }
+    },
+    "workspaceRequest.failed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Failed to send the answer."
+          }
+        }
+      }
+    },
+    "workspaceRequest.shared": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This workspace belongs to %@. Its owner can read what this chat does there."
+          }
+        }
+      }
+    },
+    "workspaceRequest.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The agent asks to use an existing workspace for this chat"
           }
         }
       }

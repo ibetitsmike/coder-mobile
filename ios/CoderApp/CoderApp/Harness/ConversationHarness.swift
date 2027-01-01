@@ -239,7 +239,9 @@ enum ConversationHarness {
         compactionThresholds: UserChatCompactionThresholds = UserChatCompactionThresholds(thresholds: []),
         modelOverrides: ChatModelOverridesResponse = ChatModelOverridesResponse(overrides: []),
         canUpdateChat: @escaping @Sendable (AuthorizationRequest) async throws -> Bool = { _ in true },
-        drafts: DraftStorage = .inMemory()
+        drafts: DraftStorage = .inMemory(),
+        workspaceRequest: ChatWorkspaceRequest? = nil,
+        answerWorkspaceRequest: @escaping @Sendable (AnswerChatWorkspaceRequest) async throws -> Void = { _ in }
     ) -> ComposerModel {
         let now = Date()
         let chat = chat ?? AgentsHarness.chat(2, "Fix flaky provisioner test", status: "running", ago: 10, now: now, extra: [:])
@@ -284,7 +286,9 @@ enum ConversationHarness {
             getModelOverrides: { _ in modelOverrides },
             updateCompactionThreshold: { thresholds.save($0, $1) },
             deleteCompactionThreshold: { thresholds.delete($0) },
-            canUpdateChat: canUpdateChat
+            canUpdateChat: canUpdateChat,
+            getWorkspaceRequest: { workspaceRequest },
+            answerWorkspaceRequest: answerWorkspaceRequest
         )
         return ComposerModel(
             conversation: conversation,

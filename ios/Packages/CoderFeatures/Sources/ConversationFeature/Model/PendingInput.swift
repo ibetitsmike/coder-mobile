@@ -1,13 +1,14 @@
 import CoderModels
 import Foundation
 
-/// What a finished turn leaves for the user: a question card to answer or
-/// a plan to approve (docs/07 section 5.7). Questions end a turn as
+/// What a finished turn leaves for the user: a question card to answer, or
+/// a plan or a workspace to approve (docs/07 section 5.7). Questions end a turn as
 /// `waiting`, like any other turn (docs/10 screen 11), so the chat's status
 /// cannot tell them apart.
 public enum PendingInput: Hashable, Sendable {
     case question(AskedQuestion)
     case plan
+    case workspace
 }
 
 public struct AskedQuestion: Hashable, Sendable {
@@ -27,9 +28,11 @@ public func pendingInput(_ messages: [ChatMessage], nestedCalls: [ChatNestedCall
     let tool = entries[start...]
         .filter { $0.message.role == .assistant }
         .flatMap(\.parsed.tools)
-        .last { interactiveToolNames.contains($0.name) }
+        .last { $0.name == "ask_user_question" || $0.name == "propose_plan" }
     if let tool, tool.name == "propose_plan" { return tool.isError ? nil : .plan }
-    guard let form = openQuestions(entries, timeline: buildAskUserQuestionTimeline(entries))?.form else { return nil }
+    guard let form = openQuestions(entries, timeline: buildAskUserQuestionTimeline(entries))?.form else {
+        return askedForWorkspace(entries) == nil ? nil : .workspace
+    }
     let text = form.questions.first?.question ?? ""
     return .question(AskedQuestion(toolID: form.toolID, text: text, single: !form.isSecret && form.questions.count == 1 && !text.isEmpty ? form.questions[0] : nil, isAsync: form.isAsync))
 }

@@ -44,6 +44,10 @@ public struct ComposerService: Sendable {
     /// The default allows, for tests and the harness.
     public var canUpdateChat: @Sendable (AuthorizationRequest) async throws -> Bool
 
+    /// The workspace that the agent asks to use, and the answer to it.
+    public var getWorkspaceRequest: @Sendable () async throws -> ChatWorkspaceRequest?
+    public var answerWorkspaceRequest: @Sendable (AnswerChatWorkspaceRequest) async throws -> Void
+
     public init(
         sendMessage: @escaping @Sendable (CreateChatMessageRequest) async throws -> CreateChatMessageResponse?,
         editMessage: @escaping @Sendable (Int64, EditChatMessageRequest) async throws -> Void,
@@ -67,8 +71,12 @@ public struct ComposerService: Sendable {
         updateCompactionThreshold: @escaping @Sendable (String, Int) async throws -> Void = { _, _ in throw CancellationError() },
         deleteCompactionThreshold: @escaping @Sendable (String) async throws -> Void = { _ in throw CancellationError() },
         canUpdateChat: @escaping @Sendable (AuthorizationRequest) async throws -> Bool = { _ in true },
-        startWorkspace: @escaping @Sendable (String, String) async throws -> WorkspaceBuild = { _, _ in throw CancellationError() }
+        startWorkspace: @escaping @Sendable (String, String) async throws -> WorkspaceBuild = { _, _ in throw CancellationError() },
+        getWorkspaceRequest: @escaping @Sendable () async throws -> ChatWorkspaceRequest? = { nil },
+        answerWorkspaceRequest: @escaping @Sendable (AnswerChatWorkspaceRequest) async throws -> Void = { _ in throw CancellationError() }
     ) {
+        self.getWorkspaceRequest = getWorkspaceRequest
+        self.answerWorkspaceRequest = answerWorkspaceRequest
         self.startWorkspace = startWorkspace
         self.canUpdateChat = canUpdateChat
         self.getCompactionThresholds = getCompactionThresholds
@@ -134,7 +142,9 @@ public struct ComposerService: Sendable {
             },
             deleteCompactionThreshold: { _ = try await client.send(API.deleteUserChatCompactionThreshold(modelID: $0)) },
             canUpdateChat: { try await client.send(API.checkAuthorization($0))[AuthorizationRequest.updateChatKey] ?? false },
-            startWorkspace: { try await client.send(API.startWorkspace(workspaceID: $0, templateVersionID: $1)) }
+            startWorkspace: { try await client.send(API.startWorkspace(workspaceID: $0, templateVersionID: $1)) },
+            getWorkspaceRequest: { try decodeWorkspaceRequest(await client.send(API.getChatWorkspaceRequest(chatID: chatID))) },
+            answerWorkspaceRequest: { _ = try await client.send(API.answerChatWorkspaceRequest(chatID: chatID, request: $0)) }
         )
     }
 }

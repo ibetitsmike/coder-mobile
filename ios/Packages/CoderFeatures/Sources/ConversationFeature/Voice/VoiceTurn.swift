@@ -45,6 +45,9 @@ public func voiceTurnReading(_ entries: [ParsedMessageEntry]) -> VoiceTurnReadin
     if tools.contains(where: { $0.name == "propose_plan" && !$0.isError }) {
         utterances.append(L10n.string("voice.plan.ready"))
     }
+    if askedForWorkspace(entries) != nil {
+        utterances.append(L10n.string("workspaceRequest.title"))
+    }
     let question = openQuestions(entries, timeline: buildAskUserQuestionTimeline(entries))?.form
     let isFresh = question.map { form in
         turn.flatMap(\.parsed.tools).contains { $0.id == form.toolID }
@@ -84,7 +87,7 @@ public func voiceStepLine(_ tool: MergedTool, context: ToolPresentationContext) 
     return label
 }
 
-let interactiveToolNames: Set<String> = ["ask_user_question", "propose_plan"]
+let interactiveToolNames: Set<String> = ["ask_user_question", "propose_plan", requestWorkspaceTool]
 
 private func changedFiles(_ tools: [MergedTool]) -> Set<String> {
     var paths: Set<String> = []

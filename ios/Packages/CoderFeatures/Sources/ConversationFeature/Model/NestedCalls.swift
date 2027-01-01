@@ -4,7 +4,7 @@ import Foundation
 
 extension MergedTool {
     var mayHoldNestedInput: Bool {
-        // The server runs these two only as the one literal command of a bash call, so the command names them.
+        // The server runs these only as the one literal command of a bash call, so the command names them.
         guard name == "bash", status == .completed else { return false }
         let command = asString(parseArgs(args)?["command"])
         return isShellCall && !isError && result != nil
@@ -12,13 +12,13 @@ extension MergedTool {
     }
 }
 
-/// The questions and plans that were sent. A newer entry of a call replaces the older ones, also when it did not complete.
+/// The questions, plans and workspace requests that were sent. A newer entry of a call replaces the older ones, also when it did not complete.
 func completedInputs(_ calls: [ChatNestedCall]) -> [ChatNestedCall] {
     var latest: [ChatNestedCall.Key: ChatNestedCall] = [:]
     for call in calls where (latest[call.key]?.seq ?? .min) < call.seq { latest[call.key] = call }
     return latest.values.filter { call in
         call.state == "completed" && call.result?.status == "completed"
-            && (call.toolID == "builtin:ask_user_question" || call.toolID == "builtin:propose_plan")
+            && interactiveToolNames.contains { call.toolID == "builtin:\($0)" }
             && UUID(uuidString: call.key.requestID) != nil
     }.sorted {
         $0.createdAt == $1.createdAt ? $0.key.requestID < $1.key.requestID : $0.createdAt < $1.createdAt
@@ -26,7 +26,7 @@ func completedInputs(_ calls: [ChatNestedCall]) -> [ChatNestedCall] {
 }
 
 /// The server stores the size in place of a large input.
-private func nestedArgs(_ input: JSONValue?) -> JSONValue? {
+func nestedArgs(_ input: JSONValue?) -> JSONValue? {
     guard let object = input?.objectValue, object.count == 2,
           object["omitted"]?.stringValue != nil, object["bytes"]?.doubleValue != nil else { return input }
     return nil
@@ -36,10 +36,22 @@ private func nestedResult(_ call: ChatNestedCall, bash: MergedTool) -> JSONValue
     if let result = call.userResult { return result }
     // The server drops large and old results. The `bash` call has the same one.
     guard let content = call.result?.content?.first else { return bash.shellResult }
+    return nestedValue(content)
+}
+
+func nestedValue(_ content: ChatNestedCall.Result.Content) -> JSONValue? {
     if content.type == "json" { return content.json }
-    guard let text = content.text else { return nil }
-    if let value = try? WireJSON.decoder.decode(JSONValue.self, from: Data(text.utf8)) { return value }
-    return .object(["output": .string(text)])
+    let text = content.text ?? ""
+    switch try? WireJSON.decoder.decode(JSONValue.self, from: Data(text.utf8)) {
+    case let value? where value.objectValue != nil || value.arrayValue != nil: return value
+    default: return .object(["output": .string(text)])
+    }
+}
+
+/// Whether the call has its card outside of the card of its `bash` call.
+func showsOutside(_ call: ChatNestedCall, bash: MergedTool) -> Bool {
+    guard bash.mayHoldNestedInput, !completedInputs([call]).isEmpty else { return false }
+    return call.toolID != "builtin:ask_user_question" || call.rewrittenBy == nil || nestedArgs(call.input) != nil
 }
 
 /// Puts each question and plan that ran inside a `bash` call directly after that call, as if the agent had called it itself (DECISIONS.md O17).
@@ -52,13 +64,11 @@ func addNestedInputs(_ calls: [ChatNestedCall], to entries: inout [ParsedMessage
             var additions: [MergedTool] = []
             for call in calls where call.key.assistantMessageID == entries[entryIndex].message.id
                 && call.key.providerCallID == bash.id {
-                let args = nestedArgs(call.input)
-                if call.toolID == "builtin:ask_user_question"
-                    && call.rewrittenBy != nil && args == nil { continue }
+                guard showsOutside(call, bash: bash) else { continue }
                 additions.append(MergedTool(
                     id: call.key.requestID,
                     name: String(call.toolID.dropFirst("builtin:".count)),
-                    args: args,
+                    args: nestedArgs(call.input),
                     result: nestedResult(call, bash: bash),
                     status: .completed,
                     hookRewritten: nonEmpty(call.rewrittenBy) != nil ? true : nil,
@@ -81,6 +91,21 @@ func addNestedInputs(_ calls: [ChatNestedCall], to entries: inout [ParsedMessage
 
 public typealias ChatNestedCallsFetch = @Sendable (_ messageID: Int64) async throws -> ChatNestedCallSnapshot
 
+/// Reads every page. The newest copy of each call counts.
+func allNestedCalls(_ page: (String?) async throws -> ChatNestedCallSnapshot) async throws -> ChatNestedCallSnapshot {
+    var latest: [ChatNestedCall.Key: ChatNestedCall] = [:]
+    var next: String?
+    for _ in 0..<50 {
+        let snapshot = try await page(next)
+        for call in snapshot.calls where (latest[call.key]?.seq ?? .min) < call.seq { latest[call.key] = call }
+        next = nonEmpty(snapshot.nextPage)
+        if next == nil { break }
+    }
+    return ChatNestedCallSnapshot(calls: latest.values.sorted {
+        $0.createdAt == $1.createdAt ? $0.key.requestID < $1.key.requestID : $0.createdAt < $1.createdAt
+    })
+}
+
 func fetchNestedCalls(_ messageID: Int64, _ fetch: ChatNestedCallsFetch) async throws -> [ChatNestedCall]? {
     do {
         return try await fetch(messageID).calls
@@ -90,7 +115,7 @@ func fetchNestedCalls(_ messageID: Int64, _ fetch: ChatNestedCallsFetch) async t
     }
 }
 
-/// A finished `bash` call that may hold a question or a plan.
+/// A finished `bash` call that may hold a question, a plan or a workspace request.
 struct NestedInputCall: Hashable, Sendable {
     var messageID: Int64
     var toolID: String

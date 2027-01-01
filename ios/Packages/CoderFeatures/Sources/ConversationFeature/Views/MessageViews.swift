@@ -272,7 +272,9 @@ struct BlockList: View {
                 )
             } else if let tool = toolsByID[id] {
                 if let presentation = presentTool(tool, context: context) {
-                    ToolCardSlot(presentation: presentation).rowStateScope(toolCallID: id)
+                    ToolCardSlot(presentation: presentation)
+                        .rowStateScope(toolCallID: id)
+                        .environment(\.toolPresentationContext, context)
                 }
             } else if isLive {
                 // A streaming placeholder for a call that has not resolved yet
