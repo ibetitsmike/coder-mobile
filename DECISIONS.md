@@ -3584,3 +3584,12 @@ What an earlier version kept without the account:
 The web data of previews stays on a list until it is deleted, because a preview that is
 still closing can hold it. The app tries again for a while and at the next start. A
 window that was open also forgets its last chat.
+
+### P125 iOS: limits for what a server or a workspace sends (2027-01-01)
+
+These are Android's limits (P96, P97). Each is far above what a real deployment or
+workspace needs.
+
+- **Files page:** one line of a workspace's answer may have 4 MiB, a whole answer 8 MiB
+  and 100 fields. More ends the file session, and the page offers Retry. A download
+  stops as soon as the file gives more than the size it had at the start.

@@ -520,6 +520,30 @@ struct WorkspaceFilesTests {
         }
     }
 
+    @Test func aDownloadStopsWhenTheFileGetsLongerThanItWas() async throws {
+        let block = Data(repeating: 1, count: 262_144)
+        let server = FakeFileServer(nonce: nonce) { _, request in
+            switch request[1] {
+            case "at": atResponse(request, size: Int64(block.count))
+            // Never the short block that ends a file.
+            case "read": readResponse(request, data: block)
+            default: []
+            }
+        }
+        let files = makeFiles(server)
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("download-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: url) }
+        let result = Task {
+            try await files.download(path, to: url) { _, _ in }
+        }
+        try await start(server)
+        let error = await failure(result)
+        #expect((error as? WorkspaceFilesError) == .changed)
+        #expect(requests(server).map { fields($0)[1] } == ["at", "read", "read"])
+        #expect(try Data(contentsOf: url).count == block.count)
+        await files.close()
+    }
+
     @Test func downloadDoesNotContinueFromMiddleAfterLostSession() async throws {
         let blocks = [Data(repeating: 1, count: 262_144), Data([2])]
         let total = blocks.reduce(Int64(0)) { $0 + Int64($1.count) }
