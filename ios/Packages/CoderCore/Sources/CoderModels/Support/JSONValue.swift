@@ -37,6 +37,10 @@ public enum JSONValue: Hashable, Sendable {
 }
 
 extension JSONValue: Codable {
+    /// The levels of a payload that are kept. What lies deeper becomes "…".
+    /// Values are for display, so the stand-in is not sent back.
+    static let maxDepth = 64
+
     public init(from decoder: any Decoder) throws {
         let container = try decoder.singleValueContainer()
         if container.decodeNil() {
@@ -47,6 +51,8 @@ extension JSONValue: Codable {
             self = .number(value)
         } else if let value = try? container.decode(String.self) {
             self = .string(value)
+        } else if decoder.codingPath.count >= Self.maxDepth {
+            self = .string("…")
         } else if let value = try? container.decode([JSONValue].self) {
             self = .array(value)
         } else {
