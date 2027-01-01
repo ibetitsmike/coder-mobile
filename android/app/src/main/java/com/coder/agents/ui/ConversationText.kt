@@ -42,7 +42,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 @Composable
-internal fun UserBubble(text: String, editing: Boolean) {
+internal fun UserBubble(text: String, editing: Boolean, copied: String? = null) {
     val colors = CoderTheme.colors
     val fill = if (colors == CoderDarkPalette) colors.surfaceTertiary else colors.surfaceSecondary
     val shape = RoundedCornerShape(8.dp)
@@ -50,7 +50,7 @@ internal fun UserBubble(text: String, editing: Boolean) {
     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
         MessageMarkdown(text, Modifier.fillMaxWidth(0.84f).wrapContentWidth(Alignment.End)
             .then(outline).background(fill, shape).padding(horizontal = 14.dp, vertical = 10.dp),
-            preserveBreaks = true, style = CoderTheme.type.prose.copy(lineHeight = 22.4.sp))
+            preserveBreaks = true, style = CoderTheme.type.prose.copy(lineHeight = 22.4.sp), copied = copied)
     }
 }
 

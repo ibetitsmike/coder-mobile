@@ -39,7 +39,7 @@ internal fun ProposedPlan(id: String, output: JSONObject?, running: Boolean, vie
         } else if (!running) Text(stringResource(R.string.plan_empty), style = type.bodySmall)
         return
     }
-    MessageMarkdown(text)
+    MessageMarkdown(text, copied = text)
     val context = LocalContext.current
     val pending = (view.composer.pending as? ToolReply)?.toolId == id
     FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
