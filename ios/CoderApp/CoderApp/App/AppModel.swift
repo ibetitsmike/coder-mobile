@@ -406,6 +406,9 @@ final class AppModel {
 
     private(set) var phase: Phase = .launching {
         didSet {
+            if case .onboarding(let left) = oldValue {
+                if case .onboarding(let shown) = phase, shown === left {} else { left.leaveSignIn() }
+            }
             let old: SignedInSession? = if case .signedIn(let session) = oldValue { session } else { nil }
             guard old !== currentSession else { return }
             openCopies(accountSession)
@@ -436,7 +439,9 @@ final class AppModel {
     /// ignored.
     private(set) var isSigningOut = false
     /// "Add Deployment" from the switcher, shown as a sheet over the app.
-    var addingDeployment: OnboardingFlowModel?
+    var addingDeployment: OnboardingFlowModel? {
+        didSet { if oldValue !== addingDeployment { oldValue?.leaveSignIn() } }
+    }
     /// Set when the refresh token was rejected (docs/03 section 2.7).
     var expiredAccount: SavedAccount?
     var revocationUnconfirmed = false

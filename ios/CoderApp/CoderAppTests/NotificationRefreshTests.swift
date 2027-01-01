@@ -22,6 +22,7 @@ actor RefreshServer: HTTPTransport {
     var bashQuestionAfterUser = false
     var nestedStatus = 200
     var messageFails = false
+    var answersChecks = false
     var workspace: Workspace
     var bodies: [String] = []
     private var response: CheckedContinuation<Void, Never>?
@@ -96,6 +97,7 @@ actor RefreshServer: HTTPTransport {
     func disconnect(_ host: String) { offline = host }
     func throttle() { backoff = true }
     func hold() { paused = true }
+    func answerChecks() { answersChecks = true }
     var waiting: Bool { response != nil }
     func resume() { response?.resume(); response = nil }
 
@@ -141,6 +143,8 @@ actor RefreshServer: HTTPTransport {
             {"messages":[{"id":10,"chat_id":"same","created_at":"2026-11-20T10:01:00Z","role":"user","content":[{"type":"text","text":"Postgres"}]}],
             "queued_messages":[],"has_more":false}
             """#.utf8)
+        case "/api/v2/buildinfo" where answersChecks:
+            data = Data(#"{"external_url":"https://github.com/coder/coder","version":"v2.39.4","dashboard_url":"https://one.test","telemetry":false,"workspace_proxy":false,"agent_api_version":"1.0","provisioner_api_version":"1.20","upgrade_message":"","deployment_id":"d"}"#.utf8)
         case "/oauth2": data = Data(#"{"access_token":"next","refresh_token":"next","token_type":"bearer","expires_in":3600}"#.utf8)
         case "/api/v2/users/me": data = try WireJSON.encoder.encode(user)
         case "/api/v2/chats/same/interrupt":

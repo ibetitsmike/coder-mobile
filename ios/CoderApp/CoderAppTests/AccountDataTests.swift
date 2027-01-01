@@ -158,6 +158,36 @@ struct AccountDataTests {
         #expect(app.currentSession == nil && app.expiredAccount == nil)
     }
 
+    @Test(arguments: [true, false])
+    func closingTheSignInPageEndsASignInThatRuns(inSheet: Bool) async throws {
+        let h = try await RefreshHarness()
+        let account = try h.add("one.test", .init())
+        try h.app.auth.vault.setTokens(nil, for: account.deployment)
+        h.app.auth.accounts.markSignedOut(account.deployment)
+        let flow: OnboardingFlowModel
+        if inSheet {
+            h.app.addDeployment()
+            flow = try #require(h.app.addingDeployment)
+        } else {
+            h.app.switchDeployment()
+            guard case .onboarding(let shown) = h.app.phase else { Issue.record("no sign-in page"); return }
+            flow = shown
+        }
+        // Every answer but the one for the user comes at once.
+        await h.server.answerChecks()
+        flow.urlModel.input = account.deployment.rawValue
+        await flow.urlModel.submit()
+        flow.showToken()
+        await h.server.hold()
+        let signIn = Task { await flow.signIn(token: "id-secret") }
+        for _ in 0..<200 where await !h.server.waiting { try await Task.sleep(for: .milliseconds(10)) }
+        if inSheet { h.app.addingDeployment = nil } else { h.app.switchDeployment() }
+        await h.server.resume()
+        #expect(await !signIn.value)
+        #expect(flow.result == nil && h.app.auth.accounts.account(for: account.deployment)?.signedOut == true)
+        #expect(try h.app.auth.vault.tokens(for: account.deployment) == nil)
+    }
+
     @Test func aRefreshedTokenKeepsTheScreens() async throws {
         let h = try await RefreshHarness()
         let account = try h.add("one.test", .init())

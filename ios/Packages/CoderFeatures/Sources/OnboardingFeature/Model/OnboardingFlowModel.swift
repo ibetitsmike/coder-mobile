@@ -32,10 +32,14 @@ public final class OnboardingFlowModel {
         case ready
     }
 
-    public var path: [Route]
+    public var path: [Route] {
+        didSet { if isSigningIn, !path.starts(with: oldValue) { leaveSignIn() } }
+    }
     public let urlModel: DeploymentURLModel
     public private(set) var report: DeploymentCheckReport?
-    public private(set) var isSigningIn = false
+    public private(set) var isSigningIn = false {
+        didSet { if isSigningIn { hasLeft = false } }
+    }
     /// Shown inline on screen 03 after a failed sign-in.
     public private(set) var signInError: String?
     /// The checked deployment that a session token can sign in to. Set as
@@ -60,6 +64,8 @@ public final class OnboardingFlowModel {
     public let onTryDemo: (@MainActor () -> Void)?
 
     private var capabilities: DeploymentCapabilities?
+    @ObservationIgnored private var hasLeft = false
+    @ObservationIgnored private var userRequest: Task<Result<User, APIError>, Never>?
     private let auth: AuthService
     private let onForget: @MainActor (SavedAccount) -> Void
     private let onSessionEnded: @MainActor (SavedAccount) -> Void
@@ -157,28 +163,17 @@ public final class OnboardingFlowModel {
         tokenError = nil
         defer { isSigningIn = false }
 
-        let user: User
-        do {
-            user = try await auth.user(ofPastedToken: token, on: deployment)
-        } catch {
+        switch await start(NewSignIn(pastedToken: token, on: deployment)) {
+        case .started: return true
+        case .left: return false
+        case .refused(let error):
             tokenError = switch error {
             case .unauthenticated, .http(status: 401, _, _): L10n.format("token.error.rejected", host)
             default: Self.message(for: error, host: host)
             }
-            return false
+        case .notStored(let error): tokenError = SignInFailureMessage.message(for: error, host: host)
         }
-        let session: SessionCredentials
-        do {
-            session = try await auth.signIn(pastedToken: token, on: deployment, onExpired: { [onSessionExpired] in
-                await onSessionExpired(deployment)
-            })
-        } catch {
-            tokenError = SignInFailureMessage.message(for: error, host: host)
-            return false
-        }
-        let previous = endPreviousSession(on: deployment)
-        complete(session, client: auth.apiClient(for: session), user: user, previous: previous)
-        return true
+        return false
     }
 
     /// Opens the authentication sheet, exchanges the code, then loads the
@@ -190,26 +185,68 @@ public final class OnboardingFlowModel {
         signInError = nil
         defer { isSigningIn = false }
 
-        let session: SessionCredentials
+        let new: NewSignIn
         do {
-            session = try await auth.signIn(capabilities, present: present, onExpired: { [onSessionExpired] in
-                await onSessionExpired(capabilities.deployment)
-            })
+            new = try await auth.signIn(capabilities, present: present)
         } catch {
             signInError = SignInFailureMessage.message(for: error, host: host)
             return
         }
-
-        let previous = endPreviousSession(on: capabilities.deployment)
-        let client = auth.apiClient(for: session)
-        let user: User
-        do {
-            user = try await client.send(API.getAuthenticatedUser())
-        } catch {
-            signInError = Self.message(for: error, host: host)
-            return
+        switch await start(new) {
+        case .started, .left: break
+        case .refused(let error): signInError = Self.message(for: error, host: host)
+        case .notStored(let error): signInError = SignInFailureMessage.message(for: error, host: host)
         }
-        complete(session, client: client, user: user, previous: previous)
+    }
+
+    private enum Outcome {
+        case started
+        /// The user left the page before the sign-in was complete.
+        case left
+        case refused(APIError)
+        case notStored(AuthFailure)
+    }
+
+    /// Nothing changes on the phone before the server has said who signed in. A sign-in that
+    /// does not get there is given back to the server.
+    private func start(_ new: NewSignIn) async -> Outcome {
+        let outcome = await tryStart(new)
+        if case .started = outcome { return outcome }
+        // The server can be out of reach, so nobody waits for it.
+        Task { [auth] in await auth.discard(new) }
+        return outcome
+    }
+
+    private func tryStart(_ new: NewSignIn) async -> Outcome {
+        guard !hasLeft else { return .left }
+        let request = Task { [auth] () -> Result<User, APIError> in
+            do throws(APIError) { return .success(try await auth.user(of: new)) } catch { return .failure(error) }
+        }
+        userRequest = request
+        let answer = await request.value
+        userRequest = nil
+        guard !hasLeft else { return .left }
+        let user: User
+        switch answer {
+        case .success(let loaded): user = loaded
+        case .failure(let error): return .refused(error)
+        }
+        let session: SessionCredentials
+        do {
+            session = try await auth.start(new, onExpired: { [onSessionExpired] in await onSessionExpired(new.deployment) })
+        } catch {
+            return .notStored(error)
+        }
+        let previous = endPreviousSession(on: new.deployment)
+        complete(session, client: auth.apiClient(for: session), user: user, previous: previous)
+        return .started
+    }
+
+    /// The page closed, or the user went back from it.
+    public func leaveSignIn() {
+        guard isSigningIn else { return }
+        hasLeft = true
+        userRequest?.cancel()
     }
 
     /// New credentials must never be used with the previous user's preferences.
