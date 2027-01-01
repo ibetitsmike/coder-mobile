@@ -761,11 +761,13 @@ On iOS:
 **Wide windows on Android**, from 600 dp, have the same places in a bar at the left
 side (product owner, 2026-12-31).
 
-- From the top it has the picture, New chat, search, the places and at the bottom
-  the figure on a small field of the color of the phone's bar. The places have the
+- From the top it has the picture, New chat, search and the places. The places have the
   same height with three and with four, and their labels one size.
+- The figure looks over the bottom edge of the window in the corner of the bar, without a
+  field, as on the closed Duo when its bar stepped aside (2027-01-02). Only its body takes
+  taps. It stands on the system's buttons where there are any, and it is gone with the
+  keyboard.
 - In a window that is too low the figure is the first to go. Then the places scroll.
-- The figure is the same with the same rules.
 - Projects and Automate have their list on the left and the page of the chosen project
   or automation on the right, as Chats has its list and the chat. A chat that was
   opened from a project stands beside the projects, and its arrow leads to the

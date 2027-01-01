@@ -1,5 +1,11 @@
 [
   {
+    "number": 53,
+    "date": "2027-01-02",
+    "text": "In a wide window the figure looks over the bottom edge, without a field around it.",
+    "try": "Open the app on an unfolded phone or a tablet and tap the figure."
+  },
+  {
     "number": 52,
     "date": "2027-01-01",
     "text": "TalkBack reads the lines of a terminal and says new output.",
