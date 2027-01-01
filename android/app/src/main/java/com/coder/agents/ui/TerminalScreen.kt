@@ -36,9 +36,13 @@ import androidx.compose.ui.platform.ViewConfiguration
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.setProgress
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.AnnotatedString
@@ -62,8 +66,10 @@ import com.coder.agents.terminal.TerminalTextSize
 import com.coder.agents.terminal.terminalAlert
 import com.coder.agents.terminal.opensTerminalLinkDirectly
 import com.coder.agents.terminal.terminalLink
+import com.coder.agents.terminal.terminalTextSizes
 import com.coder.agents.ui.theme.CoderTheme
 import com.coder.agents.ui.theme.largeTextScale
+import kotlin.math.roundToInt
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
 import org.connectbot.terminal.SelectionController
@@ -140,6 +146,21 @@ internal fun TerminalScreenBody(host: TerminalHost, lifecycle: String?, forward:
             TerminalKeys(host, imeVisible) { keyboard = !imeVisible }
         }
     }
+}
+
+/** TalkBack cannot pinch. It gets a stop of its own above the lines, which a swipe up or down changes. */
+@Composable
+private fun TextSizeStop(size: Int, onChange: (Float) -> Unit) {
+    val name = stringResource(R.string.terminal_text_size)
+    Spacer(Modifier.fillMaxWidth().height(1.dp).sliderName(name).semantics {
+        stateDescription = size.toString()
+        progressBarRangeInfo = ProgressBarRangeInfo(size.toFloat(), terminalTextSizes.first.toFloat()..terminalTextSizes.last.toFloat(),
+            steps = terminalTextSizes.count() - 2)
+        setProgress {
+            onChange(it)
+            true
+        }
+    })
 }
 
 @Composable
@@ -226,6 +247,7 @@ private fun TerminalSurface(host: TerminalHost, forward: PortForwardHost?, keybo
                 )
             }
             PinchLayer(pinch, Modifier.matchParentSize())
+            if (touchExplorationEnabled()) TextSizeStop(size.roundToInt()) { textSize.choose(it, density.fontScale) }
         }
         LaunchedEffect(emulator) { focus.requestFocus() }
         DisposableEffect(shortcuts) { onDispose { shortcuts.inTerminal = false } }
