@@ -1,3 +1,4 @@
+import AgentsFeature
 import CoderAuth
 import CoderModels
 import Foundation
@@ -238,6 +239,18 @@ struct AccountDataTests {
         chat.composer.text = "after"
         newChat.text = "after"
         #expect(left(h, of: one, two) == settings(one).union(session(two)).union(settings(two)))
+    }
+
+    /// Earlier versions had a project menu on wide windows. What was chosen there would limit the search unseen.
+    @Test func aProjectChosenInAnEarlierVersionLimitsNothing() async throws {
+        let h = try await RefreshHarness()
+        let account = try h.add("one.test", .init())
+        h.app.auth.accounts.setCurrent(account.deployment)
+        ProjectScopeStore(defaults: h.defaults, namespace: account.notificationScope).setScope(.init(projectID: "project", label: "Project"))
+        let app = AppModel(auth: h.app.auth, defaults: h.defaults)
+        let open = try #require(app.accountSession)
+        #expect(open.agentsList.projectID == nil)
+        #expect(ChatSearchModel(list: open.agentsList).searchProjectID == nil)
     }
 
     /// A new key needs the account's address or ID in it, or a place in this list.

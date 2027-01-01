@@ -166,7 +166,7 @@ final class SignedInSession: Identifiable {
         self.pins = pins
         let agentsList = AgentsListModel(
             cache: cache, service: .live(client: client), currentUserID: account.userID,
-            scopeStore: ProjectScopeStore(defaults: defaults, namespace: scope, canWrite: { !store.isEnded }), pins: pins
+            pins: pins
         )
         self.agentsList = agentsList
         self.defaults = defaults
