@@ -397,8 +397,10 @@ public final class WorkspaceActionsModel {
                 return try await service.start(workspace.id, build.templateVersionID)
             case .stop:
                 return try await service.stop(workspace.id)
-            case .delete, .unknown:
+            case .delete:
                 return try await service.delete(workspace.id, nil)
+            case .unknown:
+                throw SequenceError.jobFailed
             }
         }
     }

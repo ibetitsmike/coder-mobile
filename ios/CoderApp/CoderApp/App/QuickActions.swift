@@ -34,7 +34,7 @@ final class QuickActions {
     /// are brought up to date as the app leaves the screen.
     func refresh(_ app: AppModel) {
         update?.cancel()
-        guard let session = app.accountSession else { return clear() }
+        guard let session = app.sharedSession else { return clear() }
         func publish(_ needsYou: [Chat]) {
             UIApplication.shared.shortcutItems = Self.items(
                 canUseAgents: session.canUseAgents != false, needsYou: needsYou, accountID: session.notificationID
@@ -61,7 +61,7 @@ final class QuickActions {
                 await self.record(chat, waits: waits)
                 return waits
             }
-            guard let digest, !Task.isCancelled, app.accountSession === session, !app.requireBiometry else { return }
+            guard let digest, !Task.isCancelled, app.sharedSession === session, !app.requireBiometry else { return }
             publish(digest.needsYou)
             self.showInWidget(AgentsWidgetSnapshot(
                 accountID: session.notificationID, host: session.account.deployment.displayHost, digest: digest, checkedAt: .now

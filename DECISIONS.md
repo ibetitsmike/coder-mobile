@@ -3568,6 +3568,9 @@ writing, in every window, so a delayed save brings nothing back. Uploads stop. A
 start does the cleanup once more for accounts that are signed out or gone, in case
 the app ended in the middle.
 
+A session that the server refused stays on the screen. Until the next sign-in the
+widget, the app's menu and the share sheet show nothing of it.
+
 **Drafts and choices** (2027-01-01). Message drafts, the draft and choices of New chat and
 the protocol of listening ports are kept per account, under the web's key with the
 account in front, and go with the session. Two accounts no longer share the draft of
