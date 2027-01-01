@@ -666,6 +666,11 @@ owner.
 the profile picture. A page has search and filter only where the app can do it, so
 Projects has the picture alone.
 
+On Android the filters of the list also apply to a search. The address of a pull
+request in the field finds its chats (`diff_url` of the web), without a filter of
+its own as on iOS. The server compares whole addresses, so the app leaves out what
+follows the number.
+
 - An orange "!" on the picture says that AI spend or the workspace quota is near
   or over its limit, by the levels of the rings (P1). The rings, the bell and the
   choice of a project are not in the header.

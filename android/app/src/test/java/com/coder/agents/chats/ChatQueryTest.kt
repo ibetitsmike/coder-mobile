@@ -157,6 +157,23 @@ class ChatQueryTest {
             url(ChatQuery(filters, search = "fix")).queryParameter("q"))
     }
 
+    @Test fun `the address of a pull request finds its chats`() {
+        fun q(text: String) = url(ChatQuery(search = text)).queryParameter("q")
+        for (rest in listOf("", "/files", "/", "?w=1", "#issuecomment-5")) {
+            assertEquals("diff_url:\"https://github.com/o/r/pull/12\"", q(" https://github.com/o/r/pull/12$rest "))
+        }
+        assertEquals("diff_url:\"https://gitlab.com/g/s/r/-/merge_requests/3\"", q("https://gitlab.com/g/s/r/-/merge_requests/3/diffs"))
+        for (text in listOf("https://github.com/o/r", "https://github.com/o/r/pull/12abc", "fix https://github.com/o/r/pull/12")) {
+            assertEquals("search:\"$text\"", q(text))
+        }
+        assertFalse(ChatQuery(search = "https://github.com/o/r/pull/12").searchesText)
+        assertTrue(ChatQuery(search = "fix").searchesText)
+        assertFalse(ChatQuery(search = "\"").searchesText)
+        assertTrue(ChatQuery(search = "fix").cut(50))
+        assertFalse(ChatQuery(search = "fix").cut(49))
+        assertFalse(ChatQuery().cut(50))
+    }
+
     @Test fun `blank search falls back to the list query`() {
         assertEquals(
             url(ChatQuery()).toString(),
