@@ -10,6 +10,7 @@ import com.coder.agents.alerts.backgroundMinutesKey
 import com.coder.agents.alerts.completionSoundKey
 import com.coder.agents.conversation.VoiceSettings
 import com.coder.agents.git.styleKey
+import com.coder.agents.attachmentShareDirectory
 import com.coder.agents.logShareDirectory
 import com.coder.agents.windowKey
 import com.coder.agents.workspaceShareDirectory
@@ -50,6 +51,7 @@ internal suspend fun forgetAccount(context: Context, store: CredentialStore, acc
     cleanupStep { context.preferences(account).keepSettings() }
     cleanupStep { ShareTargets(context).forgetAccount(account.windowKey) }
     cleanupStep { withContext(Dispatchers.IO) { logShareDirectory(context, account.origin).deleteRecursively() } }
+    cleanupStep { withContext(Dispatchers.IO) { attachmentShareDirectory(context, account.origin).deleteRecursively() } }
     cleanupStep { withContext(Dispatchers.IO) { workspaceShareDirectory(context, account.origin).deleteRecursively() } }
 }
 

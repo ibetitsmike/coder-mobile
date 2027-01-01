@@ -1884,7 +1884,13 @@ stack of thumbnails, the expired state and the workspace file chip follow
   message, answer, draft or overview, like the arrow keys of newer web versions
   (coder/coder #33759). It skips expired files and downloads.
 - PDFs are drawn from memory, and videos play from a file that has no name on
-  disk. Nothing of an attachment stays on the device unless it is saved.
+  disk. Nothing of an attachment stays on the device unless it is saved, shared
+  or copied.
+- The viewer also shares a file and copies a picture or a text, as on iOS. Other
+  apps read the file from the app's cache, which keeps the last shared and the
+  last copied one until the next start or sign-out. From the overview, **Show in
+  chat** goes to the message of a file, on an older page too. The files of an
+  answer are at the end of its turn (P67), so it goes there.
 - A video the user sends goes into the workspace, as before. The server has no
   route to read it back, so it has a preview only before it is sent.
 

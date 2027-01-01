@@ -27,6 +27,7 @@ class OverviewDataTest {
         assertEquals(listOf("c", "b", "a"), files.map { it.file.name })
         assertEquals(listOf("assistant", "user", "user"), files.map { it.role })
         assertEquals(listOf("u3", "u1", "u1"), files.map { it.createdBy })
+        assertEquals(listOf(3L, 1L, 1L), files.map { it.messageId })
     }
 
     @Test fun `earlier files follow the oldest loaded message`() = runBlocking {
@@ -37,6 +38,7 @@ class OverviewDataTest {
         assertEquals(listOf("before-9.txt"), earlier.files?.map { it.file.name })
         assertEquals("user", earlier.files?.single()?.role)
         assertEquals("mate", earlier.files?.single()?.createdBy)
+        assertEquals(1L, earlier.files?.single()?.messageId)
         earlier.load(4)
         assertEquals(listOf("before-4.txt"), earlier.files?.map { it.file.name })
         earlier.load(null)

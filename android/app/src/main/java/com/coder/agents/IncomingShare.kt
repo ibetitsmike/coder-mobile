@@ -101,6 +101,9 @@ internal fun workspaceShareDirectory(context: Context, origin: HttpUrl?) =
 internal fun logShareDirectory(context: Context, origin: HttpUrl?) =
     File(File(context.cacheDir, "logs"), shareDirectoryName(origin))
 
+internal fun attachmentShareDirectory(context: Context, origin: HttpUrl?) =
+    File(File(context.cacheDir, "attachments"), shareDirectoryName(origin))
+
 internal fun newShareFile(root: File, name: String): File =
     File(File(root, UUID.randomUUID().toString()), name)
 
@@ -114,6 +117,7 @@ internal fun discardOldShares(context: Context) {
     sharedFiles(context).deleteRecursively()
     File(context.cacheDir, "files").deleteRecursively()
     File(context.cacheDir, "logs").deleteRecursively()
+    File(context.cacheDir, "attachments").deleteRecursively()
 }
 
 private suspend fun AttachmentFile.copyInto(

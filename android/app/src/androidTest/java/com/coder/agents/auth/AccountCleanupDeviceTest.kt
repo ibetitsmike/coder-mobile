@@ -2,6 +2,7 @@ package com.coder.agents.auth
 
 import androidx.core.content.edit
 import androidx.test.platform.app.InstrumentationRegistry
+import com.coder.agents.attachmentShareDirectory
 import com.coder.agents.logShareDirectory
 import com.coder.agents.workspaceShareDirectory
 import java.io.File
@@ -29,6 +30,7 @@ class AccountCleanupDeviceTest {
         val otherFiles = workspaceShareDirectory(context, otherOrigin)
         val logs = logShareDirectory(context, account.origin)
         val otherLogs = logShareDirectory(context, otherOrigin)
+        val attachments = attachmentShareDirectory(context, account.origin)
         try {
             prefs.edit {
                 putBoolean(appLockKey, true)
@@ -48,6 +50,10 @@ class AccountCleanupDeviceTest {
                 parentFile?.mkdirs()
                 writeText("old")
             }
+            File(attachments, "copy/old.png").apply {
+                parentFile?.mkdirs()
+                writeText("old")
+            }
             File(otherLogs, "other.log").apply {
                 parentFile?.mkdirs()
                 writeText("other")
@@ -62,11 +68,13 @@ class AccountCleanupDeviceTest {
             assertFalse(files.exists())
             assertTrue(File(otherFiles, "other.txt").exists())
             assertFalse(logs.exists())
+            assertFalse(attachments.exists())
             assertTrue(File(otherLogs, "other.log").exists())
         } finally {
             prefs.edit { clear() }
             store.write(draftsKey(account), null)
             files.deleteRecursively()
+            attachments.deleteRecursively()
             otherFiles.deleteRecursively()
             logs.deleteRecursively()
             otherLogs.deleteRecursively()
