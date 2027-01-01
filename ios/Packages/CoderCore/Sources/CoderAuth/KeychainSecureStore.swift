@@ -65,4 +65,21 @@ public struct KeychainSecureStore: SecureStore {
             throw KeychainError(status: status)
         }
     }
+
+    public func keys() throws -> [SecureStoreKey] {
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: service,
+            kSecReturnAttributes as String: true,
+            kSecMatchLimit as String: kSecMatchLimitAll,
+        ]
+        var result: AnyObject?
+        let status = SecItemCopyMatching(query as CFDictionary, &result)
+        if status == errSecItemNotFound { return [] }
+        guard status == errSecSuccess else {
+            throw KeychainError(status: status)
+        }
+        let items = result as? [[String: Any]] ?? []
+        return items.compactMap { ($0[kSecAttrAccount as String] as? String).flatMap(SecureStoreKey.init(account:)) }
+    }
 }

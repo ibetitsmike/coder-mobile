@@ -19,4 +19,8 @@ public final class InMemorySecureStore: SecureStore, @unchecked Sendable {
     public func delete(_ key: SecureStoreKey) throws {
         _ = lock.withLock { items.removeValue(forKey: key) }
     }
+
+    public func keys() throws -> [SecureStoreKey] {
+        lock.withLock { Array(items.keys) }
+    }
 }
