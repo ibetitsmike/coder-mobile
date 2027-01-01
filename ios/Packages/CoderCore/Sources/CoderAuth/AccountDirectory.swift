@@ -57,6 +57,15 @@ public final class AccountDirectory: @unchecked Sendable {
         lock.withLock { load() }.sorted { $0.lastUsedAt > $1.lastUsedAt }
     }
 
+    /// Throws where `accounts` is empty because the stored list cannot be read.
+    func listedDeployments() throws -> Set<DeploymentID> {
+        try lock.withLock {
+            guard let stored = defaults.object(forKey: Self.accountsKey) else { return [] }
+            guard let data = stored as? Data else { throw CocoaError(.coderReadCorrupt) }
+            return Set(try JSONDecoder().decode([SavedAccount].self, from: data).map(\.deployment))
+        }
+    }
+
     public var current: SavedAccount? {
         lock.withLock {
             guard let raw = defaults.string(forKey: Self.currentKey) else { return nil }

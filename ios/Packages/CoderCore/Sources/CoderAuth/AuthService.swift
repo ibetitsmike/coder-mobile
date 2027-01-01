@@ -146,6 +146,40 @@ public struct AuthService: Sendable {
         }
     }
 
+    /// The Keychain outlives the app. This removes the items of deployments that are not in the list,
+    /// which an earlier install left, and nothing when the list or the items cannot be read.
+    ///
+    /// Only before the first sign-in of this start: a check of an address stores its registration, or
+    /// uses the stored one, while the deployment is not in the list yet. The phone is clean when this
+    /// returns. The task, which nothing has to wait for, revokes the sign-ins on their servers.
+    @discardableResult
+    public func removeUnlisted(revokingWithin limit: Duration = .seconds(10)) -> Task<Void, Never>? {
+        guard let listed = try? accounts.listedDeployments(), let stored = try? vault.deployments() else { return nil }
+        var left: [(deployment: DeploymentID, tokens: TokenSet, registration: ClientRegistration?)] = []
+        for deployment in stored.subtracting(listed) {
+            if let tokens = try? vault.tokens(for: deployment) {
+                left.append((deployment, tokens, try? vault.registration(for: deployment)))
+            }
+            try? vault.setTokens(nil, for: deployment)
+            try? vault.setRegistration(nil, for: deployment)
+        }
+        guard !left.isEmpty else { return nil }
+        return Task { [left] in
+            await withTaskGroup(of: Void.self) { group in
+                group.addTask {
+                    await withTaskGroup(of: Void.self) { revocations in
+                        for old in left {
+                            revocations.addTask { try? await revoke(old.tokens, of: old.deployment, registration: old.registration) }
+                        }
+                    }
+                }
+                group.addTask { try? await Task.sleep(for: limit) }
+                await group.next()
+                group.cancelAll()
+            }
+        }
+    }
+
     private func revoke(
         _ tokens: TokenSet, of deployment: DeploymentID, registration: ClientRegistration?
     ) async throws(AuthFailure) {
