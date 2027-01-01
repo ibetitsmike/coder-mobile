@@ -226,7 +226,7 @@ struct HarnessProjects: View {
     var body: some View {
         switch variant {
         case .list:
-            NavigationStack { ProjectsListView(model: list) { _ in }.bottomBarRoom(withButton: true) }
+            NavigationStack { ProjectsListView(model: list) { _ in }.bottomBarRoom(.list(.projects)) }
                 .harnessBottomBar(.projects, create: "New project")
         case .page:
             NavigationStack(path: $path) {

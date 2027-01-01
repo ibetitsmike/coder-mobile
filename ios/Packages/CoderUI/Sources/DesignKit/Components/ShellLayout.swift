@@ -59,6 +59,9 @@ extension EnvironmentValues {
     /// closed Duo. The system draws the status bar at the row's trailing
     /// end, which leaves the navigation bar only part of the width.
     @Entry public var sharesBarRowWithStatusBar = false
+    /// The closed Duo: a short window with the status bar in the bar row. Each one alone is also
+    /// true elsewhere, such as on a small or turned iPhone.
+    public var usesTightShell: Bool { isShortCompact && sharesBarRowWithStatusBar }
     /// The window's height, insets included, for content sized by the
     /// room a window has rather than by device (0 before it is measured).
     @Entry public var windowHeight: CGFloat = 0
