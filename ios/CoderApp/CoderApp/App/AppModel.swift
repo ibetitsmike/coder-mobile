@@ -582,7 +582,7 @@ final class AppModel {
             isLocked = requireBiometry
         } else {
             phase = .onboarding(makeOnboarding(
-                startAtURL: !accounts.isEmpty, playsStart: accounts.isEmpty && prefill.isEmpty, prefill: prefill
+                startAtURL: !accounts.isEmpty, playsStart: prefill.isEmpty, prefill: prefill
             ))
             isLocked = requireBiometry && hasSignedInAccount
         }
@@ -711,7 +711,7 @@ final class AppModel {
 
     // MARK: Shares
 
-    /// Who comes with a link or a share, or from the demo, does not wait for the start page's animation.
+    /// Who comes with a link or a share does not wait for the start page's animation.
     private func showStartAtRest() {
         if case .onboarding(let flow) = phase { flow.start.finish() }
     }
@@ -722,7 +722,7 @@ final class AppModel {
         let had = hasShares
         hasShares = shareInbox?.hasShares() == true
         if hasShares != had { opensShare = hasShares }
-        if hasShares { showStartAtRest() }
+        if hasShares, !had { showStartAtRest() }
         openSharedChat()
     }
 
@@ -856,7 +856,6 @@ final class AppModel {
     func exitDemo() {
         guard currentSession?.isDemo == true else { return }
         showLaunchPhase(prefill: "")
-        showStartAtRest()
     }
 
     /// Removes what a demo session saved on the device: its attachment
@@ -1042,7 +1041,7 @@ final class AppModel {
 
     private func makeOnboarding(
         startAtURL: Bool,
-        playsStart: Bool = false,
+        playsStart: Bool = true,
         prefill: String,
         onCancel: (@MainActor () -> Void)? = nil
     ) -> OnboardingFlowModel {
