@@ -236,13 +236,13 @@ public struct DiffLineView: View {
     /// docs/09: "added", "removed" or "unchanged", then the line number,
     /// then the content.
     private var accessibilityText: String {
-        guard let line, let number else { return line?.text ?? "" }
+        guard let line, let number else { return content }
         let change = switch line.kind {
         case .addition: L10n.string("diff.line.added")
         case .deletion: L10n.string("diff.line.removed")
         case .context: L10n.string("diff.line.unchanged")
         }
-        return L10n.format("diff.line.label", change, number, line.text)
+        return L10n.format("diff.line.label", change, number, HiddenCharacters.shown(line.text))
     }
 
     private var numberText: String {
@@ -252,12 +252,12 @@ public struct DiffLineView: View {
 
     private var content: String {
         guard let line else { return "" }
-        return line.text.isEmpty ? " " : expandingTabs(line.text)
+        return line.text.isEmpty ? " " : expandingTabs(HiddenCharacters.shown(line.text))
     }
 
     @ViewBuilder
     private var contentText: some View {
-        if let line, let segments = emphasisSegments(line.text, emphasis) {
+        if let line, let segments = emphasisSegments(HiddenCharacters.shown(line.text), emphasis) {
             segments.reduce(Text(verbatim: "")) { text, segment in
                 let piece = Text(verbatim: segment.text)
                 guard let span = segment.span else { return Text("\(text)\(piece)") }
@@ -391,7 +391,7 @@ extension [DiffHunk] {
                 if let ascii = asciiColumns(line.text) {
                     columns = Swift.max(columns, ascii)
                 } else {
-                    measured = Swift.max(measured, (expandingTabs(line.text) as NSString).size(withAttributes: attributes).width)
+                    measured = Swift.max(measured, (expandingTabs(HiddenCharacters.shown(line.text)) as NSString).size(withAttributes: attributes).width)
                 }
             }
         }

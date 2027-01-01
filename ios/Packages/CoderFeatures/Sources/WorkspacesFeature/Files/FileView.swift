@@ -1,4 +1,6 @@
+import CoderModels
 import DesignKit
+import CoderModels
 import Foundation
 import MarkdownKit
 import SwiftUI
@@ -143,7 +145,7 @@ private struct FileTextView: View {
             } else {
                 LazyVStack(alignment: .leading, spacing: 0) {
                     ForEach(Array(text.parts.enumerated()), id: \.offset) { _, part in
-                        Text(verbatim: part)
+                        Text(verbatim: HiddenCharacters.shown(part))
                             .coderTextStyle(.code)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .textSelection(.enabled)
@@ -155,7 +157,7 @@ private struct FileTextView: View {
         .task(id: colorScheme) {
             highlight = nil
             guard let source = text.source else { return }
-            let value = await highlightedCode(source, fileName: fileName, colorScheme: colorScheme)
+            let value = await highlightedCode(HiddenCharacters.shown(source), fileName: fileName, colorScheme: colorScheme)
             guard !Task.isCancelled, let value else { return }
             highlight = (scheme: colorScheme, value: value)
         }

@@ -166,6 +166,17 @@
         }
       }
     },
+    "diff.hiddenCharacters": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Contains hidden characters"
+          }
+        }
+      }
+    },
     "diff.nextFile": {
       "extractionState": "manual",
       "localizations": {

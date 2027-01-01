@@ -1,9 +1,10 @@
+import CoderModels
 import Foundation
 
 func fileNameText(_ text: String) -> String {
     var result = ""
     result.reserveCapacity(text.count)
-    for scalar in text.unicodeScalars {
+    for scalar in HiddenCharacters.shown(text, isFile: false).unicodeScalars {
         let value = scalar.value
         let isControl = value <= 0x1F || (0x7F...0x9F).contains(value)
         let isFormatting = (0x2028...0x2029).contains(value)
