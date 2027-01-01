@@ -10,6 +10,7 @@ struct StartHeldView: View {
     let onSwitch: () -> Void
     let onSignOut: () -> Void
     @State private var confirmsSignOut = false
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
         ViewThatFits(in: .vertical) {
@@ -31,7 +32,10 @@ struct StartHeldView: View {
                 .coderTextStyle(.heading)
                 .foregroundStyle(CoderColor.contentPrimary)
                 .accessibilityAddTraits(.isHeader)
-            Text("The app closed unexpectedly twice while it opened \(host). You can try again or open another deployment.")
+            DotBreakingText(
+                String(localized: "The app closed unexpectedly twice while it opened \(host). You can try again or open another deployment."),
+                breaks: dynamicTypeSize.isAccessibilitySize
+            )
                 .coderTextStyle(.body)
                 .foregroundStyle(CoderColor.contentSecondary)
                 .fixedSize(horizontal: false, vertical: true)
