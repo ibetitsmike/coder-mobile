@@ -472,13 +472,15 @@ private fun BoxScope.ConversationThread(view: ConversationView, history: Convers
     val notice = when {
         view.notice == StreamNotice.Malformed -> stringResource(R.string.conversation_malformed)
         view.notice == StreamNotice.Reconnecting && !offline -> stringResource(R.string.conversation_disconnected)
-        view.status == ChatStatus.Error -> history.error?.message ?: view.record?.error ?: stringResource(R.string.conversation_processing_failed)
-        history.retry != null -> history.retry.error.ifBlank { stringResource(R.string.conversation_retrying) }
+        view.status == ChatStatus.Error || history.retry != null -> null
         view.status == ChatStatus.Interrupting -> stringResource(R.string.conversation_interrupting)
         view.status == ChatStatus.Running && !working && live.blocks.isEmpty() && !transcript.hasPending(live) -> stringResource(R.string.thinking)
         else -> null
     }
-    if (rows.isEmpty() && notice == null && view.paging == Paging.Ready) {
+    val failure = if (notice == null && view.status == ChatStatus.Error)
+        history.error?.takeIf { it.message != null } ?: view.record?.error ?: TurnError(null) else null
+    val retry = history.retry.takeIf { notice == null && failure == null }
+    if (rows.isEmpty() && notice == null && failure == null && retry == null && view.paging == Paging.Ready) {
         Text(stringResource(R.string.conversation_empty), Modifier.padding(16.dp), color = colors.contentSecondary, style = type.prose)
         return
     }
@@ -537,12 +539,12 @@ private fun BoxScope.ConversationThread(view: ConversationView, history: Convers
         }
         if (notice != null) item(key = "notice") {
             Column(Modifier.padding(bottom = 12.dp)) {
-                // Thinking or interrupting, not an error or a retry.
-                val active = view.notice == null && history.retry == null && view.status != ChatStatus.Error
-                Text(notice, Modifier.shimmer(active), style = type.bodySmall, color = if (view.status == ChatStatus.Error || view.notice == StreamNotice.Malformed)
-                    colors.contentDestructive else colors.contentSecondary)
-                if (history.retry != null && view.notice == null && view.status != ChatStatus.Error) RetryInfo(history.retry)
+                Text(notice, Modifier.shimmer(view.notice == null), style = type.bodySmall,
+                    color = if (view.notice == StreamNotice.Malformed) colors.contentDestructive else colors.contentSecondary)
             }
+        }
+        if (failure != null || retry != null) item(key = "failure") {
+            if (failure != null) FailureCard(failure) else RetryCard(requireNotNull(retry)) { RetryInfo(it) }
         }
         // A tall last message needs a separate end target. A zero-height target can drop out
         // of the visible items on remeasure and keep triggering another scroll.

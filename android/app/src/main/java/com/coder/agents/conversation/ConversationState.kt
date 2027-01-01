@@ -19,8 +19,6 @@ internal data class ChatMessage(val id: Long, val role: String, val content: Mes
 internal data class QueuedMessage(val id: Long, val behavior: String, val content: MessageContent, val editing: Boolean,
     val model: String? = null, val draft: ComposerDraft? = null, val server: ServerRow? = null,
     val answerTo: String? = null)
-internal data class TurnError(val message: String?)
-internal data class TurnRetry(val attempt: Int, val error: String, val retryingAt: String?)
 
 @Immutable
 internal class ServerRow(val json: JSONObject) {
@@ -160,12 +158,13 @@ internal data class ConversationState(
                     error = state.error.takeIf { status == ChatStatus.Error }, retry = null,
                 )
                 "error" -> state.copy(catchUpDone = true, status = ChatStatus.Error,
-                    error = TurnError(event.optJSONObject("error")?.optional("message")),
+                    error = TurnError.decode(event.optJSONObject("error")) ?: TurnError(null),
                     live = MessageContent(), retry = null, turnCompleted = false)
                 "retry" -> {
                     val retry = event.optJSONObject("retry") ?: continue
                     state.copy(live = MessageContent(), retry = TurnRetry(retry.optInt("attempt").coerceAtLeast(1),
-                        retry.optional("error").orEmpty().trim(), retry.optional("retrying_at")))
+                        retry.optional("error").orEmpty().trim(), retry.optional("retrying_at"),
+                        retry.filled("kind"), retry.filled("provider")))
                 }
                 else -> state
             }
