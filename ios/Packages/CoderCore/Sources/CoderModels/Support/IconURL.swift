@@ -9,8 +9,7 @@ public enum IconURL {
     /// caller shows its fallback.
     public static func resolve(_ icon: String, deployment: URL) -> URL? {
         let value = icon.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !value.isEmpty, let url = URL(string: value, relativeTo: deployment)?.absoluteURL else { return nil }
-        guard let scheme = url.scheme?.lowercased(), scheme == "http" || scheme == "https", url.host() != nil else { return nil }
+        guard !value.isEmpty, let url = URL(string: value, relativeTo: deployment)?.absoluteURL, url.isWebLink else { return nil }
         return url
     }
 

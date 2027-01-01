@@ -321,6 +321,8 @@ struct TerminalTabsTests {
         host.openLink = { opened.append($0.absoluteString) }
         host.open(link: "http://localhost:5173/app?x=1")
         host.open(link: "https://github.com/coder/coder")
+        host.open(link: "coder-ios://agents?prompt=x")
+        host.open(link: "tel:+15550100")
         #expect(opened == ["https://5173--main--dev--jordan.apps.example.com/app?x=1", "https://github.com/coder/coder"])
 
         let (noWildcard, _) = makePanel()

@@ -1,3 +1,4 @@
+import CoderModels
 import Foundation
 
 /// `getSourceDisplay` (`tools/WebSearchSources.tsx:102-125`): the title, or
@@ -13,11 +14,10 @@ struct SourceDisplay: Hashable, Sendable {
 
     init(_ source: SourceLink) {
         let url = URL(string: source.url)
-        let scheme = url?.scheme?.lowercased()
         let hostname = url?.host() ?? ""
         let path = url?.path(percentEncoded: true) ?? ""
         label = nonEmpty(source.title) ?? (hostname.isEmpty ? source.url : hostname + (path == "/" ? "" : path))
-        link = scheme == "http" || scheme == "https" ? url : nil
+        link = URL.webLink(source.url)
         subtitle = link == nil ? source.url : hostname
     }
 }

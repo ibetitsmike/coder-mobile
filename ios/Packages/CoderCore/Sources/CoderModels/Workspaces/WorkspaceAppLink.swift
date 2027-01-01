@@ -6,21 +6,16 @@ public enum WorkspaceAppLink: Equatable, Sendable {
     case url(URL)
     /// A command app opens a terminal that runs its command.
     case terminal
-    /// An external app whose URL wants a session token. The app holds an
-    /// OAuth2 access token and never forwards it (`apps.ts:181-188`).
+    /// An external app that does not open from here: its URL wants a session
+    /// token, and the app never forwards its OAuth2 access token
+    /// (`apps.ts:181-188`), or it is not a web address.
     case blocked
 
     /// `getAppHref` (`site/src/modules/apps/apps.ts:131-168`). `deployment` is
     /// the access URL, `path` and `host` come from the primary region.
     public init(app: WorkspaceApp, workspace: Workspace, agent: WorkspaceAgent, deployment: URL, region: Region?) {
         if app.external, let url = app.url {
-            if url.contains("$SESSION_TOKEN") && !url.hasPrefix("http") {
-                self = .blocked
-            } else if let parsed = URL(string: url) {
-                self = .url(parsed)
-            } else {
-                self = .blocked
-            }
+            self = URL.webLink(url).map(WorkspaceAppLink.url) ?? .blocked
             return
         }
         if app.command != nil {

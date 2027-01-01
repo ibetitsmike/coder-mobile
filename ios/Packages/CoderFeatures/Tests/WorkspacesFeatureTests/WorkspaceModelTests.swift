@@ -339,6 +339,14 @@ struct WorkspaceAppLinkTests {
         #expect(try link(try app(["external": true, "url": "vscode://open?token=$SESSION_TOKEN"])) == .blocked)
     }
 
+    @Test("An external app with another scheme does not open", arguments: [
+        "zed://ssh/coder.dev", "coder://coder.example.com/v0/open/ws/dev/agent/main/rdp", "ssh://dev", "vnc://dev",
+        "tel:+15550100", "coder-ios://agents?prompt=x", "javascript:alert(1)", "file:///etc/hosts", "https:", "docs",
+    ])
+    func externalSchemes(url: String) throws {
+        #expect(try link(try app(["external": true, "url": url])) == .blocked)
+    }
+
     @Test("Command apps open the terminal and hidden or unhealthy apps are not offered")
     func commandAndVisibility() throws {
         #expect(try link(try app(["command": "htop"])) == .terminal)

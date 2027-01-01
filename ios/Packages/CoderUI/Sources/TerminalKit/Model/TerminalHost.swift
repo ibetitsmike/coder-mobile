@@ -138,7 +138,7 @@ public final class TerminalHost {
 
     /// Opens a link the terminal printed, a local one through its forwarded port.
     public func open(link: String) {
-        guard let url = URL(string: portForward()?.rewritingLocalhost(link) ?? link) else { return }
+        guard let url = URL.webLink(portForward()?.rewritingLocalhost(link) ?? link) else { return }
         openLink(url)
     }
 

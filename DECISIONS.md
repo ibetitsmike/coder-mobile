@@ -3399,3 +3399,16 @@ the origin.
   same deployment. Coder does not name it yet.
 - A redirect is followed only for a read on the same origin. A WebSocket follows
   none.
+
+### P122 Which addresses open, and answers that look like commands (2027-01-01)
+
+- On both apps, an address that comes from a deployment, a template, a repository
+  or an agent opens only with http or https. iOS has one check for it,
+  `URL.isWebLink`; mail addresses in messages and notifications open there too.
+- So an external app of a template with another scheme, such as `ssh://`, `vnc://`
+  or `zed://`, does not open from the phone. Its row stays in the list, greyed out
+  with a lock. On iOS it says "Does not open from the Coder app", and so does the
+  row of an app that needs a session token.
+- On iOS, "/clear" and "/compact" are commands only when they come from the
+  editor. An answer to a question and a spoken message are always messages, also
+  when their text is the same.

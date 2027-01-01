@@ -1,3 +1,4 @@
+import CoderModels
 import Foundation
 
 /// `SearchFilter` (`ChatSearchInput.tsx:4-7`).
@@ -117,10 +118,7 @@ public enum ChatSearchQuery {
     /// `new URL`; Foundation `URL(string:)` agrees on every case in
     /// `searchQuery.test.ts`, so no known-issue workaround is needed.
     private static func isValidDiffURL(_ value: String) -> Bool {
-        guard let url = URL(string: value), let scheme = url.scheme?.lowercased() else {
-            return false
-        }
-        return (scheme == "http" || scheme == "https") && !(url.host ?? "").isEmpty
+        URL.webLink(value) != nil
     }
 
     /// `CHAT_SEARCH_FILTER_VALIDATORS` (`searchQuery.ts:77-105`).

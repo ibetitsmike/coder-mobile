@@ -280,4 +280,9 @@ private final class InboxServer: Sendable {
             == .browser(URL(string: "https://coder.example.com:8443/@alice/dev")!))
         #expect(InboxLink("mailto:ops@example.com", deployment: deployment) == .browser(URL(string: "mailto:ops@example.com")!))
     }
+
+    @Test(arguments: ["coder-ios://agents?prompt=x", "tel:+15550100", "ssh://dev", "javascript:alert(1)", "https:"])
+    func otherSchemeOpensNothing(link: String) {
+        #expect(InboxLink(link, deployment: deployment) == nil)
+    }
 }

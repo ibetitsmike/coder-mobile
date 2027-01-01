@@ -173,7 +173,7 @@ public struct ChatMenu: Equatable, Sendable {
         let links = statuses.filter { !($0.pullRequestState ?? "").isEmpty && !($0.url ?? "").isEmpty }
         let origins = Set(links.compactMap { $0.remoteOrigin?.nilIfEmpty })
         return links.compactMap { status in
-            guard let urlString = status.url, let url = URL(string: urlString) else { return nil }
+            guard let urlString = status.url, let url = URL.webLink(urlString) else { return nil }
             let number = status.prNumber.map(String.init) ?? PullRequestURL(urlString)?.number
             let name = number.map { L10n.format("actions.pr.number", $0) } ?? L10n.string("actions.pr.generic")
             let repo = origins.count > 1 ? status.remoteOrigin?.nilIfEmpty.map(originRepoLabel) : nil
