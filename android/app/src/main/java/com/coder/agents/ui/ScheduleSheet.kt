@@ -44,6 +44,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -267,6 +268,7 @@ private fun timePickerColors(): TimePickerColors {
         periodSelectorBorderColor = colors.borderControl,
         periodSelectorSelectedContainerColor = colors.surfaceQuaternary,
         periodSelectorSelectedContentColor = colors.contentPrimary,
+        periodSelectorContainerColor = Color.Transparent,
         periodSelectorContentColor = colors.contentSecondary,
         timeSelectorSelectedContainerColor = colors.surfaceQuaternary,
         timeSelectorSelectedContentColor = colors.contentPrimary,
