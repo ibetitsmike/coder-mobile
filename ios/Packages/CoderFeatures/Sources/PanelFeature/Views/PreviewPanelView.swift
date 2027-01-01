@@ -43,7 +43,7 @@ struct PreviewPanelView: View {
                     .contentShape(Rectangle())
                     .buttonStyle(.plain)
             }
-            .coderTextStyle(.meta)
+            .coderTextStyle(.caption)
             .padding(.horizontal, 24)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(CoderColor.surfacePrimary)
