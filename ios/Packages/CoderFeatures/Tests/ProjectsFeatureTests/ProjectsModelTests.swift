@@ -353,6 +353,8 @@ struct ProjectPinsTests {
         #expect(list.tab == .yours)
         list.movePinned("p-shared-2", by: -1)
         await until { list.groups.last?.rows.map(\.id) == ["p-shared-2", "p-shared"] }
+        // The rows move before the request goes out.
+        await until { calls.all.contains { $0.hasPrefix("reorder") } }
         #expect(calls.all.filter { $0.hasPrefix("reorder") }.count == 1)
     }
 
