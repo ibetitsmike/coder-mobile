@@ -182,7 +182,7 @@ public enum WorkspaceNotices {
     private static func troubleshootingURL(_ workspace: Workspace) -> URL? {
         workspace.latestBuild.agents
             .first { !$0.troubleshootingURL.isEmpty }
-            .flatMap { URL(string: $0.troubleshootingURL) }
+            .flatMap { URL.webLink($0.troubleshootingURL) }
     }
 
     /// `isStartupScriptFailure`: every failing agent's lifecycle is `start_error`.

@@ -743,9 +743,10 @@ public struct WorkspaceDetailView: View {
             }
         } label: {
             OpenRow(
-                systemImage: opensTerminal ? "apple.terminal" : "chevron.left.forwardslash.chevron.right",
+                systemImage: link == .blocked ? "lock" : opensTerminal ? "apple.terminal" : "chevron.left.forwardslash.chevron.right",
                 title: app.displayName.flatMap { $0.isEmpty ? nil : $0 } ?? app.slug,
                 detail: nil,
+                note: link == .blocked ? L10n.string("detail.app.blocked") : nil,
                 isEnabled: !model.isOffline && (url != nil || opensTerminal)
             )
         }

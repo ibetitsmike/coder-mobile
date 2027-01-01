@@ -114,6 +114,12 @@ struct WorkspaceNoticesTests {
         #expect(notices(workspace, canUpdate: false).first?.actions == [])
     }
 
+    @Test("A troubleshooting address that is not a web link gets no button")
+    func troubleshootingNeedsAWebLink() throws {
+        let workspace = try unhealthy(lifecycle: .startError, troubleshooting: "ssh://dev")
+        #expect(notices(workspace).first?.actions == [])
+    }
+
     @Test("Troubleshooting opens the first agent's troubleshooting URL")
     func troubleshootingUsesFirstAgentURL() throws {
         let workspace = try unhealthy(lifecycle: .startError, troubleshooting: "https://coder.com/docs/troubleshooting")

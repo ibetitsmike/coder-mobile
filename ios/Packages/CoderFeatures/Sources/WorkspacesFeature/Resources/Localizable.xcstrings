@@ -3279,6 +3279,17 @@
         }
       }
     },
+    "detail.app.blocked": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Does not open from the Coder app"
+          }
+        }
+      }
+    },
     "detail.attention": {
       "extractionState": "manual",
       "localizations": {

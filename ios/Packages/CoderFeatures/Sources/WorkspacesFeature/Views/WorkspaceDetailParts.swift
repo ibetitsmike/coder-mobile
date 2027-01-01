@@ -182,13 +182,24 @@ struct OpenRow: View {
     let systemImage: String
     let title: String
     let detail: String?
+    /// Why the row does not open.
+    var note: String?
     let isEnabled: Bool
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
         HStack(spacing: CoderMetrics.space12) {
             DetailRowIcon(systemName: systemImage)
-            if dynamicTypeSize.isAccessibilitySize {
+            if let note {
+                VStack(alignment: .leading, spacing: 2) {
+                    titleText
+                    Text(verbatim: note)
+                        .coderTextStyle(.caption)
+                        .foregroundStyle(CoderColor.contentSecondary)
+                }
+                .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 0)
+            } else if dynamicTypeSize.isAccessibilitySize {
                 VStack(alignment: .leading, spacing: CoderMetrics.space4) {
                     titleText.fixedSize(horizontal: false, vertical: true)
                     detailText?.fixedSize(horizontal: false, vertical: true)

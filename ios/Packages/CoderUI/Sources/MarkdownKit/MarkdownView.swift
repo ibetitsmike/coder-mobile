@@ -426,10 +426,9 @@ private func styled(_ text: String, context: InlineContext, size: CGFloat) -> At
     return run
 }
 
-/// Only web links open; anything else stays plain text.
+/// Only web and mail links open; anything else stays plain text.
 private func safeURL(_ destination: String) -> URL? {
-    guard let url = URL(string: destination), let scheme = url.scheme?.lowercased(),
-          ["http", "https", "mailto"].contains(scheme)
+    guard let url = URL(string: destination), url.isWebLink || url.scheme?.lowercased() == "mailto"
     else { return nil }
     return url
 }

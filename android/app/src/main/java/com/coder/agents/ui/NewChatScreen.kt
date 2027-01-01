@@ -164,6 +164,7 @@ internal fun NewChatScreen(
                 stringResource(R.string.new_chat_debug_none_detail, debug.number, debug.workspace, debug.status), colors.borderDefault)
             BuildDebug.Ready, null -> {}
         }
+        if (form.linked) LinkNotice(if (state.submitting) null else ({ scope.launch { form.discardLink() } }))
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             when {
                 state.loading -> CoderSpinner()
@@ -258,6 +259,19 @@ private fun DebugNotice(title: Int, detail: String, border: Color) {
         NoteCard(border) {
             Text(stringResource(title), style = CoderTheme.type.listTitle)
             Text(detail, style = CoderTheme.type.bodySmall)
+        }
+    }
+}
+
+@Composable
+private fun LinkNotice(onDiscard: (() -> Unit)?) {
+    Box(Modifier.padding(horizontal = 16.dp)) {
+        NoteCard(CoderTheme.colors.contentWarning) {
+            Text(stringResource(R.string.new_chat_link), style = CoderTheme.type.listTitle)
+            Text(stringResource(R.string.new_chat_link_caution), style = CoderTheme.type.bodySmall)
+            TextButton(onClick = { onDiscard?.invoke() }, Modifier.align(Alignment.End), enabled = onDiscard != null) {
+                Text(stringResource(R.string.new_chat_link_discard))
+            }
         }
     }
 }

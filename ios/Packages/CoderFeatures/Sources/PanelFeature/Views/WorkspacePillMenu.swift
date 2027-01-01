@@ -63,8 +63,7 @@ public struct WorkspacePillMenuItems: View {
             Button(item.label, systemImage: "arrow.up.right.square") { openURL(url) }
                 .disabled(!model.isRunning)
         case .blocked:
-            Button(item.label, systemImage: "lock") {}
-                .disabled(true)
+            BlockedAppButton(item: item)
         }
     }
 
@@ -107,5 +106,20 @@ public struct WorkspacePillMenuItems: View {
             Image(systemName: port.systemImage)
         }
         .disabled(port.url == nil)
+    }
+}
+
+/// The menu row of an app that does not open from here, with the reason as
+/// its second line.
+struct BlockedAppButton: View {
+    let item: PanelAppItem
+
+    var body: some View {
+        Button {} label: {
+            Text(verbatim: item.label)
+            Text(L10n.string("panel.app.blocked"))
+            Image(systemName: "lock")
+        }
+        .disabled(true)
     }
 }
