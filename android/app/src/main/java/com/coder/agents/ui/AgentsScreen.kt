@@ -685,7 +685,9 @@ internal fun AgentsScreen(
     }
     @Composable
     fun emptySelection(width: Dp, preview: Boolean) {
-        AgentPanes(width, false, list = { chats(it, preview) }, chat = { EmptyPane(R.string.conversation_empty) })
+        AgentPanes(width, false, list = { chats(it, preview) }, chat = {
+            ChatStartPage(if (online) query.shown(feed.rows.orEmpty(), actions.pending) else emptyList(), now, actions, onChat, onCreate)
+        })
     }
     fun openProject(id: String) {
         conversation?.endVisit()

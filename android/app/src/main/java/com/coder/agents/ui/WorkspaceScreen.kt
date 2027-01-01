@@ -403,7 +403,9 @@ internal fun WorkspaceScreen(
             }
         }
     }, chat = { split ->
-        if (shown == null) EmptyPane(R.string.ws_choose)
+        if (shown == null) WorkspaceStartPage(if (offline) emptyList() else rows, controller.userId, now,
+            icon = { icons?.image(it.templateIcon) }, onOpen = { selection.page = it.id },
+            onFind = if (batch.selecting) null else ({ searchOpen = true }))
         else key(shown.id) {
             Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
                 WorkspaceActions(controller, detail, detail.current(shown), now, icons?.image(shown.templateIcon), onChat,

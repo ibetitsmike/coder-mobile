@@ -737,6 +737,12 @@ side (product owner, 2026-12-31).
   take the whole room, and Back leads to the page beside the list. While workspaces
   are selected, Back ends the selection first. A link or a chat that opens a workspace
   uses the same place. When the workspace is deleted, its page closes.
+- While no chat or workspace is open, the right side has a start page (2027-01-01),
+  with the words of iOS. Chats offers New chat and up to two chats that wait for an
+  answer, else the two newest. Workspaces offers the four used last and the search of
+  the list. Both take only what the list has loaded, so the filters of the list apply,
+  and offline they have no chats or workspaces. Unlike iOS there is no message field,
+  and the shortcuts show only with a hardware keyboard.
 - Each place keeps what is open in it while another place shows. A second tap on
   Projects or Automate closes the page and goes to the list. In a narrow window a tab
   opens its list, as before.
