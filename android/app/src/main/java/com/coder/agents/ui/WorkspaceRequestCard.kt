@@ -17,6 +17,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.coder.agents.R
@@ -35,7 +36,8 @@ internal fun WorkspaceRequestCard(view: ConversationView, submit: (WorkspaceAnsw
     val colors = CoderTheme.colors
     val type = CoderTheme.type
     BoxWithConstraints(Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, top = 8.dp)) {
-        val limit = (maxHeight * 0.4f).coerceIn(48.dp, 280.dp) + buttonRow
+        val limit = ((maxHeight * 0.4f).coerceIn(48.dp, 280.dp) + buttonRow)
+            .coerceAtMost((maxHeight - LocalDensity.current.composerRoom()).coerceAtLeast(48.dp))
         // The buttons scroll with the text, so that nobody approves before all of it was on the screen.
         Column(Modifier.fillMaxWidth().questionCard().heightIn(max = limit).verticalScroll(rememberScrollState())) {
             Column(Modifier.padding(horizontal = 14.dp, vertical = 12.dp), Arrangement.spacedBy(4.dp)) {

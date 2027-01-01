@@ -155,7 +155,7 @@ private fun TerminalSurface(host: TerminalHost, forward: PortForwardHost?, keybo
     var selection by remember(emulator) { mutableStateOf<SelectionController?>(null) }
     val size = with(LocalDensity.current) { minOf(fontSize * fontScale, largestFontSize) / fontScale }
     fun paste() {
-        context.clipboardText()?.let(emulator::pasteText)
+        context.clipboardText()?.let { emulator.pasteText(pasteableText(it)) }
     }
     LaunchedEffect(emulator, colors) {
         emulator.applyColorScheme(ansiPalette, colors.contentPrimary.toArgb(), colors.surfacePrimary.toArgb())
@@ -208,6 +208,10 @@ private fun TerminalSurface(host: TerminalHost, forward: PortForwardHost?, keybo
 private fun Context.copyTerminalText(text: String) {
     getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText(null, text))
 }
+
+// Programs take pasted lines as text until an escape sequence ends the paste.
+// One inside the clipboard would end it early and run the lines after it.
+internal fun pasteableText(text: String) = text.replace('\u001b', '\u241b').replace('\u009b', '\u241b')
 
 internal fun Context.clipboardText(): String? {
     val clip = getSystemService(ClipboardManager::class.java).primaryClip ?: return null

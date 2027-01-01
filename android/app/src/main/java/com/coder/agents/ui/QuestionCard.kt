@@ -34,7 +34,6 @@ import com.coder.agents.R
 import com.coder.agents.conversation.*
 import com.coder.agents.ui.theme.CoderTheme
 
-private val composerRoom = 124.dp
 
 /** Keeps the answers of [previous] to the questions that are still open. */
 internal class QuestionDraft(val id: String, val questions: List<ToolQuestion>, previous: QuestionDraft? = null) {
@@ -90,7 +89,7 @@ internal fun PinnedQuestions(view: ConversationView, submit: (ToolReply) -> Unit
             !short -> (maxHeight * 0.55f).coerceAtMost(460.dp)
             // In landscape the keyboard leaves room for one text field, so the one in use gets it.
             typing -> maxHeight
-            else -> maxHeight - composerRoom
+            else -> maxHeight - LocalDensity.current.composerRoom()
         }
         // Fixed buttons would leave the question no room.
         val tight = limit < 200.dp
