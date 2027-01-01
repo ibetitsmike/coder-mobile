@@ -64,6 +64,21 @@ class ContextUsageTest {
         assertNull(settings.resolve(catalog, "missing", 100000))
     }
 
+    @Test fun `the sheet offers the saved threshold and says when the override applies`() {
+        val settings = ContextSettings(emptyMap(), "override", false)
+        val default = settings.setting(catalog, "chat", 100000)!!
+        assertEquals(90 to false, default.percent to default.saved)
+        assertEquals(60.0, default.organizationPercent!!, 0.0)
+        assertEquals(listOf(false, true, true), listOf(60, 65, 100).map(default::organizationApplies))
+        assertFalse(settings.setting(catalog, "chat", 59999)!!.organizationApplies(100))
+        assertEquals(60.0, settings.setting(catalog, "chat", null)!!.organizationPercent!!, 0.0)
+        val saved = settings.withPersonal("chat", 100).copy(overrideModel = null).setting(catalog, "chat", null)!!
+        assertEquals(100 to true, saved.percent to saved.saved)
+        assertFalse(saved.organizationApplies(100))
+        assertFalse(settings.withPersonal("chat", 40).withPersonal("chat", null).setting(catalog, "chat", null)!!.saved)
+        assertNull(ContextSettings.decode(null, JSONObject()).setting(catalog, "chat", 100000))
+    }
+
     @Test fun `resource errors stay visible and refresh has no JSON payload`() {
         val context = PinnedContext.decode(JSONObject("""{"dirty":true,"resources":[{"kind":"skill","source":"/a/build","status":"ok"},
             {"kind":"instruction_file","source":"/b","status":"unreadable","error":"Denied"},

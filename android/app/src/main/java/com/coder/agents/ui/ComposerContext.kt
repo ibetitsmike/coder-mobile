@@ -171,14 +171,21 @@ internal fun rememberComposerContext(
         pinned?.dirty == true || issues -> CoderTheme.colors.contentWarning
         else -> null
     }
-    val meter = ComposerContext(percent, percentLabel, compaction?.percent, attention, name) { open = true }
+    val meter = ComposerContext(percent, percentLabel, compaction?.percent, attention, name) {
+        feed?.forgetCompactionFailure()
+        open = true
+    }
     if (open) {
         Dialog(
             onDismissRequest = { open = false },
             properties = DialogProperties(usePlatformDefaultWidth = false),
         ) {
             RingPopover(usage, meter) {
-                PinnedContextDetails(compaction, pinned, view.contextRefresh, if (view.owned && feed != null) feed::refreshContext else null,
+                val setting = view.composer.catalog?.takeIf { view.owned && view.record?.archived == false }?.let {
+                    view.contextSettings?.setting(it, view.record?.settings?.model, limit)
+                }
+                if (setting != null && feed != null) ContextCompaction(setting, view.compactionSave) { feed.saveCompaction(setting.model.id, it) }
+                PinnedContextDetails(compaction.takeIf { setting == null || it?.unavailable == true }, pinned, view.contextRefresh, if (view.owned && feed != null) feed::refreshContext else null,
                     onManageServers = onManageServers?.let { manage -> { open = false; manage() } })
                 if (view.owned && feed != null) ContextActions(view, onSettings = { open = false; settings = true }) {
                     open = false
