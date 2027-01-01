@@ -240,8 +240,7 @@ internal fun ChatActionHost(
             val status = if (!online && chat.status.working) stringResource(R.string.conversation_was_working)
                 else shownChatStatus(chat.shownStatus) ?: chat.shownStatus.wire
             val subtitle = listOfNotNull(status, workspace, project).joinToString(" · ")
-            val pr = if (links.size > 1) pluralStringResource(R.plurals.action_prs, links.size, links.size)
-                else links.singleOrNull()?.pullNumber?.let { stringResource(R.string.action_pull_number, it) }
+            val pr = pullRequestLabel(links)
             val stop = if (!target.fromList && view?.working == true && view.canInterrupt) ({
                 state.dismiss()
                 current.submit(Submission.Interrupt)
@@ -374,6 +373,12 @@ private fun MoveChatSheet(chat: ChatSummary, projects: List<ChatProject>?, faile
         }
     }
 }
+
+/** The number of one pull request, or how many there are. */
+@Composable
+internal fun pullRequestLabel(links: List<ChatDiff>): String? =
+    if (links.size > 1) pluralStringResource(R.plurals.action_prs, links.size, links.size)
+    else links.singleOrNull()?.pullNumber?.let { stringResource(R.string.action_pull_number, it) }
 
 @Composable
 private fun PullRequestSheet(links: List<ChatDiff>, dismiss: () -> Unit, open: (ChatDiff) -> Unit) {

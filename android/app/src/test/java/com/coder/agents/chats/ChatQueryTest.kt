@@ -150,6 +150,13 @@ class ChatQueryTest {
         )
     }
 
+    @Test fun `a search keeps every filter that is not the default`() {
+        val filters = ChatFilters(archived = true, unread = true, statuses = listOf(ChatStatusOption.Error),
+            sources = listOf(ChatSourceOption.SharedWithMe))
+        assertEquals("archived:true has_unread:true status:error source:shared_with_me search:\"fix\"",
+            url(ChatQuery(filters, search = "fix")).queryParameter("q"))
+    }
+
     @Test fun `blank search falls back to the list query`() {
         assertEquals(
             url(ChatQuery()).toString(),
