@@ -150,13 +150,13 @@ internal fun BatchSummaryCard(batch: WorkspaceBatch) {
 }
 
 @Composable
-internal fun BatchRow(batch: WorkspaceBatch, row: Workspace, data: WorkspaceRowData, now: Instant, enabled: Boolean, modifier: Modifier) {
+internal fun BatchRow(batch: WorkspaceBatch, row: Workspace, data: WorkspaceRowData, now: Instant, enabled: Boolean, narrow: Boolean, modifier: Modifier) {
     val checked = row in batch
     val on = enabled && row.selectable && !batch.running
     Column(modifier.toggleable(checked, enabled = on, role = Role.Checkbox) { batch.toggle(row) }) {
         Row(Modifier.padding(start = 16.dp).alpha(if (row.selectable) 1f else 0.6f), verticalAlignment = Alignment.CenterVertically) {
             Checkbox(checked, onCheckedChange = null, enabled = on)
-            WorkspaceRow(data, now, Modifier.weight(1f))
+            WorkspaceRow(data, now, Modifier.weight(1f), narrow = narrow)
         }
         batch.outcomes[row.id]?.let { BatchOutcomeLine(it) }
     }

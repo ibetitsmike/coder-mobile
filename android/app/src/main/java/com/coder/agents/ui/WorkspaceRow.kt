@@ -6,6 +6,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -82,9 +83,12 @@ internal fun Workspace.rowData(userId: String, icon: ImageBitmap?, caption: Stri
 }
 
 @Composable
-internal fun WorkspaceRow(row: WorkspaceRowData, now: Instant, modifier: Modifier = Modifier, header: Boolean = false) {
+internal fun WorkspaceRow(row: WorkspaceRowData, now: Instant, modifier: Modifier = Modifier, header: Boolean = false,
+    // Too little width for the status at the end of the row.
+    narrow: Boolean = false) {
     val colors = CoderTheme.colors
     val largeText = LocalDensity.current.fontScale > largeTextScale
+    val stacked = largeText || narrow
     Row(
         modifier.fillMaxWidth().heightIn(min = 72.dp).padding(horizontal = 16.dp, vertical = 10.dp)
             .then(if (header) Modifier.semantics(mergeDescendants = true) {} else Modifier),
@@ -119,25 +123,26 @@ internal fun WorkspaceRow(row: WorkspaceRowData, now: Instant, modifier: Modifie
                 maxLines = if (largeText || header) 2 else 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            if (largeText) Trailing(row.status, row.caption, row.highlight, row.stale)
+            if (stacked) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(5.dp),
+                itemVerticalAlignment = Alignment.CenterVertically) { Trailing(row.status, row.caption, row.highlight, row.stale) }
         }
-        if (!largeText) Trailing(row.status, row.caption, row.highlight, row.stale)
+        if (!stacked) Column(verticalArrangement = Arrangement.spacedBy(5.dp), horizontalAlignment = Alignment.End) {
+            Trailing(row.status, row.caption, row.highlight, row.stale)
+        }
     }
 }
 
 @Composable
 private fun Trailing(status: BuildStatus, caption: String?, highlight: Boolean, stale: Boolean) {
-    Column(verticalArrangement = Arrangement.spacedBy(5.dp), horizontalAlignment = Alignment.End) {
-        WorkspaceStatusBadge(status, stale = stale)
-        if (caption != null) {
-            Text(
-                caption,
-                style = CoderTheme.type.caption,
-                color = if (highlight) CoderTheme.colors.contentLink else CoderTheme.colors.contentSecondary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
+    WorkspaceStatusBadge(status, stale = stale)
+    if (caption != null) {
+        Text(
+            caption,
+            style = CoderTheme.type.caption,
+            color = if (highlight) CoderTheme.colors.contentLink else CoderTheme.colors.contentSecondary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 
