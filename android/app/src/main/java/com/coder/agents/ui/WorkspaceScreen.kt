@@ -108,6 +108,8 @@ internal fun WorkspaceScreen(
     onDebug: ((String) -> Unit)? = null,
     creator: WorkspaceCreator? = null,
     selection: WorkspaceSelection = rememberSaveable(saver = WorkspaceSelection.saver) { WorkspaceSelection() },
+    // The open workspace when the loaded rows may not hold it.
+    linkedRow: MutableState<Workspace?> = retain { mutableStateOf(null) },
     signedIn: SignedIn? = null,
 ) {
     val icons = LocalProjectIcons.current
@@ -123,8 +125,7 @@ internal fun WorkspaceScreen(
     val colors = CoderTheme.colors
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
-    // The open workspace when the loaded rows may not hold it.
-    var linked by retain { mutableStateOf<Workspace?>(null) }
+    var linked by linkedRow
     if (requested != null) LaunchedEffect(requested) {
         try {
             linked = if (page?.rows.orEmpty().any { it.id == requested }) null else detail.find(requested)
@@ -310,7 +311,7 @@ internal fun WorkspaceScreen(
     }
     AgentPanes(width, shown != null, list = {
         BoxWithConstraints(Modifier.fillMaxSize().pageInsets()) {
-            val narrow = maxWidth < 300.dp
+            val narrow = maxWidth < narrowWorkspaceRow
             Column(Modifier.fillMaxSize()) {
                 if (batch.selecting) BatchHeader(batch)
                 else {

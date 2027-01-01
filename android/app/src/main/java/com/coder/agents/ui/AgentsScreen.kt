@@ -56,6 +56,7 @@ import com.coder.agents.ui.theme.CoderTheme
 import com.coder.agents.windowKey
 import com.coder.agents.wire.Organization
 import com.coder.agents.wire.validResourceId
+import com.coder.agents.workspaces.Workspace
 import com.coder.agents.workspaces.WorkspaceCreator
 import java.time.Duration
 import java.time.Instant
@@ -136,6 +137,7 @@ internal fun AgentsHome(signedIn: SignedIn, home: Home, savedCount: Int, selecti
         }
     }
     val workspace = rememberSaveable(signedIn, saver = WorkspaceSelection.saver) { WorkspaceSelection() }
+    val linkedWorkspace = retain(signedIn) { mutableStateOf<Workspace?>(null) }
     fun show(tab: HomeTab) {
         val chat = selection.chatId
         if (compact) {
@@ -184,7 +186,7 @@ internal fun AgentsHome(signedIn: SignedIn, home: Home, savedCount: Int, selecti
             workspaces = { list, width ->
                 WorkspaceScreen(home.workspaces, home.workspaceDetail, list, host, width, onChat = ::open, openDashboard = {
                     context.openWebLink(it)
-                }, creator = home.newWorkspace, selection = workspace, signedIn = signedIn, requested = selection.workspaceId, onRequested = { selection.workspaceId = null },
+                }, creator = home.newWorkspace, selection = workspace, linkedRow = linkedWorkspace, signedIn = signedIn, requested = selection.workspaceId, onRequested = { selection.workspaceId = null },
                     onAttach = if (signedIn.createsChats != true) null else ({ row ->
                         selection.creatingProjectId = null
                         selection.debugBuild = null

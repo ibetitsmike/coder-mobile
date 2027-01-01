@@ -64,7 +64,9 @@ internal fun WorkspaceStartPage(rows: List<Workspace>, userId: String, now: Inst
     onOpen: (Workspace) -> Unit, onFind: (() -> Unit)?) {
     StartPage(R.string.ws_choose, R.string.ws_choose_detail) {
         StartCards(R.string.ws_recent, recentlyUsed(rows)) { row ->
-            WorkspaceRow(row.rowData(userId, icon(row)), now, Modifier.clickable { onOpen(row) })
+            BoxWithConstraints {
+                WorkspaceRow(row.rowData(userId, icon(row)), now, Modifier.clickable { onOpen(row) }, narrow = maxWidth < narrowWorkspaceRow)
+            }
         }
         if (onFind != null) OutlinedButton(onClick = onFind) {
             Icon(painterResource(R.drawable.ic_search), null, Modifier.size(18.dp))

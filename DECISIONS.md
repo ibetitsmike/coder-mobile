@@ -735,8 +735,10 @@ side (product owner, 2026-12-31).
 - Workspaces has its list on the left and the page of the chosen workspace on the
   right (2027-01-01). A terminal, the files of a workspace and the form for a new one
   take the whole room, and Back leads to the page beside the list. While workspaces
-  are selected, Back ends the selection first. A link or a chat that opens a workspace
-  uses the same place. When the workspace is deleted, its page closes.
+  are selected beside the page, Back ends the selection first. In a narrow window the
+  page covers the selection, so Back first leads to the list. A link or a chat that
+  opens a workspace uses the same place. When the workspace is deleted, its page
+  closes.
 - While no chat or workspace is open, the right side has a start page (2027-01-01),
   with the words of iOS. Chats offers New chat and up to two chats that wait for an
   answer, else the two newest. Workspaces offers the four used last and the search of
