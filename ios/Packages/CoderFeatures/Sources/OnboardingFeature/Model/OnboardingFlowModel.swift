@@ -281,7 +281,7 @@ public final class OnboardingFlowModel {
     func removeRecent(_ recent: RecentDeployment) {
         guard let deployment = DeploymentID(baseURL: recent.address.baseURL) else { return }
         if let account = auth.accounts.account(for: deployment) { onForget(account) }
-        auth.accounts.remove(deployment)
+        auth.remove(deployment)
     }
 
     static func recents(_ accounts: AccountDirectory) -> [RecentDeployment] {

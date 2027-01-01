@@ -45,8 +45,9 @@ public struct NotificationSchedule {
         return id
     }
 
+    /// Ends the checks. The account's `NotificationSettings` stay.
     public func remove() {
-        for key in ["enabled", "attempt", "retry", "identifier", "pushWindow", "memory", "questions", "finishedTurns", "buildFailures", "completionSound", "interval"] {
+        for key in ["enabled", "attempt", "retry", "identifier", "pushWindow", "memory"] {
             defaults.removeObject(forKey: prefix + key)
         }
     }

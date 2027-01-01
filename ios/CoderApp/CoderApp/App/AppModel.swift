@@ -95,6 +95,7 @@ final class SignedInSession: Identifiable {
     /// live in memory: the New chat draft has one key for every deployment,
     /// so a demo that wrote it would change the draft of a real one.
     let drafts: DraftStorage
+    let store: SessionDefaults
     let uploads: BackgroundUploads
     @ObservationIgnored var inboxWatch: Task<Void, Never>?
     /// Where Siri, a shortcut or a control asked to go; the shell follows
@@ -130,7 +131,7 @@ final class SignedInSession: Identifiable {
     }
 
     init(account: SavedAccount, client: APIClient, sequences: WorkspaceSequenceRegistry, demo: DemoServer? = nil,
-        accounts: AccountDirectory? = nil, copies: SavedCopies? = nil, keepsChats: Bool = true, defaults: UserDefaults = .standard) {
+        accounts: AccountDirectory? = nil, copies: SavedCopies? = nil, keepsChats: Bool = true, defaults: UserDefaults = .standard, store: SessionDefaults? = nil) {
         self.account = account
         id = account.deployment
         self.client = client
@@ -139,18 +140,20 @@ final class SignedInSession: Identifiable {
         savedChats = copies.map { SavedChatList(copies: $0) }
         savedWorkspaces = copies.map { SavedWorkspaceList(copies: $0) }
         self.keepsChats = keepsChats
-        drafts = demo == nil ? .userDefaults : .inMemory()
+        let store = store ?? SessionDefaults(defaults)
+        self.store = store
+        drafts = demo == nil ? store.drafts : .inMemory()
         let fetcher = ImageFetcher.live(client: client)
         icons = RemoteIconStore(deployment: client.baseURL) { url in
             WebOrigin(url) == WebOrigin(fetcher.origin) ? try await fetcher.fetchSameOrigin(url) : try await fetcher.fetchExternal(url)
         }
         let scope = NotificationSettings.scope(deployment: account.deployment.rawValue, userID: account.userID)
-        uploads = demo == nil ? .account(scope) : BackgroundUploads(storage: .inMemory())
+        uploads = demo == nil ? .account(scope, storage: store.drafts) : BackgroundUploads(storage: .inMemory())
         let pins = ProjectPins(cache: cache, service: .live(client: client))
         self.pins = pins
         let agentsList = AgentsListModel(
             cache: cache, service: .live(client: client), currentUserID: account.userID,
-            scopeStore: ProjectScopeStore(namespace: scope), pins: pins
+            scopeStore: ProjectScopeStore(defaults: defaults, namespace: scope, canWrite: { !store.isEnded }), pins: pins
         )
         self.agentsList = agentsList
         self.defaults = defaults
@@ -211,7 +214,7 @@ final class SignedInSession: Identifiable {
             deploymentURL: account.deployment.baseURL,
             pins: pins
         )
-        panelPreferences = demo == nil ? .userDefaults.scoped(to: scope) : .userDefaults
+        panelPreferences = demo == nil ? store.panel.scoped(to: scope) : .userDefaults
         chatActions.onArchived = { [panelPreferences, notificationID] in
             ChatPanelModel.clearPersistedState(for: $0, preferences: panelPreferences)
             ShareSuggestions.forget(chatID: $0, accountID: notificationID)
@@ -223,7 +226,7 @@ final class SignedInSession: Identifiable {
             service: WorkspaceProxyService(regions: workspacesService.regions, latency: .live()),
             // The demo is one region, and a choice saved under its URL
             // would outlive it.
-            store: demo == nil ? .userDefaults(deployment: account.deployment.rawValue) : .inMemory()
+            store: demo == nil ? store.proxyChoice(account.deployment) : .inMemory()
         )
         self.proxies = proxies
         let createsWorkspacesKey = Self.createsWorkspacesKey(account)
@@ -425,6 +428,8 @@ final class AppModel {
     /// One per deployment for the app's lifetime: a session built again for
     /// the deployment sees the sequences the previous one still runs.
     @ObservationIgnored private var workspaceSequences: [DeploymentID: WorkspaceSequenceRegistry] = [:]
+    /// One per sign-in, until it ends.
+    @ObservationIgnored private var sessionStores: [DeploymentID: SessionDefaults] = [:]
     /// Account changes wait for a sign-out to finish; taps meanwhile are
     /// ignored.
     private(set) var isSigningOut = false
@@ -452,7 +457,7 @@ final class AppModel {
     }
     private(set) var accounts: [SavedAccount] = []
     /// The accounts whose copies stay at the app start: signed in, with the setting on.
-    var foldersToKeep: Set<String> { Set(auth.accounts.accounts.filter { !$0.signedOut && keepsChats($0) }.map { Self.copiesFolder($0) }) }
+    var foldersToKeep: Set<String> { Set(auth.accounts.accounts.filter { !$0.signedOut && keepsChats($0) }.map { AccountData.copiesFolder($0) }) }
     /// Another app's share waits for a new chat page to take it.
     private(set) var hasShares = false
     /// The chat opened for a share that is for it.
@@ -519,6 +524,8 @@ final class AppModel {
         self.defaults = defaults
         requireBiometry = defaults.bool(forKey: Self.requireBiometryKey)
         self.copies = copies?(self)
+        AccountData.removeLeftovers(accounts: auth.accounts.accounts, defaults: defaults)
+        AccountData.removeSharedFiles()
         showLaunchPhase(prefill: prefill)
     }
 
@@ -544,16 +551,12 @@ final class AppModel {
 
     func turnOffLockWithoutPasscode() { requireBiometry = false; isLocked = false; lockTurnedOff = true }
 
-    private static func copiesFolder(_ account: SavedAccount) -> String {
-        SavedCopiesLibrary.folder(deployment: account.deployment.rawValue, userID: account.userID)
-    }
-
     private func keepsChats(_ account: SavedAccount) -> Bool {
-        !defaults.bool(forKey: "copies.off.\(Self.copiesFolder(account))")
+        !defaults.bool(forKey: AccountData.copiesOffKey(account))
     }
 
     private func openCopies(_ session: SignedInSession?) {
-        let folder = session.flatMap { $0.keepsChats ? Self.copiesFolder($0.account) : nil }
+        let folder = session.flatMap { $0.keepsChats ? AccountData.copiesFolder($0.account) : nil }
         copies?.setAccount(folder, saveChats: { [weak session] in
             session?.chatStores.saveCopies() ?? []
         })
@@ -572,8 +575,8 @@ final class AppModel {
 
     func setKeepsChats(_ keeps: Bool) {
         guard let session = accountSession, session.keepsChats != keeps else { return }
-        let folder = Self.copiesFolder(session.account)
-        let key = "copies.off.\(folder)"
+        let folder = AccountData.copiesFolder(session.account)
+        let key = AccountData.copiesOffKey(session.account)
         if keeps {
             defaults.removeObject(forKey: key)
         } else {
@@ -771,7 +774,7 @@ final class AppModel {
     /// one of its IDs (a chat's panel tab, a notification scope). Any demo
     /// server names them, so this also clears what an earlier one left.
     private func purgeDemo(_ server: DemoServer, account: SavedAccount) {
-        purgeAccountData(account)
+        AccountData.removeSession(account, defaults: defaults)
         // An empty marker would match every key.
         let markers = server.identifiers.filter { !$0.isEmpty }
         for key in UserDefaults.standard.dictionaryRepresentation().keys where markers.contains(where: key.contains) {
@@ -826,13 +829,14 @@ final class AppModel {
         isSigningOut = true
         startGuard?.release()
         removingAccounts.insert(account.deployment)
+        stopWrites(account)
         forgetNotifications(account)
         defer {
             isSigningOut = false
             removingAccounts.remove(account.deployment)
         }
         // Before the first request, which can take long or never end.
-        await copies?.end(Self.copiesFolder(account)).value
+        await copies?.end(AccountData.copiesFolder(account)).value
         let result = await auth.signOut(account.deployment)
         if case .failure(let error) = result {
             Self.log.error("Revocation not confirmed: \(String(describing: error), privacy: .public)")
@@ -851,18 +855,15 @@ final class AppModel {
         guard account.deployment != currentSession?.account.deployment, !isSigningOut else { return }
         guard removingAccounts.insert(account.deployment).inserted else { return }
         defer { removingAccounts.remove(account.deployment) }
+        stopWrites(account)
         forgetNotifications(account)
         // Before the first request, which can take long or never end.
-        await copies?.end(Self.copiesFolder(account)).value
+        await copies?.end(AccountData.copiesFolder(account)).value
         if !account.signedOut { await auth.signOut(account.deployment) }
         purgeAccountData(account)
-        forgetKeepsChats(account)
-        auth.accounts.remove(account.deployment)
+        AccountData.removeSettings(account, defaults: defaults)
+        auth.remove(account.deployment)
         reloadAccounts()
-    }
-
-    private func forgetKeepsChats(_ account: SavedAccount) {
-        defaults.removeObject(forKey: "copies.off.\(Self.copiesFolder(account))")
     }
 
     /// Back to the capability check for this deployment, which then offers
@@ -899,22 +900,38 @@ final class AppModel {
         enter(SignedInSession(
             account: account, client: auth.apiClient(for: credentials),
             sequences: workspaceSequences(for: account.deployment), accounts: auth.accounts,
-            copies: copies?.store(Self.copiesFolder(account)), keepsChats: keepsChats(account), defaults: defaults
+            copies: copies?.store(AccountData.copiesFolder(account)), keepsChats: keepsChats(account), defaults: defaults,
+            store: sessionStore(for: account.deployment)
         ))
         return true
     }
 
     private func workspaceSequences(for deployment: DeploymentID) -> WorkspaceSequenceRegistry {
         if let registry = workspaceSequences[deployment] { return registry }
-        let registry = WorkspaceSequenceRegistry(store: .userDefaults("workspaces.pendingSequences.\(deployment.rawValue)"))
+        let registry = WorkspaceSequenceRegistry(store: sessionStore(for: deployment).pendingStarts(deployment))
         workspaceSequences[deployment] = registry
         return registry
+    }
+
+    private func sessionStore(for deployment: DeploymentID) -> SessionDefaults {
+        if let store = sessionStores[deployment] { return store }
+        let store = SessionDefaults(defaults)
+        sessionStores[deployment] = store
+        return store
+    }
+
+    /// Before the cleanup, so that nothing writes after it.
+    private func stopWrites(_ account: SavedAccount) {
+        sessionStores.removeValue(forKey: account.deployment)?.end()
+        workspaceSequences[account.deployment] = nil
+        BackgroundUploads.end(account.notificationScope)
     }
 
     @ObservationIgnored private var needsBootstrap = false
 
     private func enter(_ session: SignedInSession) {
         reloadAccounts()
+        if !session.isDemo { AccountData.signedIn(session.account, defaults: defaults) }
         phase = .signedIn(session)
         needsBootstrap = true
         // A cold refresh must not bootstrap the visible account just to
@@ -947,13 +964,14 @@ final class AppModel {
             onCancel: onCancel,
             onTryDemo: tryDemo,
             onForget: { [weak self] in
-                self?.forgetNotifications($0)
-                self?.copies?.end(Self.copiesFolder($0))
-                self?.purgeAccountData($0)
-                self?.forgetKeepsChats($0)
+                guard let self else { return }
+                forgetNotifications($0)
+                copies?.end(AccountData.copiesFolder($0))
+                purgeAccountData($0)
+                AccountData.removeSettings($0, defaults: defaults)
             },
             onSessionEnded: { [weak self] in
-                self?.copies?.end(Self.copiesFolder($0))
+                self?.copies?.end(AccountData.copiesFolder($0))
                 self?.purgeAccountData($0)
             },
             onOpenSaved: { [weak self] in self?.openSaved($0) ?? false },
@@ -973,7 +991,8 @@ final class AppModel {
         enter(SignedInSession(
             account: result.account, client: result.client,
             sequences: workspaceSequences(for: result.account.deployment), accounts: auth.accounts,
-            copies: copies?.store(Self.copiesFolder(result.account)), keepsChats: keepsChats(result.account), defaults: defaults
+            copies: copies?.store(AccountData.copiesFolder(result.account)), keepsChats: keepsChats(result.account), defaults: defaults,
+            store: sessionStore(for: result.account.deployment)
         ))
     }
 
@@ -990,7 +1009,7 @@ final class AppModel {
         if let account = auth.accounts.accounts.first(where: { $0.deployment == deployment }) {
             forgetNotifications(account)
             purgeAccountData(account)
-            copies?.end(Self.copiesFolder(account))
+            copies?.end(AccountData.copiesFolder(account))
         }
         auth.accounts.markSignedOut(deployment)
         reloadAccounts()
@@ -999,14 +1018,11 @@ final class AppModel {
         expiredAccount = accounts.first { $0.deployment == deployment }
     }
 
-    /// Downloaded attachments never outlive the session.
     private func purgeAccountData(_ account: SavedAccount) {
-        AttachmentCache.purge(deployment: account.deployment.rawValue, userID: account.userID)
-        AppPreviewDataStore.purge(deployment: account.deployment.rawValue, userID: account.userID)
-        ProxyChoiceStore.purge(deployment: account.deployment.rawValue)
-        AutomationDraftStore.purge(account, defaults: defaults)
-        defaults.removeObject(forKey: SignedInSession.createsWorkspacesKey(account))
-        defaults.removeObject(forKey: SignedInSession.offersAutomationsKey(account))
+        stopWrites(account)
+        startGuard?.forget(account.deployment)
+        AccountData.removeSession(account, defaults: defaults)
+        if currentSession == nil || currentSession?.account.deployment == account.deployment { AccountData.removeSharedFiles() }
     }
 
     private func reloadAccounts() {

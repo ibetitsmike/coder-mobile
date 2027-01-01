@@ -130,6 +130,13 @@ public struct AuthService: Sendable {
         return result
     }
 
+    /// The deployment leaves the list, and its app registration goes, which a sign-out keeps.
+    public func remove(_ deployment: DeploymentID) {
+        try? vault.setTokens(nil, for: deployment)
+        try? vault.setRegistration(nil, for: deployment)
+        accounts.remove(deployment)
+    }
+
     private func tokenEndpoint(_ registration: ClientRegistration) -> TokenEndpoint {
         TokenEndpoint(http: OAuth2HTTP(transport: transport), registration: registration)
     }
