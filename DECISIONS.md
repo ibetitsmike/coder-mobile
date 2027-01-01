@@ -1613,6 +1613,11 @@ the newest call interactive (`handoff/docs/07-behavior-conversation.md` section
   collapsed card again.
 - On iOS voice mode reads all open questions, and a notification has answer
   buttons only when one question is open.
+- On iOS the card is hidden while the message field has the focus and there is no
+  room for the card and one line of the message with its controls, as in landscape
+  with the keyboard up. It is back when the keyboard goes. The card of a workspace
+  request does the same. Typing into the question card keeps it. The chat header
+  leaves in the same way when the line and its controls do not fit below it.
 
 ### P38 The Android terminal uses ConnectBot's termlib (2026-12-22)
 

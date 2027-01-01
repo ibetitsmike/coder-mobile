@@ -19,6 +19,18 @@ import Testing
         #expect(before.text == after.text)
     }
 
+    @Test(arguments: [(true, 58, 22), (true, 124, 110), (false, 98, 22), (false, 186, 110)] as [(Bool, CGFloat, CGFloat)])
+    func theRoomToTypeIsTheSameForATextOfAnyLength(isOneRow: Bool, composerHeight: CGFloat, textHeight: CGFloat) {
+        let height = ComposerView.typingHeight(composerHeight: composerHeight, textHeight: textHeight, line: 22, isOneRow: isOneRow)
+        #expect(height == (isOneRow ? 58 : 98))
+    }
+
+    @Test func aCardGivesWayOnlyToAFocusedFieldWithoutRoom() {
+        #expect(ComposerView.fitsCard(144, room: 200, typingHeight: nil))
+        #expect(!ComposerView.fitsCard(144, room: 200, typingHeight: 62))
+        #expect(ComposerView.fitsCard(144, room: 144 + 62 + ComposerView.roomMargin, typingHeight: 62))
+    }
+
     @Test func restingComposerCountsTheHomeIndicatorTowardTheGap() {
         #expect(ComposerView.bottomPadding(homeIndicatorInset: 0, keyboardUp: false) == 8)
         for inset: CGFloat in [8, 20, 24, 34] {

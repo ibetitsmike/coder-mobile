@@ -50,6 +50,8 @@ struct ScreenRoomProbe: UIViewRepresentable {
 
     func updateUIView(_ probe: Probe, context: Context) {
         probe.onChange = onChange
+        // A bar that leaves changes the controller's insets, not the probe's.
+        probe.setNeedsLayout()
     }
 
     final class Probe: UIView {
