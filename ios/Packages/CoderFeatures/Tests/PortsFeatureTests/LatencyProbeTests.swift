@@ -16,6 +16,15 @@ struct LatencyProbeTests {
         #expect(latency.milliseconds < 5000)
     }
 
+    @Test(arguments: [0, 1])
+    func aLongAnswerHasNoLatency(over: Int) async {
+        let body = AsyncStream<UInt8> { continuation in
+            for _ in 0..<ResponseLimit.signIn + over { continuation.yield(0) }
+            continuation.finish()
+        }
+        #expect(await LatencyProbe.isShort(body) == (over == 0))
+    }
+
     @Test func sendsLatencyHeaderWithoutCredentials() async throws {
         let server = try await LatencyServer(delay: .zero)
         // A cookie the shared storage holds for the proxy's host must not go.

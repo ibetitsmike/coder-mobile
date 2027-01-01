@@ -6,11 +6,29 @@ public protocol HTTPTransport: Sendable {
     func send(_ request: URLRequest) async throws -> (Data, HTTPURLResponse)
     /// `send` that reports how many of the body's bytes have left.
     func send(_ request: URLRequest, onBodySent: @escaping @Sendable (_ bytes: Int64) -> Void) async throws -> (Data, HTTPURLResponse)
+    /// Throws `URLError.dataLengthExceedsMaximum` when the unpacked body is longer than `limit` bytes.
+    func send(_ request: URLRequest, limit: Int, onBodySent: (@Sendable (_ bytes: Int64) -> Void)?) async throws -> (Data, HTTPURLResponse)
+}
+
+/// The longest body of an answer, in unpacked bytes. The same as on Android.
+public enum ResponseLimit {
+    public static let standard = 8 * 1024 * 1024
+    public static let signIn = 1024 * 1024
+    /// A recording is the longest file a chat stores (`MaxRecordingSize` in coder/coder).
+    public static let chatFile = 100 * 1024 * 1024
 }
 
 extension HTTPTransport {
     public func send(_ request: URLRequest, onBodySent: @escaping @Sendable (_ bytes: Int64) -> Void) async throws -> (Data, HTTPURLResponse) {
         try await send(request)
+    }
+
+    public func send(
+        _ request: URLRequest, limit: Int, onBodySent: (@Sendable (_ bytes: Int64) -> Void)?
+    ) async throws -> (Data, HTTPURLResponse) {
+        let result = if let onBodySent { try await send(request, onBodySent: onBodySent) } else { try await send(request) }
+        guard result.0.count <= limit else { throw URLError(.dataLengthExceedsMaximum) }
+        return result
     }
 }
 
@@ -29,19 +47,26 @@ public struct URLSessionTransport: HTTPTransport {
     }
 
     public func send(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {
-        try Self.checked(await session.data(for: request, delegate: SameOriginRedirects()))
+        try await send(request, limit: ResponseLimit.standard, onBodySent: nil)
     }
 
     public func send(_ request: URLRequest, onBodySent: @escaping @Sendable (_ bytes: Int64) -> Void) async throws -> (Data, HTTPURLResponse) {
-        try Self.checked(await session.data(for: request, delegate: BodyProgress(onBodySent)))
+        try await send(request, limit: ResponseLimit.standard, onBodySent: onBodySent)
     }
 
-    private static func checked(_ result: (Data, URLResponse)) throws -> (Data, HTTPURLResponse) {
-        let (data, response) = result
-        guard let http = response as? HTTPURLResponse else {
-            throw URLError(.badServerResponse)
+    public func send(
+        _ request: URLRequest, limit: Int, onBodySent: (@Sendable (_ bytes: Int64) -> Void)?
+    ) async throws -> (Data, HTTPURLResponse) {
+        let task = session.dataTask(with: request)
+        let load = LimitedLoad(limit: limit, onBodySent: onBodySent)
+        task.delegate = load
+        return try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { continuation in
+                load.start(task, continuation)
+            }
+        } onCancel: {
+            task.cancel()
         }
-        return (data, http)
     }
 }
 
@@ -63,14 +88,62 @@ class SameOriginRedirects: NSObject, URLSessionTaskDelegate, @unchecked Sendable
     }
 }
 
-private final class BodyProgress: SameOriginRedirects, @unchecked Sendable {
-    private let onBodySent: @Sendable (Int64) -> Void
+/// Collects a body and ends the request once it is too long, while it still arrives.
+private final class LimitedLoad: SameOriginRedirects, URLSessionDataDelegate, @unchecked Sendable {
+    private struct State {
+        var continuation: CheckedContinuation<(Data, HTTPURLResponse), any Error>?
+        var data = Data()
+        var isTooLong = false
+        /// A task that is cancelled before it starts ends at once.
+        var hasEnded = false
+    }
 
-    init(_ onBodySent: @escaping @Sendable (Int64) -> Void) { self.onBodySent = onBodySent }
+    private let limit: Int
+    private let onBodySent: (@Sendable (Int64) -> Void)?
+    private let state = LockedValue(State())
+
+    init(limit: Int, onBodySent: (@Sendable (Int64) -> Void)?) {
+        self.limit = limit
+        self.onBodySent = onBodySent
+    }
+
+    func start(_ task: URLSessionDataTask, _ continuation: CheckedContinuation<(Data, HTTPURLResponse), any Error>) {
+        let hasEnded = state.withLock { state in
+            if !state.hasEnded { state.continuation = continuation }
+            return state.hasEnded
+        }
+        if hasEnded { continuation.resume(throwing: URLError(.cancelled)) } else { task.resume() }
+    }
+
+    func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive data: Data) {
+        let isTooLong = state.withLock { state in
+            guard !state.isTooLong else { return true }
+            state.isTooLong = state.data.count + data.count > limit
+            if state.isTooLong { state.data = Data() } else { state.data.append(data) }
+            return state.isTooLong
+        }
+        if isTooLong { dataTask.cancel() }
+    }
 
     func urlSession(
         _ session: URLSession, task: URLSessionTask, didSendBodyData bytesSent: Int64, totalBytesSent: Int64, totalBytesExpectedToSend: Int64
     ) {
-        onBodySent(totalBytesSent)
+        onBodySent?(totalBytesSent)
+    }
+
+    func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: (any Error)?) {
+        let (continuation, data, isTooLong) = state.withLock { state in
+            defer { state = State(hasEnded: true) }
+            return (state.continuation, state.data, state.isTooLong)
+        }
+        if isTooLong {
+            continuation?.resume(throwing: URLError(.dataLengthExceedsMaximum))
+        } else if let error {
+            continuation?.resume(throwing: error)
+        } else if let response = task.response as? HTTPURLResponse {
+            continuation?.resume(returning: (data, response))
+        } else {
+            continuation?.resume(throwing: URLError(.badServerResponse))
+        }
     }
 }

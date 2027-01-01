@@ -130,7 +130,7 @@ extension API {
     /// `getChatFileText` (`api.ts:3273-3277`), `GET /api/v2/chats/files/{fileID}`.
     /// The web reads the body as text; the app keeps the raw bytes.
     public static func getChatFile(fileID: String) -> APIRequest<Data> {
-        APIRequest(method: .get, path: "/api/v2/chats/files/\(encodeURIComponent(fileID))", decoding: .data)
+        APIRequest(method: .get, path: "/api/v2/chats/files/\(encodeURIComponent(fileID))", decoding: .data, responseLimit: ResponseLimit.chatFile)
     }
 }
 

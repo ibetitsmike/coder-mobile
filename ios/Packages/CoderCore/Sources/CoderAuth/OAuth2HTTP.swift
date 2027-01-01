@@ -23,13 +23,14 @@ public final class OAuth2HTTP: Sendable {
         let method = request.httpMethod ?? "GET"
         let path = request.url?.path() ?? ""
         do {
-            let (data, response) = try await transport.send(request)
+            let (data, response) = try await transport.send(request, limit: ResponseLimit.signIn, onBodySent: nil)
             let error = (200..<300).contains(response.statusCode) ? nil : Self.oauthError(data)
             lastRecord.value = AuthRequestRecord(method: method, path: path, status: response.statusCode, detail: error?.error.rawValue)
             return (data, response)
         } catch {
             let nsError = error as NSError
             lastRecord.value = AuthRequestRecord(method: method, path: path, status: nil, detail: Self.transportName(nsError))
+            if nsError.code == NSURLErrorDataLengthExceedsMaximum { throw .notCoder }
             throw .network(code: nsError.code, description: nsError.localizedDescription)
         }
     }

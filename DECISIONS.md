@@ -3614,3 +3614,8 @@ workspace needs.
 - **Files page:** one line of a workspace's answer may have 4 MiB, a whole answer 8 MiB
   and 100 fields. More ends the file session, and the page offers Retry. A download
   stops as soon as the file gives more than the size it had at the start.
+- **Answers of a deployment:** 8 MiB unpacked, 1 MiB during sign-in and for the check of
+  a region's latency, which also ends after 5 seconds. A longer one stops while it
+  arrives and counts as an answer that the app cannot read, or as no Coder deployment
+  during sign-in. A file of a chat may have 100 MiB, because that is the longest
+  recording that Coder stores.

@@ -41,6 +41,8 @@ public struct APIRequest<Response: Sendable>: Sendable {
     public var requiresAuth: Bool
     /// How long the connection may stay silent, or nil for the system's 60 seconds.
     public var idleTimeout: TimeInterval?
+    /// The longest body of the answer, in bytes.
+    public var responseLimit: Int
 
     public init(
         method: HTTPMethod,
@@ -51,7 +53,8 @@ public struct APIRequest<Response: Sendable>: Sendable {
         headers: [String: String] = [:],
         decoding: ResponseDecoding = .json,
         requiresAuth: Bool = true,
-        idleTimeout: TimeInterval? = nil
+        idleTimeout: TimeInterval? = nil,
+        responseLimit: Int = ResponseLimit.standard
     ) {
         self.method = method
         self.path = path
@@ -62,6 +65,7 @@ public struct APIRequest<Response: Sendable>: Sendable {
         self.decoding = decoding
         self.requiresAuth = requiresAuth
         self.idleTimeout = idleTimeout
+        self.responseLimit = responseLimit
     }
 
     /// Builds the `URLRequest` against a deployment base URL, without auth.

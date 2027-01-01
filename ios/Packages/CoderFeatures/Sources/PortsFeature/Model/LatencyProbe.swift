@@ -23,14 +23,14 @@ public struct LatencyProbe: Sendable {
         let configuration = APIClient.sessionConfiguration()
         configuration.urlCredentialStorage = nil
         configuration.timeoutIntervalForRequest = timeout
+        configuration.timeoutIntervalForResource = timeout
         let session = URLSession(configuration: configuration)
         return LatencyProbe { region in
             guard let request = checkRequest(region) else { return nil }
             let metrics = MetricsCollector()
             let started = ContinuousClock.now
-            guard let (_, response) = try? await session.data(for: request, delegate: metrics), response is HTTPURLResponse else {
-                return nil
-            }
+            guard let (body, response) = try? await session.bytes(for: request, delegate: metrics), response is HTTPURLResponse,
+                  await isShort(body) else { return nil }
             if let transaction = metrics.value?.transactionMetrics.last,
                let requestStart = transaction.requestStartDate,
                let responseStart = transaction.responseStartDate {
@@ -38,6 +38,20 @@ public struct LatencyProbe: Sendable {
             }
             let elapsed = ContinuousClock.now - started
             return ProxyLatency(milliseconds: elapsed / .milliseconds(1), accurate: false, at: now())
+        }
+    }
+
+    /// Reads the body to its end, when the metrics are complete. A real one is "OK".
+    static func isShort<Body: AsyncSequence>(_ body: Body) async -> Bool {
+        var count = 0
+        do {
+            for try await _ in body {
+                count += 1
+                if count > ResponseLimit.signIn { return false }
+            }
+            return true
+        } catch {
+            return false
         }
     }
 
