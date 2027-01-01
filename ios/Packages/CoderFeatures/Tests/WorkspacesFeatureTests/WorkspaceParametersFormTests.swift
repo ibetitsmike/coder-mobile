@@ -238,6 +238,29 @@ struct WorkspaceParametersFormTests {
         #expect(other.model.needsDashboard)
     }
 
+    @Test("Leaving asks only while a field differs from what it was, and never once the build was asked for")
+    func leavingWithEditsAsks() async throws {
+        let h = harness(try stopped())
+        await loaded(h)
+        #expect(!h.model.asksBeforeLeaving)
+        h.model.form.setValue("dev", for: "branch")
+        #expect(h.model.asksBeforeLeaving)
+        await until { !h.model.form.hasUnevaluatedValues }
+        #expect(h.model.asksBeforeLeaving)
+        h.model.form.setValue("main", for: "branch")
+        #expect(!h.model.asksBeforeLeaving)
+        h.model.form.setTagDraft("new", for: "labels")
+        #expect(h.model.asksBeforeLeaving)
+        h.model.form.setTagDraft("", for: "labels")
+
+        h.model.form.setValue("dev", for: "branch")
+        await until { h.model.canSubmit }
+        h.model.submit()
+        #expect(!h.model.asksBeforeLeaving)
+        await until { h.model.finished }
+        #expect(!h.model.asksBeforeLeaving)
+    }
+
     @Test("A typed field waits 500 ms before it is evaluated; a switch is evaluated at once")
     func typedFieldsDebounce() async throws {
         let gate = SleepGate()

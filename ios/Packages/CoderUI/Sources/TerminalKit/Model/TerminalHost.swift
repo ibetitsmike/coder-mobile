@@ -280,7 +280,7 @@ public final class TerminalHost {
     }
 
     static func makeView(textSize: CGFloat) -> SwiftTerm.TerminalView {
-        let view = SwiftTerm.TerminalView(frame: .zero, font: TerminalAppearance.font(size: textSize))
+        let view = PasteSafeTerminalView(frame: .zero, font: TerminalAppearance.font(size: textSize))
         // Let SwiftTerm own Escape, arrows and Control chords while focused.
         // Command-C copies its selection and Command-V pastes into the PTY.
         view.accessibilityIdentifier = PaneInput.terminal
@@ -301,6 +301,8 @@ public final class TerminalHost {
         weak var host: TerminalHost?
         /// Set while the host itself queries the emulator.
         var heldInput: String?
+        /// Set while the emulator pastes.
+        private var pasted: [String]?
 
         init(host: TerminalHost) {
             self.host = host
@@ -313,9 +315,23 @@ public final class TerminalHost {
             host?.session.resize(TerminalSize(rows: newRows, columns: newCols))
         }
 
+        /// `body` sends the clipboard text alone, or between the sequences that start and end a paste.
+        func paste(_ body: () -> Void) {
+            pasted = []
+            body()
+            var input = pasted ?? []
+            pasted = nil
+            guard !input.isEmpty else { return }
+            let text = input.count / 2
+            input[text] = pasteableText(input[text])
+            input.forEach { host?.session.send(input: $0) }
+        }
+
         func send(source: SwiftTerm.TerminalView, data: ArraySlice<UInt8>) {
             let input = String(decoding: data, as: UTF8.self)
-            if heldInput != nil {
+            if pasted != nil {
+                pasted?.append(input)
+            } else if heldInput != nil {
                 heldInput? += input
             } else {
                 host?.session.send(input: input)
@@ -337,6 +353,18 @@ public final class TerminalHost {
         func bell(source: SwiftTerm.TerminalView) {}
         func iTermContent(source: SwiftTerm.TerminalView, content: ArraySlice<UInt8>) {}
         func rangeChanged(source: SwiftTerm.TerminalView, startY: Int, endY: Int) {}
+    }
+}
+
+/// A program takes pasted lines as text until an escape sequence ends the paste.
+func pasteableText(_ text: String) -> String {
+    String(String.UnicodeScalarView(text.unicodeScalars.map { $0 == "\u{1B}" || $0 == "\u{9B}" ? "\u{241B}" : $0 }))
+}
+
+/// The edit menu, Command-V and the edit gestures all paste through here.
+private final class PasteSafeTerminalView: SwiftTerm.TerminalView {
+    override func paste(_ sender: Any?) {
+        (terminalDelegate as? TerminalHost.Delegate)?.paste { super.paste(sender) }
     }
 }
 

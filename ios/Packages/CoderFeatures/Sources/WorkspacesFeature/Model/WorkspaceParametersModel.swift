@@ -110,6 +110,11 @@ public final class WorkspaceParametersModel: Identifiable, Hashable {
         return actions.abilities(current).canAcceptJobs
     }
 
+    /// A build that was asked for goes on without the screen.
+    public var asksBeforeLeaving: Bool {
+        isForm && submission == nil && !finished && form.hasEdits
+    }
+
     /// The web's button label (`WorkspaceParametersPage.tsx:287-294`).
     public var submitLabel: String {
         switch submission {

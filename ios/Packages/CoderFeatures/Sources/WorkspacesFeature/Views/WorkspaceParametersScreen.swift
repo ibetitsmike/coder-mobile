@@ -18,6 +18,7 @@ struct WorkspaceParametersScreen: View {
     /// Masked fields showing their value. Cleared when the app leaves the
     /// foreground, so the app switcher's snapshot never holds one.
     @State private var revealed: Set<String> = []
+    @State private var showsDiscard = false
 
     var body: some View {
         List {
@@ -102,14 +103,28 @@ struct WorkspaceParametersScreen: View {
                 if model.isForm {
                     // `Cancel` (`WorkspaceParametersPageView.tsx:293-295`).
                     ToolbarItem(placement: .cancellationAction) {
-                        Button(role: .cancel) { dismiss() }
+                        Button(role: .cancel) { leave() }
                     }
                 } else {
                     ToolbarItem(placement: .confirmationAction) {
                         Button(role: .confirm) { dismiss() }
                     }
                 }
+            } else if model.asksBeforeLeaving {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button(action: leave) {
+                        Label(L10n.string("parameters.back"), systemImage: "chevron.backward")
+                    }
+                }
             }
+        }
+        .navigationBarBackButtonHidden(model.asksBeforeLeaving)
+        .interactiveDismissDisabled(model.asksBeforeLeaving)
+        .confirmationDialog(
+            L10n.string("parameters.discard.title"), isPresented: $showsDiscard, titleVisibility: .visible
+        ) {
+            Button(L10n.string("parameters.discard"), role: .destructive) { dismiss() }
+            Button(L10n.string("parameters.keep"), role: .cancel) {}
         }
         .onAppear {
             model.load()
@@ -122,6 +137,10 @@ struct WorkspaceParametersScreen: View {
         .onChange(of: scenePhase) { _, phase in
             if phase != .active { revealed = [] }
         }
+    }
+
+    private func leave() {
+        if model.asksBeforeLeaving { showsDiscard = true } else { dismiss() }
     }
 
     private var submitSection: some View {
