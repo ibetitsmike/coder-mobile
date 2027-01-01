@@ -20,6 +20,8 @@ final class StartGuard {
     private let isInBackground: () -> Bool
     private var trialEnd: Date?
     private var isTrying = false
+    /// Whether the end of the run before this one is in the count.
+    private var isCounted = false
     private var timer: Task<Void, Never>?
     private var observers: [any NSObjectProtocol] = []
 
@@ -49,12 +51,26 @@ final class StartGuard {
     /// Asked once per start, before the deployment opens.
     func holds(_ deployment: DeploymentID) -> Bool {
         guard defaults.string(forKey: Self.deploymentKey) == deployment.rawValue else { return false }
-        let before = defaults.integer(forKey: Self.failedKey)
-        if before >= 2 { return true }
-        let failed = defaults.bool(forKey: Self.openedKey) ? before + 1 : 0
+        if isHeld(deployment) { return true }
+        // A start in the background opens nothing, so it must not change the count.
+        if failedStarts >= 2 || !isInBackground() { count() }
+        return isHeld(deployment)
+    }
+
+    /// Only the user can open a held deployment, not a notification or a share.
+    func isHeld(_ deployment: DeploymentID) -> Bool {
+        defaults.string(forKey: Self.deploymentKey) == deployment.rawValue && defaults.integer(forKey: Self.failedKey) >= 2
+    }
+
+    private var failedStarts: Int {
+        defaults.bool(forKey: Self.openedKey) ? defaults.integer(forKey: Self.failedKey) + 1 : 0
+    }
+
+    private func count() {
+        guard !isCounted else { return }
+        isCounted = true
+        defaults.set(failedStarts, forKey: Self.failedKey)
         defaults.removeObject(forKey: Self.openedKey)
-        if failed != before { defaults.set(failed, forKey: Self.failedKey) }
-        return failed >= 2
     }
 
     func opening(_ deployment: DeploymentID) {
@@ -69,18 +85,22 @@ final class StartGuard {
 
     /// The user chose what to open, or the deployment ran for the whole trial.
     func release() {
+        isCounted = true
         stopTrial()
+        defaults.removeObject(forKey: Self.openedKey)
         defaults.removeObject(forKey: Self.failedKey)
     }
 
     /// The deployment is no longer open.
     func stopTrial() {
+        guard isTrying else { return }
         isTrying = false
         resignedActive()
     }
 
     func becameActive() {
         guard isTrying else { return }
+        count()
         let end = trialEnd ?? now().addingTimeInterval(Self.trial)
         trialEnd = end
         let left = end.timeIntervalSince(now())
@@ -98,6 +118,7 @@ final class StartGuard {
 
     func resignedActive() {
         timer?.cancel()
-        defaults.removeObject(forKey: Self.openedKey)
+        // Before the first count the mark is the one of the run before.
+        if isCounted { defaults.removeObject(forKey: Self.openedKey) }
     }
 }

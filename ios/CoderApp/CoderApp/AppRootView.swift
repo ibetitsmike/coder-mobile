@@ -47,7 +47,10 @@ struct AppRootView: View {
                 host: account.deployment.displayHost,
                 hasOthers: model.accounts.contains { $0.deployment != account.deployment },
                 isSigningOut: model.isSigningOut,
-                onRetry: { model.select(account) },
+                onRetry: {
+                    model.select(account)
+                    model.receiveShares()
+                },
                 onSwitch: { model.switchDeployment() },
                 onSignOut: { Task { await model.signOut() } }
             )

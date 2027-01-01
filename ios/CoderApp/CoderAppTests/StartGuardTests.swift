@@ -72,7 +72,18 @@ struct StartGuardTests {
         #expect(!guarded.holds(one))
         guarded.opening(one)
         #expect(!crash(one))
+        #expect(crash(one))
+    }
+
+    @Test func aStartInTheBackgroundThatTheUserOpensCounts() {
         #expect(!crash(one))
+        var background = true
+        let guarded = StartGuard(defaults: defaults, isInBackground: { background })
+        #expect(!guarded.holds(one))
+        guarded.opening(one)
+        guarded.resignedActive()
+        background = false
+        guarded.becameActive()
         #expect(crash(one))
     }
 
@@ -89,7 +100,7 @@ struct StartGuardTests {
         let h = try await RefreshHarness()
         let held = try h.add("one.test", .init())
         let other = try h.add("two.test", .init())
-        h.app.auth.accounts.setCurrent(held.deployment)
+        h.app.select(held)
         for _ in 1...2 {
             let guarded = StartGuard(defaults: h.defaults, isInBackground: { false })
             #expect(!guarded.holds(held.deployment))
@@ -101,6 +112,10 @@ struct StartGuardTests {
         let app = launch()
         guard case .held(let account) = app.phase else { Issue.record("opened"); return }
         #expect(account.deployment == held.deployment)
+        #expect(app.accountSession == nil)
+        // A notification is not the user's choice to try again.
+        let accountID = try #require(h.app.accountSession?.notificationID)
+        await app.openNotification(.agents, accountID: accountID)?.value
         #expect(app.accountSession == nil)
         app.switchDeployment()
         #expect(app.openSaved(other.deployment))

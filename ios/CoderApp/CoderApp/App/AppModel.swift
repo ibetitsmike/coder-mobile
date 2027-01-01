@@ -671,6 +671,8 @@ final class AppModel {
         guard !isLocked, !isSigningOut, currentSession?.isDemo != true, !hasUnsentFiles(),
               let target = shareInbox?.nextTarget() else { return }
         let saved = notificationAccount(target.accountID)
+        // The share waits until the user opens the deployment.
+        if let saved, startGuard?.isHeld(saved.0.deployment) == true { return }
         if requireBiometry, currentSession == nil, let saved, enter(saved.0) {
             // Unlocking comes back here.
             isLocked = true
@@ -885,7 +887,7 @@ final class AppModel {
     /// Restores the stored session for `account`. False when none is stored.
     @discardableResult
     private func enter(_ account: SavedAccount) -> Bool {
-        guard !removingAccounts.contains(account.deployment),
+        guard !removingAccounts.contains(account.deployment), startGuard?.isHeld(account.deployment) != true,
               let credentials = auth.restore(account.deployment, onExpired: expiryHandler(account.deployment)) else {
             return false
         }

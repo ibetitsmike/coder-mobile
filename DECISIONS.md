@@ -3478,5 +3478,5 @@ After Try Again, two more ends bring it back.
   leaves the screen first, so it does not count. An empty battery in the first
   seconds does.
 - A start in the background opens nothing on the screen and does not count.
-- Another deployment starts its own count. Opening one from a notification does not
-  reset it.
+- Another deployment starts its own count. A notification or a share for a held
+  deployment does not open it. The share waits for Try Again.
