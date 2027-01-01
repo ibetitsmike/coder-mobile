@@ -19,23 +19,6 @@ public struct AgentSettingsPermissions: Equatable, Sendable {
     public var canManageAgents: Bool { editDeploymentConfig || anyChatModelConfig }
 }
 
-/// The page an MCP connect web view loads, with the cookies that
-/// authenticate it.
-public struct MCPConnectSession: Identifiable, Sendable {
-    public var server: MCPServerConfig
-    public var url: URL
-    public var cookies: [HTTPCookie]
-    public var id: String { server.id }
-
-    /// Whether the web view reached the server's OAuth2 callback for this
-    /// server. Host and API prefix are not compared: the server builds the
-    /// redirect from its access URL, and the route is served under
-    /// `/api/experimental` as well as `/api/v2`.
-    public func isCallback(_ url: URL?) -> Bool {
-        url?.path.hasSuffix("/mcp/servers/\(server.id)/oauth2/callback") == true
-    }
-}
-
 /// The requests behind the Agents settings sections (docs/06 section 9), as
 /// closures so the screen harness and tests run without a network.
 public struct AgentSettingsService: Sendable {
@@ -168,9 +151,7 @@ public struct AgentSettingsService: Sendable {
             mcpServers: { try await client.send(API.getMCPServerConfigs(organizationID: $0)) },
             disconnectMCPServer: { try await client.send(API.disconnectMCPServerOAuth2(id: $0)) },
             mcpConnectSession: { organizationID, server in
-                let path = API.mcpServerOAuth2ConnectPath(organizationID: organizationID, serverID: server.id)
-                let cookies = try await client.sessionCookies()
-                return MCPConnectSession(server: server, url: client.baseURL.appending(path: path), cookies: cookies)
+                try await MCPConnectSession.start(server, organizationID: organizationID, client: client)
             },
             personalSkills: SkillsScope(
                 list: { try await client.send(API.getUserSkills(user: "me")) },
