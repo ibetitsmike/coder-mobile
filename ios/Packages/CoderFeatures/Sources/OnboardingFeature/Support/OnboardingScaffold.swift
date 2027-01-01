@@ -100,6 +100,7 @@ struct OnboardingListScaffold<Content: View, Actions: View>: View {
                 .frame(maxWidth: 560)
                 .padding(.horizontal, CoderMetrics.onboardingMargin)
                 .padding(.vertical, CoderMetrics.space8)
+                .frame(maxWidth: .infinity)
                 .background(CoderColor.surfacePrimary)
                 .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { actionsHeight = $0 }
             }

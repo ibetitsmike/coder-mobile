@@ -176,7 +176,7 @@ public struct ConnectView: View {
                         Image(systemName: "checkmark.circle").foregroundStyle(CoderColor.success)
                     }
                 }
-                .frame(width: 20)
+                .frame(minWidth: 20)
                 .accessibilityHidden(true)
             } content: {
                 resultText(L10n.string(found == nil ? "found.checking" : "found.title"), detail: resultDetail)
@@ -187,7 +187,7 @@ public struct ConnectView: View {
                 CardIconStack(alignment: .top) {
                     Image(systemName: "lock")
                         .foregroundStyle(CoderColor.contentSecondary)
-                        .frame(width: 20)
+                        .frame(minWidth: 20)
                         .accessibilityHidden(true)
                 } content: {
                     resultText(L10n.string("found.browser"), detail: L10n.string("found.browser.detail"))
