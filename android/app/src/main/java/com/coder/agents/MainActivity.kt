@@ -10,6 +10,7 @@ import androidx.activity.result.contract.ActivityResultContracts.StartActivityFo
 import androidx.activity.viewModels
 import androidx.browser.customtabs.CustomTabsIntent
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
@@ -28,9 +29,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.window.DialogProperties
 import androidx.core.net.toUri
-import androidx.navigation.compose.NavHost
-import androidx.navigation.compose.composable
-import androidx.navigation.compose.rememberNavController
 import com.coder.agents.alerts.AlertDestinations
 import com.coder.agents.alerts.BuildAlert
 import com.coder.agents.alerts.ChatAlert
@@ -288,12 +286,11 @@ private fun OpenEntry(target: AppEntry, entries: AppEntries, signedIn: SignedIn,
     }
 }
 
-private const val welcomeRoute = "welcome"
-private const val deploymentRoute = "deployment"
-
 @Composable
 private fun Onboarding(model: SignInModel, onSwitch: (() -> Unit)?) {
-    val nav = rememberNavController()
+    var connecting by rememberSaveable { mutableStateOf(model.reconnectHost != null) }
+    // Here, so that the address stays when the sheet closes.
+    val address = rememberTextFieldState(model.reconnectHost.orEmpty())
     val context = LocalContext.current
     val docs = "https://coder.com/docs"
     var shownLink by remember { mutableStateOf<String?>(null) }
@@ -318,34 +315,19 @@ private fun Onboarding(model: SignInModel, onSwitch: (() -> Unit)?) {
             service.dispose()
         }
     }
-    LaunchedEffect(nav) {
-        if (model.reconnectHost != null && nav.currentDestination?.route == welcomeRoute) nav.navigate(deploymentRoute)
-        nav.currentBackStackEntryFlow.collect { entry ->
-            if (entry.destination.route == welcomeRoute) model.resetSignInRecovery()
-        }
+    LaunchedEffect(connecting) { if (!connecting && !model.adding) model.resetSignInRecovery() }
+    if (!model.adding) WelcomeScreen(onSwitch = onSwitch, onDemo = model::tryDemo, onConnect = { connecting = true }, onDocs = { open(docs) })
+    if (connecting || model.adding) {
+        LaunchedEffect(model.deployments) { model.loadRecents() }
+        DeploymentScreen(
+            onBack = { if (model.adding) model.addDeployment(false) else connecting = false }, check = model.discovery::check,
+            onContinue = { model.begin(it.endpoints) }, busy = model.busy, sheet = !model.adding, field = address,
+            signInError = model.signInError, onResetRecovery = model::resetSignInRecovery,
+            recents = model.recents, onRemoveRecent = model::removeRecent,
+            onTokenPage = { open(tokenPage(it).toString()) }, onToken = model::paste,
+        )
     }
-    NavHost(nav, startDestination = if (model.adding) deploymentRoute else welcomeRoute) {
-        composable(welcomeRoute) {
-            WelcomeScreen(
-                onSwitch = onSwitch,
-                onDemo = model::tryDemo,
-                onConnect = { nav.navigate(deploymentRoute) { launchSingleTop = true } },
-                onDocs = { open(docs) },
-            )
-        }
-        composable(deploymentRoute) {
-            LaunchedEffect(model.deployments) { model.loadRecents() }
-            DeploymentScreen(
-                onBack = { if (model.adding) model.addDeployment(false) else nav.popBackStack() }, check = model.discovery::check,
-                onContinue = { model.begin(it.endpoints) }, busy = model.busy,
-                initialAddress = model.reconnectHost.orEmpty(),
-                signInError = model.signInError, onResetRecovery = model::resetSignInRecovery,
-                recents = model.recents, onRemoveRecent = model::removeRecent,
-                onTokenPage = { open(tokenPage(it).toString()) }, onToken = model::paste,
-            )
-            BackHandler(enabled = model.busy || model.adding) { model.addDeployment(false) }
-        }
-    }
+    BackHandler(enabled = model.adding) { model.addDeployment(false) }
     shownLink?.let { link ->
         AlertDialog(
             onDismissRequest = { shownLink = null },
