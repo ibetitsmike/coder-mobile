@@ -24,8 +24,10 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -94,6 +96,7 @@ internal fun WorkspaceScreen(
     detail: WorkspaceDetailFeed,
     list: LazyListState,
     host: String,
+    width: Dp,
     onChat: (String) -> Unit,
     openDashboard: (HttpUrl) -> Unit,
     // A workspace another section opens, which the loaded rows may not hold.
@@ -126,6 +129,8 @@ internal fun WorkspaceScreen(
         try {
             linked = if (page?.rows.orEmpty().any { it.id == requested }) null else detail.find(requested)
             creator?.close()
+            selection.actions = null
+            selection.filtering = false
             selection.page = requested
         } catch (e: CancellationException) {
             throw e
@@ -267,14 +272,8 @@ internal fun WorkspaceScreen(
         selection.page = null
         controller.closeParameters()
         unavailable = true
-    } else if (row != null) {
-        Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
-            WorkspaceActions(controller, detail, detail.current(row), now, icons?.image(row.templateIcon), onChat,
-                dashboard = { version -> visit { dashboard(row, version) } }, dismiss = { selection.page = null }, selection, asPage = true, onAttach = onAttach, onDebug = onDebug)
-            SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
-        }
-        return
     }
+    val shown = row?.takeIf { it.templateLoaded }
     val title = stringResource(R.string.ws_actions)
     val grouped = !batch.selecting && query.status == null
     val workspaceGroups = if (grouped) WorkspaceGroupKind.entries.map { group ->
@@ -298,106 +297,121 @@ internal fun WorkspaceScreen(
             else -> null
         }
         val shape = RoundedCornerShape(top, top, bottom, bottom)
-        val marked = selection.actions == row.id || batch.selecting && row in batch
+        val current = shown?.id == row.id && !batch.selecting
+        val marked = current || selection.actions == row.id || batch.selecting && row in batch
         val modifier = Modifier.padding(horizontal = 16.dp).alpha(if (error == null || offline) 1f else 0.6f)
             .border(1.dp, colors.borderDefault, shape)
             .background(if (marked) colors.surfaceSelected else colors.surfacePrimary, shape)
         val content = row.rowData(controller.userId, icons?.image(row.templateIcon),
             caption?.let { stringResource(it) }, caption == R.string.ws_filter_outdated, stale = offline || feed.stale)
         if (batch.selecting) BatchRow(batch, row, content, now, enabled = error == null, modifier)
-        else LiveRow(content, modifier.combinedClickable(enabled = error == null || offline, onClick = { selection.page = row.id },
+        else LiveRow(content, modifier.semantics { if (current) selected = true }.combinedClickable(enabled = error == null || offline, onClick = { selection.page = row.id },
             onLongClick = if (error == null && row.templateLoaded) ({ selection.actions = row.id }) else null, onLongClickLabel = title)) { WorkspaceRow(it, now) }
     }
-    Column(Modifier.fillMaxSize().pageInsets()) {
-        if (batch.selecting) BatchHeader(batch)
-        else {
-            PageHeader(
-                title = R.string.workspaces_title,
-                search = PageSearch(
-                    text = controller.search,
-                    onText = { controller.search = it },
-                    placeholder = R.string.ws_search,
-                    open = searchOpen,
-                    onOpen = { searchOpen = it },
-                    trailing = { workspaceSelectionButton() },
-                ),
-                filter = PageFilter(
-                    label = R.string.page_filter_workspaces,
-                    active = query != WorkspaceQuery(search = query.search),
-                    onOpen = { selection.filtering = true },
-                ),
-            )
-        }
-        if (offline && page != null) {
-            Row(Modifier.padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
-                OfflineLine(feed.confirmedAt, Modifier.weight(1f))
-                TextButton(onClick = feed::refresh) { Text(stringResource(R.string.chat_retry)) }
+    AgentPanes(width, shown != null, list = {
+        Column(Modifier.fillMaxSize().pageInsets()) {
+            if (batch.selecting) BatchHeader(batch)
+            else {
+                PageHeader(
+                    title = R.string.workspaces_title,
+                    search = PageSearch(
+                        text = controller.search,
+                        onText = { controller.search = it },
+                        placeholder = R.string.ws_search,
+                        open = searchOpen,
+                        onOpen = { searchOpen = it },
+                        trailing = { workspaceSelectionButton() },
+                    ),
+                    filter = PageFilter(
+                        label = R.string.page_filter_workspaces,
+                        active = query != WorkspaceQuery(search = query.search),
+                        onOpen = { selection.filtering = true },
+                    ),
+                )
             }
-        } else if (error != null) WorkspaceError(error, if (offlineList) null else host,
-            if (offlineList) stringResource(R.string.offline_list) else queryValidationMessage(error), feed::refresh)
-        if (offline) signedIn?.let { LockedCopies(it, Modifier.padding(horizontal = 20.dp)) }
-        PullToRefreshBox(feed.refreshing, onRefresh = feed::pull, modifier = Modifier.fillMaxWidth().weight(1f)) {
-            LazyColumn(Modifier.fillMaxSize(), state = list,
-                contentPadding = PaddingValues(bottom = if (creates && !batch.selecting && !empty) 88.dp else 16.dp),
-                verticalArrangement = Arrangement.spacedBy((-1).dp)) {
-                if (!grouped) item {
-                    if (batch.selecting) BatchSummaryCard(batch)
-                    else WorkspaceChips(controller) { chip ->
-                        apply(controller.query.copy(status = chip.status))
-                    }
+            if (offline && page != null) {
+                Row(Modifier.padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
+                    OfflineLine(feed.confirmedAt, Modifier.weight(1f))
+                    TextButton(onClick = feed::refresh) { Text(stringResource(R.string.chat_retry)) }
                 }
-                if (page == null && error == null) items(4) {
-                    Box(Modifier.padding(horizontal = 16.dp, vertical = 4.dp).fillMaxWidth().height(64.dp)
-                        .background(colors.surfaceSecondary, RoundedCornerShape(8.dp)))
-                }
-                if (none) item {
-                    Column(Modifier.fillParentMaxWidth().padding(vertical = 48.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                        if (filtered) {
-                            Text(stringResource(R.string.new_chat_workspace_empty), style = CoderTheme.type.body)
-                            TextButton(onClick = ::reset) { Text(stringResource(R.string.chat_clear)) }
-                        } else {
-                            val denied = creator?.templates?.denied == true
-                            Text(stringResource(if (denied) R.string.ws_create_denied else R.string.ws_create), style = CoderTheme.type.listTitle)
-                            Text(stringResource(when {
-                                denied -> R.string.ws_create_denied_body
-                                creator?.templates?.all?.isEmpty() == true -> R.string.ws_create_no_templates
-                                else -> R.string.ws_create_body
-                            }), Modifier.padding(horizontal = 32.dp, vertical = 8.dp),
-                                style = CoderTheme.type.bodySmall, color = colors.contentSecondary, textAlign = TextAlign.Center)
-                            if (creates) OutlinedButton(onClick = { creator?.show() }) { Text(stringResource(R.string.create_title)) }
-                            else if (!denied) OutlinedButton(onClick = { visit { templates() } }) { Text(stringResource(R.string.ws_dashboard)) }
+            } else if (error != null) WorkspaceError(error, if (offlineList) null else host,
+                if (offlineList) stringResource(R.string.offline_list) else queryValidationMessage(error), feed::refresh)
+            if (offline) signedIn?.let { LockedCopies(it, Modifier.padding(horizontal = 20.dp)) }
+            PullToRefreshBox(feed.refreshing, onRefresh = feed::pull, modifier = Modifier.fillMaxWidth().weight(1f)) {
+                LazyColumn(Modifier.fillMaxSize(), state = list,
+                    contentPadding = PaddingValues(bottom = if (creates && !batch.selecting && !empty) 88.dp else 16.dp),
+                    verticalArrangement = Arrangement.spacedBy((-1).dp)) {
+                    if (!grouped) item {
+                        if (batch.selecting) BatchSummaryCard(batch)
+                        else WorkspaceChips(controller) { chip ->
+                            apply(controller.query.copy(status = chip.status))
                         }
                     }
-                }
-                if (grouped) {
-                    for ((group, groupRows) in workspaceGroups) {
-                        if (groupRows.isEmpty()) continue
-                        item(key = "heading-${group.name}") {
-                            Text(stringResource(group.heading),
-                                Modifier.padding(horizontal = 16.dp).padding(start = 12.dp, top = 18.dp, bottom = 8.dp)
-                                    .semantics { heading() },
-                                style = CoderTheme.type.label, color = colors.contentSecondary)
-                        }
-                        itemsIndexed(groupRows, key = { _, row -> row.id }) { index, row ->
-                            workspaceListRow(row, index, groupRows.size)
+                    if (page == null && error == null) items(4) {
+                        Box(Modifier.padding(horizontal = 16.dp, vertical = 4.dp).fillMaxWidth().height(64.dp)
+                            .background(colors.surfaceSecondary, RoundedCornerShape(8.dp)))
+                    }
+                    if (none) item {
+                        Column(Modifier.fillParentMaxWidth().padding(vertical = 48.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                            if (filtered) {
+                                Text(stringResource(R.string.new_chat_workspace_empty), style = CoderTheme.type.body)
+                                TextButton(onClick = ::reset) { Text(stringResource(R.string.chat_clear)) }
+                            } else {
+                                val denied = creator?.templates?.denied == true
+                                Text(stringResource(if (denied) R.string.ws_create_denied else R.string.ws_create), style = CoderTheme.type.listTitle)
+                                Text(stringResource(when {
+                                    denied -> R.string.ws_create_denied_body
+                                    creator?.templates?.all?.isEmpty() == true -> R.string.ws_create_no_templates
+                                    else -> R.string.ws_create_body
+                                }), Modifier.padding(horizontal = 32.dp, vertical = 8.dp),
+                                    style = CoderTheme.type.bodySmall, color = colors.contentSecondary, textAlign = TextAlign.Center)
+                                if (creates) OutlinedButton(onClick = { creator?.show() }) { Text(stringResource(R.string.create_title)) }
+                                else if (!denied) OutlinedButton(onClick = { visit { templates() } }) { Text(stringResource(R.string.ws_dashboard)) }
+                            }
                         }
                     }
-                } else {
-                    itemsIndexed(rows, key = { _, row -> row.id }) { index, row ->
-                        workspaceListRow(row, index, rows.size)
+                    if (grouped) {
+                        for ((group, groupRows) in workspaceGroups) {
+                            if (groupRows.isEmpty()) continue
+                            item(key = "heading-${group.name}") {
+                                Text(stringResource(group.heading),
+                                    Modifier.padding(horizontal = 16.dp).padding(start = 12.dp, top = 18.dp, bottom = 8.dp)
+                                        .semantics { heading() },
+                                    style = CoderTheme.type.label, color = colors.contentSecondary)
+                            }
+                            itemsIndexed(groupRows, key = { _, row -> row.id }) { index, row ->
+                                workspaceListRow(row, index, groupRows.size)
+                            }
+                        }
+                    } else {
+                        itemsIndexed(rows, key = { _, row -> row.id }) { index, row ->
+                            workspaceListRow(row, index, rows.size)
+                        }
+                    }
+                    if (feed.nextOffset != null && error == null && !feed.loading) item {
+                        LaunchedEffect(feed, feed.nextOffset) { feed.more() }
+                        Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) { CoderSpinner() }
                     }
                 }
-                if (feed.nextOffset != null && error == null && !feed.loading) item {
-                    LaunchedEffect(feed, feed.nextOffset) { feed.more() }
-                    Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) { CoderSpinner() }
-                }
+                if (creates && !batch.selecting && !empty) CreateButton(R.string.create_title,
+                    Modifier.align(Alignment.BottomEnd).padding(16.dp)) { creator?.show() }
+                if (shown == null) SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
             }
-            if (creates && !batch.selecting && !empty) CreateButton(R.string.create_title,
-                Modifier.align(Alignment.BottomEnd).padding(16.dp)) { creator?.show() }
-            SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
+            if (batch.selecting) BatchBar(batch, enabled = error == null)
         }
-        if (batch.selecting) BatchBar(batch, enabled = error == null)
-    }
+    }, chat = { split ->
+        if (shown == null) EmptyPane(R.string.ws_choose)
+        else key(shown.id) {
+            Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
+                WorkspaceActions(controller, detail, detail.current(shown), now, icons?.image(shown.templateIcon), onChat,
+                    dashboard = { version -> visit { dashboard(shown, version) } },
+                    // The list and its selection stay beside the page, and Back ends the selection first.
+                    dismiss = { if (split && batch.selecting) batch.end() else selection.page = null },
+                    selection, asPage = true, beside = split, onAttach = onAttach, onDebug = onDebug)
+                SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
+            }
+        }
+    })
     BatchReviews(batch, now)
     if (unavailable) AlertDialog(onDismissRequest = { unavailable = false },
         title = { Text(stringResource(R.string.ws_template_unavailable), style = CoderTheme.type.heading) },

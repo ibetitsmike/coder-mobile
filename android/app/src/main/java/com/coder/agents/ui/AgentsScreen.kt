@@ -135,9 +135,13 @@ internal fun AgentsHome(signedIn: SignedIn, home: Home, savedCount: Int, selecti
             selection.requestedSearch = null
         }
     }
+    val workspace = rememberSaveable(signedIn, saver = WorkspaceSelection.saver) { WorkspaceSelection() }
     fun show(tab: HomeTab) {
         val chat = selection.chatId
-        if (compact) selection.show(tab) else selection.switchTo(tab)
+        if (compact) {
+            selection.show(tab)
+            if (tab == HomeTab.Workspaces) workspace.page = null
+        } else selection.switchTo(tab)
         if (selection.chatId != chat) conversation?.endVisit()
     }
     KeyShortcuts {
@@ -177,10 +181,10 @@ internal fun AgentsHome(signedIn: SignedIn, home: Home, savedCount: Int, selecti
             },
             conversation = conversation, newChat = home.newChat, creator = home.chatWorkspace,
             onChat = ::open, onProjectChat = { open(it, ofProject = true) }, onCreate = create, onSearch = ::search,
-            workspaces = { list ->
-                WorkspaceScreen(home.workspaces, home.workspaceDetail, list, host, onChat = ::open, openDashboard = {
+            workspaces = { list, width ->
+                WorkspaceScreen(home.workspaces, home.workspaceDetail, list, host, width, onChat = ::open, openDashboard = {
                     context.openWebLink(it)
-                }, creator = home.newWorkspace, signedIn = signedIn, requested = selection.workspaceId, onRequested = { selection.workspaceId = null },
+                }, creator = home.newWorkspace, selection = workspace, signedIn = signedIn, requested = selection.workspaceId, onRequested = { selection.workspaceId = null },
                     onAttach = if (signedIn.createsChats != true) null else ({ row ->
                         selection.creatingProjectId = null
                         selection.debugBuild = null
@@ -497,7 +501,7 @@ internal fun AgentsScreen(
     newChat: NewChat? = null,
     creator: WorkspaceCreator? = null,
     actions: ChatActionState = rememberChatActions(source),
-    workspaces: (@Composable (LazyListState) -> Unit)? = null,
+    workspaces: (@Composable (LazyListState, Dp) -> Unit)? = null,
     // An open terminal takes the whole phone screen, and selected workspaces have their own bar.
     workspacesHideTabs: Boolean = false,
     settings: (@Composable (ScrollState, Dp) -> Unit)? = null,
