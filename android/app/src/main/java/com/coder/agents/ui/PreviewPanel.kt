@@ -45,7 +45,8 @@ internal fun PreviewPanel(previews: PanelPreviews, view: ConversationView,
             tab.id, previews::select, previews::close)
         HorizontalDivider(color = CoderTheme.colors.borderDefault)
         val agent = view.workspace?.agents?.values?.firstOrNull { it.name == tab.target.agentName }
-        if (agent?.connected != true) PreviewNotice(stringResource(R.string.preview_agent_disconnected))
+        if (tab.waiting) PreviewNotice(stringResource(R.string.preview_waiting), R.string.preview_open) { previews.select(tab.id) }
+        else if (agent?.connected != true) PreviewNotice(stringResource(R.string.preview_agent_disconnected))
         else key(tab.id) {
             val model = previews.model(tab)
             val refresh = previews.autoRefresh(tab)
@@ -72,7 +73,7 @@ internal fun PreviewPanel(previews: PanelPreviews, view: ConversationView,
                 PreviewPhase.Loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     CoderSpinner(24.dp, label = stringResource(R.string.preview_loading))
                 }
-                is PreviewPhase.Failed -> PreviewNotice(phase.message?.ifBlank { null } ?: stringResource(R.string.preview_load_failed), model::reload)
+                is PreviewPhase.Failed -> PreviewNotice(phase.message?.ifBlank { null } ?: stringResource(R.string.preview_load_failed), action = model::reload)
                 is PreviewPhase.Frame -> frame(model, phase, tab.target.title)
             }
         }
@@ -127,11 +128,11 @@ private fun AutoRefreshSwitch(refresh: PreviewAutoRefresh, label: String, help: 
 }
 
 @Composable
-private fun PreviewNotice(text: String, retry: (() -> Unit)? = null) {
+private fun PreviewNotice(text: String, label: Int = R.string.chat_retry, action: (() -> Unit)? = null) {
     Column(Modifier.fillMaxSize().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center) {
         Text(text, style = CoderTheme.type.bodySmall, color = CoderTheme.colors.contentSecondary, textAlign = TextAlign.Center)
-        if (retry != null) TextButton(onClick = retry) { Text(stringResource(R.string.chat_retry)) }
+        if (action != null) TextButton(onClick = action) { Text(stringResource(label)) }
     }
 }
 

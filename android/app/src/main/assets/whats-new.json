@@ -1,5 +1,10 @@
 [
   {
+    "number": 37,
+    "date": "2027-01-01",
+    "text": "The app asks before a terminal program copies, previews wait for your tap, and a link's prompt stays apart from your draft."
+  },
+  {
     "number": 36,
     "date": "2027-01-01",
     "text": "After you sign in with a session token, the app clears the token from the clipboard."

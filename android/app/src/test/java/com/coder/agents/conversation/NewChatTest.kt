@@ -489,6 +489,50 @@ class NewChatTest {
         assertEquals("saved again", store().load("new-chat")?.text)
     }
 
+    @Test fun `the text of a link shows alone and the saved draft stays`() = runBlocking {
+        store().save("new-chat", ComposerDraft("saved"), "a")
+        refuse = false
+        val form = form(drafts = store())
+        form.link("from a link\u202E")
+        assertTrue(form.linked)
+        form.load()
+        assertEquals("from a link", form.state.draft.text)
+        assertTrue(form.state.draft.sharedTextRemoved)
+        form.edit { it.changed(it.text + "!") }
+        form.link("another link")
+        assertEquals("another link", form.state.draft.text)
+        form.discardLink()
+        assertFalse(form.linked)
+        assertEquals("saved", form.state.draft.text)
+        form.link("closed")
+        form.leave()
+        assertEquals("saved", form.state.draft.text)
+        form.load()
+        form.link("sent")
+        form.submit(emptyList())
+        assertEquals("created", form.state.created)
+        form.clear()
+        assertFalse(form.linked)
+        assertEquals("saved", form.state.draft.text)
+        assertEquals("saved", store().load("new-chat")?.text)
+    }
+
+    @Test fun `a link keeps what the user was writing, and shared text joins that draft`() = runBlocking {
+        val form = form(drafts = store())
+        form.load()
+        form.edit { it.changed("mine") }
+        form.link("from a link")
+        assertTrue(form.state.enabled)
+        assertEquals("mine", store().load("new-chat")?.text)
+        form.share("shared", emptyList())
+        assertFalse(form.linked)
+        assertEquals("mine\nshared", form.state.draft.text)
+        form.enter(ChatProject("project-b", "B", "b"))
+        form.link("from a link")
+        form.discardLink()
+        assertEquals("mine\nshared", form.state.draft.text)
+    }
+
     @Test fun `a project's form replaces a build's`() = runBlocking {
         val form = form()
         form.enter("b1")

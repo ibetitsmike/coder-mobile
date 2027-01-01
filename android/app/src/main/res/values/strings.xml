@@ -29,6 +29,9 @@
     <string name="terminal_refresh">Refresh session</string>
     <string name="terminal_dismiss">Dismiss</string>
     <string name="terminal_restart">Restart</string>
+    <string name="terminal_copy_question">A program in this terminal wants to copy text. Let programs here use your clipboard?</string>
+    <string name="terminal_copy_allow">Allow</string>
+    <string name="terminal_copy_deny">Don\'t Allow</string>
     <string name="files_title">Files</string>
     <string name="files_parent">Parent folder</string>
     <string name="files_search_placeholder">Search in this folder</string>

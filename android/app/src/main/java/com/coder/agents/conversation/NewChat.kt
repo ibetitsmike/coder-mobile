@@ -76,6 +76,8 @@ internal data class NewChatState(
     fun projects(all: List<ChatProject>) = all.filter { it.organization == organization }
 }
 
+private const val linkSlot = "link"
+
 internal class NewChat(
     internal val session: Session,
     private val preference: (String) -> String?,
@@ -143,9 +145,13 @@ internal class NewChat(
         private set
     private val debugs get() = debug == BuildDebug.Loading || debug == BuildDebug.Ready
 
+    /** The form holds the text of a link, apart from the user's own draft. */
+    var linked by mutableStateOf(false)
+        private set
+
     // The form has one draft of its own and one for each project it opens from (NewChatModel.swift, draftStorageKey).
-    // A build's prompt has a slot that is never saved, so it does not replace the user's own draft.
-    private val slot get() = if (debugs) "debug-build" else entry?.let { "new-chat:${it.id}" } ?: "new-chat"
+    // The prompt of a build or a link has a slot that is never saved, so it does not replace the user's own draft.
+    private val slot get() = if (debugs) "debug-build" else if (linked) linkSlot else entry?.let { "new-chat:${it.id}" } ?: "new-chat"
     /** The drafts read so far, with the local files that cannot be saved. */
     private val drafts = mutableMapOf<String, SavedDraft>()
 
@@ -173,7 +179,7 @@ internal class NewChat(
         val kept = SavedDraft(draft.parked(), state.organization)
         drafts[slot] = kept
         val key = slot
-        if (savedDrafts != null && !debugs) scope.launch { savedDrafts.save(key, kept.draft, kept.organization) }
+        if (savedDrafts != null && !debugs && !linked) scope.launch { savedDrafts.save(key, kept.draft, kept.organization) }
     }
 
     suspend fun saveDrafts() {
@@ -267,22 +273,47 @@ internal class NewChat(
         if (state.submitting || entry?.id == project.id) return
         keepDraft()
         if (entry == null) beforeEntry = state.organization
-        leaveBuild()
+        leavePrompt()
         entry = project
         entryApplied = false
         if (state.organization == organization) state = state.copy(loading = true) else switchOrganization(organization)
         showDraft()
     }
 
-    private fun leaveBuild() {
+    private fun leavePrompt() {
         debugged = null
         debug = null
+        linked = false
+        drafts.remove(linkSlot)
+    }
+
+    /** Shows the text of a link alone. The user's draft comes back with [discardLink], or once the form closes. */
+    fun link(prompt: String) {
+        if (state.submitting) return
+        if (entry != null || debugged != null || state.created != null) clear() else keepDraft()
+        linked = true
+        val picked = ComposerDraft(model = state.draft.model, effort = state.draft.effort)
+        drafts[linkSlot] = SavedDraft(picked.adding(prompt), state.organization)
+        showOtherDraft()
+    }
+
+    suspend fun discardLink() {
+        if (state.submitting || !linked) return
+        leavePrompt()
+        restoreDraft()
+        showOtherDraft()
+    }
+
+    // An error of the last send belongs to the draft that leaves. One of the load stays.
+    private fun showOtherDraft() {
+        showDraft()
+        if (state.options != null) state = state.copy(failed = false, error = null)
     }
 
     /** Opens the general form with this workspace, whose organization the chat must share. */
     fun enter(workspace: Workspace) {
         if (state.submitting) return
-        if (entry != null || debug != null || state.created != null) clear()
+        if (entry != null || debug != null || linked || state.created != null) clear()
         val organization = workspace.organizationId
         if (organization != null && organization != state.organization) {
             save("agents.selected-organization-id", organization)
@@ -409,6 +440,7 @@ internal class NewChat(
     suspend fun share(text: String, files: List<DraftFile>) {
         if (state.submitting) return
         if (state.created != null) clear()
+        discardLink()
         restoreDraft()
         val draft = state.draft
         val next = draft.adding(text).copy(files = draft.files + files.map {
@@ -512,8 +544,8 @@ internal class NewChat(
         }
     }
 
-    /** Back to the general form and its draft, after one opened for a project or a failed build. */
-    fun leave() { if (entry != null || debugged != null) clear() }
+    /** Back to the general form and its draft, after one opened for a project, a failed build or a link. */
+    fun leave() { if (entry != null || debugged != null || linked) clear() }
 
     fun clear() {
         if (state.submitting) return
@@ -521,7 +553,7 @@ internal class NewChat(
         keepDraft()
         state = NewChatState(organization = if (entry != null) beforeEntry else state.organization)
         entry = null
-        leaveBuild()
+        leavePrompt()
         showDraft()
     }
 }
