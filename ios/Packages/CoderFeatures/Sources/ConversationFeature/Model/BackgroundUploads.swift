@@ -37,11 +37,16 @@ public final class BackgroundUploads {
 
     /// The uploads of one deployment and user. A session that signs in again
     /// gets the same ones, as an upload can outlive the session before.
-    public static func account(_ scope: String) -> BackgroundUploads {
+    public static func account(_ scope: String, storage: DraftStorage) -> BackgroundUploads {
         if let uploads = accounts[scope] { return uploads }
-        let uploads = BackgroundUploads(storage: .userDefaults, account: scope)
+        let uploads = BackgroundUploads(storage: storage, account: scope)
         accounts[scope] = uploads
         return uploads
+    }
+
+    /// The session ended: its uploads stop, and the next sign-in starts without them.
+    public static func end(_ scope: String) {
+        accounts.removeValue(forKey: scope)?.stop()
     }
 
     /// Asks the system to keep the app running. `stop` ends the uploads when

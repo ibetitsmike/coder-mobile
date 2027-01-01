@@ -140,17 +140,15 @@ public struct WorkspaceSequenceStore: Sendable {
         self.save = save
     }
 
-    public static func userDefaults(_ key: String = "workspaces.pendingSequences") -> WorkspaceSequenceStore {
-        WorkspaceSequenceStore(
-            load: {
-                guard let data = UserDefaults.standard.data(forKey: key) else { return [] }
-                return (try? JSONDecoder().decode([PendingWorkspaceSequence].self, from: data)) ?? []
-            },
+    /// Keeps them as JSON. `write` gets nil when none is left.
+    public init(data: @escaping @Sendable () -> Data?, write: @escaping @Sendable (Data?) -> Void) {
+        self.init(
+            load: { data().flatMap { try? JSONDecoder().decode([PendingWorkspaceSequence].self, from: $0) } ?? [] },
             save: { sequences in
                 if sequences.isEmpty {
-                    UserDefaults.standard.removeObject(forKey: key)
+                    write(nil)
                 } else if let data = try? JSONEncoder().encode(sequences) {
-                    UserDefaults.standard.set(data, forKey: key)
+                    write(data)
                 }
             }
         )

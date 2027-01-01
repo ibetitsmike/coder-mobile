@@ -500,8 +500,7 @@ struct AttachmentChip: View {
     }
 
     private func writeTextPreview(_ content: String) -> URL? {
-        let folder = FileManager.default.temporaryDirectory
-            .appendingPathComponent("composer-text", isDirectory: true)
+        let folder = ComposerTextPreview.folder
             .appendingPathComponent(attachment.id.uuidString, isDirectory: true)
         let name = (attachment.name as NSString).pathExtension.isEmpty ? attachment.name + ".txt" : attachment.name
         let url = folder.appendingPathComponent(name)

@@ -38,7 +38,7 @@ public struct PanelPreferences: Sendable {
         return PanelPreferences(read: { box.value[$0] }, write: { key, value in box.withLock { $0[key] = value } })
     }
 
-    static let diffStyleKey = "agents.diff-view-style"
+    public static let diffStyleKey = "agents.diff-view-style"
 }
 
 /// The Git tab (`AP/components/GitPanel/GitPanel.tsx`, docs/07 section 7.4).

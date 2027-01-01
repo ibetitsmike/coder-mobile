@@ -3503,3 +3503,31 @@ After Try Again, two more ends bring it back.
 - A start in the background opens nothing on the screen and does not count.
 - Another deployment starts its own count. A notification or a share for a held
   deployment does not open it. The share waits for Try Again.
+
+### P124 iOS: one cleanup for every end of a session (2027-01-01)
+
+The rule is Android's (P98). Sign Out, removing a deployment, a session that the
+server refuses and one that a background check finds refused all delete the same
+things of that account on the phone, in one place in the code, `AccountData`.
+
+**What goes**
+
+- saved copies, downloaded attachments and the web data of previews
+- the state that the app keeps for the account: selected project, recent projects
+  and models, tabs of the panel, region, pending starts, uploads on their way
+- background checks with their notifications, and what the share sheet, the app's
+  menu and its widget show
+- when the open account ends, and at each start: files made for a preview of a
+  pasted text or for the share sheet
+
+**What stays**
+
+- The account's settings, for a later sign-in as the same user: notifications,
+  whether chats are kept on the phone, and how diffs look.
+- The app's registration at the deployment.
+
+Removing the deployment deletes these too. If it is still signed in, its token goes
+from the phone at once, and the app then asks the server to revoke it. Before the cleanup the session stops
+writing, in every window, so a delayed save brings nothing back. Uploads stop. A
+start does the cleanup once more for accounts that are signed out or gone, in case
+the app ended in the middle.

@@ -240,7 +240,7 @@ struct SignedInShell: View {
             if !shows { newChatPage = NewChatPage() }
         }
         .onChange(of: automationForms.draftText) { _, text in
-            if automationDraftRestored {
+            if automationDraftRestored, !session.store.isEnded {
                 automationDraft = text.map {
                     AutomationDraftStore.seal($0, for: session.account, defaults: app.defaults)
                 }

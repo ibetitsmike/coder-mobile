@@ -4,7 +4,7 @@ import Foundation
 /// A window's SceneStorage state cannot be deleted from outside, so signing out
 /// from the lock screen, removing another account and an ended session leave an
 /// unanswered Create draft behind. All of them call purgeAccountData, and each
-/// stored draft carries an account mark that purge removes.
+/// stored draft carries an account mark that `AccountData` removes.
 enum AutomationDraftStore {
     private static func key(for account: SavedAccount) -> String {
         "automation.draft.\(account.deployment.rawValue).\(account.userID)"
@@ -26,9 +26,5 @@ enum AutomationDraftStore {
               String(stored[..<lineBreak]) == mark
         else { return nil }
         return String(stored[stored.index(after: lineBreak)...])
-    }
-
-    static func purge(_ account: SavedAccount, defaults: UserDefaults) {
-        defaults.removeObject(forKey: key(for: account))
     }
 }

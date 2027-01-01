@@ -1,6 +1,7 @@
 import CoderAPI
 import CoderModels
 import Foundation
+import Synchronization
 import Testing
 @testable import PortsFeature
 
@@ -248,18 +249,11 @@ struct WorkspaceProxyModelTests {
         #expect(model.proxyBaseURL() != nil)
     }
 
-    @Test func choiceIsPerDeployment() {
-        let first = "https://first.proxy-test.invalid"
-        let second = "https://second.proxy-test.invalid"
-        defer {
-            ProxyChoiceStore.purge(deployment: first)
-            ProxyChoiceStore.purge(deployment: second)
-        }
-        ProxyChoiceStore.userDefaults(deployment: first).write(ProxyChoice(id: "sydney", auto: true))
-
-        #expect(ProxyChoiceStore.userDefaults(deployment: first).read() == ProxyChoice(id: "sydney", auto: true))
-        #expect(ProxyChoiceStore.userDefaults(deployment: second).read() == nil)
-        ProxyChoiceStore.purge(deployment: first)
-        #expect(ProxyChoiceStore.userDefaults(deployment: first).read() == nil)
+    @Test func theStoredChoiceIsReadBack() {
+        let stored = Mutex<Data?>(nil)
+        let store = ProxyChoiceStore(data: { stored.withLock { $0 } }, write: { data in stored.withLock { $0 = data } })
+        #expect(store.read() == nil)
+        store.write(ProxyChoice(id: "sydney", auto: true))
+        #expect(store.read() == ProxyChoice(id: "sydney", auto: true))
     }
 }
