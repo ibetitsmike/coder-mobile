@@ -1,3 +1,4 @@
+import CoderModels
 import Foundation
 import Markdown
 
@@ -67,14 +68,46 @@ public func parseMarkdown(
     _ source: String,
     options: MarkdownParseOptions = MarkdownParseOptions()
 ) -> [MarkdownBlock] {
+    var limits = MarkdownLimits()
+    return parseMarkdown(source, options: options, limits: &limits)
+}
+
+func parseMarkdown(_ source: String, options: MarkdownParseOptions, limits: inout MarkdownLimits) -> [MarkdownBlock] {
     let count = MarkdownNesting.delimiters(source)
     if count > MarkdownNesting.maxDelimiters { return [.paragraph([.text(source)])] }
-    if count > MarkdownNesting.shallowDelimiters {
-        return MarkdownNesting.onDeepStack {
-            MarkdownConverter(source: source, options: options).blocks(Document(parsing: source, options: .disableSmartOpts))
-        }
+    let start = limits
+    let parse: @Sendable () -> [MarkdownConverter.Child] = {
+        MarkdownConverter(source: source, options: options, limits: start)
+            .children(Document(parsing: source, options: .disableSmartOpts))
     }
-    return MarkdownConverter(source: source, options: options).blocks(Document(parsing: source, options: .disableSmartOpts))
+    let children = count > MarkdownNesting.shallowDelimiters ? MarkdownNesting.onDeepStack(parse) : parse()
+    limits = children.last?.limits ?? start
+    return children.compactMap(\.block)
+}
+
+/// What a message has left (DECISIONS P97). Layout on the main thread takes longer with each block
+/// and span, and much longer with many of them.
+struct MarkdownLimits: Hashable, Sendable {
+    /// Blocks and spans. Negative once the rest shows as it was written.
+    var pieces = 2_000
+    var links = 500
+
+    var isOver: Bool { pieces < 0 }
+}
+
+/// The blocks and spans of `node`, counted until there are more than `limit`.
+private func pieces(_ node: any Markup, limit: Int) -> Int {
+    var stack = [node], count = 0
+    while count <= limit, let node = stack.popLast() {
+        switch node {
+        // A code block takes as long as about four other blocks. A table has its own limit.
+        case is CodeBlock: count += 4
+        case is Text, is SoftBreak, is Table.Head, is Table.Body, is Table.Row, is Table.Cell: break
+        default: count += 1
+        }
+        stack.append(contentsOf: node.children)
+    }
+    return count
 }
 
 /// Whether the last block of `document`, parsed from `source`, is a fenced
@@ -114,12 +147,40 @@ private let minTableCellsForSourceCheck = 100
 /// Converts the cmark tree of `source` to blocks. `source` is the text that
 /// was parsed, so source positions index it.
 struct MarkdownConverter {
+    /// A top-level child of the document, with the limits after it.
+    struct Child: Sendable {
+        let block: MarkdownBlock?
+        let limits: MarkdownLimits
+    }
+
+    private final class Left {
+        var limits: MarkdownLimits
+        init(_ limits: MarkdownLimits) { self.limits = limits }
+    }
+
     let options: MarkdownParseOptions
     let source: MarkdownSourceText
+    private let left: Left
 
-    init(source: String, options: MarkdownParseOptions) {
+    init(source: String, options: MarkdownParseOptions, limits: MarkdownLimits = MarkdownLimits()) {
         self.options = options
         self.source = MarkdownSourceText(source)
+        left = Left(limits)
+    }
+
+    /// From the child that goes over the limit, the rest is one last child as it was written.
+    func children(_ document: Document) -> [Child] {
+        var result: [Child] = []
+        for node in document.children {
+            left.limits.pieces -= pieces(node, limit: max(0, left.limits.pieces))
+            if left.limits.isOver, let line = node.range?.lowerBound.line {
+                result.append(Child(block: markdownAsWritten(source.text(fromLine: line)), limits: left.limits))
+                break
+            }
+            let block = block(node)
+            result.append(Child(block: block, limits: left.limits))
+        }
+        return result
     }
 
     func blocks(_ markup: any Markup, depth: Int = 0) -> [MarkdownBlock] {
@@ -219,7 +280,10 @@ struct MarkdownConverter {
         var text = ""
         func flushText() {
             guard !text.isEmpty else { return }
-            inlines += inLink ? [.text(text)] : autolinkLiterals(text)
+            inlines += inLink ? [.text(text)] : autolinkLiterals(text).flatMap { inline in
+                guard case .link(_, let children) = inline else { return [inline] }
+                return takeLink() ? [inline] : children
+            }
             text = ""
         }
         func appendChildren(of markup: any Markup, depth: Int) {
@@ -240,6 +304,8 @@ struct MarkdownConverter {
                         appendChildren(of: strikethrough, depth: depth + 1)
                     }
                     text += "~"
+                } else if child is Link, left.limits.links == 0 {
+                    appendChildren(of: child, depth: depth + 1)
                 } else {
                     flushText()
                     if let inline = convertInline(child, inLink: inLink, depth: depth) { inlines.append(inline) }
@@ -249,6 +315,12 @@ struct MarkdownConverter {
         appendChildren(of: markup, depth: depth)
         flushText()
         return mergeTexts(inlines)
+    }
+
+    private func takeLink() -> Bool {
+        guard left.limits.links > 0 else { return false }
+        left.limits.links -= 1
+        return true
     }
 
     private func convertInline(_ node: any Markup, inLink: Bool, depth: Int = 0) -> MarkdownInline? {
@@ -265,6 +337,7 @@ struct MarkdownConverter {
         case let strikethrough as Strikethrough:
             return .strikethrough(inlineContent(strikethrough, inLink: inLink, depth: depth + 1))
         case let link as Link:
+            _ = takeLink()
             return .link(destination: link.destination ?? "", children: inlineContent(link, inLink: true, depth: depth + 1))
         case let image as Image:
             let alt = hasDeepChildren(image) ? plainText(image) : image.plainText
@@ -333,6 +406,11 @@ final class MarkdownSourceText {
         return String(decoding: bytes[start..<end], as: UTF8.self)
     }
 
+    func text(fromLine line: Int) -> String {
+        guard line >= 1, line <= lineStarts.count else { return text }
+        return String(decoding: bytes[lineStarts[line - 1]...], as: UTF8.self)
+    }
+
     private func byte(at location: SourceLocation, offset: Int = 0) -> UInt8? {
         guard location.line >= 1, location.line <= lineStarts.count, location.column >= 1 else { return nil }
         let lineStart = lineStarts[location.line - 1]
@@ -379,6 +457,11 @@ private func mergeTexts(_ inlines: [MarkdownInline]) -> [MarkdownInline] {
         }
     }
     return result
+}
+
+/// Formatted text can hide characters, and so can code, where they are marked.
+func markdownAsWritten(_ source: String) -> MarkdownBlock {
+    .paragraph([.text(HiddenCharacters.shown(source.trimmingTrailingWhitespace, isFile: false))])
 }
 
 private func codeLanguage(_ codeBlock: CodeBlock) -> String? {

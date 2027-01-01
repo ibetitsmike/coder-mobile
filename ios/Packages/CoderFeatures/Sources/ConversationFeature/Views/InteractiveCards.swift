@@ -541,7 +541,7 @@ private struct PlanSheet: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
                     if hasContent {
-                        MarkdownView(content)
+                        MarkdownView(content, copiesAll: true)
                     } else if isLoading {
                         HStack(spacing: 8) {
                             ProgressView().controlSize(.small)
