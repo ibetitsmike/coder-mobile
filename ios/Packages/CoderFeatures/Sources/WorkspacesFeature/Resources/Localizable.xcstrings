@@ -4203,6 +4203,39 @@
         }
       }
     },
+    "files.uploadNameTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Upload as \"%1$@\"?"
+          }
+        }
+      }
+    },
+    "files.uploadNameText": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The name was chosen by the app that the file comes from. Programs in the workspace may read files with such names as settings."
+          }
+        }
+      }
+    },
+    "files.uploadConfirm": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Upload"
+          }
+        }
+      }
+    },
     "files.uploadExistsTitle": {
       "extractionState": "manual",
       "localizations": {

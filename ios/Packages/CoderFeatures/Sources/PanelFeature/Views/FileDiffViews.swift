@@ -10,6 +10,7 @@ struct FileDiffScreen: View {
     @Bindable var model: GitPanelModel
     @State var fileName: String
     @State private var viewportWidth: CGFloat = 0
+    @State private var hasHiddenCharacters = false
     @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
@@ -43,6 +44,18 @@ struct FileDiffScreen: View {
         .onChange(of: files.isEmpty && requiresLogin, initial: true) { _, required in
             if required { model.openFile = nil }
         }
+        .safeAreaInset(edge: .top, spacing: 0) {
+            if hasHiddenCharacters {
+                Text(L10n.string("diff.hiddenCharacters"))
+                    .coderTextStyle(.callout)
+                    .foregroundStyle(CoderColor.warning)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 8)
+                    .background(CoderColor.surfacePrimary)
+            }
+        }
+        .task(id: index.map { files[$0] }) { hasHiddenCharacters = index.map { files[$0].hasHiddenCharacters } ?? false }
         .scrollIndicators(.hidden, axes: .horizontal)
         .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { viewportWidth = $0 }
@@ -208,7 +221,7 @@ struct InlineFileHeader: View {
     var body: some View {
         HStack(spacing: 12) {
             ChangeBadge(change: file.change)
-            Text(verbatim: file.name)
+            Text(verbatim: file.shownName)
                 .coderTextStyle(.code)
                 .foregroundStyle(CoderColor.contentPrimary)
                 .lineLimit(1, atAccessibilitySizes: 2)

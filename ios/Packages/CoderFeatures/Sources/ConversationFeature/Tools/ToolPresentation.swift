@@ -435,8 +435,9 @@ private func presentRegisteredTool(_ tool: MergedTool, context: ToolPresentation
 
 // MARK: Shared helpers
 
-/// `getPathBasename`: the last path component, or the path itself.
+/// `getPathBasename`: the last path component, or the path itself, as it is shown.
 func pathBasename(_ path: String) -> String {
+    let path = HiddenCharacters.shown(path, isFile: false)
     let parts = path.split(separator: "/", omittingEmptySubsequences: true)
     return parts.last.map(String.init) ?? path
 }

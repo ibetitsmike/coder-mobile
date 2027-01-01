@@ -31,7 +31,7 @@ extension NewChatModel {
     /// Adds what another app shared to the draft: text on a new line, files
     /// as attachments.
     public func addShared(text shared: String, files: [URL]) {
-        if !shared.allSatisfy(\.isWhitespace) { text += (text.isEmpty ? "" : "\n") + shared }
+        addShared(text: shared)
         for url in files {
             guard let file = try? ComposerIncomingFile(contentsOf: url) else { continue }
             if isChatAttachmentMediaType(file.mediaType) || uploadsAsJPEG(file.mediaType) {
@@ -212,8 +212,8 @@ private struct NewChatPage: View {
                 // cover the caution and the prompt, so it follows the editor
                 // as in the web's composer (`AgentChatInput.tsx:1125-1145`).
                 // Smaller, the bar keeps it in view above the keyboard.
-                if dynamicTypeSize.isAccessibilitySize, model.invisibleCharacterCount > 0 {
-                    InvisibleUnicodeWarning(count: model.invisibleCharacterCount)
+                if dynamicTypeSize.isAccessibilitySize, let notice = model.hiddenCharactersNotice {
+                    InvisibleUnicodeWarning(text: notice)
                         .padding(.horizontal, 16)
                         .padding(.top, 8)
                         .padding(.bottom, 12)
@@ -532,8 +532,8 @@ private struct NewChatPage: View {
                 AgentSetupNoticeView(notice: notice, setup: model.setup, organizationName: model.effectiveOrganization?.name)
                     .padding(.horizontal, 16)
             }
-            if isInline || !dynamicTypeSize.isAccessibilitySize, model.invisibleCharacterCount > 0 {
-                InvisibleUnicodeWarning(count: model.invisibleCharacterCount)
+            if isInline || !dynamicTypeSize.isAccessibilitySize, let notice = model.hiddenCharactersNotice {
+                InvisibleUnicodeWarning(text: notice)
                     .padding(.horizontal, 16)
             }
             if let error = model.dictation.error, !model.dictation.isRecording {

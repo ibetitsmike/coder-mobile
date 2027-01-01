@@ -1,3 +1,4 @@
+import CoderModels
 import Foundation
 
 /// How a file changed in a git diff.
@@ -39,15 +40,25 @@ public struct GitFileDiff: Hashable, Sendable, Identifiable {
         return false
     }
 
-    /// The last path component.
+    /// `name` as it is shown, with its hidden characters visible.
+    public var shownName: String { HiddenCharacters.shown(name, isFile: false) }
+
+    /// The last path component, as it is shown.
     public var fileName: String {
-        name.split(separator: "/").last.map(String.init) ?? name
+        shownName.split(separator: "/").last.map(String.init) ?? shownName
     }
 
     /// The path up to and including the last slash, or "" at the root.
     public var directory: String {
-        guard let slash = name.lastIndex(of: "/") else { return "" }
-        return String(name[...slash])
+        guard let slash = shownName.lastIndex(of: "/") else { return "" }
+        return String(shownName[...slash])
+    }
+
+    /// Whether its path or a line of it has characters nobody sees.
+    public var hasHiddenCharacters: Bool {
+        HiddenCharacters.count(in: name, isFile: false) > 0
+            || previousName.map { HiddenCharacters.count(in: $0, isFile: false) > 0 } == true
+            || hunks.contains { $0.lines.contains { HiddenCharacters.count(in: $0.text) > 0 } }
     }
 }
 

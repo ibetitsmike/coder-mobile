@@ -79,9 +79,16 @@ struct FilesView: View {
                         model.fileTransfers?.replace()
                     }
                 }
-                Button(L10n.string("files.keepBoth")) {
-                    showsUploadQuestion = false
-                    model.fileTransfers?.keepBoth()
+                if end == .name {
+                    Button(L10n.string("files.uploadConfirm")) {
+                        showsUploadQuestion = false
+                        model.fileTransfers?.confirmName()
+                    }
+                } else {
+                    Button(L10n.string("files.keepBoth")) {
+                        showsUploadQuestion = false
+                        model.fileTransfers?.keepBoth()
+                    }
                 }
                 Button(L10n.string("files.cancel"), role: .cancel) {
                     showsUploadQuestion = false
@@ -90,9 +97,11 @@ struct FilesView: View {
             }
         } message: {
             if let transfer = askingUpload, case .asking(let end) = transfer.state {
-                let text = end == .exists
-                    ? L10n.string("files.uploadExistsText")
-                    : L10n.string("files.uploadLinkText")
+                let text = switch end {
+                case .name: L10n.string("files.uploadNameText")
+                case .exists: L10n.string("files.uploadExistsText")
+                default: L10n.string("files.uploadLinkText")
+                }
                 if let name = model.otherPlaceName(transfer) {
                     Text(verbatim: L10n.format(
                         "files.deleteWorkspace", fileNameText(name)
@@ -161,9 +170,11 @@ struct FilesView: View {
     private var uploadAlertTitle: String {
         guard let transfer = askingUpload, case .asking(let end) = transfer.state else { return "" }
         let name = fileNameText(transfer.name)
-        return L10n.format(
-            end == .exists ? "files.uploadExistsTitle" : "files.uploadLinkTitle", name
-        )
+        return switch end {
+        case .name: L10n.format("files.uploadNameTitle", name)
+        case .exists: L10n.format("files.uploadExistsTitle", name)
+        default: L10n.format("files.uploadLinkTitle", name)
+        }
     }
 
     private var readyTransfer: (url: URL, purpose: FileTransfers.Purpose)? {

@@ -100,18 +100,18 @@ struct FileTransfersUploadTests {
 
     private func makeUpload(
         _ server: FakeFileServer, bytes: Data = Data("abc".utf8),
-        owner: AnyObject = NSObject()
+        owner: AnyObject = NSObject(), name: String = "file.txt", starts: Bool = true
     ) async throws -> (FileTransfers, URL) {
         let transfers = FileTransfers(folder: temporaryFolder())
         let url = try source(bytes)
         transfers.upload(
-            url, name: "file.txt", to: uploadTestFolder,
+            url, name: name, to: uploadTestFolder,
             place: FileTransfers.UploadPlace(
                 workspace: "workspace", agent: "agent", workspaceName: "workspace", agentName: "agent"
             ),
             owner: owner, changes: makeChanges(server)
         )
-        try await start(server)
+        if starts { try await start(server) }
         return (transfers, url)
     }
 
@@ -211,6 +211,33 @@ struct FileTransfersUploadTests {
                 if answer == "keepBoth" { #expect(transfers.current?.name == "file (1).txt") }
             }
         }
+    }
+
+    @Test func unusualNameAsksBeforeAnythingIsSent() async throws {
+        for name in [".npmrc", "re\u{202E}port.txt"] {
+            let server = uploadServer(saveEnds: [.exists, .ok])
+            let (transfers, url) = try await makeUpload(server, name: name, starts: false)
+            defer { closeUpload(transfers, url) }
+            await waitAsking(transfers, .name)
+            transfers.keepBoth()
+            transfers.replace()
+            try await Task.sleep(for: .milliseconds(50))
+            #expect(server.connectionCount == 0)
+            transfers.confirmName()
+            try await start(server)
+            await waitAsking(transfers, .exists)
+            transfers.replace()
+            await waitDone(transfers)
+            #expect(transfers.current?.name == name)
+        }
+
+        let server = uploadServer()
+        let (transfers, url) = try await makeUpload(server, name: ".npmrc", starts: false)
+        defer { closeUpload(transfers, url) }
+        await waitAsking(transfers, .name)
+        transfers.cancel()
+        await waitCurrentNull(transfers)
+        #expect(server.connectionCount == 0)
     }
 
     @Test func linkAllowsKeepBothButNotReplace() async throws {
