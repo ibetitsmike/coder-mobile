@@ -288,13 +288,17 @@ final class ComposerUITextView: UITextView {
     /// on either.
     private var handledKeys: Set<UIKeyboardHIDUsage> = []
 
+    static func bodyFont(size: CGFloat? = nil) -> UIFont {
+        let spec = CoderTextStyle.body.spec
+        let size = size ?? spec.size
+        let base = UIFont(name: spec.face.name, size: size) ?? .systemFont(ofSize: size)
+        return UIFontMetrics(forTextStyle: .body).scaledFont(for: base)
+    }
+
     /// The body font, or `fontSize` scaled by Dynamic Type.
     convenience init(fontSize: CGFloat?, textInsets: UIEdgeInsets) {
         self.init()
-        let spec = CoderTextStyle.body.spec
-        let size = fontSize ?? spec.size
-        let base = UIFont(name: spec.face.name, size: size) ?? .systemFont(ofSize: size)
-        font = UIFontMetrics(forTextStyle: .body).scaledFont(for: base)
+        font = Self.bodyFont(size: fontSize)
         adjustsFontForContentSizeCategory = true
         backgroundColor = .clear
         textContainerInset = textInsets
