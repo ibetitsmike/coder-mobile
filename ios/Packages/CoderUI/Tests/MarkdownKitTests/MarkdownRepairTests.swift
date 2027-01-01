@@ -102,6 +102,16 @@ struct MarkdownRepairTests {
         #expect(items.last?.blocks == [.paragraph([.strong([.text("bold")])])])
     }
 
+    /// From real texts: a repair of the whole block adds the mark at its end.
+    @Test(arguments: [
+        ("| name | rule |\n|---|---|\n| `code` | the set [A-Za-z0-9-._~]. |\n| ", "_"),
+        ("- two stars ** or a link\n- [PR 192, P58] ", "**"),
+    ])
+    func aMarkInAnEarlierPartAddsNothing(text: String, mark: String) {
+        #expect(MarkdownRepair.shared(text, finished: false).hasSuffix(mark))
+        #expect(Self.blocks(text) == parseMarkdown(text))
+    }
+
     @Test(arguments: [
         String(repeating: "a*", count: 4096), String(repeating: "_a_ b ", count: 1024), "$x " + String(repeating: "*a* b ", count: 1024),
         "(" + String(repeating: "a _b ", count: 1024), "> a" + String(repeating: "\n", count: 4096) + "b", String(repeating: "</a ", count: 4096),
