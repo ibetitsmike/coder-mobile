@@ -91,6 +91,22 @@ struct ChatCopyTests {
         }
     }
 
+    @Test func aDeepToolResultLeavesTheSavedChatReadable() async throws {
+        let result = String(repeating: "[", count: 400) + "1" + String(repeating: "]", count: 400)
+        let message = #"{"id":2,"chat_id":"\#(chatID)","created_at":"2026-12-01T10:00:00Z","role":"tool","content":[{"type":"tool-result","tool_call_id":"t","tool_name":"search","result":\#(result)}]}"#
+        let data = Data(#"{"messages":[\#(message)],"queued_messages":[],"has_more":false,"snapshot_version":3}"#.utf8)
+        let (chatID, chat) = (chatID, try chat())
+        let card = try await Task.detached {
+            let page = try WireJSON.decoder.decode(ChatMessagesResponse.self, from: data)
+            let state = await Replay(seed: page, chatID: chatID).store.state
+            let data = try #require(ChatCopy(state: state, chat: chat)?.encoded())
+            let reopened = try #require(ChatCopy.decode(data))
+            guard case .toolResult(let part)? = reopened.page.messages.first?.content?.first else { return nil as ToolPresentation? }
+            return presentTool(MergedTool(id: "t", name: "search", args: nil, result: part.result, isError: false, status: .completed))
+        }.value
+        #expect(card?.body != nil)
+    }
+
     @Test func trimsMatchTheSharedCases() throws {
         let root = try fixture()
         let chat = try chat()

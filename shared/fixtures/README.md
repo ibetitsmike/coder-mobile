@@ -89,6 +89,10 @@ in ibetitsmike/coder (`4c3dc3a5c3`), and the rules are in `DECISIONS.md` O17.
   question or plan and the IDs that are answered or closed. `reply` is the text
   to send when the user picks the top level `answer`, or null when the app must
   not send one.
+- `cards.json`: one journal entry for each rule about the cards inside a `bash`
+  card. `bash` is the result of the `bash` call, and `expected` is the card: its
+  tool, input and result, and the quiet lines below it. `server` is the MCP
+  server's ID.
 - `page-1.json` and `page-2.json`: two pages of one snapshot.
 
 ## Hidden characters

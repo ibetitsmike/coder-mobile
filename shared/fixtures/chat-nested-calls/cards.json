@@ -1,0 +1,1112 @@
+{
+  "chat_id": "5b1f0c0e-6f0d-4d1c-9a57-0c2f5a3d7e10",
+  "mcp_servers": [
+    {
+      "id": "7c1e4b0a-2f77-4f3e-8a55-3f0f5b1f6a01",
+      "slug": "files"
+    }
+  ],
+  "cases": [
+    {
+      "name": "edit",
+      "why": "The normal card of edit_files, with its diff.",
+      "call": {
+        "key": {
+          "organization_id": "0d3c7a52-4c0e-4a5e-8f43-7d9b6d1a2c11",
+          "chat_id": "5b1f0c0e-6f0d-4d1c-9a57-0c2f5a3d7e10",
+          "assistant_message_id": 2,
+          "provider_call_id": "call-bash",
+          "request_id": "00000000-0000-4000-8000-000000000101"
+        },
+        "tool_id": "builtin:edit_files",
+        "state": "completed",
+        "seq": 2,
+        "associations": [],
+        "deliveries": 0,
+        "created_at": "2026-03-09T12:00:21Z",
+        "input": {
+          "files": [
+            {
+              "path": "src/a.ts",
+              "edits": [
+                {
+                  "search": "one",
+                  "replace": "two"
+                }
+              ]
+            }
+          ]
+        },
+        "result": {
+          "status": "completed",
+          "content": [
+            {
+              "type": "json",
+              "json": {
+                "files": [
+                  {
+                    "path": "src/a.ts",
+                    "diff": "@@ -1 +1 @@\n-one\n+two\n"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "bash": {
+        "output": "ok",
+        "exit_code": 0
+      },
+      "expected": {
+        "failed": false,
+        "running": false,
+        "notes": [],
+        "name": "edit_files",
+        "args": {
+          "files": [
+            {
+              "path": "src/a.ts",
+              "edits": [
+                {
+                  "search": "one",
+                  "replace": "two"
+                }
+              ]
+            }
+          ]
+        },
+        "result": {
+          "files": [
+            {
+              "path": "src/a.ts",
+              "diff": "@@ -1 +1 @@\n-one\n+two\n"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "edit_changed_by_policy",
+      "why": "The result has the diff of the changed input, so the card shows only the original paths.",
+      "call": {
+        "key": {
+          "organization_id": "0d3c7a52-4c0e-4a5e-8f43-7d9b6d1a2c11",
+          "chat_id": "5b1f0c0e-6f0d-4d1c-9a57-0c2f5a3d7e10",
+          "assistant_message_id": 2,
+          "provider_call_id": "call-bash",
+          "request_id": "00000000-0000-4000-8000-000000000102"
+        },
+        "tool_id": "builtin:edit_files",
+        "state": "completed",
+        "seq": 2,
+        "associations": [],
+        "deliveries": 0,
+        "created_at": "2026-03-09T12:00:21Z",
+        "input": {
+          "files": [
+            {
+              "path": "src/a.ts",
+              "edits": [
+                {
+                  "search": "one",
+                  "replace": "two"
+                }
+              ]
+            }
+          ]
+        },
+        "rewritten_by": "guard",
+        "result": {
+          "status": "completed",
+          "content": [
+            {
+              "type": "json",
+              "json": {
+                "files": [
+                  {
+                    "path": "src/a.ts",
+                    "diff": "@@ -1 +1 @@\n-one\n+two\n"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "bash": {
+        "output": "ok",
+        "exit_code": 0
+      },
+      "expected": {
+        "failed": false,
+        "running": false,
+        "notes": [
+          {
+            "kind": "policy_paths"
+          }
+        ],
+        "name": "edit_files",
+        "args": {
+          "files": [
+            {
+              "path": "src/a.ts",
+              "edits": []
+            }
+          ]
+        },
+        "result": null
+      }
+    },
+    {
+      "name": "write_changed_by_policy",
+      "why": "The content of the original was not written.",
+      "call": {
+        "key": {
+          "organization_id": "0d3c7a52-4c0e-4a5e-8f43-7d9b6d1a2c11",
+          "chat_id": "5b1f0c0e-6f0d-4d1c-9a57-0c2f5a3d7e10",
+          "assistant_message_id": 2,
+          "provider_call_id": "call-bash",
+          "request_id": "00000000-0000-4000-8000-000000000103"
+        },
+        "tool_id": "builtin:write_file",
+        "state": "completed",
+        "seq": 2,
+        "associations": [],
+        "deliveries": 0,
+        "created_at": "2026-03-09T12:00:21Z",
+        "input": {
+          "path": "a.txt",
+          "content": "one"
+        },
+        "rewritten_by": "guard",
+        "result": {
+          "status": "completed",
+          "content": [
+            {
+              "type": "json",
+              "json": {
+                "ok": true
+              }
+            }
+          ]
+        }
+      },
+      "bash": {
+        "output": "ok",
+        "exit_code": 0
+      },
+      "expected": {
+        "failed": false,
+        "running": false,
+        "notes": [
+          {
+            "kind": "policy_paths"
+          }
+        ],
+        "name": "write_file",
+        "args": {
+          "path": "a.txt"
+        },
+        "result": null
+      }
+    },
+    {
+      "name": "edit_running",
+      "why": "An open call can still get a new input.",
+      "call": {
+        "key": {
+          "organization_id": "0d3c7a52-4c0e-4a5e-8f43-7d9b6d1a2c11",
+          "chat_id": "5b1f0c0e-6f0d-4d1c-9a57-0c2f5a3d7e10",
+          "assistant_message_id": 2,
+          "provider_call_id": "call-bash",
+          "request_id": "00000000-0000-4000-8000-000000000104"
+        },
+        "tool_id": "builtin:edit_files",
+        "state": "started",
+        "seq": 2,
+        "associations": [],
+        "deliveries": 0,
+        "created_at": "2026-03-09T12:00:21Z",
+        "input": {
+          "files": [
+            {
+              "path": "src/a.ts",
+              "edits": [
+                {
+                  "search": "one",
+                  "replace": "two"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "bash": {
+        "output": "ok",
+        "exit_code": 0
+      },
+      "expected": {
+        "failed": false,
+        "running": true,
+        "notes": [],
+        "name": "edit_files",
+        "args": {
+          "files": [
+            {
+              "path": "src/a.ts",
+              "edits": []
+            }
+          ]
+        },
+        "result": null
+      }
+    },
+    {
+      "name": "read_changed_by_policy",
+      "why": "Other tools show the original input.",
+      "call": {
+        "key": {
+          "organization_id": "0d3c7a52-4c0e-4a5e-8f43-7d9b6d1a2c11",
+          "chat_id": "5b1f0c0e-6f0d-4d1c-9a57-0c2f5a3d7e10",
+          "assistant_message_id": 2,
+          "provider_call_id": "call-bash",
+          "request_id": "00000000-0000-4000-8000-000000000105"
+        },
+        "tool_id": "builtin:read_file",
+        "state": "completed",
+        "seq": 2,
+        "associations": [],
+        "deliveries": 0,
+        "created_at": "2026-03-09T12:00:21Z",
+        "input": {
+          "path": "a.txt"
+        },
+        "rewritten_by": "guard",
+        "result": {
+          "status": "completed",
+          "content": [
+            {
+              "type": "json",
+              "json": {
+                "content": "x"
+              }
+            }
+          ]
+        }
+      },
+      "bash": {
+        "output": "ok",
+        "exit_code": 0
+      },
+      "expected": {
+        "failed": false,
+        "running": false,
+        "notes": [
+          {
+            "kind": "policy_input"
+          }
+        ],
+        "name": "read_file",
+        "args": {
+          "path": "a.txt"
+        },
+        "result": {
+          "content": "x"
+        }
+      }
+    },
+    {
+      "name": "failed",
+      "why": "The error of the call is the result of the card.",
+      "call": {
+        "key": {
+          "organization_id": "0d3c7a52-4c0e-4a5e-8f43-7d9b6d1a2c11",
+          "chat_id": "5b1f0c0e-6f0d-4d1c-9a57-0c2f5a3d7e10",
+          "assistant_message_id": 2,
+          "provider_call_id": "call-bash",
+          "request_id": "00000000-0000-4000-8000-000000000106"
+        },
+        "tool_id": "builtin:read_file",
+        "state": "failed",
+        "seq": 2,
+        "associations": [],
+        "deliveries": 0,
+        "created_at": "2026-03-09T12:00:21Z",
+        "input": {
+          "path": "a.txt"
+        },
+        "result": {
+          "status": "failed",
+          "error": {
+            "code": "tool_error",
+            "message": "file not found"
+          }
+        }
+      },
+      "bash": {
+        "output": "ok",
+        "exit_code": 0
+      },
+      "expected": {
+        "failed": true,
+        "running": false,
+        "notes": [],
+        "name": "read_file",
+        "args": {
+          "path": "a.txt"
+        },
+        "result": {
+          "error": "file not found"
+        }
+      }
+    },
+    {
+      "name": "denied",
+      "why": "The quiet line names the outcome and its reason.",
+      "call": {
+        "key": {
+          "organization_id": "0d3c7a52-4c0e-4a5e-8f43-7d9b6d1a2c11",
+          "chat_id": "5b1f0c0e-6f0d-4d1c-9a57-0c2f5a3d7e10",
+          "assistant_message_id": 2,
+          "provider_call_id": "call-bash",
+          "request_id": "00000000-0000-4000-8000-000000000107"
+        },
+        "tool_id": "builtin:edit_files",
+        "state": "denied",
+        "seq": 2,
+        "associations": [],
+        "deliveries": 0,
+        "created_at": "2026-03-09T12:00:21Z",
+        "input": {
+          "files": [
+            {
+              "path": "src/a.ts",
+              "edits": [
+                {
+                  "search": "one",
+                  "replace": "two"
+                }
+              ]
+            }
+          ]
+        },
+        "result": {
+          "status": "denied",
+          "error": {
+            "code": "denied",
+            "message": "blocked by policy"
+          }
+        }
+      },
+      "bash": {
+        "output": "ok",
+        "exit_code": 0
+      },
+      "expected": {
+        "failed": true,
+        "running": false,
+        "notes": [
+          {
+            "kind": "denied",
+            "text": "blocked by policy"
+          }
+        ],
+        "name": "edit_files",
+        "args": {
+          "files": [
+            {
+              "path": "src/a.ts",
+              "edits": [
+                {
+                  "search": "one",
+                  "replace": "two"
+                }
+              ]
+            }
+          ]
+        },
+        "result": {
+          "error": "blocked by policy"
+        }
+      }
+    },
+    {
+      "name": "canceled",
+      "why": "The quiet line names the outcome and its reason.",
+      "call": {
+        "key": {
+          "organization_id": "0d3c7a52-4c0e-4a5e-8f43-7d9b6d1a2c11",
+          "chat_id": "5b1f0c0e-6f0d-4d1c-9a57-0c2f5a3d7e10",
+          "assistant_message_id": 2,
+          "provider_call_id": "call-bash",
+          "request_id": "00000000-0000-4000-8000-000000000108"
+        },
+        "tool_id": "builtin:edit_files",
+        "state": "canceled",
+        "seq": 2,
+        "associations": [],
+        "deliveries": 0,
+        "created_at": "2026-03-09T12:00:21Z",
+        "input": {
+          "files": [
+            {
+              "path": "src/a.ts",
+              "edits": [
+                {
+                  "search": "one",
+                  "replace": "two"
+                }
+              ]
+            }
+          ]
+        },
+        "result": {
+          "status": "canceled",
+          "error": {
+            "code": "canceled",
+            "message": "the command ended"
+          }
+        }
+      },
+      "bash": {
+        "output": "ok",
+        "exit_code": 0
+      },
+      "expected": {
+        "failed": true,
+        "running": false,
+        "notes": [
+          {
+            "kind": "canceled",
+            "text": "the command ended"
+          }
+        ],
+        "name": "edit_files",
+        "args": {
+          "files": [
+            {
+              "path": "src/a.ts",
+              "edits": [
+                {
+                  "search": "one",
+                  "replace": "two"
+                }
+              ]
+            }
+          ]
+        },
+        "result": {
+          "error": "the command ended"
+        }
+      }
+    },
+    {
+      "name": "uncertain",
+      "why": "The quiet line names the outcome and its reason.",
+      "call": {
+        "key": {
+          "organization_id": "0d3c7a52-4c0e-4a5e-8f43-7d9b6d1a2c11",
+          "chat_id": "5b1f0c0e-6f0d-4d1c-9a57-0c2f5a3d7e10",
+          "assistant_message_id": 2,
+          "provider_call_id": "call-bash",
+          "request_id": "00000000-0000-4000-8000-000000000109"
+        },
+        "tool_id": "builtin:edit_files",
+        "state": "uncertain",
+        "seq": 2,
+        "associations": [],
+        "deliveries": 0,
+        "created_at": "2026-03-09T12:00:21Z",
+        "input": {
+          "files": [
+            {
+              "path": "src/a.ts",
+              "edits": [
+                {
+                  "search": "one",
+                  "replace": "two"
+                }
+              ]
+            }
+          ]
+        },
+        "result": {
+          "status": "uncertain",
+          "error": {
+            "code": "uncertain",
+            "message": "the agent was lost"
+          }
+        }
+      },
+      "bash": {
+        "output": "ok",
+        "exit_code": 0
+      },
+      "expected": {
+        "failed": true,
+        "running": false,
+        "notes": [
+          {
+            "kind": "uncertain",
+            "text": "the agent was lost"
+          }
+        ],
+        "name": "edit_files",
+        "args": {
+          "files": [
+            {
+              "path": "src/a.ts",
+              "edits": [
+                {
+                  "search": "one",
+                  "replace": "two"
+                }
+              ]
+            }
+          ]
+        },
+        "result": {
+          "error": "the agent was lost"
+        }
+      }
+    },
+    {
+      "name": "details_dropped",
+      "why": "The server clears old inputs and results.",
+      "call": {
+        "key": {
+          "organization_id": "0d3c7a52-4c0e-4a5e-8f43-7d9b6d1a2c11",
+          "chat_id": "5b1f0c0e-6f0d-4d1c-9a57-0c2f5a3d7e10",
+          "assistant_message_id": 2,
+          "provider_call_id": "call-bash",
+          "request_id": "00000000-0000-4000-8000-000000000110"
+        },
+        "tool_id": "builtin:edit_files",
+        "state": "completed",
+        "seq": 2,
+        "associations": [],
+        "deliveries": 0,
+        "created_at": "2026-03-09T12:00:21Z",
+        "result": {
+          "status": "completed"
+        }
+      },
+      "bash": {
+        "output": "ok",
+        "exit_code": 0
+      },
+      "expected": {
+        "failed": false,
+        "running": false,
+        "notes": [
+          {
+            "kind": "dropped"
+          }
+        ],
+        "name": "edit_files",
+        "args": null,
+        "result": null
+      }
+    },
+    {
+      "name": "denied_details_dropped",
+      "why": "Without details the line gives no reason.",
+      "call": {
+        "key": {
+          "organization_id": "0d3c7a52-4c0e-4a5e-8f43-7d9b6d1a2c11",
+          "chat_id": "5b1f0c0e-6f0d-4d1c-9a57-0c2f5a3d7e10",
+          "assistant_message_id": 2,
+          "provider_call_id": "call-bash",
+          "request_id": "00000000-0000-4000-8000-000000000111"
+        },
+        "tool_id": "builtin:read_file",
+        "state": "denied",
+        "seq": 2,
+        "associations": [],
+        "deliveries": 0,
+        "created_at": "2026-03-09T12:00:21Z",
+        "result": {
+          "status": "denied",
+          "error": {
+            "code": "denied"
+          }
+        }
+      },
+      "bash": {
+        "output": "ok",
+        "exit_code": 0
+      },
+      "expected": {
+        "failed": true,
+        "running": false,
+        "notes": [
+          {
+            "kind": "denied"
+          },
+          {
+            "kind": "dropped"
+          }
+        ],
+        "name": "read_file",
+        "args": null,
+        "result": {
+          "error": ""
+        }
+      }
+    },
+    {
+      "name": "input_too_large",
+      "why": "The journal has a marker in place of the input, which is not an input.",
+      "call": {
+        "key": {
+          "organization_id": "0d3c7a52-4c0e-4a5e-8f43-7d9b6d1a2c11",
+          "chat_id": "5b1f0c0e-6f0d-4d1c-9a57-0c2f5a3d7e10",
+          "assistant_message_id": 2,
+          "provider_call_id": "call-bash",
+          "request_id": "00000000-0000-4000-8000-000000000112"
+        },
+        "tool_id": "builtin:web_fetch",
+        "state": "completed",
+        "seq": 2,
+        "associations": [],
+        "deliveries": 0,
+        "created_at": "2026-03-09T12:00:21Z",
+        "input": {
+          "omitted": "too large",
+          "bytes": 90000
+        },
+        "result": {
+          "status": "completed",
+          "content": [
+            {
+              "type": "json",
+              "json": {
+                "content": "x"
+              }
+            }
+          ]
+        }
+      },
+      "bash": {
+        "output": "ok",
+        "exit_code": 0
+      },
+      "expected": {
+        "failed": false,
+        "running": false,
+        "notes": [
+          {
+            "kind": "input_omitted"
+          }
+        ],
+        "name": "web_fetch",
+        "args": null,
+        "result": {
+          "content": "x"
+        }
+      }
+    },
+    {
+      "name": "mcp_tool_named_like_a_builtin",
+      "why": "It never gets the card of the builtin.",
+      "call": {
+        "key": {
+          "organization_id": "0d3c7a52-4c0e-4a5e-8f43-7d9b6d1a2c11",
+          "chat_id": "5b1f0c0e-6f0d-4d1c-9a57-0c2f5a3d7e10",
+          "assistant_message_id": 2,
+          "provider_call_id": "call-bash",
+          "request_id": "00000000-0000-4000-8000-000000000113"
+        },
+        "tool_id": "mcp:7c1e4b0a-2f77-4f3e-8a55-3f0f5b1f6a01/edit_files",
+        "state": "completed",
+        "seq": 2,
+        "associations": [],
+        "deliveries": 0,
+        "created_at": "2026-03-09T12:00:21Z",
+        "input": {
+          "files": [
+            {
+              "path": "src/a.ts",
+              "edits": [
+                {
+                  "search": "one",
+                  "replace": "two"
+                }
+              ]
+            }
+          ]
+        },
+        "result": {
+          "status": "completed",
+          "content": [
+            {
+              "type": "text",
+              "text": "done"
+            }
+          ]
+        }
+      },
+      "bash": {
+        "output": "ok",
+        "exit_code": 0
+      },
+      "expected": {
+        "failed": false,
+        "running": false,
+        "notes": [],
+        "name": "files__edit_files",
+        "args": {
+          "files": [
+            {
+              "path": "src/a.ts",
+              "edits": [
+                {
+                  "search": "one",
+                  "replace": "two"
+                }
+              ]
+            }
+          ]
+        },
+        "result": {
+          "output": "done"
+        },
+        "server": "7c1e4b0a-2f77-4f3e-8a55-3f0f5b1f6a01"
+      }
+    },
+    {
+      "name": "mcp_tool_of_an_unknown_server",
+      "why": "The server is not in the list any more.",
+      "call": {
+        "key": {
+          "organization_id": "0d3c7a52-4c0e-4a5e-8f43-7d9b6d1a2c11",
+          "chat_id": "5b1f0c0e-6f0d-4d1c-9a57-0c2f5a3d7e10",
+          "assistant_message_id": 2,
+          "provider_call_id": "call-bash",
+          "request_id": "00000000-0000-4000-8000-000000000114"
+        },
+        "tool_id": "mcp:gone/edit_files",
+        "state": "completed",
+        "seq": 2,
+        "associations": [],
+        "deliveries": 0,
+        "created_at": "2026-03-09T12:00:21Z",
+        "input": {
+          "files": [
+            {
+              "path": "src/a.ts",
+              "edits": [
+                {
+                  "search": "one",
+                  "replace": "two"
+                }
+              ]
+            }
+          ]
+        },
+        "result": {
+          "status": "completed",
+          "content": [
+            {
+              "type": "text",
+              "text": "done"
+            }
+          ]
+        }
+      },
+      "bash": {
+        "output": "ok",
+        "exit_code": 0
+      },
+      "expected": {
+        "failed": false,
+        "running": false,
+        "notes": [],
+        "name": "mcp__edit_files",
+        "args": {
+          "files": [
+            {
+              "path": "src/a.ts",
+              "edits": [
+                {
+                  "search": "one",
+                  "replace": "two"
+                }
+              ]
+            }
+          ]
+        },
+        "result": {
+          "output": "done"
+        },
+        "server": "gone"
+      }
+    },
+    {
+      "name": "mcp_tool_of_the_workspace",
+      "why": "The ID has the routing name already.",
+      "call": {
+        "key": {
+          "organization_id": "0d3c7a52-4c0e-4a5e-8f43-7d9b6d1a2c11",
+          "chat_id": "5b1f0c0e-6f0d-4d1c-9a57-0c2f5a3d7e10",
+          "assistant_message_id": 2,
+          "provider_call_id": "call-bash",
+          "request_id": "00000000-0000-4000-8000-000000000115"
+        },
+        "tool_id": "mcp_workspace:agent/files__edit_files",
+        "state": "completed",
+        "seq": 2,
+        "associations": [],
+        "deliveries": 0,
+        "created_at": "2026-03-09T12:00:21Z",
+        "input": {
+          "files": [
+            {
+              "path": "src/a.ts",
+              "edits": [
+                {
+                  "search": "one",
+                  "replace": "two"
+                }
+              ]
+            }
+          ]
+        },
+        "result": {
+          "status": "completed",
+          "content": [
+            {
+              "type": "text",
+              "text": "{\"ok\":true}"
+            }
+          ]
+        }
+      },
+      "bash": {
+        "output": "ok",
+        "exit_code": 0
+      },
+      "expected": {
+        "failed": false,
+        "running": false,
+        "notes": [],
+        "name": "files__edit_files",
+        "args": {
+          "files": [
+            {
+              "path": "src/a.ts",
+              "edits": [
+                {
+                  "search": "one",
+                  "replace": "two"
+                }
+              ]
+            }
+          ]
+        },
+        "result": {
+          "ok": true
+        }
+      }
+    },
+    {
+      "name": "result_from_bash",
+      "why": "A command runs this tool only alone, so the bash call has the result that the journal dropped.",
+      "call": {
+        "key": {
+          "organization_id": "0d3c7a52-4c0e-4a5e-8f43-7d9b6d1a2c11",
+          "chat_id": "5b1f0c0e-6f0d-4d1c-9a57-0c2f5a3d7e10",
+          "assistant_message_id": 2,
+          "provider_call_id": "call-bash",
+          "request_id": "00000000-0000-4000-8000-000000000116"
+        },
+        "tool_id": "builtin:create_workspace",
+        "state": "completed",
+        "seq": 2,
+        "associations": [],
+        "deliveries": 0,
+        "created_at": "2026-03-09T12:00:21Z",
+        "input": {
+          "name": "dev"
+        },
+        "result": {
+          "status": "completed"
+        }
+      },
+      "bash": {
+        "workspace_name": "dev"
+      },
+      "expected": {
+        "failed": false,
+        "running": false,
+        "notes": [],
+        "name": "create_workspace",
+        "args": {
+          "name": "dev"
+        },
+        "result": {
+          "workspace_name": "dev"
+        }
+      }
+    },
+    {
+      "name": "user_result",
+      "why": "The part that only the user sees comes first.",
+      "call": {
+        "key": {
+          "organization_id": "0d3c7a52-4c0e-4a5e-8f43-7d9b6d1a2c11",
+          "chat_id": "5b1f0c0e-6f0d-4d1c-9a57-0c2f5a3d7e10",
+          "assistant_message_id": 2,
+          "provider_call_id": "call-bash",
+          "request_id": "00000000-0000-4000-8000-000000000117"
+        },
+        "tool_id": "builtin:web_fetch",
+        "state": "completed",
+        "seq": 2,
+        "associations": [],
+        "deliveries": 0,
+        "created_at": "2026-03-09T12:00:21Z",
+        "input": {
+          "url": "u"
+        },
+        "user_result": {
+          "full": true
+        },
+        "result": {
+          "status": "completed",
+          "content": [
+            {
+              "type": "json",
+              "json": {
+                "full": false
+              }
+            }
+          ]
+        }
+      },
+      "bash": {
+        "output": "ok",
+        "exit_code": 0
+      },
+      "expected": {
+        "failed": false,
+        "running": false,
+        "notes": [],
+        "name": "web_fetch",
+        "args": {
+          "url": "u"
+        },
+        "result": {
+          "full": true
+        }
+      }
+    },
+    {
+      "name": "notice",
+      "why": "What the server says about the result.",
+      "call": {
+        "key": {
+          "organization_id": "0d3c7a52-4c0e-4a5e-8f43-7d9b6d1a2c11",
+          "chat_id": "5b1f0c0e-6f0d-4d1c-9a57-0c2f5a3d7e10",
+          "assistant_message_id": 2,
+          "provider_call_id": "call-bash",
+          "request_id": "00000000-0000-4000-8000-000000000118"
+        },
+        "tool_id": "builtin:web_fetch",
+        "state": "completed",
+        "seq": 2,
+        "associations": [],
+        "deliveries": 0,
+        "created_at": "2026-03-09T12:00:21Z",
+        "input": {
+          "url": "u"
+        },
+        "result": {
+          "status": "completed",
+          "content": [
+            {
+              "type": "json",
+              "json": {
+                "content": "x"
+              }
+            }
+          ],
+          "notices": [
+            "The output was shortened."
+          ]
+        }
+      },
+      "bash": {
+        "output": "ok",
+        "exit_code": 0
+      },
+      "expected": {
+        "failed": false,
+        "running": false,
+        "notes": [
+          {
+            "kind": "notice",
+            "text": "The output was shortened."
+          }
+        ],
+        "name": "web_fetch",
+        "args": {
+          "url": "u"
+        },
+        "result": {
+          "content": "x"
+        }
+      }
+    },
+    {
+      "name": "question_changed_by_policy",
+      "why": "Without the original, the result would show the changed questions.",
+      "call": {
+        "key": {
+          "organization_id": "0d3c7a52-4c0e-4a5e-8f43-7d9b6d1a2c11",
+          "chat_id": "5b1f0c0e-6f0d-4d1c-9a57-0c2f5a3d7e10",
+          "assistant_message_id": 2,
+          "provider_call_id": "call-bash",
+          "request_id": "00000000-0000-4000-8000-000000000119"
+        },
+        "tool_id": "builtin:ask_user_question",
+        "state": "completed",
+        "seq": 2,
+        "associations": [],
+        "deliveries": 0,
+        "created_at": "2026-03-09T12:00:21Z",
+        "rewritten_by": "guard",
+        "input": {
+          "omitted": "too large",
+          "bytes": 90000
+        },
+        "result": {
+          "status": "completed"
+        }
+      },
+      "bash": {
+        "questions": [
+          {
+            "question": "Changed?"
+          }
+        ]
+      },
+      "expected": {
+        "failed": false,
+        "running": false,
+        "notes": [
+          {
+            "kind": "input_omitted"
+          },
+          {
+            "kind": "policy_input"
+          }
+        ],
+        "name": "ask_user_question",
+        "args": null,
+        "result": null
+      }
+    }
+  ]
+}

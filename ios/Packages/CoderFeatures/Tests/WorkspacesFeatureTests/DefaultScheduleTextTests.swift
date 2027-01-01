@@ -26,7 +26,7 @@ struct DefaultScheduleTextTests {
         #expect(!cases.isEmpty)
         for item in cases {
             let response = try decodeJSON([String: JSONValue].self, try #require(item["response"]))
-            let saved = SavedDefaultSchedule(body: response, timeZone: timeZone)
+            let saved = try SavedDefaultSchedule(body: response, timeZone: timeZone)
             let expected = try #require(item["summary"] as? String)
             #expect(
                 normalized(DefaultScheduleText.summary(saved.form, locale: locale)) == expected,
@@ -52,8 +52,8 @@ struct DefaultScheduleTextTests {
         }
     }
 
-    @Test func severalStartsADayHaveATextOfTheirOwn() {
-        let saved = SavedDefaultSchedule(
+    @Test func severalStartsADayHaveATextOfTheirOwn() throws {
+        let saved = try SavedDefaultSchedule(
             body: ["autostart_schedule": .string("CRON_TZ=UTC 0,30 9 * * 1-5")],
             timeZone: "Europe/Berlin"
         )

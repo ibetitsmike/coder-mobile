@@ -32,7 +32,7 @@ internal class SavedWorkspaces(
     suspend fun load(): SavedWorkspacePage? = lock.withLock {
         val copy = copies.read("workspaces") ?: return@withLock null
         try {
-            val page = decodeWorkspacePage(copy.bytes.decodeToString())
+            val page = decodeWorkspacePage(copy.json)
             SavedWorkspacePage(page, Instant.ofEpochMilli(copy.confirmedAt))
         } catch (_: JSONException) {
             copies.delete("workspaces")
