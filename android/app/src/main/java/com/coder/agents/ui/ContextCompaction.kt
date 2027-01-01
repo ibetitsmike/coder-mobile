@@ -11,10 +11,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.text
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
 import com.coder.agents.R
 import com.coder.agents.conversation.Compaction
@@ -51,7 +52,8 @@ internal fun ContextCompaction(setting: CompactionSetting, save: CompactionSave,
             Text("0%", Modifier.clearAndSetSemantics {}, style = type.caption, color = colors.contentSecondary)
             Slider(percent.toFloat(), { draft = it.roundToInt() },
                 Modifier.weight(1f).semantics {
-                    contentDescription = name
+                    // A content description would be a second stop for TalkBack, because the slider has children.
+                    text = AnnotatedString(name)
                     stateDescription = value
                 },
                 enabled = save != CompactionSave.Saving, valueRange = 0f..100f, steps = 19, onValueChangeFinished = {
