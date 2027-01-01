@@ -551,7 +551,7 @@ private fun ColumnScope.Automations(
 
 @Composable
 private fun ColumnScope.Attachments(attachments: OverviewAttachments, source: FileSource?, onRetry: () -> Unit) {
-    val files = rememberStoredFiles(attachments.files.map { it.file })
+    val files = rememberStoredFiles(attachments.files.map { it.file }, attachments.files.map { it.messageId })
     val open = rememberFileOpener()
     var expanded by rememberSaveable { mutableStateOf(false) }
     val listed = if (files.isEmpty()) emptyList() else attachments.listed(source)

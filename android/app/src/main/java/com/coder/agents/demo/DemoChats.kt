@@ -428,7 +428,7 @@ internal class DemoChats(
             val before = url.queryParameter("before_id")?.toLong() ?: Long.MAX_VALUE
             return JSONArray(messages.asReversed().filter { it.getLong("id") < before }.flatMap { message ->
                 message.getJSONArray("content").rows().filter { it.getString("type") == "file" }.map {
-                    JSONObject().put("file", it).put("role", message.getString("role")).put("created_by", message.opt("created_by")) }
+                    JSONObject().put("message_id", message.getLong("id")).put("file", it).put("role", message.getString("role")).put("created_by", message.opt("created_by")) }
             })
         }
 

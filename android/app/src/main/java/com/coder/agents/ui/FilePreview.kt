@@ -40,6 +40,8 @@ internal interface ViewerFile {
     val badge: String
     /** Null when the file is already on the device. */
     val downloadName: String?
+    /** The message to show from the viewer. Null when the file was opened in the chat itself. */
+    val messageId: Long? get() = null
     /** Moves the text into the composer. Null when that is not possible. */
     val inline: ((String) -> Unit)?
     val expired: Boolean

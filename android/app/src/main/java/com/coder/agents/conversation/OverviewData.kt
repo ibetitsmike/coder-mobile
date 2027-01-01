@@ -14,14 +14,14 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 
-/** A file of the chat, with the role and the author of its message. */
-internal data class AddedFile(val file: ChatAttachment, val role: String, val createdBy: String?)
+/** A file of the chat, with the role and the author of its message. [messageId] is null until the message is stored. */
+internal data class AddedFile(val file: ChatAttachment, val role: String, val createdBy: String?, val messageId: Long? = null)
 
 // The files in the loaded messages, newest first (messageHelpers.ts getMessageAttachments).
 internal fun loadedAttachments(messages: List<ChatMessage>): List<AddedFile> =
     messages.filter { it.role == "user" || it.role == "assistant" }
         .flatMap { message -> message.content.blocks.mapNotNull { block ->
-            (block as? MessageBlock.Reference)?.attachment?.let { AddedFile(it, message.role, message.createdBy) }
+            (block as? MessageBlock.Reference)?.attachment?.let { AddedFile(it, message.role, message.createdBy, message.durableId) }
         } }.asReversed()
 
 // The files before the oldest loaded message, newest first (useChatAttachments.ts).
@@ -64,7 +64,7 @@ internal class EarlierAttachments(private val fetch: suspend (before: Long) -> S
         return (0 until rows.length()).mapNotNull {
             val row = rows.getJSONObject(it)
             val role = row.getString("role")
-            ChatAttachment.decode(row.getJSONObject("file"))?.let { AddedFile(it, role, row.optional("created_by")) }
+            ChatAttachment.decode(row.getJSONObject("file"))?.let { AddedFile(it, role, row.optional("created_by"), row.optLong("message_id").takeIf { id -> id > 0 }) }
         }
     }
 }

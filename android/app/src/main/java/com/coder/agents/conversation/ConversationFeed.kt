@@ -95,6 +95,8 @@ internal class ConversationFeed(
     private val builds = BuildRequests(session.account.origin)
     private val copyName = "chat:$id"
     val git = GitFeed(session, requests, sockets)
+    /** The stored message that the thread has to scroll to, on an older page too. */
+    val wantedMessage = MutableStateFlow<Long?>(null)
     val earlierAttachments = EarlierAttachments { before -> session.get(requests.attachments(before)) }
     val cost = OverviewCost(costVisible, chatCost)
     val automationsOffered: Boolean get() = automationOffers()

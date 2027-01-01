@@ -53,6 +53,14 @@ private fun TranscriptRow.threadSteps(): List<ThreadItem.Step> {
     }
 }
 
+/** The key of the row that has the files of a stored message. The files of an answer are at the end of its turn. */
+internal fun List<TranscriptRow>.rowWithFiles(message: Long, history: List<ChatMessage>): String? {
+    find { it.role == "user" && it.messageId == message }?.let { return it.key }
+    val prompt = history.lastOrNull { it.startsTurn && it.id < message }?.id
+    val turn = drop(indexOfFirst { it.role == "user" && it.messageId == prompt } + 1).takeWhile { it.role != "user" }
+    return (turn.findLast { it.attachments.isNotEmpty() } ?: turn.find { it.messageId == message } ?: turn.lastOrNull())?.key
+}
+
 // The user messages before and after a user message, by row key.
 internal data class MessageNeighbors(val previous: String?, val next: String?)
 

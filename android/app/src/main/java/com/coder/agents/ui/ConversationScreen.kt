@@ -138,7 +138,10 @@ internal fun ConversationRoute(feed: ConversationFeed, onBack: () -> Unit, actio
     val questionDraft = retain(feed) { mutableStateOf<QuestionDraft?>(null) }
     val imageConsent = retain(feed) { mutableStateSetOf<MarkdownImageConsent>() }
     val renders = retain(feed) { RenderCache() }
-    ChatAttachments(feed, evicted) {
+    ChatAttachments(feed, evicted, onShowInChat = {
+        if (!opensBeside) feed.git.panel.value = null
+        feed.wantedMessage.value = it
+    }) {
         CompositionLocalProvider(LocalOpenChat provides onChat, LocalOpenAutomation provides onOpenAutomation,
             LocalOpenWorkspace provides onOpenWorkspace, LocalImageConsent provides imageConsent, LocalRenderCache provides renders) {
             AgentPanes(width, true, list, chat = { split ->
@@ -354,9 +357,14 @@ private fun BoxScope.ConversationThread(view: ConversationView, history: Convers
     var anchor by remember(history.resetVersion) { mutableStateOf<ThreadAnchor?>(null) }
     // The message whose previous one is still on an older page.
     var jumpFrom by remember(history.resetVersion) { mutableStateOf<String?>(null) }
+    val wantedMessage = feed?.wantedMessage?.collectAsState()?.value
+    fun stopJump() {
+        jumpFrom = null
+        feed?.wantedMessage?.value = null
+    }
     fun earlier() {
         // A prepend can grow the first read group upward. Pin a later visible row instead.
-        anchor = if (jumpFrom == null && list.canScrollForward) {
+        anchor = if (jumpFrom == null && wantedMessage == null && list.canScrollForward) {
             list.layoutInfo.visibleItemsInfo.lastOrNull { it.contentType in anchors }
                 ?.let { ThreadAnchor(it.key, it.offset) }
         } else null
@@ -390,7 +398,7 @@ private fun BoxScope.ConversationThread(view: ConversationView, history: Convers
     LaunchedEffect(view.composer.scroll) {
         if (view.composer.scroll > lastScroll) {
             opened = null
-            jumpFrom = null
+            stopJump()
             follow = true
             list.requestScrollToItem(Int.MAX_VALUE)
         }
@@ -415,7 +423,7 @@ private fun BoxScope.ConversationThread(view: ConversationView, history: Convers
         if (index < 0 || !showOlder) index else index + 1
     }
     fun jumpTo(key: String) {
-        jumpFrom = null
+        stopJump()
         follow = false
         scope.launch {
             val index = messageIndex(key)
@@ -427,6 +435,7 @@ private fun BoxScope.ConversationThread(view: ConversationView, history: Convers
         }
     }
     fun jumpToOlder(from: String) {
+        stopJump()
         jumpFrom = from
         anchor = null
         follow = false
@@ -434,7 +443,7 @@ private fun BoxScope.ConversationThread(view: ConversationView, history: Convers
     }
     fun jumpToLatest() {
         scope.launch {
-            jumpFrom = null
+            stopJump()
             list.animateScrollToItem((list.layoutInfo.totalItemsCount - 1).coerceAtLeast(0))
             follow = true
             list.requestScrollToItem(Int.MAX_VALUE)
@@ -443,7 +452,7 @@ private fun BoxScope.ConversationThread(view: ConversationView, history: Convers
     KeyShortcuts {
         when (it) {
             KeyShortcut.Top -> {
-                jumpFrom = null
+                stopJump()
                 follow = false
                 scope.launch { list.animateScrollToItem(0) }
             }
@@ -465,7 +474,20 @@ private fun BoxScope.ConversationThread(view: ConversationView, history: Convers
         }
     }
     LaunchedEffect(list) {
-        list.interactionSource.interactions.collect { if (it is DragInteraction.Start) jumpFrom = null }
+        list.interactionSource.interactions.collect { if (it is DragInteraction.Start) stopJump() }
+    }
+    LaunchedEffect(wantedMessage, start, view.paging, offline) {
+        val message = wantedMessage ?: return@LaunchedEffect
+        when {
+            history.messages.any { it.id == message } -> rows.rowWithFiles(message, history.messages).let { if (it == null) stopJump() else jumpTo(it) }
+            view.paging == Paging.Ready && history.hasMore && !offline -> {
+                follow = false
+                // Shows that earlier messages load.
+                list.scrollToItem(0)
+                earlier()
+            }
+            view.paging != Paging.Loading -> stopJump()
+        }
     }
     val colors = CoderTheme.colors
     val type = CoderTheme.type

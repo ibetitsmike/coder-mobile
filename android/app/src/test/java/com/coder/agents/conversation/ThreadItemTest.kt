@@ -51,4 +51,20 @@ class ThreadItemTest {
             rows.messageNeighbors())
         assertEquals(mapOf("1" to MessageNeighbors(null, null)), rows.take(2).messageNeighbors())
     }
+
+    @Test fun `the files of a message are at the message or at the end of its turn`() {
+        fun message(id: Long, role: String) = ChatMessage(id, role, MessageContent())
+        fun row(id: Long, role: String, pills: TurnPills? = null) = TranscriptRow("$id", role, emptyList(), messageId = id, pills = pills)
+        val files = TurnPills(emptyList(), listOf(ChatAttachment("a.txt", "text/plain", "a")))
+        val history = listOf(message(1, "user"), message(2, "assistant"), message(3, "tool"), message(4, "assistant"),
+            message(5, "user"), message(6, "assistant"))
+        val rows = listOf(row(1, "user"), work(tool("a")), row(4, "assistant", files), row(5, "user"), row(6, "assistant"))
+        assertEquals("1", rows.rowWithFiles(1, history))
+        assertEquals("4", rows.rowWithFiles(2, history))
+        // The turn still runs, so its files are in the answer.
+        assertEquals("6", rows.rowWithFiles(6, history))
+        // The prompt of the turn is on an older page.
+        assertEquals("4", rows.drop(1).rowWithFiles(2, history.drop(1)))
+        assertNull(emptyList<TranscriptRow>().rowWithFiles(1, history))
+    }
 }

@@ -1,5 +1,10 @@
 [
   {
+    "number": 42,
+    "date": "2027-01-01",
+    "text": "Attachments in a chat can be shared and copied, and the chat's overview can show where a file came from."
+  },
+  {
     "number": 41,
     "date": "2027-01-01",
     "text": "When a reply fails, the chat says what kind of error it was, with the details the provider sent."
