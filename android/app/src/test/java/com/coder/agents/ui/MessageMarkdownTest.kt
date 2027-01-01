@@ -442,4 +442,24 @@ class MessageMarkdownTest {
         assertEquals(listOf(170, 130), widths(300, 900 to 170, 800 to 60))
         assertEquals(listOf(240, 240, 40), widths(150, 900 to 60, 800 to 500, 40 to 40))
     }
+
+    @Test fun `the end of a very large message shows as it was written`() {
+        fun format(text: String) = formatMarkdown(text, SpanStyle(), Color.Blue)
+        val many = "**a**\n\n".repeat(1_200)
+        val blocks = format(many).map { it as MarkdownBlock.Section }
+        assertEquals(1_001, blocks.size)
+        assertEquals("a", blocks[999].text.text)
+        assertEquals("**a**\n\n".repeat(200).trimEnd(), blocks.last().text.text)
+        // One block that is too large shows as it was written from its start.
+        val list = "- [x] a\n".repeat(1_200).trimEnd()
+        val before = format("# Title\n\n$list").map { it as MarkdownBlock.Section }
+        assertEquals(listOf("Title", list), before.map { it.text.text })
+    }
+
+    @Test fun `links after the first 500 are plain text`() {
+        val text = "https://a.example/b ".repeat(600).trimEnd()
+        val section = formatMarkdown(text, SpanStyle(), Color.Blue).single() as MarkdownBlock.Section
+        assertEquals(text, section.text.text)
+        assertEquals(500, section.text.getLinkAnnotations(0, text.length).size)
+    }
 }

@@ -52,12 +52,34 @@ internal const val maxTableCells = 1_024
 // Deeper quotes and lists keep their text but stop narrowing the column.
 private const val maxNesting = 8
 private const val maxDepth = 64
+// Layout on the main thread takes about half a millisecond for each block or span, and longer for each link.
+private const val maxPieces = 2_000
+private const val maxLinks = 500
 private val lineBreakTag = Regex("<br\\s*/?>", RegexOption.IGNORE_CASE)
 
 internal fun Node.children() = generateSequence(firstChild) { it.next }
 
-/** What the images and diagrams of a message have left. */
-internal data class MarkdownLimits(val images: Int = maxImages, val diagrams: Int = maxDiagrams)
+/** What a message has left. Negative `pieces` mean that the rest shows as it was written. */
+internal data class MarkdownLimits(val images: Int = maxImages, val diagrams: Int = maxDiagrams,
+    val links: Int = maxLinks, val pieces: Int = maxPieces)
+
+/** The blocks and spans below this node, counted until there are more than `limit`. */
+private fun Node.pieces(limit: Int): Int {
+    var count = 0
+    var node = this
+    while (count <= limit) {
+        // A table has its own limit.
+        if (node !is Text && node !is SoftLineBreak && node !is TableRow && node !is TableCell) count++
+        val child = node.firstChild
+        if (child != null) node = child
+        else {
+            while (node !== this && node.next == null) node = node.parent
+            if (node === this) break
+            node = node.next
+        }
+    }
+    return count
+}
 
 internal fun formatMarkdown(text: String, code: SpanStyle, link: Color, host: PortForwardHost? = null,
     streaming: Boolean = false, preserveBreaks: Boolean = false, limits: MarkdownLimits = MarkdownLimits(),
@@ -74,11 +96,23 @@ internal class MarkdownFormatter(private val source: String, private val code: S
 
     private var remainingImages = limits.images
     private var remainingDiagrams = limits.diagrams
-    val limits get() = MarkdownLimits(remainingImages, remainingDiagrams)
+    private var remainingLinks = limits.links
+    private var remainingPieces = limits.pieces
+    val limits get() = MarkdownLimits(remainingImages, remainingDiagrams, remainingLinks, remainingPieces)
 
     fun format(): List<MarkdownBlock> {
         val root = parseChatMarkdown(source)
-        return if (root is Document) blocks(root, 0, 0) else inline(root)
+        if (root !is Document) return inline(root)
+        return buildList {
+            for (node in root.children()) {
+                if (remainingPieces >= 0) remainingPieces -= node.pieces(remainingPieces)
+                if (remainingPieces < 0) {
+                    add(MarkdownBlock.Section(AnnotatedString(source.substring(node.sourceSpans.first().inputIndex).trimEnd())))
+                    break
+                }
+                addAll(block(node, 1, 0))
+            }
+        }
     }
 
     private fun blocks(parent: Node, depth: Int, nesting: Int): List<MarkdownBlock> =
@@ -220,7 +254,7 @@ internal class MarkdownFormatter(private val source: String, private val code: S
     private fun Node.inTable() = generateSequence(parent) { it.parent }.any { it is TableCell }
 
     private fun AnnotatedString.Builder.web(url: HttpUrl?, label: String? = null, content: () -> Unit) {
-        if (url == null) {
+        if (url == null || remainingLinks == 0) {
             content()
             return
         }
@@ -229,6 +263,7 @@ internal class MarkdownFormatter(private val source: String, private val code: S
             content()
             return
         }
+        remainingLinks--
         val styles = TextLinkStyles(SpanStyle(color = link))
         val annotation = if (label != null && misleadingLabel(label, url, known)) {
             LinkAnnotation.Clickable(label, styles) { ask(destination) }
