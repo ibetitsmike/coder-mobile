@@ -4,14 +4,29 @@ import SwiftUI
 import UIKit
 
 extension View {
-    /// O5: no vertical status bar column on the opened Duo; the status bar
-    /// stays horizontal and the regular top bar makes room for it.
-    @ViewBuilder
-    func horizontalStatusBar() -> some View {
+    /// O5: the status bar of the Duo stays horizontal, except in the
+    /// regular shell, which has a column for it. The system reads only the
+    /// outermost choice of a window.
+    func duoStatusBar() -> some View {
+        modifier(DuoStatusBar())
+    }
+}
+
+private struct HasStatusColumn: PreferenceKey {
+    static let defaultValue = false
+    static func reduce(value: inout Bool, nextValue: () -> Bool) { value = value || nextValue() }
+}
+
+private struct DuoStatusBar: ViewModifier {
+    @State private var isVertical = false
+
+    func body(content: Content) -> some View {
         if #available(iOS 27.1, *) {
-            toolbarVerticalBehavior(.disabled)
+            content
+                .onPreferenceChange(HasStatusColumn.self) { isVertical = $0 }
+                .toolbarVerticalBehavior(isVertical ? .automatic : .disabled)
         } else {
-            self
+            content
         }
     }
 }
@@ -20,14 +35,11 @@ extension View {
 enum SideColumns {
     static func rail(in window: CGFloat) -> CGFloat { window < 900 ? 72 : 88 }
 
-    static func column(in window: CGFloat, statusBar: InlineStatusBar?) -> CGFloat {
-        max(window < 900 ? 64 : 72, statusBar?.trailingInset ?? 0)
-    }
+    static func column(in window: CGFloat) -> CGFloat { window < 900 ? 64 : 72 }
 }
 
 /// The regular layout's frame: the rail with the places, the panes, and the
-/// column with the account. Where the status bar sits inline (O5) the panes
-/// reach up beside it and the column starts below it.
+/// column with the account. The opened Duo has its status bar at the top of the column (O5).
 struct RegularShellFrame<Column: View, Content: View>: View {
     let tabs: [BottomBarTab]
     /// Nil in Settings, which has no tab.
@@ -44,17 +56,17 @@ struct RegularShellFrame<Column: View, Content: View>: View {
     @ViewBuilder var column: Column
     @ViewBuilder var content: Content
     @State private var motion = CoderFigureMotion()
-    @State private var inlineStatusBar: InlineStatusBar?
+    @State private var statusColumn = StatusColumn()
     @State private var composerHandlesBar = false
     @Environment(\.windowWidth) private var width
 
     private var showsRail: Bool { isRailOpen || showList != nil }
-    private var railWidth: CGFloat { showsRail ? SideColumns.rail(in: width) : 0 }
-    private var columnWidth: CGFloat { SideColumns.column(in: width, statusBar: statusBar) }
+    private var railWidth: CGFloat { showsRail ? max(SideColumns.rail(in: width), statusColumn.leading) : 0 }
+    private var columnWidth: CGFloat { max(SideColumns.column(in: width), statusColumn.trailing) }
 
     var body: some View {
         ZStack {
-            InlineStatusBarReader(inlineStatusBar: $inlineStatusBar)
+            StatusColumnReader(column: $statusColumn)
             shell
         }
         // SwiftUI can retain the software keyboard's inset after iPadOS
@@ -62,19 +74,7 @@ struct RegularShellFrame<Column: View, Content: View>: View {
         .ignoresSafeArea(.keyboard, edges: composerHandlesBar ? .bottom : [])
         .onPreferenceChange(ComposerBarInset.self) { composerHandlesBar = $0 != nil }
         .background(CoderColor.surfacePrimary.ignoresSafeArea())
-    }
-
-    private var statusBar: InlineStatusBar? {
-        #if DEBUG
-        // `-CoderStatusBarInset <pt>` stands in for a wider status bar, such
-        // as one with a Live Activity, which the simulator cannot show.
-        let inset = UserDefaults.standard.double(forKey: "CoderStatusBarInset")
-        if inset > 0, var bar = inlineStatusBar {
-            bar.trailingInset = inset
-            return bar
-        }
-        #endif
-        return inlineStatusBar
+        .preference(key: HasStatusColumn.self, value: true)
     }
 
     private var shell: some View {
@@ -85,13 +85,14 @@ struct RegularShellFrame<Column: View, Content: View>: View {
                     motion: showsFigure ? motion : nil, showList: showList, onClose: { withAnimation { isRailOpen = false } },
                     onSelect: onSelect
                 )
+                .padding(.top, statusColumn.leading > 0 ? statusColumn.height : 0)
+                .background(CoderColor.surfaceSecondary.ignoresSafeArea())
                 .frame(width: railWidth)
                 .transition(.move(edge: .leading))
             }
             content
                 .environment(\.sideColumnsWidth, railWidth + columnWidth)
                 .environment(\.isRailOpen, showsRail)
-                .environment(\.panesReachTop, inlineStatusBar != nil)
                 .environment(\.openRail, showsRail ? nil : OpenRail(label: String(localized: "Open menu")) {
                     withAnimation { isRailOpen = true }
                 })
@@ -100,7 +101,8 @@ struct RegularShellFrame<Column: View, Content: View>: View {
                 .frame(width: columnWidth)
         }
         .modifier(FigureLife(motion: motion, needsYou: needsYou > 0))
-        .ignoresSafeArea(.container, edges: inlineStatusBar == nil ? [] : .top)
+        // The rail and the column lie in the safe area of a vertical status bar.
+        .ignoresSafeArea(.container, edges: statusColumn.edges(isRailOpen: showsRail))
     }
 
     private var sideColumn: some View {
@@ -126,7 +128,7 @@ struct RegularShellFrame<Column: View, Content: View>: View {
                 .accessibilityShowsLargeContentViewer { Label(create.title, systemImage: create.systemImage) }
             }
         }
-        .padding(.top, statusBar?.height ?? CoderMetrics.space8)
+        .padding(.top, statusColumn.trailing > 0 ? statusColumn.height + CoderMetrics.space12 : CoderMetrics.space8)
         .padding(.bottom, CoderMetrics.space12)
         .frame(maxHeight: .infinity)
         .ignoresSafeArea(.keyboard)
@@ -281,12 +283,10 @@ extension EnvironmentValues {
     @Entry var isRailOpen = false
 }
 
-/// Reads the window's top safe area and status bar region for O5. It asks
-/// the window, not the shell, so the result never depends on the shell's own
-/// safe area choice. SwiftUI's geometry proxy only reports regions that
-/// overlap the measured view, which the shell below the safe area never does.
-private struct InlineStatusBarReader: UIViewRepresentable {
-    @Binding var inlineStatusBar: InlineStatusBar?
+/// Reads where the window has a vertical status bar. It asks the window, as
+/// SwiftUI's geometry proxy only reports regions that overlap the measured view.
+private struct StatusColumnReader: UIViewRepresentable {
+    @Binding var column: StatusColumn
 
     func makeUIView(context: Context) -> ReaderView {
         let view = ReaderView()
@@ -296,12 +296,12 @@ private struct InlineStatusBarReader: UIViewRepresentable {
 
     func updateUIView(_ view: ReaderView, context: Context) {
         view.onChange = { value in
-            if inlineStatusBar != value { inlineStatusBar = value }
+            if column != value { column = value }
         }
     }
 
     final class ReaderView: UIView {
-        var onChange: ((InlineStatusBar?) -> Void)?
+        var onChange: ((StatusColumn) -> Void)?
 
         override init(frame: CGRect) {
             super.init(frame: frame)
@@ -331,16 +331,20 @@ private struct InlineStatusBarReader: UIViewRepresentable {
 
         private func resolve() {
             guard let window else { return }
-            var value: InlineStatusBar?
+            var value = StatusColumn()
             if #available(iOS 27.1, *) {
                 let width = window.bounds.width
+                let insets = window.safeAreaInsets
                 let rightToLeft = window.effectiveUserInterfaceLayoutDirection == .rightToLeft
                 let occlusions = window.reservedRegions(kind: .occlusion).map { region in
                     var frame = region.frame
                     if rightToLeft { frame.origin.x = width - frame.maxX }
                     return frame
                 }
-                value = InlineStatusBar.resolve(windowWidth: width, safeAreaTop: window.safeAreaInsets.top, occlusions: occlusions)
+                value = StatusColumn.resolve(
+                    windowWidth: width, leading: rightToLeft ? insets.right : insets.left,
+                    trailing: rightToLeft ? insets.left : insets.right, occlusions: occlusions
+                )
             }
             let onChange = onChange
             DispatchQueue.main.async { onChange?(value) }
@@ -390,7 +394,7 @@ struct TwoPane<Leading: View, Detail: View>: View {
                     UnevenRoundedRectangle(
                         topLeadingRadius: isRailOpen ? 24 : 0, bottomLeadingRadius: isRailOpen ? 24 : 0, style: .continuous
                     )
-                    .ignoresSafeArea(.container, edges: .vertical)
+                    .ignoresSafeArea(edges: .vertical)
                 }
                 .background { if isRailOpen { CoderColor.surfaceSecondary.ignoresSafeArea() } }
                 .allowsHitTesting(showsLeading)

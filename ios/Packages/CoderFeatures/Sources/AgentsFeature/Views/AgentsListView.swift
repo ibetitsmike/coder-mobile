@@ -58,7 +58,7 @@ public struct AgentsListView: View {
         .background(CoderColor.surfacePrimary.ignoresSafeArea())
         .pageHeaderTitle(L10n.string("chats.title"))
         .toolbar { toolbar }
-        .paneBarHidden(layout == .regular)
+        .toolbar(layout == .regular ? .hidden : .automatic, for: .navigationBar)
         .refreshable { await model.refresh() }
         .safeAreaInset(edge: .top, spacing: 0) {
             if model.isOffline {
@@ -546,6 +546,7 @@ struct SectionHeaderButton: View {
         .buttonStyle(.plain)
         .hoverEffect(.highlight)
         .padding(.horizontal, layout == .regular ? 0 : -16)
+        .listRowInsets(layout == .regular ? PlaceSectionLabel.insets : nil)
         .accessibilityLabel(L10n.format(isCollapsed ? "section.expand" : "section.collapse", label))
     }
 }

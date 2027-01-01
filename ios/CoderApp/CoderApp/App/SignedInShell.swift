@@ -553,7 +553,7 @@ struct SignedInShell: View {
         ) {
             chatColumnPill
         } content: {
-            TwoPane(inspector: showsInspector, showsLeading: !listCollapsed, hideLeading: { toggleSidebar() }) {
+            TwoPane(inspector: showsInspector, showsLeading: !listCollapsed, hideLeading: { if !listCollapsed { toggleSidebar() } }) {
                 NavigationStack { regularList }
             } detail: {
                 regularDetail
@@ -667,7 +667,7 @@ struct SignedInShell: View {
                     WorkspaceStartPage(model: session.workspacesList, openWorkspace: openWorkspace) {
                         perform(.find)
                     }
-                    .paneBarHidden(true)
+                    .toolbar(.hidden, for: .navigationBar)
                 }
             }
         case .settings:
@@ -744,7 +744,7 @@ struct SignedInShell: View {
                 if let root = place[keyPath: stack].first {
                     agentsDestination(root, in: stack).id(root)
                 } else {
-                    empty().paneBarHidden(true)
+                    empty().toolbar(.hidden, for: .navigationBar)
                 }
             }
             .navigationDestination(for: AgentsRoute.self) { agentsDestination($0, in: stack) }

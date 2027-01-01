@@ -79,7 +79,7 @@ public struct ProjectPageView: View {
         .toolbarVisibility(.hidden, for: .tabBar)
         .toolbar { toolbar }
         // Regular shows the actions in the header (screen 31).
-        .paneBarHidden(layout == .regular)
+        .toolbar(layout == .regular ? .hidden : .automatic, for: .navigationBar)
         .onAppear { model.start() }
         .onDisappear { model.stop() }
         .onChange(of: model.project) { _, _ in model.syncProjectQueries() }

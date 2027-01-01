@@ -216,7 +216,7 @@ public struct ConversationView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbarVisibility(.hidden, for: .tabBar)
         .toolbar { toolbar }
-        .paneBarHidden(hidesNavigationBar)
+        .toolbar(hidesNavigationBar ? .hidden : .automatic, for: .navigationBar)
         .environment(composer)
         .sheet(item: $browser) { browser in
             NavigationStack {

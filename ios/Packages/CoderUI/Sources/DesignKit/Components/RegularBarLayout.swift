@@ -111,7 +111,7 @@ public enum PaneMetrics {
 
 public enum RegularSidebar {
     public static let defaultWidth: CGFloat = 360
-    public static let minimumWidth: CGFloat = 264
+    public static let minimumWidth: CGFloat = 280
 
     public static func width(_ preferred: CGFloat, in window: CGFloat, besides columns: CGFloat = 0, inspector: Bool) -> CGFloat {
         let inline = inspector && window > PaneMetrics.threePaneThreshold

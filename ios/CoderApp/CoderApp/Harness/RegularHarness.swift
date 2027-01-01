@@ -244,7 +244,7 @@ struct HarnessRegular: View {
     @ViewBuilder private var content: some View {
         switch variant {
         case .chats, .panel, .overview:
-            TwoPane(inspector: prefersPanelOpen, showsLeading: showsSidebar, hideLeading: { toggleSidebar() }) {
+            TwoPane(inspector: prefersPanelOpen, showsLeading: showsSidebar, hideLeading: { if !sidebarHidden { toggleSidebar() } }) {
                 NavigationStack { agentsList }
             } detail: {
                 NavigationStack {
@@ -269,7 +269,7 @@ struct HarnessRegular: View {
                 }
             }
         case .project:
-            TwoPane(showsLeading: showsSidebar, hideLeading: { toggleSidebar() }) {
+            TwoPane(showsLeading: showsSidebar, hideLeading: { if !sidebarHidden { toggleSidebar() } }) {
                 NavigationStack {
                     ProjectsListView(model: projects, selectedProjectID: project?.projectID) { opened in
                         project = ProjectPageModel(
@@ -294,7 +294,7 @@ struct HarnessRegular: View {
                 }
             }
         case .workspaces:
-            TwoPane(showsLeading: showsSidebar, hideLeading: { toggleSidebar() }) {
+            TwoPane(showsLeading: showsSidebar, hideLeading: { if !sidebarHidden { toggleSidebar() } }) {
                 NavigationStack {
                     WorkspacesListView(model: workspaces, actions: workspaceActions, onOpenWorkspace: { _ in }, onAttachToChat: { _ in }, batch: workspaceBatch)
                 }
@@ -306,7 +306,7 @@ struct HarnessRegular: View {
             .environment(\.selectedWorkspaceID, workspaces.workspaces?.first { $0.name == "coder-dev-jordan" }?.id)
             .workspaceActionsPresentations(workspaceActions)
         case .settings:
-            TwoPane(showsLeading: showsSidebar, hideLeading: { toggleSidebar() }) {
+            TwoPane(showsLeading: showsSidebar, hideLeading: { if !sidebarHidden { toggleSidebar() } }) {
                 NavigationStack { settingsView(selection: $settingsRoute) }
             } detail: {
                 NavigationStack {

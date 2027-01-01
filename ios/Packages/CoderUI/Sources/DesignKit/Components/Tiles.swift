@@ -149,6 +149,7 @@ public struct SectionLabel: View {
 
 /// The label over a group of one of the four places, over its card in the regular layout.
 public struct PlaceSectionLabel: View {
+    public static let insets = EdgeInsets(top: 8, leading: 18, bottom: 4, trailing: 18)
     let text: String
     @Environment(\.shellLayout) private var layout
 
@@ -162,7 +163,7 @@ public struct PlaceSectionLabel: View {
                 .coderTextStyle(.callout, size: 14)
                 .foregroundStyle(CoderColor.contentSecondary)
                 .textCase(nil)
-                .listRowInsets(EdgeInsets(top: 8, leading: 2, bottom: 4, trailing: 2))
+                .listRowInsets(Self.insets)
         } else {
             SectionLabel(text)
         }

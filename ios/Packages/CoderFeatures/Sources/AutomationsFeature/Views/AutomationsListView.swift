@@ -138,7 +138,7 @@ public struct AutomationsListView<Page: View>: View {
         .safeAreaInset(edge: .top, spacing: 0) {
             if leadsPane { SidebarTitleRow(L10n.string("list.title"), search: searchButton, filter: filterButton) }
         }
-        .paneBarHidden(leadsPane)
+        .toolbar(leadsPane ? .hidden : .automatic, for: .navigationBar)
         .onAppear {
             query = feed.filter.search
             showsSearch = !query.isEmpty

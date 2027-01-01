@@ -21,32 +21,48 @@ public enum ShellLayout: Sendable, Equatable {
     }
 }
 
-/// O5: where the system draws the status bar inside a tall top safe area at
-/// the trailing corner (the opened Duo with its vertical bar disabled), the
-/// regular top bar fills that safe area and stops short of the status bar.
-public struct InlineStatusBar: Sendable, Equatable {
-    /// The top safe area the bar fills.
-    public var height: CGFloat
-    /// The width the status bar keeps at the bar's trailing end.
-    public var trailingInset: CGFloat
+/// A compact window whose top safe area holds a whole bar row has the status bar in that row.
+enum StatusBarRow {
+    /// 44 pt buttons with 12 pt above and below.
+    static let height: CGFloat = 68
+}
 
-    public init(height: CGFloat, trailingInset: CGFloat) {
+/// O5: the column of the opened Duo's vertical status bar, which the system
+/// keeps free at one side of the window.
+public struct StatusColumn: Sendable, Equatable {
+    public var leading: CGFloat = 0
+    public var trailing: CGFloat = 0
+    /// How far the clock and the signs reach down.
+    public var height: CGFloat = 0
+
+    public init(leading: CGFloat = 0, trailing: CGFloat = 0, height: CGFloat = 0) {
+        self.leading = leading
+        self.trailing = trailing
         self.height = height
-        self.trailingInset = trailingInset
     }
 
-    /// The bar row's height: 44 pt buttons with 12 pt above and below.
-    public static let barHeight: CGFloat = 68
+    /// The safe areas that the rail and the column fill.
+    public func edges(isRailOpen: Bool) -> Edge.Set {
+        var edges: Edge.Set = []
+        if trailing > 0 { edges.insert(.trailing) }
+        if leading > 0, isRailOpen { edges.insert(.leading) }
+        return edges
+    }
 
     /// `occlusions` are the active occlusion regions in window coordinates,
     /// leading-based (mirrored for right to left).
-    public static func resolve(windowWidth: CGFloat, safeAreaTop: CGFloat, occlusions: [CGRect]) -> InlineStatusBar? {
-        guard safeAreaTop >= barHeight else { return nil }
-        let trailingCorner = occlusions.filter { region in
-            region.minY <= 0.5 && region.maxX >= windowWidth - 0.5 && region.minX > windowWidth / 2
+    public static func resolve(windowWidth: CGFloat, leading: CGFloat, trailing: CGFloat, occlusions: [CGRect]) -> StatusColumn {
+        let sides = [
+            (StatusColumn(trailing: trailing), CGRect(x: windowWidth - trailing, y: 0, width: trailing, height: 1)),
+            (StatusColumn(leading: leading), CGRect(x: 0, y: 0, width: leading, height: 1)),
+        ]
+        for (column, top) in sides where top.width > 0 {
+            guard let height = occlusions.filter({ $0.intersects(top) && $0.width <= top.width + 1 }).map(\.maxY).max() else { continue }
+            var column = column
+            column.height = height
+            return column
         }
-        guard let minX = trailingCorner.map(\.minX).min() else { return nil }
-        return InlineStatusBar(height: safeAreaTop, trailingInset: windowWidth - minX)
+        return StatusColumn()
     }
 }
 
@@ -62,8 +78,6 @@ extension EnvironmentValues {
     /// The closed Duo: a short window with the status bar in the bar row. Each one alone is also
     /// true elsewhere, such as on a small or turned iPhone.
     public var usesTightShell: Bool { isShortCompact && sharesBarRowWithStatusBar }
-    /// The panes start beside the status bar, not below it (the opened Duo).
-    @Entry public var panesReachTop = false
     /// The window's height, insets included, for content sized by the
     /// room a window has rather than by device (0 before it is measured).
     @Entry public var windowHeight: CGFloat = 0
@@ -89,7 +103,7 @@ private struct ShellLayoutReader: ViewModifier {
             .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.top } action: { safeAreaTop = $0 }
             .environment(\.shellLayout, layout)
             .environment(\.isShortCompact, layout == .compact && size.height > 0 && size.height < ShellLayout.shortCompactHeight)
-            .environment(\.sharesBarRowWithStatusBar, layout == .compact && safeAreaTop >= InlineStatusBar.barHeight)
+            .environment(\.sharesBarRowWithStatusBar, layout == .compact && safeAreaTop >= StatusBarRow.height)
             .environment(\.windowHeight, size.height)
             .environment(\.windowWidth, size.width)
     }
@@ -100,17 +114,6 @@ extension View {
     /// to everything below, sheets included.
     public func readsShellLayout() -> some View {
         modifier(ShellLayoutReader())
-    }
-}
-
-private struct PaneBarHidden: ViewModifier {
-    let isHidden: Bool
-    @Environment(\.panesReachTop) private var panesReachTop
-
-    func body(content: Content) -> some View {
-        content
-            .toolbar(isHidden ? .hidden : .automatic, for: .navigationBar)
-            .ignoresSafeArea(.container, edges: isHidden && panesReachTop ? .top : [])
     }
 }
 
@@ -144,12 +147,6 @@ private struct PaneListMargins: ViewModifier {
 }
 
 extension View {
-    /// A page that draws its own header in a pane of the regular layout. Its
-    /// navigation stack would keep the header below the status bar's row.
-    public func paneBarHidden(_ isHidden: Bool) -> some View {
-        modifier(PaneBarHidden(isHidden: isHidden))
-    }
-
     /// The list of one of the four places.
     public func placeListStyle() -> some View {
         modifier(PlaceListStyle())

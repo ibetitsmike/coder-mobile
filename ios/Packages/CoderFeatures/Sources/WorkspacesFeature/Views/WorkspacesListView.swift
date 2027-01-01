@@ -115,7 +115,7 @@ public struct WorkspacesListView: View {
         .onChange(of: model.workspaces?.map(\.id)) { _, ids in
             if listFocused, ids?.contains(where: { $0 == focusedID }) != true { focusList() }
         }
-        .paneBarHidden(layout == .regular)
+        .toolbar(layout == .regular ? .hidden : .automatic, for: .navigationBar)
         .refreshable { await model.refresh() }
         .task { await templates?.refresh() }
         .sheet(isPresented: $isCreating) {

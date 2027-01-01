@@ -309,7 +309,7 @@ public struct SettingsView: View {
         .safeAreaInset(edge: .top, spacing: 0) {
             if selection != nil { SidebarTitleRow(L10n.string("settings.title")) }
         }
-        .paneBarHidden(selection != nil)
+        .toolbar(selection != nil ? .hidden : .automatic, for: .navigationBar)
         .toolbar {
             // Every tab root has the account button (DECISIONS O9).
             if let onClose {

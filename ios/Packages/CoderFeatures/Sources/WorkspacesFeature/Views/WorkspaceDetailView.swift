@@ -110,7 +110,7 @@ public struct WorkspaceDetailView: View {
         .toolbarVisibility(.hidden, for: .tabBar)
         .toolbar { toolbar }
         // Regular puts the name and actions in one header row (screen 32).
-        .paneBarHidden(layout == .regular)
+        .toolbar(layout == .regular ? .hidden : .automatic, for: .navigationBar)
         .paneListMargins()
         .refreshable { await model.refresh() }
         .sheet(isPresented: $showingBuildLog) {
