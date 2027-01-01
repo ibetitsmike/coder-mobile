@@ -365,6 +365,12 @@ private fun ComposerNotices(view: ConversationView, feed: ConversationFeed, offl
             Text(listOfNotNull(label, error.detail).joinToString("\n"), style = type.bodySmall)
         }
     }
+    if (view.history?.pending?.lostSend == true) {
+        Snackbar(Modifier.padding(horizontal = 8.dp).semantics { liveRegion = LiveRegionMode.Polite },
+            containerColor = colors.surfaceSecondary, contentColor = colors.contentDestructive) {
+            Text(stringResource(R.string.composer_send_unconfirmed), style = type.bodySmall)
+        }
+    }
     view.commandCandidate?.takeIf { !offline && view.canSend && view.sendAction() == null }?.let {
         Text(stringResource(R.string.command_checking, it.trigger), Modifier.padding(horizontal = noticeInset), style = type.bodySmall, color = colors.contentSecondary)
     }

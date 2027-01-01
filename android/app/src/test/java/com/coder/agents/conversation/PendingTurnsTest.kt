@@ -15,7 +15,12 @@ class PendingTurnsTest {
 
     private fun ConversationState.change(change: QueueChange) = copy(pending = pending.change(change, queue))
 
-    private fun message(id: Long, queued: Long? = null) = """{"type":"message","message":{"id":$id,"role":"user","queued_message_id":$queued}}"""
+    private fun message(id: Long, queued: Long? = null, text: String = "") =
+        """{"type":"message","message":{"id":$id,"role":"user","queued_message_id":$queued,"content":[{"type":"text","text":"$text"}]}}"""
+
+    private fun queue(version: Long?, vararg rows: Pair<Long, String>) =
+        """{"type":"queue_update","snapshot_version":$version,"queued_messages":[${rows.joinToString { (id, text) ->
+            """{"id":$id,"busy_behavior":"queue","content":[{"type":"text","text":"$text"}]}""" }}]}"""
 
     private fun rows(vararg ids: Long) = """{"type":"queue_update","queued_messages":[${ids.joinToString { """{"id":$it,"busy_behavior":"queue"}""" }}]}"""
 
@@ -58,7 +63,7 @@ class PendingTurnsTest {
         val later = edit.send("after").frame("[$reset,${message(11)}]")
         assertEquals(listOf(5L, 11L), later.shownMessages.map { it.id })
         assertEquals(firstPendingId - 4, later.shownQueue.single().id)
-        assertEquals(8L, later.frame("[${rows(8)}]").shownQueue.single().id)
+        assertEquals(8L, later.frame("[${queue(null, 8L to "after")}]").shownQueue.single().id)
     }
 
     @Test fun `user echo takes over a pending bubble without losing a later send or displaying a replay twice`() {
@@ -67,20 +72,21 @@ class PendingTurnsTest {
         assertEquals(state.messages, first.messages)
         val second = first.send("second")
         assertEquals(listOf(firstPendingId - 1, 3L), second.shownQueue.map { it.id })
-        val progress = second.frame("[${message(6)},${message(6)}]")
+        val progress = second.frame("[${message(6, text = "first")},${message(6, text = "first")}]")
         assertEquals(listOf(5L, 6L), progress.shownMessages.map { it.id })
         assertEquals(second.shownQueue, progress.shownQueue)
-        assertEquals(listOf(9L, 3L), progress.frame("[${rows(9, 3)}]").shownQueue.map { it.id })
+        assertEquals(listOf(9L, 3L), progress.frame("[${queue(null, 9L to "second", 3L to "queued")}]").shownQueue.map { it.id })
     }
 
     @Test fun `one confirmation regardless of whether delivery or queue update arrives first`() {
         val pending = state.send("a", true, true).send("b", true, true)
-        for (frame in listOf("[${message(6, 4)},${rows(3, 4)}]", "[${rows(3, 4)},${message(6, 4)}]")) {
+        val queue = queue(null, 3L to "queued", 4L to "a")
+        for (frame in listOf("[${message(6, 4, "a")},$queue]", "[$queue,${message(6, 4, "a")}]")) {
             val delivered = pending.frame(frame).nextVisit().frame(frame)
             assertEquals(listOf(3L, firstPendingId - 1), delivered.shownQueue.map { it.id })
             val last = delivered.frame("[${message(7, 3)},${rows()}]")
             assertEquals(firstPendingId - 1, last.shownQueue.single().id)
-            assertTrue(last.frame("[${message(8, 7)}]").shownQueue.isEmpty())
+            assertTrue(last.frame("[${message(8, 7, "b")}]").shownQueue.isEmpty())
         }
     }
 
@@ -114,5 +120,108 @@ class PendingTurnsTest {
         val gone = state.change(QueueChange.Promote(3)).frame("[${rows()}]")
         assertTrue(gone.shownQueue.isEmpty())
         assertEquals("queue", gone.frame("[${rows(3)}]").shownQueue.single().behavior)
+    }
+
+    private val running = ConversationState.seed("c", JSONObject("""{"snapshot_version":1,"messages":[{"id":10,"role":"user"}]}"""))
+    private val replied = 100_000L
+    private val early = replied + unconfirmedSendDelay - 1
+    private val late = replied + unconfirmedSendDelay
+
+    private fun ConversationState.accept(token: Long, reply: String = "") =
+        copy(pending = pending.accepted(token, AcceptedSend(SendResult.decode(reply), version, replied), messages))
+
+    private fun queued(id: Long) = """{"queued":true,"queued_message":{"id":$id}}"""
+
+    private val ConversationState.texts get() = shownQueue.map { (it.content.blocks.single() as MessageBlock.Text).value }
+    private val ConversationState.waiting get() = shownQueue.count { it.id.isPendingId() }
+
+    @Test fun `another device does not end this send`() {
+        val sent = running.send("mine", busy = true, after = true)
+        val other = sent.frame("[${queue(2, 500L to "other")}]").frame("[${message(11, text = "more")}]")
+        assertEquals(listOf("other", "mine"), other.texts)
+        val named = sent.accept(firstPendingId, queued(501)).frame("[${queue(1, 500L to "mine")}]")
+        assertEquals(1, named.waiting)
+        val both = named.frame("[${queue(2, 500L to "mine", 501L to "mine")}]", late)
+        assertEquals(listOf(500L, 501L), both.shownQueue.map { it.id })
+        assertFalse(both.pending.lostSend)
+    }
+
+    @Test fun `the late result of a failed or dropped send does not end the next one`() {
+        val first = running.send("first", busy = true, after = true)
+        val failed = first.copy(pending = first.pending.failed(firstPendingId)).send("second", busy = true, after = true)
+        val dropped = first.copy(pending = first.pending.edit(10, TurnInput("edited")).failed(firstPendingId - 1)).send("second", busy = true, after = true)
+        for (state in listOf(failed, dropped)) {
+            val next = state.frame("[${queue(2, 500L to "first")}]")
+            assertEquals(listOf("first", "second"), next.texts)
+            assertEquals(1, next.waiting)
+        }
+    }
+
+    @Test fun `a lost send ends with a notice and the others stay`() {
+        val sent = running.send("first", busy = true, after = true).send("second", busy = true, after = true)
+            .accept(firstPendingId, queued(500)).accept(firstPendingId - 1, queued(501))
+        val soon = sent.frame("[${queue(3, 501L to "second")}]", early)
+        assertEquals(listOf("second", "first"), soon.texts)
+        assertFalse(soon.pending.lostSend)
+        val lost = soon.frame("[${queue(4, 501L to "second")}]", late)
+        assertEquals(listOf(501L), lost.shownQueue.map { it.id })
+        assertTrue(lost.pending.lostSend)
+        val next = lost.frame("[${message(12, 501, "second")},${queue(5)}]", late)
+        assertTrue(next.pending.lostSend)
+        assertFalse(next.send("third").pending.lostSend)
+        assertFalse(next.nextVisit().pending.lostSend)
+        assertFalse(next.reopened().pending.lostSend)
+    }
+
+    @Test fun `a lost message in an idle chat leaves the transcript and the notice goes when it arrives`() {
+        val sent = running.send("mine").accept(firstPendingId, """{"queued":false,"message":{"id":11}}""")
+        assertEquals(listOf(10L, firstPendingId), sent.shownMessages.map { it.id })
+        val lost = sent.frame("[${queue(2)}]", late)
+        assertEquals(listOf(10L), lost.shownMessages.map { it.id })
+        assertTrue(lost.frame("[${message(12, text = "mine")}]").pending.lostSend)
+        val arrived = lost.frame("[${message(11, text = "mine")}]")
+        assertEquals(listOf(10L, 11L), arrived.shownMessages.map { it.id })
+        assertFalse(arrived.pending.lostSend)
+        val row = running.send("mine", busy = true, after = true).accept(firstPendingId, queued(500)).frame("[${queue(2)}]", late)
+        assertTrue(row.pending.lostSend)
+        assertFalse(row.frame("[${queue(3, 500L to "mine")}]", late).pending.lostSend)
+        assertFalse(row.frame("[${message(11, 500, "mine")}]").pending.lostSend)
+    }
+
+    @Test fun `only a newer queue ends a send`() {
+        val sent = running.copy(version = 5).send("mine", busy = true, after = true).accept(firstPendingId, queued(500))
+        val same = sent.frame("[${queue(5)}]", late).frame("[${queue(null)}]", late).frame("[${rows()}]", late)
+        assertEquals(1, same.waiting)
+        assertFalse(same.pending.lostSend)
+        val unanswered = running.send("mine", busy = true, after = true).frame("[${queue(9)}]", late)
+        assertEquals(1, unanswered.waiting)
+    }
+
+    @Test fun `a reply without a name matches by content and ends without a notice`() {
+        for (reply in listOf("", "{}", """{"queued":true,"queued_message":null}""")) {
+            val sent = running.send("mine", busy = true, after = true).accept(firstPendingId, reply)
+            assertEquals(0, sent.frame("[${queue(1, 500L to "mine")}]").waiting)
+            val kept = sent.frame("[${queue(1, 500L to "other")}]", late)
+            assertEquals(1, kept.waiting)
+            val ended = kept.frame("[${queue(2, 500L to "other")}]", late)
+            assertEquals(listOf("other"), ended.texts)
+            assertFalse(ended.pending.lostSend)
+        }
+    }
+
+    @Test fun `a result before its reply shows once`() {
+        val row = running.send("mine", busy = true, after = true).frame("[${queue(2, 500L to "mine")}]")
+        assertEquals(listOf(500L), row.accept(firstPendingId, queued(500)).shownQueue.map { it.id })
+        val changed = running.send("mine").frame("[${message(11, text = "as stored")}]")
+        assertEquals(listOf(10L, 11L, firstPendingId), changed.shownMessages.map { it.id })
+        val named = changed.accept(firstPendingId, """{"message":{"id":11}}""")
+        assertEquals(listOf(10L, 11L), named.shownMessages.map { it.id })
+    }
+
+    @Test fun `a message that arrives after a long time in the background brings no notice`() {
+        val sent = running.send("mine").accept(firstPendingId, """{"message":{"id":11}}""").nextVisit().reopened()
+        val back = sent.frame("[${message(11, text = "mine")},${queue(4)}]", late + 600_000)
+        assertEquals(listOf(10L, 11L), back.shownMessages.map { it.id })
+        assertFalse(back.pending.lostSend)
     }
 }
