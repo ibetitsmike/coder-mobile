@@ -38,6 +38,10 @@
     <string name="attach_inline">Paste inline</string>
     <string name="attach_pending">Wait for the current message to finish sending, then add the file again.</string>
     <string name="attach_failed">Upload failed</string>
+    <string name="share_chat_ended_title">Couldn\'t add to the chat</string>
+    <string name="share_chat_ended">The sign-in that this chat belonged to has ended. You can start a new chat on %1$s with what you shared.</string>
+    <string name="share_new_chat">New Chat</string>
+    <string name="share_discard">Discard</string>
     <string name="share_too_many">You can share up to 10 pictures and 10 other files at once.</string>
     <string name="attach_failed_read">Failed to read file content.</string>
     <string name="attach_error">Upload error</string>

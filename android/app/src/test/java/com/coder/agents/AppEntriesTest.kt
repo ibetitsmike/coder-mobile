@@ -249,6 +249,19 @@ class AppEntriesTest {
         assertNull(entries.pending)
     }
 
+    @Test fun `a share keeps the chat it was picked for, and waits without one the app does not know`() = runTest {
+        val entries = AppEntries(this)
+        entries.dispatch(IncomingShare("text", emptyList(), "chat:other:c1")) { HomeChat.from(it) }
+        runCurrent()
+        val share = entries.pending as IncomingShare
+        assertEquals("text", share.text)
+        assertEquals("other", share.chat?.account)
+        assertEquals("c1", share.chat?.chat)
+        entries.dispatch(IncomingShare("text", emptyList(), "chat:other:c1")) { null }
+        runCurrent()
+        assertNull((entries.pending as IncomingShare).chat)
+    }
+
     @Test fun `a shortcut lookup without another intent opens its chat`() = runTest {
         val entries = AppEntries(this)
         entries.dispatch("chat:account:chat") { HomeChat("account", "chat") }

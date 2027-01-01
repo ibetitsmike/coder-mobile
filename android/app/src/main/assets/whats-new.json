@@ -1,5 +1,10 @@
 [
   {
+    "number": 47,
+    "date": "2027-01-01",
+    "text": "Unsent drafts stay when you switch to another deployment and back."
+  },
+  {
     "number": 46,
     "date": "2027-01-01",
     "text": "The chat tells you when a message you sent did not appear in it."
