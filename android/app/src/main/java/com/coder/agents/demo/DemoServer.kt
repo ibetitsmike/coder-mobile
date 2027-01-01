@@ -116,7 +116,7 @@ internal class DemoServer(now: () -> Instant = Instant::now, read: (String) -> S
         override fun request() = request
         override fun queueSize() = 0L
         override fun send(bytes: ByteString) = false
-        override fun send(text: String) = synchronized(this@DemoServer) {
+        override fun send(text: String): Boolean = synchronized(this@DemoServer) {
             if (this !in sockets || !request.url.encodedPath.endsWith("/stream/git")) return false
             chats.frames(request.url)?.forEach(::offer)
             true

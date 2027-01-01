@@ -267,11 +267,11 @@ private fun timePickerColors(): TimePickerColors {
         periodSelectorBorderColor = colors.borderControl,
         periodSelectorSelectedContainerColor = colors.surfaceQuaternary,
         periodSelectorSelectedContentColor = colors.contentPrimary,
-        periodSelectorUnselectedContentColor = colors.contentSecondary,
+        periodSelectorContentColor = colors.contentSecondary,
         timeSelectorSelectedContainerColor = colors.surfaceQuaternary,
         timeSelectorSelectedContentColor = colors.contentPrimary,
-        timeSelectorUnselectedContainerColor = colors.surfaceTertiary,
-        timeSelectorUnselectedContentColor = colors.contentPrimary,
+        timeSelectorContainerColor = colors.surfaceTertiary,
+        timeSelectorContentColor = colors.contentPrimary,
     )
 }
 
