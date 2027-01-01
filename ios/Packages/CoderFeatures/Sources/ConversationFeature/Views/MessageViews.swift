@@ -265,11 +265,14 @@ struct BlockList: View {
                 let description = insideReceipt
                     ? (presentTool(tool, context: context)?.label ?? tool.name)
                     : tool.shellDescription
-                WorkingRow(
-                    description: description,
-                    command: ExecuteRenderData(tool).command,
-                    startedAt: tool.startedAt?.date
-                )
+                VStack(alignment: .leading, spacing: 4) {
+                    WorkingRow(
+                        description: description,
+                        command: ExecuteRenderData(tool).command,
+                        startedAt: tool.startedAt?.date
+                    )
+                    if tool.waitsForClient(context) { ClientWaitNote() }
+                }
             } else if let tool = toolsByID[id] {
                 if let presentation = presentTool(tool, context: context) {
                     ToolCardSlot(presentation: presentation)

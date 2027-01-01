@@ -141,7 +141,7 @@ private struct InnerToolGroup: View {
     }
 }
 
-private struct InnerNoteText: View {
+struct InnerNoteText: View {
     let text: String
 
     var body: some View {

@@ -7,10 +7,11 @@ import SwiftUI
 
 /// The opened card of a `bash` call with the tools that its command ran.
 /// Cards has a card of each kind, Many has 60 calls of which 22 failed, and
-/// Failed cannot load them until the second try.
+/// Failed cannot load them until the second try. In Client the command still
+/// runs and the chat waits for a client.
 @MainActor
 enum InnerToolsHarness {
-    nonisolated static let screenIDs = ["Debug-Inner-Cards", "Debug-Inner-Many", "Debug-Inner-Failed"]
+    nonisolated static let screenIDs = ["Debug-Inner-Cards", "Debug-Inner-Many", "Debug-Inner-Failed", "Debug-Inner-Client"]
 
     private actor Attempts {
         var count = 0
@@ -24,8 +25,8 @@ enum InnerToolsHarness {
         guard screenIDs.contains(id) else { return nil }
         let now = Date()
         let n = 57
-        let chat = AgentsHarness.chat(n, "Raise the retry limit", status: "waiting", ago: 60, now: now, extra: [:])
-        let history: [[String: Any]] = [
+        let chat = AgentsHarness.chat(n, "Raise the retry limit", status: id == "Debug-Inner-Client" ? "requires_action" : "waiting", ago: 60, now: now, extra: [:])
+        var history: [[String: Any]] = [
             ToolMediaHarness.message(n, 1, "user", now, -120, [["type": "text", "text": "Raise the retry limit to five."]]),
             ToolMediaHarness.message(n, 2, "assistant", now, -100, [
                 ["type": "tool-call", "tool_call_id": "call-bash", "tool_name": "bash",
@@ -37,6 +38,12 @@ enum InnerToolsHarness {
                 "result": ["output": "3 files changed", "exit_code": 0],
             ]]),
         ]
+        if id == "Debug-Inner-Client" {
+            history = [history[0], ToolMediaHarness.message(n, 2, "assistant", now, -100, [
+                ["type": "tool-call", "tool_call_id": "call-bash", "tool_name": "bash",
+                 "args": ["command": "coder tool open_page --url http://localhost:3000", "description": "Look at the page in the browser"]],
+            ])]
+        }
         let edit: [String: Any] = ["files": [["path": "src/http/client.ts", "edits": [["search": "retries = 3", "replace": "retries = 5"]]]]]
         let diff = "--- a/src/http/client.ts\n+++ b/src/http/client.ts\n@@ -12,3 +12,3 @@\n export const timeout = 30;\n-export const retries = 3;\n+export const retries = 5;\n export const backoff = 2;\n"
         func completed(_ value: Any) -> [String: Any] { ["status": "completed", "content": [["type": "json", "json": value]]] }

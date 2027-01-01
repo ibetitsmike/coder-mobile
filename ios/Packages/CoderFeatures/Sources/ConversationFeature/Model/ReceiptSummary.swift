@@ -40,6 +40,7 @@ struct ReceiptLine: Equatable {
     var count: String?
     var duration: TimeInterval?
     var startedAt: Date?
+    var waitsForClient = false
 
     var warning: Bool { failed && exitCode == nil }
     var signalText: String? { signal.map { L10n.string("receipt.\($0.rawValue)") } }
@@ -57,6 +58,7 @@ struct ReceiptLine: Equatable {
         if let signalText { facts.append(signalText.lowercased()) }
         if policy { facts.append(L10n.string("tool.policy.modifiedSpoken")) }
         if let count { facts.append(count) }
+        if waitsForClient { facts.append(L10n.string("tool.bash.waitingForClient")) }
         if let span = receiptDuration(duration, spoken: true) { facts.append(span) }
         return facts.joined(separator: ", ")
     }
@@ -137,7 +139,8 @@ private struct Fact {
         var line = ReceiptLine(id: tool.id, icon: card?.icon ?? "wrench", mcpIcon: card?.mcpIcon, label: card?.label ?? tool.name,
                                running: state == .running, failed: state == .failed, policy: tool.hookRewritten == true,
                                exitCode: state == .failed ? tool.positiveExitCode : nil,
-                               signal: state == .killed ? tool.stopSignal : nil, duration: duration, startedAt: tool.startedAt?.date)
+                               signal: state == .killed ? tool.stopSignal : nil, duration: duration, startedAt: tool.startedAt?.date,
+                               waitsForClient: tool.waitsForClient(context))
         if state == .ok, case .diffStat(let added, let removed) = card?.trailing {
             line.added = added
             line.removed = removed

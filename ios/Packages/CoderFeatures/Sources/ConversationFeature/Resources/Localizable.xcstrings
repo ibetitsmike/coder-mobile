@@ -5105,6 +5105,17 @@
         }
       }
     },
+    "tool.bash.waitingForClient": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Waiting for a connected client."
+          }
+        }
+      }
+    },
     "tool.buildLog.a11y": {
       "extractionState": "manual",
       "localizations": {
