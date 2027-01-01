@@ -3623,6 +3623,22 @@ workspace needs.
   app to read them, then the app reads no more and the server has to wait. Nothing is
   dropped, and a terminal that prints faster than the phone can show it slows down.
 
+### P126 iOS: the sign-in page of an MCP server has no session (2027-01-01)
+
+- The app sends the connect and the callback request to the deployment itself. The web
+  view between them shows the provider's pages, keeps nothing and has no session of
+  the deployment. It opens web pages only and gives them no camera or microphone.
+- The app takes the provider's answer only at the address that the connect request
+  named, with the state of this attempt, and once. It sends the answer to the address
+  of the deployment that it uses itself.
+- Below the server's name the sheet shows the address of the open page: with a lock for
+  https, with "http://" otherwise, and foreign letters in their "xn--" form.
+- When the provider or the server refuses, the sheet closes and the page shows the
+  server's message.
+- A provider that is the deployment itself asks for a sign-in in the sheet. A sign-in
+  service that does not allow web views inside apps, such as Google, cannot be used
+  there.
+
 ### P128 iOS: addresses in another script, and which regions are checked (2027-01-01)
 
 - The name of a deployment in another script shows as `xn--…`, the name that is looked up,

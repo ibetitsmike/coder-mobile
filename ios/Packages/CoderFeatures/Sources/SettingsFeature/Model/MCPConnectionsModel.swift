@@ -26,6 +26,7 @@ public final class MCPConnectionsModel {
     public var connectingServerID: String? { connectingServer?.id }
     /// The open sign-in web view.
     public var connectSession: MCPConnectSession?
+    @ObservationIgnored private var reachedCallback: (session: MCPConnectSession, url: URL)?
     public var disconnectTarget: MCPServerConfig?
     public private(set) var isDisconnecting = false
 
@@ -146,9 +147,23 @@ public final class MCPConnectionsModel {
             connectSession = try await service.mcpConnectSession(organization.id, server)
         } catch {
             connectingServer = nil
-            let apiError = error as? APIError
-            toast = CoderToast(style: .error, text: apiError?.message ?? L10n.string("error.generic"), description: apiError?.detail)
+            toast = Self.connectFailure(error)
         }
+    }
+
+    private static func connectFailure(_ error: any Error) -> CoderToast {
+        // Can be the provider's own words.
+        func short(_ text: String) -> String { text.count > 300 ? text.prefix(300) + "…" : text }
+        return CoderToast(
+            style: .error, text: short(errorMessage(error, fallback: L10n.string("error.generic"))), description: errorDetail(error).map(short)
+        )
+    }
+
+    /// The provider sent the browser back to the deployment. Closes the web view.
+    func connectReached(_ callback: URL) {
+        guard reachedCallback == nil, let session = connectSession else { return }
+        reachedCallback = (session, callback)
+        connectSession = nil
     }
 
     /// The web view closed, by the callback or by the user. A sign-in can
@@ -157,12 +172,19 @@ public final class MCPConnectionsModel {
     public func connectFinished() async {
         guard let server = connectingServer else { return }
         connectSession = nil
+        var failure: CoderToast?
+        if let (session, url) = reachedCallback {
+            reachedCallback = nil
+            do { try await session.finish(url) } catch { failure = Self.connectFailure(error) }
+        }
         cache.invalidate(.mcpServerConfigs)
         let key = QueryKey.mcpServerConfigs(organizationID: server.organizationID)
         await cache.refetch(key)
         connectingServer = nil
         let refreshed = cache.data(key, as: [MCPServerConfig].self)?.first { $0.id == server.id }
-        if refreshed?.authConnected == true {
+        if let failure {
+            toast = failure
+        } else if refreshed?.authConnected == true {
             toast = CoderToast(style: .success, text: L10n.format("mcp.connected", server.displayName))
         }
     }

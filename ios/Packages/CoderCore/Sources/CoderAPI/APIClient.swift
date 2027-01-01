@@ -111,36 +111,6 @@ public final class APIClient: Sendable {
         return urlRequest
     }
 
-    /// The session cookies for a web view that must load a deployment page
-    /// as a browser would. The MCP OAuth2 connect and
-    /// callback routes read the session from the cookie, and an OAuth2 token
-    /// is refused in the query string (docs/03 sections 3.1 and 3.2, docs/04
-    /// section 13.1). Scoped to the deployment host only.
-    ///
-    /// A deployment with `--host-prefix-cookie` reads only the `__Host-` name
-    /// and drops the plain one; any other reads only the plain one
-    /// (`HTTPCookieConfig.Middleware`, `codersdk/deployment.go`). Nothing
-    /// tells a client which it is, so HTTPS gets both.
-    public func sessionCookies() async throws(APIError) -> [HTTPCookie] {
-        guard let credentials else { throw .unauthenticated }
-        let token: String
-        do { token = try await credentials.accessToken() } catch { throw .unauthenticated }
-        let isSecure = baseURL.scheme == "https"
-        let names = ["coder_session_token"] + (isSecure ? ["__Host-coder_session_token"] : [])
-        let cookies = names.compactMap { name in
-            var properties: [HTTPCookiePropertyKey: Any] = [
-                .name: name,
-                .value: token,
-                .domain: baseURL.host() ?? "",
-                .path: "/",
-            ]
-            if isSecure { properties[.secure] = "TRUE" }
-            return HTTPCookie(properties: properties)
-        }
-        guard cookies.count == names.count else { throw .unauthenticated }
-        return cookies
-    }
-
     /// The token for a request the client does not send itself, such as an
     /// image fetch that must refuse redirects off the deployment.
     public func accessToken() async throws(APIError) -> String {
@@ -171,6 +141,28 @@ public final class APIClient: Sendable {
         _ request: APIRequest<R>,
         onBodySent: (@Sendable (_ bytes: Int64) -> Void)? = nil
     ) async throws(APIError) -> (Data, HTTPURLResponse) {
+        try Self.checked(await exchange(request, onBodySent: onBodySent))
+    }
+
+    /// Where a route sends the browser, and the cookies it gives it for that. Follows nothing.
+    public func redirect<R>(of request: APIRequest<R>) async throws(APIError) -> (URL, [HTTPCookie]) {
+        let (data, response) = try await exchange(request.withoutRedirects)
+        guard (300..<400).contains(response.statusCode) else {
+            _ = try Self.checked((data, response))
+            throw .decoding(description: "No redirect, but \(response.statusCode)")
+        }
+        guard let url = response.url, let location = response.value(forHTTPHeaderField: "Location"),
+              let target = URL(string: location, relativeTo: url)?.absoluteURL
+        else { throw .decoding(description: "No address to go to") }
+        let fields = response.allHeaderFields as? [String: String] ?? [:]
+        return (target, HTTPCookie.cookies(withResponseHeaderFields: fields, for: url))
+    }
+
+    /// Any answer of the server, after the 401 refresh-and-retry.
+    private func exchange<R>(
+        _ request: APIRequest<R>,
+        onBodySent: (@Sendable (_ bytes: Int64) -> Void)? = nil
+    ) async throws(APIError) -> (Data, HTTPURLResponse) {
         var token: String?
         if request.requiresAuth {
             guard let credentials else { throw .unauthenticated }
@@ -182,10 +174,9 @@ public final class APIClient: Sendable {
             do { refreshed = try await credentials.refreshedToken(after: token) } catch {
                 throw Self.httpError(first.0, first.1)
             }
-            let second = try await transmit(authorized(request, token: refreshed), request.responseLimit, onBodySent)
-            return try Self.checked(second)
+            return try await transmit(authorized(request, token: refreshed), request.responseLimit, onBodySent)
         }
-        return try Self.checked(first)
+        return first
     }
 
     private func transmit(

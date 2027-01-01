@@ -43,6 +43,8 @@ public struct APIRequest<Response: Sendable>: Sendable {
     public var idleTimeout: TimeInterval?
     /// The longest body of the answer, in bytes.
     public var responseLimit: Int
+    /// Whether a redirect within the API may be followed.
+    public var followsRedirects = true
 
     public init(
         method: HTTPMethod,
@@ -68,6 +70,12 @@ public struct APIRequest<Response: Sendable>: Sendable {
         self.responseLimit = responseLimit
     }
 
+    public var withoutRedirects: Self {
+        var request = self
+        request.followsRedirects = false
+        return request
+    }
+
     /// Builds the `URLRequest` against a deployment base URL, without auth.
     public func urlRequest(baseURL: URL) -> URLRequest {
         var url = baseURL.absoluteString
@@ -79,6 +87,7 @@ public struct APIRequest<Response: Sendable>: Sendable {
         var request = URLRequest(url: URL(string: url)!)
         request.httpMethod = method.rawValue
         request.httpBody = body
+        if !followsRedirects { request.refuseRedirects() }
         if let idleTimeout { request.timeoutInterval = idleTimeout }
         if let contentType {
             request.setValue(contentType, forHTTPHeaderField: "Content-Type")
