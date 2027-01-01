@@ -2,6 +2,9 @@ import CoderModels
 import Foundation
 import Testing
 @testable import MarkdownKit
+#if canImport(UIKit)
+import UIKit
+#endif
 
 @Suite("Links whose text names another address ask first")
 struct MarkdownLinkQuestionTests {
@@ -43,6 +46,27 @@ struct MarkdownLinkQuestionTests {
         #expect(links("https://example.org/x") == [destination])
         #expect(links("[docs](https://name@example.org/x)").isEmpty)
     }
+
+    #if canImport(UIKit)
+    @MainActor @Test func theQuestionShowsInTheWindowOfTheLink() throws {
+        func window() -> UIWindow {
+            let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 844))
+            window.rootViewController = UIViewController()
+            window.isHidden = false
+            return window
+        }
+        let (first, second) = (window(), window())
+        defer { LinkQuestion.dismiss() }
+        LinkQuestion.ask(destination, in: second) {}
+        let question = try #require(second.rootViewController?.presentedViewController as? UIAlertController)
+        #expect(question.message == destination.absoluteString)
+        #expect(first.rootViewController?.presentedViewController == nil)
+        LinkQuestion.ask(destination, in: second) {}
+        #expect(question.presentedViewController == nil)
+        LinkQuestion.ask(destination, in: first) {}
+        #expect(first.rootViewController?.presentedViewController is UIAlertController)
+    }
+    #endif
 
     @Test func aLocalAddressIsComparedBeforeItIsForwarded() throws {
         let host = PortForwardHost(
