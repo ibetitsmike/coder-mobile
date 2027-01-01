@@ -3619,3 +3619,6 @@ workspace needs.
   arrives and counts as an answer that the app cannot read, or as no Coder deployment
   during sign-in. A file of a chat may have 100 MiB, because that is the longest
   recording that Coder stores.
+- **Live streams and terminals:** one message may have 8 MiB. At most four wait for the
+  app to read them, then the app reads no more and the server has to wait. Nothing is
+  dropped, and a terminal that prints faster than the phone can show it slows down.

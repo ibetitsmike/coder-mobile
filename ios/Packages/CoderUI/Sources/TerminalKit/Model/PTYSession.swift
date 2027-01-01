@@ -79,7 +79,7 @@ public struct TerminalService: Sendable {
                         signedToken: signedToken
                     )
                 }
-                let events = ReconnectingSocket(
+                return ReconnectingSocket(
                     client: client,
                     makeHandshake: {
                         try await router.handshake(
@@ -89,17 +89,7 @@ public struct TerminalService: Sendable {
                     outbox: outbox,
                     stopsOn: { $0.closeCode == PTYSession.exitedCloseCode },
                     backoff: .terminal
-                ).events()
-                return AsyncStream { continuation in
-                    let task = Task {
-                        for await event in events {
-                            router.observe(event)
-                            continuation.yield(event)
-                        }
-                        continuation.finish()
-                    }
-                    continuation.onTermination = { _ in task.cancel() }
-                }
+                ).events().observed { router.observe($0) }
             },
             reportUsage: { workspaceID, agentID in
                 _ = try? await client.send(API.postWorkspaceUsage(

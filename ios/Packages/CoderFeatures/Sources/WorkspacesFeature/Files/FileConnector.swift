@@ -32,7 +32,7 @@ public struct FileConnector: Sendable {
                     signedToken: signedToken
                 )
             }
-            let events = ReconnectingSocket(
+            return ReconnectingSocket(
                 client: client,
                 makeHandshake: {
                     try await router.handshake(
@@ -43,17 +43,7 @@ public struct FileConnector: Sendable {
                 // Reconnecting would replay output from the earlier shell.
                 stopsOn: { $0.httpStatus != 401 },
                 backoff: .terminal
-            ).events()
-            return AsyncStream { continuation in
-                let task = Task {
-                    for await event in events {
-                        router.observe(event)
-                        continuation.yield(event)
-                    }
-                    continuation.finish()
-                }
-                continuation.onTermination = { _ in task.cancel() }
-            }
+            ).events().observed { router.observe($0) }
         })
     }
 }
