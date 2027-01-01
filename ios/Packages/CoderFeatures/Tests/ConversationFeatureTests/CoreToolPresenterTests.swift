@@ -69,10 +69,10 @@ struct CoreToolPresenterTests {
     }
 
     @Test("A tool name from a server shows its hidden characters in the row", arguments: [
-        ("github__list\u{202E}_issues", "List\u{FFFD} issues"), ("list\u{200B}issues", "list\u{FFFD}issues"),
+        ("github__list\u{202E}_issues", "1", "List\u{FFFD} issues"), ("list\u{200B}issues", nil, "list\u{FFFD}issues"),
     ])
-    func hiddenCharactersInName(name: String, label: String) {
-        let tool = MergedTool(id: "call", name: name, args: nil, result: nil, isError: false, status: .completed)
+    func hiddenCharactersInName(name: String, server: String?, label: String) {
+        let tool = MergedTool(id: "call", name: name, args: nil, result: nil, isError: false, status: .completed, mcpServerConfigID: server)
         #expect(presentTool(tool, context: ToolPresentationContext())?.label == label)
     }
 
