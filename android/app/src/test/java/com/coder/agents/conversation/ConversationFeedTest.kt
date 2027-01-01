@@ -132,6 +132,39 @@ class ConversationFeedTest : ConversationServer() {
         }
     }
 
+    @Test fun `a threshold from the sheet shows once the server has it and a refusal keeps the old one`() = runBlocking {
+        val methods = CopyOnWriteArrayList<String>()
+        var status = 204
+        val feed = feed(titled("Chat"), write = { request ->
+            if (!request.url.encodedPath.endsWith("/user-compaction-thresholds/m")) 400 to "" else {
+                methods += request.method
+                status to ""
+            }
+        }) { 200 to newest }
+        withTimeout(5000) {
+            val job = launch { feed.run() }
+            opened.receive()
+            feed.view.first { it.editable && it.contextSettings != null }
+            fun personal() = feed.view.value.contextSettings!!.personal
+            feed.saveCompaction("m", 40)
+            assertEquals(mapOf("m" to 40.0), personal())
+            assertEquals(CompactionSave.Idle, feed.view.value.compactionSave)
+            status = 500
+            feed.saveCompaction("m", 60)
+            assertEquals(CompactionSave.SaveFailed, feed.view.value.compactionSave)
+            feed.saveCompaction("m", null)
+            assertEquals(CompactionSave.ResetFailed, feed.view.value.compactionSave)
+            assertEquals(mapOf("m" to 40.0), personal())
+            feed.forgetCompactionFailure()
+            assertEquals(CompactionSave.Idle, feed.view.value.compactionSave)
+            status = 204
+            feed.saveCompaction("m", null)
+            assertEquals(emptyMap<String, Double>(), personal())
+            assertEquals(listOf("PUT", "PUT", "DELETE", "DELETE"), methods)
+            job.cancelAndJoin()
+        }
+    }
+
     @Test fun `without a model an owner can draft and upload a chat file but not send`() = runBlocking {
         val record = """{"id":"c","title":"Chat","status":"waiting","owner_id":"user","organization_id":"o"}"""
         val uploads = AtomicInteger()

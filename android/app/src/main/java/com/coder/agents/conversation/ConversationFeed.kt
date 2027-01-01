@@ -46,6 +46,7 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
@@ -215,6 +216,24 @@ internal class ConversationFeed(
 
     fun contextNotified() {
         state.update { if (it.contextRefresh == ContextRefresh.Refreshing) it else it.copy(contextRefresh = ContextRefresh.Idle) }
+    }
+
+    /** Null returns the model to its default. The visit owns the request, so closing the sheet does not stop it. */
+    suspend fun saveCompaction(model: String, percent: Int?) {
+        val scope = visitScope?.takeIf { it.isActive } ?: return
+        val before = state.getAndUpdate { it.copy(compactionSave = CompactionSave.Saving) }
+        if (before.compactionSave == CompactionSave.Saving) return
+        scope.launch {
+            val saved = optionalRequest { session.request(session.account.origin.changeThreshold(model, percent)) } != null
+            state.update {
+                if (saved) it.copy(contextSettings = it.contextSettings?.withPersonal(model, percent), compactionSave = CompactionSave.Idle)
+                else it.copy(compactionSave = if (percent == null) CompactionSave.ResetFailed else CompactionSave.SaveFailed)
+            }
+        }.join()
+    }
+
+    fun forgetCompactionFailure() {
+        state.update { if (it.compactionSave == CompactionSave.Saving) it else it.copy(compactionSave = CompactionSave.Idle) }
     }
 
     fun retryPermissions() { permissions.trySend(Unit) }
@@ -511,7 +530,7 @@ internal class ConversationFeed(
 
     // What a visit leaves on screen for the next one.
     private fun ConversationView.left(history: ConversationState) = copy(history = history.nextVisit(), paging = Paging.Ready,
-        notice = null, contextRefresh = ContextRefresh.Idle, startError = null,
+        notice = null, contextRefresh = ContextRefresh.Idle, compactionSave = CompactionSave.Idle, startError = null,
         composer = composer.copy(draft = composer.draft.withoutUploadedBytes(), connected = false, pending = null,
             sendingDraft = null, stopRequested = false,
             editing = composer.editing?.let { it.copy(previous = it.previous.withoutUploadedBytes()) }))
@@ -819,10 +838,12 @@ internal class ConversationFeed(
     private suspend fun loadContextSettings() = coroutineScope {
         val organization = state.value.record?.settings?.organization?.takeIf(::validResourceId) ?: return@coroutineScope
         val origin = session.account.origin
+        val before = state.value.contextSettings
         val thresholds = async { optionalRequest { JSONObject(session.get(origin.compactionThresholds)) } }
         val overrides = optionalRequest { JSONObject(session.get(origin.contextOverrides(organization))) }
         val settings = ContextSettings.decode(thresholds.await(), overrides)
-        state.update { it.copy(contextSettings = settings) }
+        // A threshold saved in the meantime is newer.
+        state.update { if (it.contextSettings?.personal == before?.personal) it.copy(contextSettings = settings) else it }
     }
 
     private suspend fun loadCatalog() = coroutineScope {

@@ -50,16 +50,48 @@ internal fun List<ChatMessage>.latestUsage(activeLimit: Long?): TokenUsage {
 
 internal data class Compaction(val percent: Double?, val organization: Boolean = false, val unavailable: Boolean = false)
 
+/** The threshold of a chat's model as the user can change it. 100 is off. */
+internal data class CompactionSetting(
+    val model: ChatModel,
+    val percent: Int,
+    val saved: Boolean,
+    private val organizationPoint: Double?,
+    private val limit: Long?,
+) {
+    val organizationPercent = limit?.takeIf { it > 0 }?.let { total -> organizationPoint?.times(100)?.div(total) }?.takeIf { it <= 100 }
+
+    /** The override applies when it compacts sooner than [own] or that one is off. */
+    fun organizationApplies(own: Int) = organizationPoint != null &&
+        (own >= 100 || model.contextLimit <= 0 || organizationPoint < model.contextLimit * own / 100.0)
+}
+
+internal enum class CompactionSave { Idle, Saving, SaveFailed, ResetFailed }
+
 internal data class ContextSettings(
     val personal: Map<String, Double>,
     val overrideModel: String?,
     val unavailable: Boolean,
+    // The user's own thresholds did not load, so what is saved is not known.
+    val personalFailed: Boolean = false,
 ) {
+    // Where the organization's override compacts, in tokens.
+    private fun organizationPoint(catalog: ModelCatalog) = catalog.model(overrideModel)?.contextLimit?.takeIf { it > 0 }?.times(0.8)
+
+    fun setting(catalog: ModelCatalog, modelId: String?, limit: Long?): CompactionSetting? {
+        val model = catalog.model(modelId)?.takeUnless { personalFailed } ?: return null
+        val saved = personal[model.id]
+        val percent = (saved ?: model.compressionThreshold)?.toInt() ?: return null
+        return CompactionSetting(model, percent, saved != null, organizationPoint(catalog), limit)
+    }
+
+    fun withPersonal(model: String, percent: Int?) =
+        copy(personal = if (percent == null) personal - model else personal + (model to percent.toDouble()))
+
     fun resolve(catalog: ModelCatalog, modelId: String?, limit: Long?): Compaction? {
         val model = catalog.model(modelId) ?: return null
         val threshold = personal[model.id] ?: model.compressionThreshold
         val enabled = threshold?.takeIf { it >= 0 && it < 100 }
-        val override = catalog.model(overrideModel)?.contextLimit?.takeIf { it > 0 }?.times(0.8)
+        val override = organizationPoint(catalog)
         if (override != null && (enabled == null || model.contextLimit <= 0 || override < model.contextLimit * enabled / 100)) {
             if (limit == null || limit <= 0 || override > limit) return null
             return Compaction(override / limit * 100, organization = true)
@@ -77,7 +109,7 @@ internal data class ContextSettings(
                 }
             }
             val override = overrides.objects("overrides").firstOrNull { it.optional("context") == "compaction" }
-            return ContextSettings(thresholds, override?.optional("model_config_id"), overrides == null)
+            return ContextSettings(thresholds, override?.optional("model_config_id"), overrides == null, personal == null)
         }
     }
 }
