@@ -297,7 +297,8 @@ struct HarnessListPerf: View {
 
     private var regular: some View {
         RegularShellFrame(
-            tabs: BottomBarTab.allCases, selection: BottomBarTab.allCases.first { $0.id == selection }, onSelect: { selection = $0.id }
+            tabs: BottomBarTab.allCases, selection: BottomBarTab.allCases.first { $0.id == selection },
+            needsYou: HarnessWideList.needsYou, onSelect: { selection = $0.id }
         ) {
             AccountButton(drawsGlass: true)
                 .task { await usage.observe(username: ListPerfHarness.username) }
@@ -319,6 +320,7 @@ struct HarnessListPerf: View {
         }
         .chatActionsPresentations(chatActions)
         .task { await run() }
+        .task { await HarnessWideList.scroll() }
     }
 
     // MARK: The phase script

@@ -19,10 +19,17 @@ public struct OnboardingFlowView: View {
     private var branded: Bool { layout == .regular && model.onCancel == nil }
 
     public var body: some View {
-        if branded {
-            OnboardingSplitView(animation: model.start, onTryDemo: model.onTryDemo) { stack }
-        } else {
-            stack
+        Group {
+            if branded {
+                OnboardingSplitView(animation: model.start, onTryDemo: model.onTryDemo) { stack }
+            } else {
+                stack
+            }
+        }
+        // Back from a page over the start page finds the final picture. Beside the steps it
+        // stays in sight and goes on.
+        .onChange(of: !branded && !model.path.isEmpty, initial: true) { _, isCovered in
+            if isCovered { model.start.finish() }
         }
     }
 
