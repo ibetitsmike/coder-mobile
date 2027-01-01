@@ -176,13 +176,13 @@ public final class APIClient: Sendable {
             guard let credentials else { throw .unauthenticated }
             do { token = try await credentials.accessToken() } catch { throw .unauthenticated }
         }
-        let first = try await transmit(authorized(request, token: token), onBodySent)
+        let first = try await transmit(authorized(request, token: token), request.responseLimit, onBodySent)
         if first.1.statusCode == 401, request.requiresAuth, let credentials, let token {
             let refreshed: String
             do { refreshed = try await credentials.refreshedToken(after: token) } catch {
                 throw Self.httpError(first.0, first.1)
             }
-            let second = try await transmit(authorized(request, token: refreshed), onBodySent)
+            let second = try await transmit(authorized(request, token: refreshed), request.responseLimit, onBodySent)
             return try Self.checked(second)
         }
         return try Self.checked(first)
@@ -190,13 +190,16 @@ public final class APIClient: Sendable {
 
     private func transmit(
         _ urlRequest: URLRequest,
+        _ limit: Int,
         _ onBodySent: (@Sendable (_ bytes: Int64) -> Void)?
     ) async throws(APIError) -> (Data, HTTPURLResponse) {
         do {
-            if let onBodySent { return try await transport.send(urlRequest, onBodySent: onBodySent) }
-            return try await transport.send(urlRequest)
+            return try await transport.send(urlRequest, limit: limit, onBodySent: onBodySent)
         } catch let error as APIError {
             throw error
+        } catch URLError.dataLengthExceedsMaximum {
+            // Not a transport failure: the server is reachable, and another try gives the same.
+            throw .decoding(description: "The answer is longer than \(limit) bytes.")
         } catch {
             let nsError = error as NSError
             throw .transport(code: nsError.code, description: nsError.localizedDescription)

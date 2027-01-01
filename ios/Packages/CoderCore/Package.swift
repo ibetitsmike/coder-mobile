@@ -37,7 +37,7 @@ let package = Package(
         .testTarget(name: "CoderModelsTests", dependencies: ["CoderModels", "CoderTestSupport"]),
         .testTarget(name: "CoderAPITests", dependencies: ["CoderAPI", "CoderModels", "CoderTestSupport"]),
         .testTarget(name: "CoderAuthFlowTests", dependencies: ["CoderAuth", "CoderAPI", "CoderModels", "CoderTestSupport"]),
-        .testTarget(name: "CoderAuthTests", dependencies: ["CoderAuth", "CoderAPI", "CoderModels"]),
+        .testTarget(name: "CoderAuthTests", dependencies: ["CoderAuth", "CoderAPI", "CoderModels", "CoderTestSupport"]),
         .testTarget(name: "QueryCacheTests", dependencies: ["QueryCache", "CoderModels", "CoderTestSupport"]),
         .testTarget(name: "CoderRealtimeTests", dependencies: ["CoderRealtime", "CoderAPI"]),
         .testTarget(name: "CoderVoiceTests", dependencies: ["CoderVoice"]),
