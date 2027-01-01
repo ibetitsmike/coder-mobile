@@ -31,7 +31,22 @@ struct AccountPanelTests {
         #expect(read == ["Chats", "New chat", "Chats", "Projects", "Workspaces"], "\(read)")
     }
 
-    private func labels(argument: String, value: Any, until expected: String) async throws -> [String] {
+    @Test func theBarKeepsTouchesFromTheRowsBehindIt() async throws {
+        _ = try await labels(argument: "CoderInitialTab", value: "agents", until: "Search chats") { window in
+            func reachesTheList(_ x: CGFloat, _ y: CGFloat) -> Bool {
+                var view = window.hitTest(CGPoint(x: x, y: y), with: nil)
+                while let current = view, !(current is UICollectionView) { view = current.superview }
+                return view != nil
+            }
+            #expect(reachesTheList(196, 400))
+            let bottom = window.bounds.maxY - window.safeAreaInsets.bottom
+            #expect(!reachesTheList(196, window.bounds.maxY - 4))
+            #expect(!reachesTheList(8, bottom - 44))
+            #expect(!reachesTheList(385, bottom - 44))
+        }
+    }
+
+    private func labels(argument: String, value: Any, until expected: String, check: (UIWindow) -> Void = { _ in }) async throws -> [String] {
         // SwiftUI builds its accessibility tree only for an assistive
         // client; this is the switch XCUITest flips.
         if let lib = dlopen("/usr/lib/libAccessibility.dylib", RTLD_NOW), let sym = dlsym(lib, "_AXSSetAutomationEnabled") {
@@ -55,7 +70,10 @@ struct AccountPanelTests {
             found = []
             var seen: Set<ObjectIdentifier> = []
             read(window, into: &found, seen: &seen)
-            if found.contains(expected) { return found }
+            if found.contains(expected) {
+                check(window)
+                return found
+            }
         }
         Issue.record("\(expected) is not among \(found)")
         return found

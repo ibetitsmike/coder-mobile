@@ -26,6 +26,7 @@ private val nestedUuid = Regex("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0
 private val nestedToolNames = mapOf(
     "builtin:ask_user_question" to "ask_user_question",
     "builtin:propose_plan" to "propose_plan",
+    "builtin:$requestWorkspaceTool" to requestWorkspaceTool,
 )
 
 internal fun decodeNestedCalls(chatId: String, text: String): NestedCallPage {
@@ -39,22 +40,27 @@ internal fun decodeNestedCalls(chatId: String, rows: JSONArray?): List<NestedCal
         rows.optJSONObject(index)?.nestedCall(chatId)
     }
 
-private fun JSONObject.nestedCall(chatId: String): NestedCall? {
+internal class NestedKey(val id: String, val messageId: Long, val bashId: String)
+
+internal fun JSONObject.nestedKey(chatId: String): NestedKey? {
     val key = optJSONObject("key") ?: return null
     if (key.opt("chat_id") as? String != chatId) return null
     val id = key.opt("request_id") as? String ?: return null
     if (!nestedUuid.matches(id)) return null
-    val messageId = key.integer("assistant_message_id") ?: return null
-    val bashId = key.opt("provider_call_id") as? String ?: return null
+    return NestedKey(id, key.integer("assistant_message_id") ?: return null, key.opt("provider_call_id") as? String ?: return null)
+}
+
+private fun JSONObject.nestedCall(chatId: String): NestedCall? {
+    val key = nestedKey(chatId) ?: return null
     val name = nestedToolNames[opt("tool_id") as? String] ?: return null
     val result = optJSONObject("result")
     val completed = result != null && opt("state") as? String == "completed" &&
         result.opt("status") as? String == "completed" && !result.has("error")
-    return NestedCall(id, messageId, bashId, integer("seq") ?: 0, name, completed,
+    return NestedCall(key.id, key.messageId, key.bashId, integer("seq") ?: 0, name, completed,
         nestedArgs(), nestedResult(), opt("rewritten_by")?.let { it != JSONObject.NULL } == true, ServerRow(this))
 }
 
-private fun JSONObject.integer(key: String): Long? {
+internal fun JSONObject.integer(key: String): Long? {
     val value = opt(key) as? Number ?: return null
     val double = value.toDouble()
     if (!double.isFinite() || double % 1.0 != 0.0) return null
@@ -81,7 +87,7 @@ private fun JSONObject.nestedResult(): Payload? {
     }
 }
 
-private fun nestedPayload(value: Any?): Payload? = when (value) {
+internal fun nestedPayload(value: Any?): Payload? = when (value) {
     null, JSONObject.NULL -> null
     is String -> Payload(value, false)
     is JSONObject, is JSONArray, is Number, is Boolean -> Payload(value.toString(), false)
@@ -177,11 +183,16 @@ private fun bashCalls(messages: List<ChatMessage>): List<BashCall> {
     return calls
 }
 
+internal fun ConversationState.endedBashCalls(messageId: Long): Set<String> {
+    val index = messages.indexOfFirst { it.id == messageId }
+    return bashCalls(messages).filter { it.messageIndex == index && it.result?.streaming == false }.mapTo(mutableSetOf()) { it.block.id }
+}
+
 private fun MessageBlock.Tool.hasNestedCommand(): Boolean {
     val raw = args?.raw ?: return false
-    if ("ask_user_question" !in raw && "propose_plan" !in raw) return false
+    if (nestedToolNames.values.none { it in raw }) return false
     val command = args.fields()?.opt("command") as? String ?: return false
-    return "ask_user_question" in command || "propose_plan" in command
+    return nestedToolNames.values.any { it in command }
 }
 
 internal fun findNestedReads(

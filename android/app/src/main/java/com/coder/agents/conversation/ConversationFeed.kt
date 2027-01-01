@@ -146,6 +146,14 @@ internal class ConversationFeed(
     private val visit = Mutex()
     private val prompts = RecentPrompts(state) { parsePrompts(session.get(requests.prompts())) }
     private val nestedCalls = NestedCallReader(state) { message -> requests.readNestedCalls(message, session::get) }
+    private val inner = InnerCallReader({ state.value.history }) { message -> requests.readInnerCalls(message, session::get) }
+    val innerCalls get() = inner.state
+
+    /** The user opened the card of a `bash` call that has ended. */
+    fun openInnerCalls(messageId: Long, bashId: String) {
+        inner.open(visitScope?.takeIf { it.isActive } ?: return, messageId, bashId)
+    }
+
     private val overviewOrder = OverviewOrder(state) { order ->
         parsePreferences(JSONObject(session.request(PersonalSettingsRequests(origin).overviewOrder(order)))).overviewOrder
     }
@@ -361,6 +369,7 @@ internal class ConversationFeed(
             is WorkspaceChange -> view.accepts(resolved)
             is ContextAction -> view.accepts(resolved)
             is ToolReply -> view.accepts(resolved)
+            is WorkspaceAnswer -> view.accepts(resolved)
             Submission.Send -> view.canSend
             is Spoken -> view.canSpeak
             Submission.Interrupt -> view.canInterrupt
@@ -498,6 +507,7 @@ internal class ConversationFeed(
         if (returning) {
             state.update { it.copy(composer = it.composer.copy(pickedMcp = visitMcp)).followQueue() }
             visitScope = this
+            inner.nextVisit()
             refresh()
         } else try {
             state.value = ConversationView()
@@ -579,6 +589,7 @@ internal class ConversationFeed(
             launch { prompts.observe() }
             launch { queuePermissions() }
             launch { state.watchCapacity(session) }
+            launch { state.watchWorkspaceRequest(session, requests) }
             launch { previews?.load() }
             if (returning) launch {
                 val history = state.value.history
@@ -679,7 +690,7 @@ internal class ConversationFeed(
         val store = copies ?: return null
         val copy = store.read(copyName) ?: return null
         try {
-            val page = JSONObject(copy.bytes.decodeToString())
+            val page = JSONObject(copy.json)
             val history = decodeCopy(id, page)
             if (history.version <= 0) throw JSONException("Invalid snapshot version")
             val record = decodeRecord(page.getJSONObject("chat"))

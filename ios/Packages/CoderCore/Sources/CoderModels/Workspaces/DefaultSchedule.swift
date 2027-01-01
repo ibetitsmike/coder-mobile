@@ -18,7 +18,11 @@ public struct SavedDefaultSchedule: Hashable, Sendable {
     public let body: [String: JSONValue]
     public let form: DefaultSchedule
 
-    public init(body: [String: JSONValue], timeZone: String) {
+    /// A save sends the whole body back, so one that was cut is unreadable.
+    public init(body: [String: JSONValue], timeZone: String) throws {
+        guard body.values.allSatisfy(\.isComplete) else {
+            throw DecodingError.dataCorrupted(.init(codingPath: [], debugDescription: "The schedule is nested too deeply."))
+        }
         self.body = body
         let schedule = body["autostart_schedule"]?.stringValue ?? ""
         let parsedStart = AutostartForm(schedule: schedule)

@@ -13,6 +13,7 @@ import com.coder.agents.conversation.PendingQuestion
 import com.coder.agents.conversation.TurnInput
 import com.coder.agents.conversation.interrupt
 import com.coder.agents.conversation.openQuestions
+import com.coder.agents.conversation.askedForWorkspace
 import com.coder.agents.conversation.openPlan
 import com.coder.agents.conversation.send
 import com.coder.agents.conversation.withNestedCalls
@@ -88,7 +89,7 @@ internal fun ConversationView.workingStep(): String? {
 internal fun ConversationState.question(): PendingQuestion? =
     openQuestions()?.takeIf { asked -> asked.questions.none { it.question.isBlank() } }
 
-internal data class Pending(val question: PendingQuestion?, val plan: Boolean)
+internal data class Pending(val question: PendingQuestion?, val plan: Boolean, val workspace: Boolean = false)
 
 internal val runningStatuses = setOf(ChatStatus.Running, ChatStatus.Interrupting)
 
@@ -137,7 +138,7 @@ internal fun asyncQuestionAlertDecision(
     announcedDuringTurn: Boolean = false,
 ): QuestionAlertDecision {
     val sameQuestion = read?.question?.id == question.id
-    val newPending = read?.plan == true || read?.question?.let { it.id != question.id } == true
+    val newPending = read?.plan == true || read?.workspace == true || read?.question?.let { it.id != question.id } == true
     return when (status) {
         ChatStatus.Running, ChatStatus.Interrupting -> if (alertShown && (readFailed || sameQuestion)) {
             QuestionAlertDecision(QuestionAlertAction.Keep)
@@ -159,6 +160,7 @@ internal fun ConversationState.pending(announced: (String) -> Boolean = { false 
     return when {
         question != null -> Pending(question, false)
         openPlan() -> Pending(null, true)
+        askedForWorkspace() != null -> Pending(null, plan = false, workspace = true)
         else -> null
     }
 }

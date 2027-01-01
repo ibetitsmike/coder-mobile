@@ -395,7 +395,7 @@ internal class AgentAlerts(
             return
         }
         resolve(turn.id, load = { readPending(turn) { question -> questionAnnounced(turn.id, question) } }) { pending ->
-            turns[turn.id]?.let { tell(ChatAlert(it, pending?.question, plan = pending?.plan == true), chimes) }
+            turns[turn.id]?.let { tell(ChatAlert(it, pending?.question, plan = pending?.plan == true, workspace = pending?.workspace == true), chimes) }
             null
         }
     }
@@ -430,7 +430,7 @@ internal class AgentAlerts(
                     if (announce) {
                         val replacement = decision.pending
                         if (replacement != null) {
-                            tell(ChatAlert(newestTurn, replacement.question, plan = replacement.plan), chimes)
+                            tell(ChatAlert(newestTurn, replacement.question, plan = replacement.plan, workspace = replacement.workspace), chimes)
                         } else if (newestTurn.kind != null) {
                             tell(ChatAlert(newestTurn), chimes)
                         }

@@ -49,6 +49,7 @@ internal data class ChatAlert(
     val turn: Turn,
     val question: PendingQuestion? = null,
     val plan: Boolean = false,
+    val workspace: Boolean = false,
     override val error: Int? = null,
     val step: String? = null,
     override val key: String = UUID.randomUUID().toString(),
@@ -58,10 +59,10 @@ internal data class ChatAlert(
     override val title = turn.title
     override val body = when {
         question != null -> question.questions.first().question
-        plan -> null
+        plan || workspace -> null
         else -> step ?: turn.body
     }
-    override val kind = if (closed || question != null || plan) NotificationKind.NeedsYou else requireNotNull(turn.kind)
+    override val kind = if (closed || question != null || plan || workspace) NotificationKind.NeedsYou else requireNotNull(turn.kind)
     override val tag: String
         get() = if (kind == NotificationKind.Working) chatAlertKey(id) else key
 
@@ -267,7 +268,7 @@ internal class AlertNotifications(
         } else {
             val text = alert.error?.let(context::getString) ?: workingText ?: alert.notificationBody()
                 ?: context.getString(if (alert is ChatAlert && alert.plan) R.string.notify_plan_ready else when (alert.kind) {
-                    NotificationKind.NeedsYou -> R.string.chat_row_requires_action
+                    NotificationKind.NeedsYou -> if (alert is ChatAlert && alert.workspace) R.string.workspace_request_title else R.string.chat_row_requires_action
                     NotificationKind.Working -> if (alert is ChatAlert && alert.turn.status == ChatStatus.Interrupting) R.string.composer_interrupting else R.string.working
                     NotificationKind.Failures -> R.string.notify_failed_fallback
                     NotificationKind.Finishes -> R.string.notify_finished_fallback

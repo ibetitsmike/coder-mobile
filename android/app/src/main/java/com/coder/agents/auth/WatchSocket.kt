@@ -1,5 +1,6 @@
 package com.coder.agents.auth
 
+import com.coder.agents.wire.parseableJson
 import java.io.IOException
 import kotlin.math.roundToLong
 import kotlin.random.Random
@@ -117,7 +118,7 @@ internal fun WebSocket.Factory.frames(request: Request) = callbackFlow<SocketFra
         override fun onMessage(webSocket: WebSocket, text: String) {
             budget.reset()
             // Backpressure the OkHttp reader. A full channel must not truncate a finite log stream.
-            trySendBlocking(SocketFrame.Text(text))
+            trySendBlocking(SocketFrame.Text(text.parseableJson()))
         }
 
         override fun onMessage(webSocket: WebSocket, bytes: ByteString) {

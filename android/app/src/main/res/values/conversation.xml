@@ -50,6 +50,25 @@
     <string name="tool_kill_failed">Failed to kill process %1$s</string>
     <string name="tool_terminate_failed">Failed to terminate process %1$s</string>
     <string name="tool_signal_failed">Failed to signal process %1$s</string>
+    <plurals name="inner_calls">
+        <item quantity="one">%1$d tool call</item>
+        <item quantity="other">%1$d tool calls</item>
+    </plurals>
+    <string name="inner_failed" tools:ignore="PluralsCandidate">%1$s, %2$d failed</string>
+    <string name="inner_more" tools:ignore="PluralsCandidate">Show more (%1$d hidden)</string>
+    <string name="inner_loading">Loading tool calls…</string>
+    <string name="inner_load_failed">Tool calls could not be loaded.</string>
+    <string name="inner_waiting">Waiting for a connected client.</string>
+    <string name="inner_canceled">Canceled.</string>
+    <string name="inner_canceled_reason">Canceled: %1$s.</string>
+    <string name="inner_denied">Denied.</string>
+    <string name="inner_denied_reason">Denied: %1$s.</string>
+    <string name="inner_uncertain">Outcome unknown.</string>
+    <string name="inner_uncertain_reason">Outcome unknown: %1$s.</string>
+    <string name="inner_dropped">Details are no longer stored.</string>
+    <string name="inner_input_omitted">The input was too large to store.</string>
+    <string name="inner_policy_paths">A policy changed the input. The card shows only the original paths.</string>
+    <string name="inner_policy_input">A policy changed the input. The card shows the original.</string>
     <string name="steps_completed">Completed</string>
     <string name="steps_completed_count">Completed %1$s</string>
     <string name="steps_working">Working for %1$s</string>

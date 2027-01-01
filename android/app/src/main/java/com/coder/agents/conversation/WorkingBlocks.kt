@@ -7,7 +7,8 @@ private val MessageBlock.work get() = this is MessageBlock.Tool || this == Messa
 
 // Needs the user or marks a place in the history, so it stays in view. The work beside it still folds.
 private fun MessageBlock.staysOut() = when (this) {
-    is MessageBlock.Tool -> contextBoundary || name == "ask_user_question" || name == "propose_plan" || name == "open_preview"
+    is MessageBlock.Tool -> contextBoundary || name == "ask_user_question" || name == "propose_plan" || name == requestWorkspaceTool ||
+        name == "open_preview"
     is MessageBlock.Reference -> type == "hook-notice"
     else -> false
 }

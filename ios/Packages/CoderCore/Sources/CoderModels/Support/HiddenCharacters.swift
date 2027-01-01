@@ -23,9 +23,9 @@ public enum HiddenCharacters {
         replacing(text, isFile: isFile) { repeatElement(0xFFFD, count: $0.count) }
     }
 
-    /// `text` without its hidden characters.
+    /// A prompt without its hidden characters.
     public static func removed(from text: String) -> String {
-        replacing(text, isFile: true) { _ in repeatElement(0, count: 0) }
+        replacing(text, isFile: false) { _ in repeatElement(0, count: 0) }
     }
 
     private static func replacing(_ text: String, isFile: Bool, _ units: (Range<Int>) -> Repeated<UInt16>) -> String {
