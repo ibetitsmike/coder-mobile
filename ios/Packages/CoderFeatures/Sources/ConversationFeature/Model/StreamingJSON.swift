@@ -110,48 +110,70 @@ private func isJSONValueBoundary(_ input: [Character], _ index: Int) -> Bool {
     return char == "," || char == "}" || char == "]" || char.isWhitespace
 }
 
-/// TS lines 74-131. Finds the index just past the balanced JSON value that
-/// starts at `startIndex`.
-private func findBalancedJSONEnd(_ input: [Character], _ startIndex: Int) -> Partial<Int> {
-    var stack: [Character] = []
-    var escaped = false
-    var inString = false
-    var index = startIndex
-    while index < input.count {
-        let char = input[index]
+/// TS lines 74-131. Finds the end of the object or array that is a field's
+/// value. It compares bytes, as the web compares code units, and goes on
+/// where it stopped once more text arrives.
+struct ContainerScan: Sendable {
+    enum State { case open, closed, invalid }
+
+    var key: String
+    /// UTF-8 offset of the opening bracket.
+    let start: Int
+    /// UTF-8 offset of the next byte, just past the closing bracket once closed.
+    private(set) var offset: Int
+    private(set) var state = State.open
+    private var stack: [UInt8] = []
+    private var inString = false
+    private var escaped = false
+
+    init(key: String, start: Int) {
+        self.key = key
+        self.start = start
+        offset = start
+    }
+
+    mutating func advance(in text: String) {
+        guard state == .open else { return }
+        var text = text
+        text.withUTF8 { bytes in
+            while state == .open, offset < bytes.count {
+                scan(bytes[offset])
+                offset += 1
+            }
+        }
+    }
+
+    private mutating func scan(_ byte: UInt8) {
         if inString {
             if escaped {
                 escaped = false
-            } else if char == "\\" {
+            } else if byte == UInt8(ascii: "\\") {
                 escaped = true
-            } else if char == "\"" {
+            } else if byte == UInt8(ascii: "\"") {
                 inString = false
             }
-            index += 1
-            continue
+            return
         }
-        switch char {
-        case "\"":
-            inString = true
-        case "{", "[":
-            stack.append(char)
-        case "}":
-            guard stack.popLast() == "{" else { return .invalid }
-        case "]":
-            guard stack.popLast() == "[" else { return .invalid }
-        default:
-            break
+        switch byte {
+        case UInt8(ascii: "\""): inString = true
+        case UInt8(ascii: "{"), UInt8(ascii: "["): stack.append(byte)
+        case UInt8(ascii: "}"): close(UInt8(ascii: "{"))
+        case UInt8(ascii: "]"): close(UInt8(ascii: "["))
+        default: break
         }
-        if stack.isEmpty {
-            return .ok(index + 1, nextIndex: index + 1)
-        }
-        index += 1
     }
-    return .incomplete
+
+    private mutating func close(_ opening: UInt8) {
+        if stack.popLast() != opening {
+            state = .invalid
+        } else if stack.isEmpty {
+            state = .closed
+        }
+    }
 }
 
-/// TS lines 138-243. Parses one JSON value of any kind starting at
-/// `startIndex` after leading whitespace.
+/// TS lines 138-243. Parses one JSON value starting at `startIndex` after
+/// leading whitespace. `ContainerScan` handles objects and arrays.
 private func parsePartialJSONValue(_ input: [Character], _ startIndex: Int) -> Partial<JSONValue> {
     var index = startIndex
     while index < input.count, input[index].isWhitespace {
@@ -170,20 +192,6 @@ private func parsePartialJSONValue(_ input: [Character], _ startIndex: Int) -> P
             return .invalid
         case .ok(let value, let nextIndex):
             return .ok(.string(value), nextIndex: nextIndex)
-        }
-    }
-
-    if char == "{" || char == "[" {
-        switch findBalancedJSONEnd(input, index) {
-        case .incomplete:
-            return .incomplete
-        case .invalid:
-            return .invalid
-        case .ok(let end, _):
-            guard let parsed = tryParseJSONObject(String(input[index..<end])) else {
-                return .invalid
-            }
-            return .ok(parsed, nextIndex: end)
         }
     }
 
@@ -282,9 +290,10 @@ private func extractIncompleteStringContent(_ input: [Character], _ startIndex: 
 /// Where a partial object parse resumes once more text arrives, so a
 /// streaming tool call is not parsed from its first character on every
 /// delta: the fields parsed so far and the next field, or the unterminated
-/// string that is the last field's value. Only positions short of the
-/// text's last character are kept: a character boundary there cannot move
-/// when text is appended.
+/// string, object or array that is the last field's value. Only positions
+/// short of the text's last character are kept: a character boundary there
+/// cannot move when text is appended. A `ContainerScan` counts bytes, so it
+/// can stop at the end.
 struct PartialObjectCheckpoint: Sendable {
     struct OpenString: Sendable {
         var key: String
@@ -306,6 +315,17 @@ struct PartialObjectCheckpoint: Sendable {
     /// character of `openString`.
     var offset: Int
     var openString: OpenString?
+    /// The object or array that is the last field's value.
+    var container: ContainerScan?
+    /// `offset` is just past an object or array, before its comma.
+    var followsContainer = false
+
+    /// Whether `text`, which continues `source`, still ends inside the last
+    /// field's value, so that it cannot be a complete document.
+    func isInsideValue(_ text: String) -> Bool {
+        if let container { return container.state == .open }
+        return openString != nil && !text.utf8.dropFirst(offset).contains(UInt8(ascii: "\""))
+    }
 }
 
 /// The checkpoints of the most recent partial objects, one per streaming
@@ -345,9 +365,10 @@ private func utf8(_ text: String, startsWith prefix: String) -> Bool {
 /// TS lines 295-375. Recovers the fields of a partial JSON object that are
 /// already usable; nil when nothing usable has arrived. `trimmed` has no
 /// surrounding whitespace.
-private func parsePartialJSONObject(_ trimmed: String, checkpoints: PartialObjectCheckpoints) -> [String: JSONValue]? {
+private func parsePartialJSONObject(
+    _ trimmed: String, resuming resumed: PartialObjectCheckpoint?, checkpoints: PartialObjectCheckpoints
+) -> [String: JSONValue]? {
     guard trimmed.first == "{" else { return nil }
-    let resumed = checkpoints.take(continuing: trimmed)
     // "{" is one byte, so the first field starts at offset 1.
     let base = resumed?.offset ?? 1
     let input = Array(trimmed[trimmed.utf8.index(trimmed.startIndex, offsetBy: base)...])
@@ -428,6 +449,33 @@ private func parsePartialJSONObject(_ trimmed: String, checkpoints: PartialObjec
         return try? WireJSON.decoder.decode(String.self, from: data)
     }
 
+    func keep(container: ContainerScan?, offset: Int) {
+        checkpoint = PartialObjectCheckpoint(
+            source: trimmed, fields: parsed, hasFields: hasFields, offset: offset, openString: nil,
+            container: container, followsContainer: container == nil
+        )
+    }
+
+    /// Stores the value of `scan` once it has closed. False when it is still
+    /// open or not valid.
+    func takeContainer(_ scan: ContainerScan) -> Bool {
+        switch scan.state {
+        case .open:
+            keep(container: scan, offset: scan.offset)
+            return false
+        case .invalid:
+            return false
+        case .closed:
+            let start = trimmed.utf8.index(trimmed.startIndex, offsetBy: scan.start)
+            let end = trimmed.utf8.index(trimmed.startIndex, offsetBy: scan.offset)
+            guard let value = tryParseJSONObject(String(trimmed[start..<end])) else { return false }
+            parsed[scan.key] = value
+            hasFields = true
+            keep(container: nil, offset: scan.offset)
+            return true
+        }
+    }
+
     /// The rest of a field after its value: TS lines 362-374.
     enum AfterValue { case nextField, done }
     func afterValue() -> AfterValue {
@@ -450,6 +498,11 @@ private func parsePartialJSONObject(_ trimmed: String, checkpoints: PartialObjec
         parsed[open.key] = .string(value)
         hasFields = true
         index = close + 1
+        if afterValue() == .done { return finish() }
+    } else if let scan = resumed?.container {
+        guard takeContainer(scan), afterValue() == .nextField else { return finish() }
+    } else if resumed?.followsContainer == true {
+        keep(container: nil, offset: base)
         if afterValue() == .done { return finish() }
     }
 
@@ -500,6 +553,16 @@ private func parsePartialJSONObject(_ trimmed: String, checkpoints: PartialObjec
             guard let value = completeString(open, close: close) else { return finish() }
             parsed[key] = .string(value)
             index = close + 1
+        } else if quote < input.count, input[quote] == "{" || input[quote] == "[" {
+            var scan = ContainerScan(key: key, start: offset(of: quote))
+            scan.advance(in: trimmed)
+            guard takeContainer(scan) else { return finish() }
+            index = quote
+            while index < input.count, offset(of: index) < scan.offset {
+                index += 1
+            }
+            // A combining mark after the bracket: nothing valid follows.
+            if offset(of: index) != scan.offset { return finish() }
         } else {
             switch parsePartialJSONValue(input, index) {
             case .incomplete:
@@ -531,10 +594,16 @@ public func parseStreamingJSON(_ value: String) -> JSONValue? {
 
 func parseStreamingJSON(_ value: String, checkpoints: PartialObjectCheckpoints) -> JSONValue? {
     let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
-    if let complete = tryParseJSONObject(trimmed) {
+    var resumed = checkpoints.take(continuing: trimmed)
+    if var scan = resumed?.container {
+        scan.advance(in: trimmed)
+        resumed?.container = scan
+        resumed?.offset = scan.offset
+    }
+    if resumed?.isInsideValue(trimmed) != true, let complete = tryParseJSONObject(trimmed) {
         return complete
     }
-    if let partial = parsePartialJSONObject(trimmed, checkpoints: checkpoints) {
+    if let partial = parsePartialJSONObject(trimmed, resuming: resumed, checkpoints: checkpoints) {
         return .object(partial)
     }
     return nil
