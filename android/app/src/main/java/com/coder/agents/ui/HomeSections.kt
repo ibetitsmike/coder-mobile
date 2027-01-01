@@ -83,7 +83,8 @@ internal fun HomeSections(
             selection.projectPage == null && selection.chatId == null && !selection.creating
         val homeBarVisible = rail == null && !WindowInsets.isImeVisible &&
             (!detail || projectsShown) && !(hidesTabs && current == HomeSection.Workspaces)
-        val insets = if (rail != null) WindowInsets.safeDrawing.union(WindowInsets(top = 28.dp, bottom = 16.dp))
+        val railRoom = WindowInsets(top = 28.dp, bottom = 16.dp)
+        val insets = if (rail != null) WindowInsets.safeDrawing.union(railRoom)
             else WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom)
         val bottomBar: @Composable (Boolean) -> Unit = { moves ->
             if (!WindowInsets.isImeVisible) {
@@ -101,8 +102,19 @@ internal fun HomeSections(
             detail -> onDetailBack
             else -> null
         }
+        val railStyle = rail?.let { railLabelStyle(tabs, it.width) }
+        val figure = if (railStyle == null || WindowInsets.isImeVisible) null else with(LocalDensity.current) {
+            // Without the keyboard, whose every step would compose all of this again.
+            val edges = WindowInsets.systemBars.union(WindowInsets.displayCutout).union(railRoom)
+            railFigure(maxHeight, edges.getTop(this).toDp(), edges.getBottom(this).toDp(),
+                buttons = WindowInsets.tappableElement.getBottom(this).toDp(),
+                content = railContent(tabs.size, railStyle.lineHeight.toDp(), onSearch != null), needsYou = needsYou > 0)
+        }
+        val motion = if (figure != null) rememberFigureMotion(needsYou > 0) else null
         Row(Modifier.fillMaxSize().windowInsetsPadding(insets)) {
-            if (rail != null) HomeRail(tabs, selection.tab, needsYou, account, onCreate, onSearch, ::select, Modifier.width(rail.width))
+            if (rail != null && railStyle != null) {
+                HomeRail(tabs, selection.tab, needsYou, railStyle, motion, account, onCreate, onSearch, ::select, Modifier.width(rail.width))
+            }
             Column(Modifier.weight(1f).padding(end = rail?.endInset ?: 0.dp)) {
                 val body = if (rail != null) Modifier.consumeWindowInsets(WindowInsets(top = headerRoom)) else Modifier
                 // One place for both layouts, or a resize across the breakpoint loses the state of the page.
@@ -136,5 +148,6 @@ internal fun HomeSections(
                 if (homeBarVisible) bottomBar(true)
             }
         }
+        if (figure != null && motion != null) RailFigure(figure, motion)
     }
 }
