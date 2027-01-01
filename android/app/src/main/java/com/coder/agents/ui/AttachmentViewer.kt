@@ -79,6 +79,7 @@ internal fun AttachmentViewer(
     dismiss: () -> Unit,
     actions: @Composable (FilePreview?) -> Unit = {},
     footer: @Composable () -> Unit = {},
+    onShowInChat: ((Long) -> Unit)? = null,
 ) {
     val pager = rememberPagerState(start) { files.size }
     val loaded = remember { mutableStateMapOf<Int, FilePreview>() }
@@ -104,6 +105,12 @@ internal fun AttachmentViewer(
                         dismiss()
                     }) { Text(stringResource(R.string.attach_inline)) }
                     if (!file.expired) DownloadButton(file, result)
+                    AttachmentActions(file, result, onShowInChat?.let { show ->
+                        {
+                            dismiss()
+                            show(it)
+                        }
+                    })
                     actions(result)
                 }
                 HorizontalPager(pager, Modifier.weight(1f).fillMaxWidth(), userScrollEnabled = !zoomed, pageSpacing = 16.dp) { page ->

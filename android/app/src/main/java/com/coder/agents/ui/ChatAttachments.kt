@@ -1,5 +1,6 @@
 package com.coder.agents.ui
 
+import android.content.ClipData
 import android.text.format.Formatter
 import android.util.LruCache
 import android.widget.Toast
@@ -40,12 +41,14 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import com.coder.agents.R
+import com.coder.agents.attachmentShareDirectory
 import com.coder.agents.auth.HttpFailure
 import com.coder.agents.conversation.*
 import com.coder.agents.ui.theme.CoderTheme
 import com.coder.agents.wire.validResourceId
 import java.io.File
 import java.io.IOException
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
@@ -91,13 +94,15 @@ private class Viewer(
 
     fun expired(id: String?) = id != null && (id in evicted.value || id in missing)
 
-    fun stored(file: ChatAttachment, inline: ((String) -> Unit)? = null): ViewerFile = Stored(file, inline)
+    fun stored(file: ChatAttachment, inline: ((String) -> Unit)? = null, messageId: Long? = null): ViewerFile =
+        Stored(file, inline, messageId)
 
     fun open(files: List<ViewerFile>, file: ViewerFile) {
         selection.value = selection(files, file)
     }
 
-    private inner class Stored(private val file: ChatAttachment, override val inline: ((String) -> Unit)?) : ViewerFile {
+    private inner class Stored(private val file: ChatAttachment, override val inline: ((String) -> Unit)?,
+        override val messageId: Long?) : ViewerFile {
         private val key = file.cacheKey?.let { it to file.media }
         override val name get() = file.name
         override val media get() = file.media
@@ -156,13 +161,15 @@ internal fun rememberFileOpener(): (List<ViewerFile>, ViewerFile) -> Unit {
 }
 
 @Composable
-internal fun rememberStoredFiles(files: List<ChatAttachment>): List<ViewerFile> {
+internal fun rememberStoredFiles(files: List<ChatAttachment>, messages: List<Long?> = emptyList()): List<ViewerFile> {
     val viewer = LocalViewer.current
-    return remember(viewer, files) { if (viewer == null) emptyList() else files.map { viewer.stored(it) } }
+    return remember(viewer, files, messages) {
+        if (viewer == null) emptyList() else files.mapIndexed { index, file -> viewer.stored(file, messageId = messages.getOrNull(index)) }
+    }
 }
 
 @Composable
-internal fun ChatAttachments(source: ChatFiles, evicted: Set<String>, content: @Composable () -> Unit) {
+internal fun ChatAttachments(source: ChatFiles, evicted: Set<String>, onShowInChat: (Long) -> Unit = {}, content: @Composable () -> Unit) {
     val selected = retain(source) { mutableStateOf<Selection?>(null) }
     val missing = retain(source) { mutableStateSetOf<String>() }
     val known = rememberUpdatedState(evicted)
@@ -174,7 +181,7 @@ internal fun ChatAttachments(source: ChatFiles, evicted: Set<String>, content: @
             val dismiss = { selected.value = null }
             key(selection) {
                 when (selection) {
-                    is Selection.Files -> AttachmentViewer(selection.files, selection.start, dismiss)
+                    is Selection.Files -> AttachmentViewer(selection.files, selection.start, dismiss, onShowInChat = onShowInChat)
                     is Selection.Recording -> RecordingPlayback(source, selection.id, dismiss)
                 }
             }
@@ -201,28 +208,79 @@ internal fun rememberPreview(file: ViewerFile, thumbnail: Boolean, attempt: Int 
     return result
 }
 
-private class FileDownload(val busy: Boolean, val start: () -> Unit)
+private class FileAction(val busy: Boolean, val start: () -> Unit)
 
-// Null for a file that is already on the device.
 @Composable
-private fun rememberDownload(file: ViewerFile, loaded: FilePreview? = null): FileDownload? {
-    val name = file.downloadName ?: return null
-    val save = LocalAttachmentDownload.current ?: return null
+private fun rememberFileAction(file: ViewerFile, loaded: FilePreview?, failed: String, use: suspend (ByteArray) -> Unit): FileAction {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val failed = stringResource(R.string.attach_download_failed, name)
     var busy by remember(file) { mutableStateOf(false) }
-    return FileDownload(busy) {
+    return FileAction(busy) {
         if (!busy) {
             busy = true
             scope.launch {
                 try {
-                    val bytes = loaded?.bytes ?: file.load().bytes
-                    if (bytes != null) save(name, bytes) else Toast.makeText(context, failed, Toast.LENGTH_LONG).show()
+                    use((loaded?.bytes ?: file.load().bytes) ?: throw IOException())
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    Toast.makeText(context, failed, Toast.LENGTH_LONG).show()
                 } finally {
                     busy = false
                 }
             }
+        }
+    }
+}
+
+// Null for a file that is already on the device.
+@Composable
+private fun rememberDownload(file: ViewerFile, loaded: FilePreview? = null): FileAction? {
+    val name = file.downloadName ?: return null
+    val save = LocalAttachmentDownload.current ?: return null
+    return rememberFileAction(file, loaded, stringResource(R.string.attach_download_failed, name)) { save(name, it) }
+}
+
+/** Share, and a menu with Copy and the way to the file's message. Empty for a file that is already on the device. */
+@Composable
+internal fun AttachmentActions(file: ViewerFile, loaded: FilePreview?, onShowInChat: ((Long) -> Unit)?) {
+    val name = file.downloadName ?: return
+    val context = LocalContext.current
+    val root = attachmentShareDirectory(context, LocalImageOrigin.current)
+    val title = stringResource(R.string.attach_share)
+    val copyLabel = stringResource(R.string.attach_copy)
+    val share = rememberFileAction(file, loaded, stringResource(R.string.attach_share_failed, name)) {
+        context.shareFile(File(root, "share"), name, if (file.media.viewable) file.media else unknownMedia, it, title)
+    }
+    // Apart from the shared file, so that the next share does not empty the clipboard.
+    val copy = rememberFileAction(file, loaded, stringResource(R.string.attach_copy_failed, name)) {
+        if (file.media.rasterImage) {
+            val item = ClipData.Item(context.shareableFile(File(root, "copy"), name, it))
+            context.copySensitive(ClipData(name, arrayOf(file.media), item))
+        } else context.copyOrTell(copyLabel, it.decodeToString())
+    }
+    val message = file.messageId.takeIf { onShowInChat != null }
+    val copies = !file.expired && (file.media.rasterImage || file.media.previewText)
+    val tint = CoderTheme.colors.contentSecondary
+    if (!file.expired) IconButton(share.start, enabled = !share.busy) {
+        if (share.busy) CoderSpinner(16.dp)
+        else Icon(painterResource(R.drawable.ic_action_share), title, Modifier.size(20.dp), tint = tint)
+    }
+    if (copies || message != null) Box {
+        var open by remember { mutableStateOf(false) }
+        IconButton({ open = true }, enabled = !copy.busy) {
+            if (copy.busy) CoderSpinner(16.dp)
+            else Icon(painterResource(R.drawable.ic_more), stringResource(R.string.action_more), Modifier.size(20.dp), tint = tint)
+        }
+        DropdownMenu(open, { open = false }) {
+            if (copies) DropdownMenuItem({ Text(copyLabel) }, {
+                open = false
+                copy.start()
+            })
+            if (message != null) DropdownMenuItem({ Text(stringResource(R.string.attach_show_in_chat)) }, {
+                open = false
+                onShowInChat?.invoke(message)
+            })
         }
     }
 }
@@ -487,5 +545,5 @@ internal fun TurnAttachments(attachments: List<ChatAttachment>) {
 @Composable
 internal fun rememberStoredFile(): ((ChatAttachment, (String) -> Unit) -> ViewerFile)? {
     val viewer = LocalViewer.current ?: return null
-    return remember(viewer) { viewer::stored }
+    return remember(viewer) { { file, inline -> viewer.stored(file, inline) } }
 }

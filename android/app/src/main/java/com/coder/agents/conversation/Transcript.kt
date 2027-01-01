@@ -47,7 +47,7 @@ internal data class TranscriptRow(
     val attachments get() = pills?.attachments.orEmpty()
 }
 
-private val ChatMessage.durableId get() = id.takeIf { it > 0 && !it.isPendingId() }
+internal val ChatMessage.durableId get() = id.takeIf { it > 0 && !it.isPendingId() }
 
 private fun ChatMessage.copyText(): String? {
     val text = content.markdown ?: return null

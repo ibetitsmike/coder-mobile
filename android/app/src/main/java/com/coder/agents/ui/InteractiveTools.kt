@@ -59,7 +59,10 @@ internal fun ProposedPlan(id: String, output: JSONObject?, running: Boolean, vie
 }
 
 internal fun Context.copySensitive(label: String, text: String) {
-    val clip = ClipData.newPlainText(label, text)
+    copySensitive(ClipData.newPlainText(label, text))
+}
+
+internal fun Context.copySensitive(clip: ClipData) {
     clip.description.extras = PersistableBundle().apply { putBoolean(ClipDescription.EXTRA_IS_SENSITIVE, true) }
     getSystemService(ClipboardManager::class.java).setPrimaryClip(clip)
 }

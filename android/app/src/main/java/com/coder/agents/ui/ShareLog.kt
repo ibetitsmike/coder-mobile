@@ -3,6 +3,7 @@ package com.coder.agents.ui
 import android.content.ClipData
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import android.widget.Toast
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
@@ -23,24 +24,26 @@ import com.coder.agents.R
 import com.coder.agents.logShareDirectory
 import com.coder.agents.newShareFile
 import com.coder.agents.ui.theme.CoderTheme
+import java.io.File
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import okhttp3.HttpUrl
 
-// A file, because a long log does not fit in an intent. Only the last one per deployment stays.
-private suspend fun Context.shareText(name: String, text: String, title: String, origin: HttpUrl?) {
-    val uri = withContext(Dispatchers.IO) {
-        val root = logShareDirectory(this@shareText, origin)
-        root.deleteRecursively()
-        val file = newShareFile(root, name.replace('/', '-')).apply {
-            parentFile?.mkdirs()
-            writeText(text)
-        }
-        FileProvider.getUriForFile(this@shareText, "$packageName.camera", file)
+/** Writes the only file in [root], which other apps can read once they get its address. */
+internal suspend fun Context.shareableFile(root: File, name: String, bytes: ByteArray): Uri = withContext(Dispatchers.IO) {
+    root.deleteRecursively()
+    val file = newShareFile(root, name.replace('/', '-')).apply {
+        parentFile?.mkdirs()
+        writeBytes(bytes)
     }
-    val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_STREAM, uri)
+    FileProvider.getUriForFile(this@shareableFile, "$packageName.camera", file)
+}
+
+// A file, because a long log does not fit in an intent. Only the last one in [root] stays.
+internal suspend fun Context.shareFile(root: File, name: String, media: String, bytes: ByteArray, title: String) {
+    val uri = shareableFile(root, name, bytes)
+    val send = Intent(Intent.ACTION_SEND).setType(media).putExtra(Intent.EXTRA_STREAM, uri)
         .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     send.clipData = ClipData.newRawUri(name, uri)
     startActivity(Intent.createChooser(send, title))
@@ -57,7 +60,7 @@ internal fun ShareLogButton(name: String, enabled: Boolean = true, load: suspend
         sharing = true
         scope.launch {
             try {
-                context.shareText(name, load(), share, origin)
+                context.shareFile(logShareDirectory(context, origin), name, "text/plain", load().encodeToByteArray(), share)
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {

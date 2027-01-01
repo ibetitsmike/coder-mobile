@@ -14,6 +14,11 @@
     <string name="attach_view_text">View text attachment</string>
     <string name="attach_download">Download file</string>
     <string name="attach_download_failed">Couldn\'t download %1$s</string>
+    <string name="attach_share">Share</string>
+    <string name="attach_share_failed">Couldn\'t share %1$s</string>
+    <string name="attach_copy">Copy</string>
+    <string name="attach_copy_failed">Couldn\'t copy %1$s</string>
+    <string name="attach_show_in_chat">Show in chat</string>
     <string name="attach_count">Attachments (%1$d)</string>
     <string name="attach_title">Attachments</string>
     <string name="attach_view_file">View file</string>
