@@ -1,7 +1,6 @@
 package com.coder.agents
 
 import android.content.Context
-import android.content.Intent
 import android.widget.RemoteViews
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -119,7 +118,7 @@ private fun AgentCard(snapshot: AttentionSnapshot?) {
             }
         }
         Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            val create = Intent(context, MainActivity::class.java).setAction(Shortcut.NewChat.action)
+            val create = context.internalIntent(Shortcut.NewChat.action)
             Box(GlanceModifier.height(48.dp).clickable(actionStartActivity(create)), contentAlignment = Alignment.Center) {
                 Row(GlanceModifier.background(inverse).cornerRadius(8.dp)
                     .padding(horizontal = 12.dp, vertical = if (scale > largeTextScale) 6.dp else 8.dp),

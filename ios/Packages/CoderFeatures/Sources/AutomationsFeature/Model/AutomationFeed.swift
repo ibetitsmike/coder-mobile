@@ -25,6 +25,9 @@ public final class AutomationFeed {
             if filter != oldValue { generation += 1 }
         }
     }
+    /// Active or paused only, in the wide layout. The narrow one shows both as
+    /// groups (DECISIONS O19) from the same rows, so this is not in `filter`.
+    public var enabledFilter: Bool?
     public var organizationID: String? {
         didSet {
             if organizationID != oldValue { generation += 1 }

@@ -401,3 +401,8 @@ private val TerminalKey.label get() = when (this) {
     TerminalKey.Left -> R.string.terminal_key_left
     TerminalKey.Right -> R.string.terminal_key_right
 }
+
+/** Clears the clipboard if it still holds [secret], so that it does not stay there for other apps. */
+internal fun Context.forgetCopied(secret: String) {
+    if (clipboardText()?.trim() == secret) getSystemService(ClipboardManager::class.java).clearPrimaryClip()
+}

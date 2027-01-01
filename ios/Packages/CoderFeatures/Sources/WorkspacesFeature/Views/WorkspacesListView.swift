@@ -24,7 +24,6 @@ public struct WorkspacesListView: View {
     @Environment(\.shellLayout) private var layout
     @Environment(\.isShortCompact) private var isShortCompact
     @Environment(\.sharesBarRowWithStatusBar) private var sharesBarRowWithStatusBar
-    @Environment(\.accountBadge) private var accountBadge
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.findInSidebar) private var findInSidebar
     @Environment(\.sidebarFocused) private var sidebarFocused
@@ -33,7 +32,6 @@ public struct WorkspacesListView: View {
     @State private var focusedID: String?
     @FocusState private var listFocused: Bool
     @State private var searchText = ""
-    @State private var width: CGFloat = 0
     @FocusState private var searchFocused: Bool
 
     public init(
@@ -60,12 +58,6 @@ public struct WorkspacesListView: View {
     private var isSelecting: Bool { batch?.isSelecting == true }
 
     private var canCreate: Bool { templates?.canCreate == true && !isSelecting }
-
-    /// Select's place in the compact bar: not where the status bar shares
-    /// the row (Duo closed), which has room for Search and Filter only.
-    private var barHasSelect: Bool {
-        batch != nil && !model.isOffline && !(isShortCompact && sharesBarRowWithStatusBar)
-    }
 
     public var body: some View {
 #if DEBUG
@@ -107,11 +99,7 @@ public struct WorkspacesListView: View {
         .scrollContentBackground(.hidden)
         .environment(\.defaultMinListRowHeight, 0)
         .background(CoderColor.surfacePrimary.ignoresSafeArea())
-        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
-        .navigationTitle(isSelecting ? batch?.title ?? "" : L10n.string("list.title"))
-        // docs/11: short screens start collapsed to save height, except
-        // where the bar row has no room for the title (Duo closed).
-        .navigationBarTitleDisplayMode(isSelecting || (isShortCompact && !sharesBarRowWithStatusBar) ? .inline : .large)
+        .pageHeaderTitle(isSelecting ? batch?.title ?? "" : L10n.string("list.title"), isInline: isSelecting)
         .toolbar { toolbar }
         // Select mode's actions take the tab bar's place.
         .toolbar(isSelecting && layout == .compact ? .hidden : .automatic, for: .tabBar)
@@ -177,26 +165,6 @@ public struct WorkspacesListView: View {
         return .handled
     }
 
-    /// The query label's width, or nil to leave it out. It truncates before
-    /// the bar runs out of room, since the bar would otherwise fold its
-    /// buttons into an overflow menu: they need about 200 pt beside the
-    /// label, and the account button its avatar and badge. Where even a
-    /// short query would not fit, or at accessibility sizes where it would
-    /// show only its first letters, the label goes; Filter carries the query.
-    static func queryLabelWidth(barWidth: CGFloat, hasBadge: Bool, hasSelect: Bool, isAccessibilitySize: Bool = false) -> CGFloat? {
-        guard !isAccessibilitySize else { return nil }
-        let account: CGFloat = hasBadge ? 124 : 60
-        let select: CGFloat = hasSelect ? 56 : 0
-        let room = barWidth - 200 - account - select
-        return room >= 64 ? min(220, room) : nil
-    }
-
-    private var queryLabelWidth: CGFloat? {
-        Self.queryLabelWidth(
-            barWidth: width, hasBadge: accountBadge != nil, hasSelect: barHasSelect, isAccessibilitySize: dynamicTypeSize.isAccessibilitySize
-        )
-    }
-
     @ToolbarContentBuilder
     private var toolbar: some ToolbarContent {
         if let batch, batch.isSelecting {
@@ -244,70 +212,13 @@ public struct WorkspacesListView: View {
 
     @ToolbarContentBuilder
     private var browseToolbar: some ToolbarContent {
-        if isShortCompact {
-            // The title moves to the leading edge beside the query (screen 27).
-            ToolbarItem(placement: .principal) {
-                Color.clear.frame(width: 1, height: 1).accessibilityHidden(true)
+        PageHeader(
+            title: L10n.string("list.title"),
+            search: .init(label: L10n.string("list.search")) { withAnimation { model.isSearchVisible.toggle() } },
+            filter: .init(label: L10n.string("list.filter"), isActive: model.hasFilter, value: model.query) {
+                model.isFilterPresented = true
             }
-        }
-        ToolbarItem(placement: .topBarLeading) {
-            AccountButton(detail: isShortCompact ? .avatar : .badge)
-        }
-        .sharedBackgroundVisibility(.visible)
-        // Where the status bar shares the bar row (Duo closed), the row has
-        // room for the avatar, Search and Filter only. Beside the title they
-        // fall into the system overflow button, whose menu opens empty, so
-        // the large title names the page there instead.
-        if !(isShortCompact && sharesBarRowWithStatusBar) && (isShortCompact || queryLabelWidth != nil) {
-            ToolbarItem(placement: .topBarLeading) {
-                if isShortCompact {
-                    // The short bar has room for the title but not the query;
-                    // Filter shows it.
-                    Text(L10n.string("list.title"))
-                        .coderTextStyle(.rowTitle, size: 24)
-                        .foregroundStyle(CoderColor.contentPrimary)
-                        .lineLimit(1)
-                        .fixedSize()
-                } else {
-                    // The active query in the web's syntax; it opens the filter.
-                    Button { model.isFilterPresented = true } label: {
-                        Text(verbatim: model.query.isEmpty ? L10n.string("list.query.empty") : model.query)
-                            .coderTextStyle(.code, size: 14)
-                            .foregroundStyle(CoderColor.contentSecondary)
-                            .lineLimit(1)
-                            .frame(maxWidth: queryLabelWidth ?? 0, alignment: .leading)
-                    }
-                    .accessibilityLabel(L10n.format("list.query.accessibility", model.query))
-                }
-            }
-            .sharedBackgroundVisibility(.hidden)
-        }
-        ToolbarItem(placement: .topBarTrailing) {
-            Button {
-                withAnimation { model.isSearchVisible.toggle() }
-            } label: {
-                Label(L10n.string("list.search"), systemImage: "magnifyingglass")
-                    .foregroundStyle(CoderColor.contentPrimary)
-            }
-        }
-        ToolbarSpacer(.fixed, placement: .topBarTrailing)
-        ToolbarItem(placement: .topBarTrailing) {
-            Button { model.isFilterPresented = true } label: {
-                Label(L10n.string("list.filter"), systemImage: "line.3.horizontal.decrease")
-                    .foregroundStyle(CoderColor.contentPrimary)
-            }
-            .accessibilityValue(Text(verbatim: model.query))
-        }
-        if barHasSelect, let batch {
-            ToolbarSpacer(.fixed, placement: .topBarTrailing)
-            ToolbarItem(placement: .topBarTrailing) {
-                Button { batch.begin() } label: {
-                    Label(L10n.string("batch.select"), systemImage: "checklist")
-                        .foregroundStyle(CoderColor.contentPrimary)
-                }
-                .accessibilityLabel(Text(L10n.string("batch.select.accessibility")))
-            }
-        }
+        )
     }
 
     @ViewBuilder
@@ -348,10 +259,12 @@ public struct WorkspacesListView: View {
                             .listRowBackground(Color.clear)
                             .selectionDisabled()
                     }
-                    WorkspaceSegmentBar(model: model)
-                        .listRowInsets(EdgeInsets())
-                        .listRowBackground(Color.clear)
-                        .selectionDisabled()
+                    if !isGrouped {
+                        WorkspaceSegmentBar(model: model)
+                            .listRowInsets(EdgeInsets())
+                            .listRowBackground(Color.clear)
+                            .selectionDisabled()
+                    }
                     if let message = model.queryValidationMessage {
                         Text(verbatim: message)
                             .coderTextStyle(.caption)
@@ -362,22 +275,23 @@ public struct WorkspacesListView: View {
                     }
                 }
                 .listSectionSpacing(CoderMetrics.space8)
+                .listSectionMargins(.top, 0)
             }
 
             let state = model.listState
             if let workspaces = model.workspaces {
                 if workspaces.isEmpty {
                     Section { emptyView.listRowBackground(Color.clear).selectionDisabled() }
-                } else {
-                    Section {
-                        ForEach(workspaces) { workspace in
-                            if let batch, isSelecting {
-                                selectableRow(workspace, batch: batch, now: now)
-                            } else {
-                                row(workspace, now: now)
-                            }
+                } else if isGrouped {
+                    ForEach(WorkspacesListModel.groups(workspaces), id: \.segment) { group in
+                        Section {
+                            rows(group.workspaces, now: now)
+                        } header: {
+                            SectionLabel(WorkspaceSegmentBar.label(group.segment))
                         }
                     }
+                } else {
+                    Section { rows(workspaces, now: now) }
                 }
                 if !model.isOffline, state.hasNextPage || state.fetchStatus == .fetchingNextPage {
                     Section {
@@ -424,32 +338,42 @@ public struct WorkspacesListView: View {
         }
     }
 
-    private var searchField: some View {
-        HStack(spacing: CoderMetrics.space8) {
-            Image(systemName: "magnifyingglass").foregroundStyle(CoderColor.contentSecondary)
-            TextField(L10n.string("list.search.placeholder"), text: $searchText)
-                .coderTextStyle(.body)
-                .foregroundStyle(CoderColor.contentPrimary)
-                .focused($searchFocused)
-                .submitLabel(.search)
-                .autocorrectionDisabled()
-                .textInputAutocapitalization(.never)
-                .onSubmit { model.setSearchText(searchText) }
-                .onChange(of: searchText) { _, text in model.typeSearchText(text) }
-            if !searchText.isEmpty {
-                Button {
-                    searchText = ""
-                    model.setSearchText("")
-                } label: {
-                    Image(systemName: "xmark.circle.fill").foregroundStyle(CoderColor.contentSecondary)
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(L10n.string("list.search.clear"))
+    /// The phone's groups. A status from the filter sheet and Select mode
+    /// bring the chips back (DECISIONS O19).
+    private var isGrouped: Bool { layout == .compact && !isSelecting && model.filter.status == nil }
+
+    private func rows(_ workspaces: [Workspace], now: Date) -> some View {
+        ForEach(workspaces) { workspace in
+            if let batch, isSelecting {
+                selectableRow(workspace, batch: batch, now: now)
+            } else {
+                row(workspace, now: now)
             }
         }
-        .padding(.horizontal, CoderMetrics.space12)
-        .frame(minHeight: CoderMetrics.touchTarget)
-        .background(Capsule().fill(CoderColor.surfaceTertiary))
+    }
+
+    private var searchField: some View {
+        HStack(spacing: CoderMetrics.space4) {
+            PageSearchField(
+                L10n.string("list.search.placeholder"), clearLabel: L10n.string("list.search.clear"), text: $searchText,
+                isFocused: $searchFocused, onSubmit: { model.setSearchText(searchText) },
+                onClear: { searchText = ""; model.setSearchText("") }
+            )
+            .onChange(of: searchText) { _, text in model.typeSearchText(text) }
+            if let batch, !isSelecting, !model.isOffline {
+                Button {
+                    searchFocused = false
+                    batch.begin()
+                } label: {
+                    Image(systemName: "checklist")
+                        .foregroundStyle(CoderColor.contentPrimary)
+                        .frame(width: CoderMetrics.touchTarget, height: CoderMetrics.touchTarget)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(L10n.string("batch.select.accessibility"))
+            }
+        }
         .padding(.top, CoderMetrics.space8)
     }
 

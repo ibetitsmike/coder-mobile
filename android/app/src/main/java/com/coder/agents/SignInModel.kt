@@ -35,6 +35,7 @@ import com.coder.agents.conversation.previewProfileName
 import com.coder.agents.conversation.RunningUploads
 import com.coder.agents.demo.DemoServer
 import com.coder.agents.ui.PreviewProfiles
+import com.coder.agents.ui.forgetCopied
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -324,6 +325,7 @@ internal class SignInModel(application: Application) : AndroidViewModel(applicat
             try {
                 // Unlike a new OAuth grant, the token is not revoked on a failure: the user can try it again.
                 activate(oauth.paste(origin, token), existing = false)
+                getApplication<Application>().forgetCopied(token)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {

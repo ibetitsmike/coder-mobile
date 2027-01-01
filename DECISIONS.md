@@ -108,7 +108,7 @@ open chat and the draft.
 
 ### O7 The Agents list leads with chats; projects sit in the filter control (2026-12-01)
 
-On Android O19 replaces this and O8.
+On Android, on phones and on the closed Duo O19 replaces this and O8.
 
 Superseded by O8: the project choice moved from the filter sheet to the
 title. The chat tags below still hold.
@@ -147,6 +147,9 @@ design PNGs there.
   VoiceOver hint) and "Project: %@" (the tag for VoiceOver).
 
 ### O8 The list's title picks the project scope (2026-12-01)
+
+On Android, on phones and on the closed Duo O19 replaces this: the list shows all
+chats, and Projects is a place of the bar.
 
 This replaces O7's Project section in the filter sheet, its project chip
 under the quick filters and its badge count. It still replaces docs/12 D7
@@ -512,14 +515,12 @@ follow `forkNestedTools.ts` and `askUserQuestionState.ts` in ibetitsmike/coder
   (product owner, 2026-12-30). Screen readers say "Working, has a question for
   you". The server also sets the flag when the agent asks to use a workspace, and
   the icon is right there too. Widget, launcher and Siri do not change.
-- **A saved copy** of a chat on Android also has the journal's entries for its
+- **A saved copy** of a chat also has the journal's entries for its
   questions and plans, as the server sent them, in `nested_calls` beside
   `messages`. The key is missing when there are none. An entry counts toward the
   size limit with its message and leaves the copy with it. An entry from the copy
   is not asked for again, because only completed calls are saved. The text of a
-  plan is a file, so as with any other plan its card needs a connection (P82). On
-  iOS the copy does not have the entries yet, so offline the question or plan
-  shows as the command that sent it until the connection is back.
+  plan is a file, so as with any other plan its card needs a connection (P82).
 
 ### O18 A pasted session token is the backup sign-in (2026-12-29)
 
@@ -537,6 +538,8 @@ rule 1 of `handoff/docs/01`. Browser sign-in stays the first choice.
 - The token has the user's full access. OAuth2 asks for `coder:all` too (Q4).
 - There is no refresh. The server extends a session key while it is used, but
   not a token from `coder tokens create`. The first 401 ends the session.
+- After a sign-in with a pasted token, Android clears the clipboard if it still
+  holds that token.
 - Signing out revokes the token with `POST /api/v2/users/logout`, as
   `coder logout` does. A token that is also used elsewhere stops working there,
   and the page says that signing out revokes it.
@@ -545,8 +548,8 @@ rule 1 of `handoff/docs/01`. Browser sign-in stays the first choice.
 
 The product owner chose this after trying it on his phone, and then the same for
 wide windows on Android. "The bar" below is the one of a narrow window, below 600 dp.
-What differs in a wide window is at the end. iOS has the bar, the
-figure and the panel on the iPhone and the closed Duo; the header follows.
+What differs in a wide window is at the end. iOS has all of it on the
+iPhone and the closed Duo.
 
 **The bar** floats 16 dp from the sides above the system's bar and has Chats,
 Projects, Automate and Workspaces. It takes the place of the tabs. Every tab has
@@ -620,6 +623,11 @@ switcher (O9).
 
 On iOS:
 
+- On the closed Duo the header has no room for the title, so it is the large title
+  below the header there.
+- Search and filter stand together, and the search field opens below the header.
+  Selecting workspaces is the button beside that field and in a row's menu.
+- In the demo the badge "Demo" stands in the place of the picture.
 - Send feedback is not in the panel. It is only on Android (P86, product owner,
   2026-12-31).
 - Settings lies over the tab where it was opened, with its own back button and the
@@ -672,8 +680,8 @@ else. They stand until the product owner changes them.
 
 ### P1 The usage rings show on the chat list on every layout; Settings has Usage everywhere (2026-11-21, compact 2026-12-30)
 
-On Android O19 replaces this: the rings are not there, the panel behind the profile
-picture has the numbers.
+On Android, on phones and on the closed Duo O19 replaces this: the rings are not
+there, the panel behind the profile picture has the numbers.
 
 The web shows the usage rings (`UsageIndicator.tsx`: AI spend and workspace
 quota) only in the sidebar footer, which is hidden below the `sm` breakpoint
@@ -1617,6 +1625,9 @@ differ or are easy to undo by mistake:
   exist.
 - App Shortcuts, the widget and the tile stay as they are. They need no
   assistant.
+- The service is off before Android 16, which has no App Functions.
+- A title in the answer is one line of at most 100 characters, without hidden
+  characters.
 
 ### P43 MCP server icons on iOS (2026-12-23)
 

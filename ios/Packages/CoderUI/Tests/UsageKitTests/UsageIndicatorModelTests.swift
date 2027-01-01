@@ -395,6 +395,25 @@ struct UsageIndicatorModelTests {
         try await until { deployment.spendFetches == 2 }
         #expect(model.sections.ringsLabel == "AI spend")
     }
+
+    @Test("Spend or a quota from its warning line on is near the limit", arguments: [
+        (spend: 12_400_000, credits: 12, isNear: false),
+        (spend: 42_500_000, credits: 12, isNear: true),
+        (spend: 60_000_000, credits: 12, isNear: true),
+        (spend: 12_400_000, credits: 18, isNear: true),
+    ] as [(spend: Int64, credits: Int, isNear: Bool)])
+    func nearLimit(spend: Int64, credits: Int, isNear: Bool) async throws {
+        let deployment = Deployment(
+            gatewayVisible: true, siteSpend: spendStatus(spend: spend, limit: 50_000_000),
+            organizations: [organization()], quota: WorkspaceQuota(creditsConsumed: credits, budget: 20)
+        )
+        let (model, run) = start(deployment)
+        defer { run.cancel() }
+        #expect(!model.isNearLimit)
+        try await until { model.sections.count == 2 }
+        #expect(model.isNearLimit == isNear)
+    }
+
     @Test("Without a default organization the quota is never requested")
     func quotaWithoutDefaultOrganization() async throws {
         let deployment = Deployment(gatewayVisible: false, organizations: [organization(isDefault: false)])

@@ -4,7 +4,6 @@ import CoderModels
 import DesignKit
 import Foundation
 import QueryCache
-import QuartzCore
 import SwiftUI
 import UIKit
 
@@ -12,10 +11,6 @@ import UIKit
 /// (some with emoji or URL icons, one without chats, one whose chats are all
 /// older than the first unscoped page) and 110 chats served 50 a page with a
 /// network's delay.
-/// `-CoderScopeCycle` switches scope 20 times by itself and logs every
-/// switch and every frame whose list state changed as `SCOPE ...` lines;
-/// `-CoderScopeMonitor` only logs, for switches made through the menu.
-/// `-CoderScopeAllProjects` opens the "All projects" sheet.
 /// `-CoderScopeTitleName <name>` renames the first project and opens scoped
 /// to it, for the title's glyph checks.
 /// `-CoderScopePins` serves project summaries: Reliability (needs
@@ -173,10 +168,6 @@ enum ScopeSwitchHarness {
         let matching = rows.filter { params.status != .unread || $0.hasUnread }
         return Array(matching.dropFirst(offset).prefix(ChatListParams.pageLimit))
     }
-
-    /// All chats to a project, project to project (with and without
-    /// chats on the device, and with none at all), and back.
-    static let cycle: [Int?] = [0, 1, nil, billing, 2, reliability, nil, 3, 0, billing, nil, 1, reliability, 2, nil, 0, 3, billing, 1, nil]
 }
 
 /// Icons without a network: an emoji path draws its emoji, the docs URL a
@@ -207,93 +198,6 @@ enum HarnessIcons {
         }
         guard let data = image.pngData() else { throw Missing() }
         return data
-    }
-}
-
-struct HarnessScopeSwitch: View {
-    @State private var model = ScopeSwitchHarness.model()
-    @State private var actions: ChatActionsModel?
-
-    var body: some View {
-        NavigationStack {
-            if let actions {
-                AgentsListView(
-                    model: model, actions: actions,
-                    onNewChat: {}, onOpenChat: { _ in }, onOpenProject: { _ in }
-                )
-                .bottomBarRoom(withButton: true)
-            }
-        }
-        .harnessBottomBar(.chats, create: "New chat")
-        .onAppear {
-            if actions == nil { actions = AgentsHarness.actions(cache: model.cache) }
-        }
-        .agentsListPresentations(model) { _ in }
-        .remoteIconStore(HarnessIcons.store)
-        .task {
-            let arguments = ProcessInfo.processInfo.arguments
-            if arguments.contains("-CoderScopeAllProjects") {
-                try? await Task.sleep(for: .seconds(1))
-                model.isAllProjectsPresented = true
-            }
-            guard arguments.contains("-CoderScopeCycle") || arguments.contains("-CoderScopeMonitor") else { return }
-            let monitor = ScopeFrameMonitor(model: model)
-            monitor.start()
-            guard arguments.contains("-CoderScopeCycle") else { return }
-            try? await Task.sleep(for: .seconds(3))
-            for (step, target) in ScopeSwitchHarness.cycle.enumerated() {
-                let name = target.map { ScopeSwitchHarness.projects[$0].name } ?? "All chats"
-                ScopeFrameMonitor.log("SWITCH \(step + 1) to=\(name)")
-                model.selectScope(target.map(ScopeSwitchHarness.projectID))
-                try? await Task.sleep(for: .seconds(1.6))
-            }
-            ScopeFrameMonitor.log("DONE")
-            monitor.stop()
-        }
-    }
-}
-
-/// Logs, on each display frame, what the list would show when that
-/// changed: its title and skeleton, empty or the row count.
-@MainActor
-final class ScopeFrameMonitor: NSObject {
-    private let model: AgentsListModel
-    private var link: CADisplayLink?
-    private var last = ""
-    private var frame = 0
-
-    init(model: AgentsListModel) {
-        self.model = model
-    }
-
-    static func log(_ line: String) {
-        print(String(format: "SCOPE t=%.3f ", CACurrentMediaTime()) + line)
-        fflush(stdout)
-    }
-
-    func start() {
-        let link = CADisplayLink(target: self, selector: #selector(tick))
-        link.add(to: .main, forMode: .common)
-        self.link = link
-    }
-
-    func stop() {
-        link?.invalidate()
-    }
-
-    @objc private func tick() {
-        frame += 1
-        let shown: String
-        if let content = model.content(now: model.clock()) {
-            let rows = content.allSections.reduce(0) { $0 + $1.chats.count }
-            shown = content.isEmpty ? "empty" : "rows=\(rows)"
-        } else {
-            shown = model.listState.status == .error ? "error" : "skeleton"
-        }
-        let state = "title=\(model.scopeLabel ?? "All chats") \(shown)"
-        guard state != last else { return }
-        last = state
-        Self.log("FRAME \(frame) \(state)")
     }
 }
 #endif

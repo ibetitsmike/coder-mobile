@@ -273,6 +273,25 @@ private struct NestedCallFixture: Decodable {
             }
         }
     }
+
+    @Test func aSavedCopyShowsEverySharedCaseTheSame() throws {
+        let url = Fixture.root.appending(path: "chat-nested-calls/cases.json")
+        let fixture = try WireJSON.decoder.decode(NestedCallFixture.self, from: Data(contentsOf: url))
+        let chat = try WireJSON.decoder.decode(Chat.self, from: Fixture.data("chat", "no-children"))
+        for item in fixture.cases {
+            var state = ChatStoreState()
+            state.seed(ChatMessagesResponse(messages: item.messages.reversed(), queuedMessages: [], hasMore: false, snapshotVersion: 1))
+            let data = try #require(ChatCopy(state: state, chat: chat, nestedCalls: item.nestedCalls)?.encoded(), "\(item.name)")
+            let copy = try #require(ChatCopy.decode(data), "\(item.name)")
+            let messages = Array(copy.page.messages.reversed())
+            #expect(
+                parseMessagesWithMergedTools(messages, nestedCalls: copy.nestedCalls)
+                    == parseMessagesWithMergedTools(item.messages, nestedCalls: item.nestedCalls), "\(item.name)"
+            )
+            let keys = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any]).keys
+            #expect(keys.contains("nested_calls") == !copy.nestedCalls.isEmpty, "\(item.name)")
+        }
+    }
 }
 
 @Suite struct AsyncVoiceAnswerTests {

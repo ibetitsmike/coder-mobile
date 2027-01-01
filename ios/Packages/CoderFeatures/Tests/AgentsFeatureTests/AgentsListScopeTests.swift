@@ -149,6 +149,24 @@ struct AgentsListScopeTests {
         #expect(model.scopedProject?.name == "Platform")
     }
 
+    @Test("A narrow window lists all chats while a wide one keeps its project (DECISIONS O19)")
+    func narrowWindowBesideAWideOne() async throws {
+        let plain = makeChat(id: "plain", updatedAt: "2026-06-15T11:00:00Z")
+        let inProject = makeChat(id: "c1", updatedAt: "2026-06-15T10:00:00Z", extra: ["project_id": "p1"])
+        let model = makeModel(listed: [plain, inProject], projectChats: [inProject])
+        model.start()
+        try await waitForProjects(model)
+        model.selectScope("p1")
+        try await waitFor { model.chats(in: nil)?.count == 2 && model.chats?.map(\.id) == ["c1"] }
+
+        #expect(model.content(in: nil, now: parseStamp("2026-06-15T12:00:00Z"))?.project(of: inProject)?.id == "p1")
+        #expect(model.listKey(in: nil) != model.listKey)
+        #expect(model.projectID == "p1")
+        #expect(ChatSearchModel(list: model, followsProject: false).searchProjectID == nil)
+        #expect(ChatSearchModel(list: model, followsProject: false).recentChats.count == 2)
+        #expect(ChatSearchModel(list: model).searchProjectID == "p1")
+    }
+
     @Test("Switching scope shows the project's loaded chats at once (SPEC 8.1)")
     func scopedListStartsFromLoadedChats() async throws {
         let inProject = makeChat(id: "c1", updatedAt: "2026-06-15T10:00:00Z", extra: ["project_id": "p1"])

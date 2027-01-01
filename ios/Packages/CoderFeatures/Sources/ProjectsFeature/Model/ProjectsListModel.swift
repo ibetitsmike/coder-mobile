@@ -23,6 +23,8 @@ public final class ProjectsListModel {
         public enum Kind: Hashable {
             case pinned
             case projects
+            case yours
+            case shared
         }
 
         public let kind: Kind
@@ -116,6 +118,19 @@ public final class ProjectsListModel {
 
     /// The selected tab's sections.
     public var sections: [Section] { sections(for: tab) }
+
+    /// The phone's page has both tabs as groups (DECISIONS O19), the pinned
+    /// projects first in each.
+    public var groups: [Section] {
+        Tab.allCases.compactMap { tab in
+            let rows = sections(for: tab).flatMap(\.rows)
+            guard !rows.isEmpty else { return nil }
+            return Section(
+                kind: tab == .yours ? .yours : .shared,
+                title: L10n.string(tab == .yours ? "list.group.yours" : "list.group.shared"), rows: rows
+            )
+        }
+    }
 
     /// The tab that lists the project, nil while it is not loaded. The
     /// tabs split by owner, so a project is in one of them only.
@@ -282,7 +297,7 @@ public final class ProjectsListModel {
     /// the tab, so a pin in the other tab cannot make the move a no-op.
     public func movePinned(_ projectID: String, by offset: Int) {
         guard let pins else { return }
-        let shown = sections.first { $0.kind == .pinned }?.rows.map(\.id) ?? []
+        let shown = sections(for: self.tab(of: projectID) ?? tab).first { $0.kind == .pinned }?.rows.map(\.id) ?? []
         guard let index = shown.firstIndex(of: projectID), shown.indices.contains(index + offset) else { return }
         var order = pins.pinnedIDs
         guard let from = order.firstIndex(of: projectID), let to = order.firstIndex(of: shown[index + offset]) else { return }

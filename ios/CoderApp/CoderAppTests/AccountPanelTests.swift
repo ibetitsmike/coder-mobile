@@ -26,7 +26,9 @@ struct AccountPanelTests {
     @Test func tabsAreReadWithoutThem() async throws {
         let labels = try await labels(argument: "CoderInitialTab", value: "agents", until: "Search chats")
         #expect(!labels.contains("Exit Demo"))
-        #expect(labels.filter { ["Chats", "Projects", "Workspaces", "New chat"].contains($0) } == ["New chat", "Chats", "Projects", "Workspaces"])
+        let read = labels.filter { ["Chats", "Projects", "Workspaces", "New chat"].contains($0) }
+        // The first is the page's title.
+        #expect(read == ["Chats", "New chat", "Chats", "Projects", "Workspaces"], "\(read)")
     }
 
     private func labels(argument: String, value: Any, until expected: String) async throws -> [String] {

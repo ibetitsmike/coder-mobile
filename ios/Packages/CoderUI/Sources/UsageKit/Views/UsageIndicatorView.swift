@@ -6,19 +6,17 @@ import SwiftUI
 /// Renders nothing while there is no section.
 public struct UsageIndicatorButton: View {
     let model: UsageIndicatorModel
-    let limit: Int
     @State private var showsMenu = false
 
-    public init(model: UsageIndicatorModel, limit: Int = .max) {
+    public init(model: UsageIndicatorModel) {
         self.model = model
-        self.limit = limit
     }
 
     public var body: some View {
 #if DEBUG
         let _ = StreamPerfSpans.count("body.UsageButton")
 #endif
-        let sections = Array(model.sections.prefix(limit))
+        let sections = model.sections
         if !sections.isEmpty {
             Button { showsMenu = true } label: {
                 HStack(spacing: CoderMetrics.space12) {

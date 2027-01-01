@@ -41,7 +41,8 @@ public final class AgentsListModel {
     /// `archived:false source:created_by_me` (docs/06 section 2.1).
     public private(set) var params: ChatListParams
     /// The project the list is scoped to, picked in the title menu
-    /// (DECISIONS.md O8). Nil lists every chat.
+    /// (DECISIONS.md O8). Nil lists every chat. Narrow windows have no such
+    /// choice (O19) and share this model, so they read the list of no project.
     public private(set) var projectID: String?
     /// The stored scope's label, the title until the project list loads.
     public private(set) var storedScopeLabel: String?
@@ -257,15 +258,18 @@ public final class AgentsListModel {
 
     /// A scoped list shares the project page's key family, so watch events
     /// and mutations update it as they update that page.
-    public var listKey: QueryKey {
-        if let projectID { .chatProjectList(projectID: projectID, params: params) } else { .chatList(params) }
-    }
+    public var listKey: QueryKey { listKey(in: projectID) }
     public var listState: QueryState { cache.state(listKey) }
 
+    public func listKey(in projectID: String?) -> QueryKey {
+        if let projectID { .chatProjectList(projectID: projectID, params: params) } else { .chatList(params) }
+    }
+
     /// When the server last confirmed the rows on screen.
-    public var shownConfirmedAt: Date? {
-        if listKey == .chatList(Self.defaultParams) { return listConfirmedAt }
-        return listState.dataUpdatedAt ?? listConfirmedAt
+    public func shownConfirmedAt(in projectID: String?) -> Date? {
+        let key = listKey(in: projectID)
+        if key == .chatList(Self.defaultParams) { return listConfirmedAt }
+        return cache.state(key).dataUpdatedAt ?? listConfirmedAt
     }
 
     /// The server cannot be reached and the chat has no copy.
@@ -283,8 +287,10 @@ public final class AgentsListModel {
     /// arrives, none of its chats on the device means nothing is known yet,
     /// not an empty project: nil, so the list shows its skeleton
     /// (`ProjectFolderChats.tsx:99-106`).
-    public var chats: [Chat]? {
-        let fetched = cache.data(listKey, as: ChatPages.self)?.pages.flatMap(params.select)
+    public var chats: [Chat]? { chats(in: projectID) }
+
+    public func chats(in projectID: String?) -> [Chat]? {
+        let fetched = cache.data(listKey(in: projectID), as: ChatPages.self)?.pages.flatMap(params.select)
         guard let projectID else { return fetched }
         let listed = cache.data(.chatList(params), as: ChatPages.self)?.pages.flatMap(params.select)
         var byID: [String: Chat] = [:]
@@ -359,12 +365,14 @@ public final class AgentsListModel {
         return ChatModelNames(models: all, isLoading: isLoading)
     }
 
-    public func content(now: Date) -> ChatListContent? {
+    public func content(now: Date) -> ChatListContent? { content(in: projectID, now: now) }
+
+    public func content(in projectID: String?, now: Date) -> ChatListContent? {
         #if DEBUG
         let span = StreamPerfSpans.begin()
         defer { StreamPerfSpans.end("derive.content", span) }
         #endif
-        guard let chats else { return nil }
+        guard let chats = chats(in: projectID) else { return nil }
         // Every row of a scoped list is in its project, so none is tagged.
         let tagged = projectID == nil ? projects : []
         return ChatListContent(chats: chats, currentUserID: currentUserID, projects: tagged, groupBy: groupBy, now: now)
@@ -510,17 +518,23 @@ public final class AgentsListModel {
     // MARK: Actions
 
     /// Pull to refresh: refetch every loaded page and wait.
-    public func refresh() async {
+    public func refresh() async { await refresh(in: projectID) }
+
+    public func refresh(in projectID: String?) async {
         if projectID != nil, showsProjects { cache.invalidate(.key(.chatProjects)) }
-        await cache.refetch(listKey)
+        await cache.refetch(listKey(in: projectID))
     }
 
-    public func retry() {
-        cache.invalidate(.key(listKey))
+    public func retry() { retry(in: projectID) }
+
+    public func retry(in projectID: String?) {
+        cache.invalidate(.key(listKey(in: projectID)))
     }
 
-    public func loadMore() {
-        cache.fetchNextPage(listKey)
+    public func loadMore() { loadMore(in: projectID) }
+
+    public func loadMore(in projectID: String?) {
+        cache.fetchNextPage(listKey(in: projectID))
     }
 
     public func toggleExpanded(_ chatID: String) {
