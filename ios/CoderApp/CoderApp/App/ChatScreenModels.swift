@@ -115,6 +115,16 @@ final class ChatScreenModels {
         conversation.onStreamStart = nil
         agentsList?.chatScreenStopped(chatID)
     }
+
+    /// Stops for good, once the composer has no request in flight. The wait
+    /// holds the models, because their store can be gone by then.
+    func stopOnceSettled() {
+        guard composer.isSubmissionPending else { return stop() }
+        Task {
+            for await pending in Observations({ self.composer.isSubmissionPending }) where !pending { break }
+            stop()
+        }
+    }
 }
 
 /// The open conversations, one per chat on the Agents path. A chat that
@@ -185,17 +195,13 @@ final class ChatScreenStore {
         }
     }
 
-    /// The session is over. Stops every conversation as `retain(only:)`
-    /// does, and keeps what the shell still shows.
+    /// The session is over. What the shell still shows stays.
     func end() {
-        for (chatID, model) in models {
-            if model.composer.isSubmissionPending {
-                retainUntilSettled(chatID, model)
-            } else {
-                model.stop()
-            }
-        }
+        for model in models.values { model.stopOnceSettled() }
     }
+
+    /// A closed window takes its store with it, and so does the shell of a session that ended.
+    isolated deinit { end() }
 
     private func retainUntilSettled(_ chatID: String, _ model: ChatScreenModels) {
         guard settling[chatID] == nil else { return }
@@ -204,7 +210,6 @@ final class ChatScreenStore {
             for await pending in Observations({ composer.isSubmissionPending }) where !pending { break }
             guard let self else { return }
             settling[chatID] = nil
-            if session.hasEndedChats { end() }
             retain(only: pathChatIDs)
         }
     }
