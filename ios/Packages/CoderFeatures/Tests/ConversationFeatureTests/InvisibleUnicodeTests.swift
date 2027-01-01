@@ -23,11 +23,48 @@ struct InvisibleUnicodeTests {
         #expect(composer.invisibleCharacterCount == 0)
     }
 
-    @Test("A ZWJ inside an emoji sequence counts, as on the web")
-    func emojiJoinerCounts() throws {
+    @Test("A ZWJ inside an emoji sequence is ordinary text, one alone is not")
+    func emojiJoiner() throws {
         let composer = try ComposerFixture().composer
         composer.text = "👨‍👩‍👧"
+        #expect(composer.invisibleCharacterCount == 0)
+        composer.text = "a\u{200D}b"
+        #expect(composer.invisibleCharacterCount == 1)
+    }
+
+    @Test("A byte order mark at the start of a line counts, because a prompt is not a file")
+    func byteOrderMark() throws {
+        let text = "\u{FEFF}Ship\n\u{FEFF}it"
+        let composer = try ComposerFixture().composer
+        composer.text = text
         #expect(composer.invisibleCharacterCount == 2)
+        let newChat = try NewChatFixture(storage: [NewChatModel.draftKey: text]).model
+        #expect(newChat.invisibleCharacterCount == 2)
+        newChat.text = "\u{FEFF}Ship"
+        #expect(newChat.invisibleCharacterCount == 1)
+    }
+
+    @Test("Shared text loses its hidden characters, and the composer says so until the next edit")
+    func sharedText() throws {
+        let note = "Hidden characters were removed from the shared text."
+        let composer = try ComposerFixture().composer
+        composer.text = "Mine\u{200B}"
+        composer.addShared(text: "Run\u{202E} it", files: [])
+        #expect(composer.text == "Mine\u{200B}\nRun it")
+        #expect(composer.hiddenCharactersNotice == L10n.string("composer.invisible.one"))
+        composer.text = ""
+        composer.addShared(text: "Run\u{202E} it", files: [])
+        composer.addShared(text: "Then this", files: [])
+        #expect(composer.hiddenCharactersNotice == note)
+        composer.text += "!"
+        #expect(composer.hiddenCharactersNotice == nil)
+
+        let newChat = try NewChatFixture().model
+        newChat.addShared(text: "\u{200B}", files: [])
+        #expect(newChat.text.isEmpty)
+        #expect(newChat.hiddenCharactersNotice == note)
+        newChat.text = "Build"
+        #expect(newChat.hiddenCharactersNotice == nil)
     }
 
     @Test("A restored draft warns at once")

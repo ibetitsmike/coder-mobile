@@ -50,7 +50,7 @@ let package = Package(
             resources: [.process("Resources/Localizable.xcstrings")]
         ),
         .testTarget(name: "MarkdownKitTests", dependencies: ["MarkdownKit"]),
-        .target(name: "DiffKit", dependencies: ["DesignKit"], resources: [.process("Resources/Localizable.xcstrings")]),
+        .target(name: "DiffKit", dependencies: ["DesignKit", .product(name: "CoderModels", package: "CoderCore")], resources: [.process("Resources/Localizable.xcstrings")]),
         .testTarget(
             name: "DiffKitTests",
             dependencies: ["DiffKit"],

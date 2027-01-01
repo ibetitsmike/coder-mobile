@@ -30,6 +30,7 @@ struct WorkspaceTerminalView: View {
                 .navigationTitle(Text(verbatim: request.title))
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbarBackground(CoderColor.surfacePrimary, for: .navigationBar)
+                .toolbarColorScheme(.dark, for: .navigationBar)
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
                         Button(role: .close) {

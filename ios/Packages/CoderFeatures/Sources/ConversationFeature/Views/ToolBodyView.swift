@@ -159,7 +159,7 @@ struct ToolBodyView: View {
             // here it keeps the full path the header label shortens.
             VStack(alignment: .leading, spacing: 0) {
                 ToolFileHeader(path: path, diff: nil)
-                CodeBox(text: content)
+                CodeBox(text: HiddenCharacters.shown(content))
             }
         case .diffs(let files):
             VStack(alignment: .leading, spacing: 0) {
@@ -432,7 +432,7 @@ struct ToolFileHeader: View {
                     .foregroundStyle(CoderColor.gitModified)
                     .accessibilityHidden(true)
             }
-            Text(verbatim: path)
+            Text(verbatim: HiddenCharacters.shown(path, isFile: false))
                 .coderTextStyle(.code)
                 .foregroundStyle(CoderColor.contentPrimary)
                 .lineLimit(1)

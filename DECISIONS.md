@@ -793,6 +793,8 @@ consent per message and source until the conversation closes. Nothing is
 stored across visits, and no external image loads before the reader taps
 Load, so the web's privacy goal (Cure53 CDM-02-006) still holds.
 
+The product owner confirmed on 2026-12-29 which images load without **Load**.
+
 ### P4 Code highlighting ships 232 of shiki's 242 grammars (2026-11-21)
 
 Markdown code blocks are highlighted by the web's own highlighter, shiki
@@ -1718,6 +1720,8 @@ picture in its details.
 - A tool search lists the tools it found. The web shows their names and
   descriptions, and Android adds the logo of the server each tool is from. A
   description is cut after three lines until the user taps it.
+
+The product owner confirmed on 2026-12-29 which images load without **Load**.
 
 ### P45 Android's composer shows server logos and no numbers (2026-12-23)
 
@@ -3320,8 +3324,8 @@ Both apps. Android leads the wording, iOS uses the same words.
 
 - The text of a link shows alone in New chat. The user's own draft stays as it is
   and comes back with "Discard", or once the form closes or the chat is sent.
-- Above it stands "This text came from a link" with the caution of the web. On
-  Android the note stays until the text is sent or discarded.
+- Above it stands "This text came from a link" with the caution of the web. It
+  stays until the text is sent or discarded, also after an edit.
 - The text is never saved, also not after an edit. Without the process it is gone.
 
 **Copying in the terminal** (2027-01-01)

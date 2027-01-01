@@ -200,7 +200,7 @@ internal fun SkillEditor(
                 else -> false
             }
         }, onEscape = onEscape, onSend = onSend)
-    val invisible = remember(draft.text) { countInvisibleCharacters(draft.text) }
+    val invisible = remember(draft.text) { countInvisibleCharacters(draft.text, file = false) }
     val warning = when {
         invisible > 0 -> pluralStringResource(R.plurals.composer_invisible, invisible, invisible)
         draft.sharedTextRemoved -> stringResource(R.string.composer_shared_text_removed)

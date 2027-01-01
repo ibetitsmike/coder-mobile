@@ -31,7 +31,7 @@ extension NewChatModel {
     /// Adds what another app shared to the draft: text on a new line, files
     /// as attachments.
     public func addShared(text shared: String, files: [URL]) {
-        if !shared.allSatisfy(\.isWhitespace) { text += (text.isEmpty ? "" : "\n") + shared }
+        addShared(text: shared)
         for url in files {
             guard let file = try? ComposerIncomingFile(contentsOf: url) else { continue }
             if isChatAttachmentMediaType(file.mediaType) || uploadsAsJPEG(file.mediaType) {
@@ -102,7 +102,8 @@ private struct NewChatPage: View {
         .task(id: model.effectiveOrganization?.id) { await model.loadOrganization() }
         .task(id: [model.organizationID, model.skillProjectID]) { await model.observeSlashQueries() }
         .onChange(of: [model.organizationID, model.skillProjectID], initial: true) { model.reconcileSkillChipScope() }
-        .onAppear { if !isInline { isPromptFocused = true } }
+        // At accessibility sizes the keyboard would scroll a link's caution away.
+        .onAppear { if !isInline, !(dynamicTypeSize.isAccessibilitySize && model.linkPrompt != nil) { isPromptFocused = true } }
         .onChange(of: model.focusRequest) { isPromptFocused = true }
         .modifier(ProjectActionsForegroundRefetch(host: model))
         .alert(
@@ -194,7 +195,8 @@ private struct NewChatPage: View {
                     .padding(.horizontal, 16)
                     .padding(.bottom, 4)
                 if let warning = model.linkPromptWarning {
-                    PromptLinkWarning(text: warning)
+                    PromptLinkWarning(text: warning, onDiscard: model.discardLinkPrompt)
+                        .disabled(model.isSubmitting)
                         .padding(.horizontal, 24)
                         .padding(.bottom, 4)
                         .id(Self.cautionAnchor)
@@ -212,8 +214,8 @@ private struct NewChatPage: View {
                 // cover the caution and the prompt, so it follows the editor
                 // as in the web's composer (`AgentChatInput.tsx:1125-1145`).
                 // Smaller, the bar keeps it in view above the keyboard.
-                if dynamicTypeSize.isAccessibilitySize, model.invisibleCharacterCount > 0 {
-                    InvisibleUnicodeWarning(count: model.invisibleCharacterCount)
+                if dynamicTypeSize.isAccessibilitySize, let notice = model.hiddenCharactersNotice {
+                    InvisibleUnicodeWarning(text: notice)
                         .padding(.horizontal, 16)
                         .padding(.top, 8)
                         .padding(.bottom, 12)
@@ -532,8 +534,8 @@ private struct NewChatPage: View {
                 AgentSetupNoticeView(notice: notice, setup: model.setup, organizationName: model.effectiveOrganization?.name)
                     .padding(.horizontal, 16)
             }
-            if isInline || !dynamicTypeSize.isAccessibilitySize, model.invisibleCharacterCount > 0 {
-                InvisibleUnicodeWarning(count: model.invisibleCharacterCount)
+            if isInline || !dynamicTypeSize.isAccessibilitySize, let notice = model.hiddenCharactersNotice {
+                InvisibleUnicodeWarning(text: notice)
                     .padding(.horizontal, 16)
             }
             if let error = model.dictation.error, !model.dictation.isRecording {
@@ -800,16 +802,28 @@ private struct NewChatWorkspacePicker: View {
 /// The prompt link's caution (`AgentChatInput.tsx:1044-1051`).
 private struct PromptLinkWarning: View {
     let text: String
+    let onDiscard: () -> Void
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 6) {
-            Image(systemName: "exclamationmark.triangle")
-                .accessibilityHidden(true)
-            Text(verbatim: text)
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                Image(systemName: "exclamationmark.triangle")
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(L10n.string("newChat.promptLink.title")).fontWeight(.semibold)
+                    Text(verbatim: text)
+                }
                 .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .foregroundStyle(CoderColor.warning)
+            .accessibilityElement(children: .combine)
+            Button(L10n.string("newChat.promptLink.discard"), action: onDiscard)
+                .foregroundStyle(CoderColor.contentLink)
+                .frame(minHeight: CoderMetrics.touchTarget)
+                .contentShape(Rectangle())
+                .buttonStyle(.plain)
+                .frame(maxWidth: .infinity, alignment: .trailing)
         }
         .coderTextStyle(.caption)
-        .foregroundStyle(CoderColor.warning)
-        .accessibilityElement(children: .combine)
     }
 }

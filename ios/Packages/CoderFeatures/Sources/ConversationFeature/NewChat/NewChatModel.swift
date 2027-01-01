@@ -20,20 +20,21 @@ public final class NewChatModel {
     public var text: String {
         didSet {
             guard text != oldValue else { return }
-            invisibleCharacterCount = PromptText.countInvisibleCharacters(text)
-            if let linkPrompt, text != linkPrompt { isLinkPromptEdited = true }
+            removedFromShared = false
+            invisibleCharacterCount = HiddenCharacters.count(in: text, isFile: false)
             if !isSubmitting { persistDraft() }
         }
     }
     /// The web's `invisibleCharCount` (`AgentChatInput.tsx:720-741`).
     public private(set) var invisibleCharacterCount = 0
+    private var removedFromShared = false
+    public var hiddenCharactersNotice: String? { ConversationFeature.hiddenCharactersNotice(count: invisibleCharacterCount, removed: removedFromShared) }
     public private(set) var attachments: [ComposerAttachment] = []
     /// Skill chips from the "/" menu, sent ahead of the text. Writes persist
     /// the draft, as the text's do.
     public internal(set) var chips: [ComposerChip] = [] {
         didSet {
             guard chips != oldValue else { return }
-            if linkPrompt != nil { isLinkPromptEdited = true }
             if !isSubmitting { persistDraft() }
         }
     }
@@ -96,10 +97,9 @@ public final class NewChatModel {
     /// The logs file, uploaded once the organization is known
     /// (`AgentCreateForm.tsx:904-929`).
     private var pendingPrefillFile: (name: String, text: String)?
-    /// The text a prompt link opened the page with (`AgentCreatePage.tsx:193-197`).
-    public let linkPrompt: String?
-    /// `isPrefillEdited` (`AgentCreateForm.tsx:349, 1064-1068`).
-    private var isLinkPromptEdited = false
+    /// The text a prompt link opened the page with (`AgentCreatePage.tsx:193-197`),
+    /// nil once discarded.
+    public private(set) var linkPrompt: String?
     /// False while a prefill fills the page: the stored draft is neither
     /// read nor written (`useEmptyStateDraft`, `AgentCreateForm.tsx:131-150`).
     @ObservationIgnored private var usesStoredDraft: Bool
@@ -153,17 +153,26 @@ public final class NewChatModel {
         self.entryProject = entryProject
         self.debugBuildID = debugBuildID
         // The debug link wins when both are present.
-        self.linkPrompt = debugBuildID == nil ? linkPrompt : nil
+        let prompt = debugBuildID == nil ? linkPrompt.map(HiddenCharacters.removed(from:)) : nil
+        self.linkPrompt = prompt
         debugPrefill = debugBuildID == nil ? nil : .loading
-        usesStoredDraft = debugBuildID == nil && self.linkPrompt == nil
+        usesStoredDraft = debugBuildID == nil && prompt == nil
         let storedDraft = usesStoredDraft ? storage.read(Self.draftStorageKey(entryProject)) : nil
-        let draft = self.linkPrompt.map { EditorContent(text: $0, chips: []) } ?? EditorContent(storedDraft: storedDraft)
+        let draft = prompt.map { EditorContent(text: $0, chips: []) } ?? EditorContent(storedDraft: storedDraft)
         text = draft.text
-        invisibleCharacterCount = PromptText.countInvisibleCharacters(draft.text)
+        invisibleCharacterCount = HiddenCharacters.count(in: draft.text, isFile: false)
+        removedFromShared = prompt != nil && prompt != linkPrompt
         chips = draft.chips
         selectedOrganizationID = entryProject?.organizationID ?? storage.read(Self.organizationKey)
         pickedProject = entryProject
         storedWorkspaceID = storage.read(Self.workspaceKey)
+    }
+
+    func addShared(text shared: String) {
+        let visible = HiddenCharacters.removed(from: shared)
+        let removed = removedFromShared || visible != shared
+        if !visible.allSatisfy(\.isWhitespace) { text += (text.isEmpty ? "" : "\n") + visible }
+        removedFromShared = removed
     }
 
     // MARK: Loading
@@ -860,13 +869,24 @@ public final class NewChatModel {
         isOrganizationSettled && !isDenied && effectiveOrganization != nil
     }
 
-    /// The caution shown with a prompt link's text until the user changes
-    /// it (`AgentCreatePage.tsx:258-266`).
+    /// The caution shown with a prompt link's text (`AgentCreatePage.tsx:258-266`).
+    /// Unlike on the web it stays after an edit (DECISIONS.md P100).
     public var linkPromptWarning: String? {
-        linkPrompt != nil && !isLinkPromptEdited ? L10n.string("newChat.promptLink.warning") : nil
+        linkPrompt != nil ? L10n.string("newChat.promptLink.warning") : nil
     }
 
-    private func adoptStoredDraft(_ outcome: DebugBuildPrefill) {
+    /// Drops the link's text with the files added to it, and shows the user's own draft.
+    public func discardLinkPrompt() {
+        guard linkPrompt != nil, !isSubmitting else { return }
+        if dictation.isRecording { cancelDictation() }
+        linkPrompt = nil
+        for file in attachments { removeAttachment(file.id) }
+        undoableEdit = nil
+        createError = nil
+        adoptStoredDraft()
+    }
+
+    private func adoptStoredDraft(_ outcome: DebugBuildPrefill? = nil) {
         let draft = EditorContent(storedDraft: storage.read(draftStorageKey))
         text = draft.text
         chips = draft.chips

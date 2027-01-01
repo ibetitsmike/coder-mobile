@@ -382,12 +382,10 @@ func presentGenericTool(_ tool: MergedTool, context: ToolPresentationContext) ->
         } else if nonEmpty(tool.mcpServerConfigID) != nil, let separator = tool.name.range(of: "__") {
             label = humanizeMCPToolName(slug: String(tool.name[..<separator.lowerBound]), tool.name)
         } else {
-            label = tool.name
+            label = HiddenCharacters.shown(tool.name, isFile: false)
         }
     }
-    var presentation = genericCard(tool, label: label, isError: tool.isError)
-    presentation.mcpIcon = tool.mcpServerConfigID.flatMap { context.mcpIcons[$0] }
-    return presentation
+    return genericCard(tool, label: label, isError: tool.isError)
 }
 
 func genericCard(_ tool: MergedTool, label: String, isError: Bool) -> ToolPresentation {
@@ -439,13 +437,14 @@ private func mediaSections(_ media: (data: String, mimeType: String, text: Strin
 }
 
 /// `humanizeMCPToolName` (`tools/utils.ts:668-682`): "linear__list_issues"
-/// with slug "linear" becomes "List issues".
+/// with slug "linear" becomes "List issues". The server chose the name, so its
+/// hidden characters show.
 func humanizeMCPToolName(slug: String, _ name: String) -> String {
     let prefix = "\(slug)__"
     let raw = name.hasPrefix(prefix) ? String(name.dropFirst(prefix.count)) : name
-    let words = raw.replacingOccurrences(of: "_+", with: " ", options: .regularExpression)
+    let words = HiddenCharacters.shown(raw, isFile: false).replacingOccurrences(of: "_+", with: " ", options: .regularExpression)
         .trimmingCharacters(in: .whitespaces)
-    guard let first = words.first else { return name }
+    guard let first = words.first else { return HiddenCharacters.shown(name, isFile: false) }
     return first.uppercased() + words.dropFirst()
 }
 

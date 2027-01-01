@@ -299,7 +299,7 @@ private struct PreviewHarnessScreen: View {
             print("DBG opened by itself: \(!panel.previews.isEmpty)")
             fflush(stdout)
             try? await Task.sleep(for: .seconds(2))
-            if layout != .regular { panel.openPreview(PreviewHarness.target) }
+            if layout == .regular { panel.tab = .preview } else { panel.openPreview(PreviewHarness.target) }
         case .reopen:
             panel.openPreview(PreviewHarness.target)
             try? await Task.sleep(for: .seconds(12))

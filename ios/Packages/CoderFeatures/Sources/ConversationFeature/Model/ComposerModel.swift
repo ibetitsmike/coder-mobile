@@ -75,11 +75,12 @@ public final class ComposerModel {
     public var text: String {
         didSet {
             guard text != oldValue else { return }
+            removedFromShared = false
 #if DEBUG
-            invisibleCharacterCount = StreamPerfSpans.measure("composer.invisible") { PromptText.countInvisibleCharacters(text) }
+            invisibleCharacterCount = StreamPerfSpans.measure("composer.invisible") { HiddenCharacters.count(in: text, isFile: false) }
             StreamPerfSpans.measure("composer.draft") { textDidChange() }
 #else
-            invisibleCharacterCount = PromptText.countInvisibleCharacters(text)
+            invisibleCharacterCount = HiddenCharacters.count(in: text, isFile: false)
             textDidChange()
 #endif
         }
@@ -87,6 +88,8 @@ public final class ComposerModel {
     /// The web's `invisibleCharCount` (`AgentChatInput.tsx:720-741`),
     /// counted once per text change rather than on every redraw.
     public private(set) var invisibleCharacterCount = 0
+    private var removedFromShared = false
+    public var hiddenCharactersNotice: String? { ConversationFeature.hiddenCharactersNotice(count: invisibleCharacterCount, removed: removedFromShared) }
     /// A file drag is over the composer.
     public var isFileDropTargeted = false
     /// The editor's chips. Writes persist the compose draft, as the text's do.
@@ -207,7 +210,7 @@ public final class ComposerModel {
         lastStoredDraft = drafts.read(Self.draftKey(conversation.chatID))
         let draft = EditorContent(storedDraft: lastStoredDraft)
         text = draft.text
-        invisibleCharacterCount = PromptText.countInvisibleCharacters(draft.text)
+        invisibleCharacterCount = HiddenCharacters.count(in: draft.text, isFile: false)
         chips = draft.chips
         loadedContent = draft
     }
@@ -503,7 +506,10 @@ public final class ComposerModel {
     /// Adds what another app shared to the draft: text on a new line, files
     /// as attachments.
     public func addShared(text shared: String, files: [URL]) {
-        if !shared.allSatisfy(\.isWhitespace) { text += (text.isEmpty ? "" : "\n") + shared }
+        let visible = HiddenCharacters.removed(from: shared)
+        let removed = removedFromShared || visible != shared
+        if !visible.allSatisfy(\.isWhitespace) { text += (text.isEmpty ? "" : "\n") + visible }
+        removedFromShared = removed
         for url in files {
             guard let file = try? ComposerIncomingFile(contentsOf: url) else { continue }
             file.hand(to: AttachHandler(self))

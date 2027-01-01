@@ -51,6 +51,9 @@ public struct PanelPreviewTab: Codable, Hashable, Sendable, Identifiable {
     public var agentName: String
     public var slug: String
     public var urlPath: String?
+    /// Published by the agent and not opened yet, so nothing of it loads
+    /// (DECISIONS.md P100). Not on the web.
+    public var isWaiting: Bool?
 
     public init(id: String, label: String, workspaceId: String, agentName: String, slug: String, urlPath: String? = nil) {
         self.id = id

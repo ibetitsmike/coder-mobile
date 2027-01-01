@@ -799,6 +799,7 @@ public struct ConversationView: View {
         var context = context
         context.isStale = model.isStale
         context.mcpIcons = composer?.mcpIcons ?? [:]
+        context.mcpNames = composer?.mcpNames
         context.mcpSlugIcons = composer?.mcpSlugIcons ?? [:]
         return TranscriptCollection(
             content: TranscriptContent(

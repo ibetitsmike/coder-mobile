@@ -32,7 +32,22 @@ struct PreviewPanelView: View {
 
     @ViewBuilder
     private var content: some View {
-        if let tab = model.activePreview, let preview = model.previewModel(for: tab) {
+        if let tab = model.activePreview, tab.isWaiting == true {
+            VStack(spacing: 4) {
+                Text(L10n.string("preview.waiting"))
+                    .foregroundStyle(CoderColor.contentSecondary)
+                    .multilineTextAlignment(.center)
+                Button(L10n.string("preview.open")) { model.selectPreview(tab.id) }
+                    .foregroundStyle(CoderColor.contentLink)
+                    .frame(minHeight: CoderMetrics.touchTarget)
+                    .contentShape(Rectangle())
+                    .buttonStyle(.plain)
+            }
+            .coderTextStyle(.meta)
+            .padding(.horizontal, 24)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(CoderColor.surfacePrimary)
+        } else if let tab = model.activePreview, let preview = model.previewModel(for: tab) {
             let isConnected = model.isPreviewAgentConnected(tab)
             let isWatching = isConnected && scenePhase != .background && preview.autoRefresh.shouldWatch
             AppPreviewPane(model: preview, isAgentConnected: isConnected)

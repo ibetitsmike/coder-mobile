@@ -166,6 +166,17 @@
         }
       }
     },
+    "diff.hiddenCharacters": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Contains hidden characters"
+          }
+        }
+      }
+    },
     "diff.nextFile": {
       "extractionState": "manual",
       "localizations": {
@@ -1904,6 +1915,17 @@
         }
       }
     },
+    "preview.open": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open preview"
+          }
+        }
+      }
+    },
     "preview.reload": {
       "extractionState": "manual",
       "localizations": {
@@ -1911,6 +1933,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Reload preview"
+          }
+        }
+      }
+    },
+    "preview.waiting": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The agent published this preview. Nothing loads until you open it."
           }
         }
       }

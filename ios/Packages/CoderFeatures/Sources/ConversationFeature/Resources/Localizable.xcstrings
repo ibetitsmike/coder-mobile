@@ -1761,6 +1761,17 @@
         }
       }
     },
+    "composer.invisible.removed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hidden characters were removed from the shared text."
+          }
+        }
+      }
+    },
     "composer.keys.returnSend": {
       "extractionState": "manual",
       "localizations": {
@@ -3825,6 +3836,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "Prompt"
+          }
+        }
+      }
+    },
+    "newChat.promptLink.discard": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Discard"
+          }
+        }
+      }
+    },
+    "newChat.promptLink.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This text came from a link"
           }
         }
       }
@@ -5970,6 +6003,39 @@
           "stringUnit": {
             "state": "translated",
             "value": "Preparing %@…"
+          }
+        }
+      }
+    },
+    "tool.origin.named": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@, through %2$@"
+          }
+        }
+      }
+    },
+    "tool.origin.through": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Through %1$@"
+          }
+        }
+      }
+    },
+    "tool.origin.unlisted": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "an MCP server"
           }
         }
       }

@@ -385,7 +385,8 @@ func render(_ inlines: [MarkdownInline], context: InlineContext, size: CGFloat) 
             var run = styled(text, context: context, size: size)
             context.linkReferences(in: &run, text: text)
             out += run
-        case .code(let code):
+        case .code(let source):
+            let code = HiddenCharacters.shown(source)
             var run = AttributedString(code)
             run.font = CoderTextStyle.code.font(size: size * 0.88)
             run.backgroundColor = CoderColor.surfaceTertiary
@@ -511,7 +512,7 @@ struct CodeBlockView: View {
 
     var body: some View {
         let theme = CodeTheme(colorScheme)
-        let request = CodeHighlight.Request(text: text, language: CodeHighlight.language(for: language), theme: theme)
+        let request = CodeHighlight.Request(text: HiddenCharacters.shown(text), language: CodeHighlight.language(for: language), theme: theme)
         ScrollView(.horizontal, showsIndicators: false) {
             Group {
                 if isGrowing {

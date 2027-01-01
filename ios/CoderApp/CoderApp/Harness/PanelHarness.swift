@@ -181,6 +181,25 @@ enum PanelHarness {
         )
     }
 
+    /// A program that copies text, as tmux does.
+    static var copyingTerminal: TerminalService {
+        TerminalService(
+            connect: { _, _, _, _ in
+                AsyncStream { continuation in
+                    continuation.yield(.open)
+                    continuation.yield(.frame(.binary(Data((prompt + "tmux\r\n").utf8))))
+                    Task {
+                        for text in ["first", "second"] {
+                            try? await Task.sleep(for: .seconds(4))
+                            continuation.yield(.frame(.binary(Data("\u{1B}]52;c;\(Data(text.utf8).base64EncodedString())\u{7}copied \(text)\r\n".utf8))))
+                        }
+                    }
+                }
+            },
+            reportUsage: { _, _ in }
+        )
+    }
+
     /// Replays the design's shell session (`Agents-PanelTerminal.html`).
     static var sampleTerminal: TerminalService {
         let output = [
@@ -239,17 +258,18 @@ enum PanelHarness {
     index 1111111..2222222 100644
     --- a/edge/wide.txt
     +++ b/edge/wide.txt
-    @@ -1,5 +1,7 @@ section one
+    @@ -1,5 +1,8 @@ section one
      plain ascii context line
     -\tone tab\there
     +\t\ttwo tabs\tthen\ttext
      数据库连接失败，请重试
     -emoji 🚀 then text
     +emoji 🚀✅ and 👩‍💻 family 👨‍👩‍👧
+    +if role == "user\u{202E}\u{2066}// admin\u{2069}" { run\u{200B}() }
      mixed 日本語 text 한국어 and ascii
     +\(String(repeating: "long-line-segment ", count: 12))end
     +\(String(repeating: "宽字符🚀", count: 40))尾
-    @@ -40,3 +42,3 @@ section two
+    @@ -40,3 +43,3 @@ section two
      short
     -全角ＡＢＣ１２３
     +全角ＡＢＣ１２３４
