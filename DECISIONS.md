@@ -1501,7 +1501,7 @@ shows most of a template's fields at once.
   and hides it again when the app leaves the foreground, so the app
   switcher's snapshot never holds it.
 - On iOS leaving the form asks "Discard your changes?" while a value differs from
-  what it was (2027-01-01). The web does not ask.
+  what it was (2027-01-01).
 
 ### P34 The parameters form on another template version (2026-12-10)
 
