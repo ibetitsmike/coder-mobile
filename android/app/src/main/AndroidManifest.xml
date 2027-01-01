@@ -64,6 +64,11 @@
             </intent-filter>
             <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
         </activity>
+        <!-- The app's own widget, alerts, tile and shortcuts. Other apps only reach the filters above. -->
+        <activity-alias
+            android:name=".InternalEntry"
+            android:exported="false"
+            android:targetActivity=".MainActivity" />
         <activity
             android:name=".WindowActivity"
             android:autoRemoveFromRecents="true"
@@ -73,7 +78,7 @@
         <activity
             android:name=".ShortcutActivity"
             android:excludeFromRecents="true"
-            android:exported="true"
+            android:exported="false"
             android:noHistory="true"
             android:taskAffinity=""
             android:theme="@android:style/Theme.NoDisplay" />
@@ -105,6 +110,7 @@
             tools:targetApi="34" />
         <service
             android:name=".assistant.AssistantFunctionService"
+            android:enabled="@bool/app_functions"
             android:exported="true"
             android:permission="android.permission.BIND_APP_FUNCTION_SERVICE"
             tools:targetApi="36">

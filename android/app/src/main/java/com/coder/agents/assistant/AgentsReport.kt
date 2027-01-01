@@ -2,8 +2,10 @@ package com.coder.agents.assistant
 
 import androidx.appfunctions.AppFunctionSerializable
 import com.coder.agents.chats.ChatSummary
+import com.coder.agents.wire.withoutHidden
 
 private const val listedChats = 20
+private const val titleLength = 100
 
 /** One of the user's Coder chats. */
 @AppFunctionSerializable(isDescribedByKDoc = true)
@@ -31,8 +33,15 @@ class AgentsReport(
     val chats: List<AgentChat>,
 )
 
+/** One short line, because an assistant reads the title beside the user's own words. */
+internal fun assistantTitle(title: String): String {
+    val line = withoutHidden(title).replace(Regex("[\\s\\p{Cntrl}]+"), " ").trim()
+    if (line.codePointCount(0, line.length) <= titleLength) return line
+    return line.substring(0, line.offsetByCodePoints(0, titleLength - 1)).trimEnd() + "…"
+}
+
 internal fun AgentsDigest.report(hideTitles: Boolean): AgentsReport {
-    fun List<ChatSummary>.listed(state: String) = map { AgentChat(it.title, state) }
+    fun List<ChatSummary>.listed(state: String) = map { AgentChat(assistantTitle(it.title), state) }
     val chats = if (hideTitles) emptyList() else needsYou.listed("needs_you") + failed.listed("failed") + working.listed("working")
     return AgentsReport(needsYou.size, failed.size, working.size, unchecked, hideTitles, chats.take(listedChats))
 }

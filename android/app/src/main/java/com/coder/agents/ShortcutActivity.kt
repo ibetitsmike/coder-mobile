@@ -18,6 +18,11 @@ import kotlinx.coroutines.launch
 
 internal sealed interface AppEntry
 
+private const val internalEntry = "com.coder.agents.InternalEntry"
+
+/** Opens the app at a place that only the app itself may name. Other apps cannot start this alias of MainActivity. */
+internal fun Context.internalIntent(action: String) = Intent(action).setClassName(this, internalEntry)
+
 internal class AlertRoute private constructor(val key: String) : AppEntry {
     companion object {
         const val prefix = "com.coder.agents.ALERT."
@@ -36,7 +41,7 @@ internal class NamedChat(val name: String) : AppEntry {
         private const val action = "com.coder.agents.OPEN_NAMED_CHAT"
 
         fun intent(context: Context, name: String): Intent =
-            Intent(context, MainActivity::class.java).setAction(action).putExtra(Intent.EXTRA_TEXT, name)
+            context.internalIntent(action).putExtra(Intent.EXTRA_TEXT, name)
 
         fun from(action: String?, name: String?): NamedChat? =
             name?.trim()?.takeIf { action == this.action && it.isNotEmpty() }?.let(::NamedChat)
@@ -66,7 +71,7 @@ class ShortcutActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         Shortcut.from(intent.action)?.let { target ->
-            startActivity(Intent(this, MainActivity::class.java).setAction(target.action)
+            startActivity(internalIntent(target.action)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP))
         }
         finish()
@@ -123,10 +128,13 @@ internal class AppEntries(
     }
 
     private fun dispatchWithoutShortcut(intent: Intent) {
-        dispatch(Shortcut.from(intent.action) ?: ChatRoute.from(intent.action) ?: AlertRoute.from(intent.action))
+        if (intent.component?.className == internalEntry) {
+            receive(intent.action)
+            dispatch(NamedChat.from(intent.action, intent.getStringExtra(Intent.EXTRA_TEXT)))
+            return
+        }
         dispatch(intent.sharedContent())
         if (intent.action == Intent.ACTION_VIEW) dispatch(AppLink.from(intent.dataString))
-        dispatch(NamedChat.from(intent.action, intent.getStringExtra(Intent.EXTRA_TEXT)))
     }
 
     fun open(selection: ChatSelection, resolved: String? = null) {

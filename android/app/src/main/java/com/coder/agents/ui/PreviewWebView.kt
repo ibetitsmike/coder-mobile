@@ -8,6 +8,7 @@ import android.view.MotionEvent
 import android.view.ViewGroup
 import android.webkit.PermissionRequest
 import android.webkit.RenderProcessGoneDetail
+import android.webkit.ServiceWorkerClient
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
@@ -35,6 +36,7 @@ addEventListener("message", (event) => {
 """
 
 private val HttpUrl.origin get() = resolve("/")!!.toString().removeSuffix("/")
+private fun forbidden() = WebResourceResponse("text/plain", "utf-8", 403, "Forbidden", emptyMap(), "".byteInputStream())
 private fun Uri.isOn(origin: String) = toString().toHttpUrlOrNull()?.origin == origin
 
 // wrapperHTML (PreviewFrame.tsx). The preview's own policy cannot stop it from
@@ -102,6 +104,12 @@ internal class PreviewWebView(context: Context, private val model: PreviewModel)
             WebSettingsCompat.setWebViewMediaIntegrityApiStatus(web.settings, WebViewMediaIntegrityApiStatusConfig.Builder(
                 WebViewMediaIntegrityApiStatusConfig.WEBVIEW_MEDIA_INTEGRITY_API_DISABLED).build())
         }
+        // A page's service worker sends its requests past the view's client. A
+        // WebSocket cannot be stopped here, but the profile has no session for it.
+        WebViewCompat.getProfile(web).serviceWorkerController.setServiceWorkerClient(object : ServiceWorkerClient() {
+            override fun shouldInterceptRequest(request: WebResourceRequest) =
+                if (request.url.isOn(origin)) forbidden() else null
+        })
         web.webViewClient = object : WebViewClient() {
             // The wrapper is loaded as data, so every navigation of the top frame
             // comes from the preview.
@@ -111,8 +119,7 @@ internal class PreviewWebView(context: Context, private val model: PreviewModel)
             // the top frame, and nothing at all from the deployment.
             override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
                 val allowed = if (request.isForMainFrame) request.url.scheme == "data" else !request.url.isOn(origin)
-                return if (allowed) null
-                else WebResourceResponse("text/plain", "utf-8", 403, "Forbidden", emptyMap(), "".byteInputStream())
+                return if (allowed) null else forbidden()
             }
 
             override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
