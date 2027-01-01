@@ -3216,7 +3216,7 @@ Both apps. Android leads the wording, iOS uses the same words.
 - In the terminal, a program can put a link on any text, and the library gives
   the app only the address. Such a link always asks. An address that stands on
   the screen itself opens at once. An address with a user name or a password
-  does not open.
+  does not open. On iOS the terminal library opens no links.
 - The question is "Open This Link?" with the whole address below it, the host in
   its ASCII form, and "Open" and "Cancel".
 - The question belongs to the unlocked content of the account. The app lock and

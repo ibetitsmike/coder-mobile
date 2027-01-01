@@ -1,5 +1,6 @@
 import ConversationFeature
 import DesignKit
+import MarkdownKit
 import OnboardingFeature
 import SettingsFeature
 import SwiftUI
@@ -50,6 +51,9 @@ struct AppRootView: View {
                 .remoteIconStore(session.icons)
                 .environment(\.agentPreferences, session.agentPreferences)
                 .environment(\.isAppLocked, model.isLocked)
+                .environment(\.markdownKnownHosts, Set(model.accounts.filter { !$0.signedOut }.compactMap { $0.deployment.baseURL.host() }))
+                .onDisappear { LinkQuestion.dismiss() }
+                .onChange(of: model.isLocked) { LinkQuestion.dismiss() }
                 .id(session.id)
                 .modifier(AppLockModifier(
                     isEnabled: model.requireBiometry, host: session.account.deployment.displayHost,
