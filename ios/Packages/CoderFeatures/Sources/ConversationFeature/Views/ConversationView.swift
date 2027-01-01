@@ -801,6 +801,7 @@ public struct ConversationView: View {
         context.mcpIcons = composer?.mcpIcons ?? [:]
         context.mcpNames = composer?.mcpNames
         context.mcpSlugIcons = composer?.mcpSlugIcons ?? [:]
+        context.mcpSlugs = composer?.mcpSlugs ?? [:]
         return TranscriptCollection(
             content: TranscriptContent(
                 transcript: transcript,
@@ -818,6 +819,7 @@ public struct ConversationView: View {
             composer: composer,
             attachments: attachments,
             buildLogs: model.buildLogs,
+            innerCalls: model.innerCalls,
             markdownImages: model.markdownImages,
             portForward: model.portForward,
             onNearTop: {

@@ -8250,6 +8250,193 @@
           }
         }
       }
+    },
+    "tool.inner.count.one": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld tool call"
+          }
+        }
+      }
+    },
+    "tool.inner.count.other": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld tool calls"
+          }
+        }
+      }
+    },
+    "tool.inner.failed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@, %2$lld failed"
+          }
+        }
+      }
+    },
+    "tool.inner.more": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show more (%lld hidden)"
+          }
+        }
+      }
+    },
+    "tool.inner.loading": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Loading tool calls…"
+          }
+        }
+      }
+    },
+    "tool.inner.loadFailed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tool calls could not be loaded."
+          }
+        }
+      }
+    },
+    "tool.inner.retry": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Try again"
+          }
+        }
+      }
+    },
+    "tool.inner.canceled": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Canceled."
+          }
+        }
+      }
+    },
+    "tool.inner.canceled.reason": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Canceled: %@."
+          }
+        }
+      }
+    },
+    "tool.inner.denied": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Denied."
+          }
+        }
+      }
+    },
+    "tool.inner.denied.reason": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Denied: %@."
+          }
+        }
+      }
+    },
+    "tool.inner.uncertain": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Outcome unknown."
+          }
+        }
+      }
+    },
+    "tool.inner.uncertain.reason": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Outcome unknown: %@."
+          }
+        }
+      }
+    },
+    "tool.inner.dropped": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Details are no longer stored."
+          }
+        }
+      }
+    },
+    "tool.inner.inputOmitted": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The input was too large to store."
+          }
+        }
+      }
+    },
+    "tool.inner.policyPaths": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A policy changed the input. The card shows only the original paths."
+          }
+        }
+      }
+    },
+    "tool.inner.policyInput": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A policy changed the input. The card shows the original."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

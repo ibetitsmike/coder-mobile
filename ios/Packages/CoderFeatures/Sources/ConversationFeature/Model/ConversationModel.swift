@@ -108,7 +108,9 @@ public struct ConversationService: Sendable {
             },
             getChatModel: { try await client.send(API.getChatModel(organizationID: $0, modelID: $1)) },
             getChatByID: { try await client.send(API.getChat(chatID: $0)) },
-            fetchNestedCalls: { try await client.send(API.getChatNestedCalls(chatID: chatID, messageID: $0)) }
+            fetchNestedCalls: { messageID in
+                try await allNestedCalls { try await client.send(API.getChatNestedCalls(chatID: chatID, messageID: messageID, page: $0)) }
+            }
         )
     }
 }
@@ -271,6 +273,11 @@ public final class ConversationModel {
     private var nestedCalls: [ChatNestedCall] { store?.nestedCalls ?? [] }
     private var readNestedInputCalls: Set<NestedInputCall> { store?.readNestedInputCalls ?? [] }
     private var hasNestedCalls = true
+
+    /// The cards of the tools that `bash` commands ran.
+    @ObservationIgnored private(set) lazy var innerCalls: InnerCallReader? = service.fetchNestedCalls.map { fetch in
+        InnerCallReader(entries: { [weak self] in self?.transcript?.parsedMessages ?? [] }) { try await fetch($0).calls }
+    }
 
     /// The workspace tool cards' build logs.
     @ObservationIgnored public private(set) lazy var buildLogs = WorkspaceBuildLogStore(service: service.buildLogs) { [weak self] in
@@ -734,6 +741,7 @@ public final class ConversationModel {
     /// query and its poll, the newest page, then the stream.
     public func run() async {
         hasCaughtUp = false
+        innerCalls?.nextVisit()
         registry.started(self)
         let getChat = service.getChat
         cache.observe(QueryDefinition(key: chatKey) { [weak self] in

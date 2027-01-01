@@ -81,6 +81,8 @@ public struct ToolPresentationContext: Hashable, Sendable {
     /// The `icon_url` of every MCP server, empty without one, keyed by the
     /// slug its tools' names start with.
     public var mcpSlugIcons: [String: String] = [:]
+    /// The slug of each MCP server, keyed by server ID.
+    public var mcpSlugs: [String: String] = [:]
     /// The server has not confirmed the chat, so no card may look live (DECISIONS.md P82).
     public var isStale = false
     /// The card belongs to the transcript of an agent. It does not open a transcript of its own.
@@ -333,6 +335,8 @@ public struct ToolPresentation: Hashable, Sendable {
     /// The tool and the MCP server that ran it, as far as the label does not
     /// name them. The opened card starts with it (DECISIONS P100).
     public var origin: String?
+    /// Set on a `bash` call that ended. Its opened card shows the tools it ran.
+    var innerCalls: InnerCallHost?
     /// The web's header label, also the start of the accessibility label.
     public var label: String
     /// Text after the label that stays whole while the label truncates:
@@ -421,6 +425,9 @@ public func presentTool(_ tool: MergedTool, context: ToolPresentationContext = T
         case .diffStat?: break
         default: presentation?.receiptTime = tool.duration(execute: nil)
         }
+    }
+    if tool.name == "bash", tool.isShellCall, tool.status != .running, tool.result != nil, let messageID = tool.messageID {
+        presentation?.innerCalls = InnerCallHost(messageID: messageID, bash: tool)
     }
     if context.isStale, presentation?.status == .running {
         presentation?.status = .completed

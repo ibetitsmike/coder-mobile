@@ -249,36 +249,48 @@ func parseMessagesWithMergedTools(_ messages: [ChatMessage], options: MergeTools
     // Annotate execute and process_output tools whose process a later
     // process_signal killed or terminated, and execute tools an interrupt
     // canceled.
-    var signaled: [String: MergedTool.Signal] = [:]
-    for entry in entries {
-        for tool in entry.parsed.tools where tool.name == "process_signal" {
-            guard let args = tool.args?.objectValue,
-                  let result = tool.result?.objectValue,
-                  isTruthy(result["success"])
-            else { continue }
-            let pid = args["process_id"]?.stringValue ?? ""
-            if !pid.isEmpty, let signal = args["signal"]?.stringValue.flatMap(MergedTool.Signal.init(rawValue:)) {
-                signaled[pid] = signal
-            }
-        }
-    }
+    let signaled = processSignals(entries.lazy.flatMap(\.parsed.tools))
     for entryIndex in entries.indices {
         for toolIndex in entries[entryIndex].parsed.tools.indices {
-            let tool = entries[entryIndex].parsed.tools[toolIndex]
-            guard tool.isShellCall || tool.name == "process_output" else { continue }
-            let record = tool.shellResult?.objectValue
-            if tool.isShellCall, record?["canceled"] == .bool(true) {
-                entries[entryIndex].parsed.tools[toolIndex].killedBySignal = .kill
-                continue
-            }
-            let pid = nonEmpty(record?["background_process_id"]?.stringValue)
-                ?? nonEmpty(record?["process_id"]?.stringValue)
-                ?? nonEmpty(tool.args?.objectValue?["process_id"]?.stringValue)
-            if let pid, let signal = signaled[pid] {
-                entries[entryIndex].parsed.tools[toolIndex].killedBySignal = signal
+            entries[entryIndex].parsed.tools[toolIndex].markStopped(by: signaled)
+            if entries[entryIndex].parsed.tools[toolIndex].name == "bash" {
+                entries[entryIndex].parsed.tools[toolIndex].messageID = entries[entryIndex].message.id
             }
         }
     }
     addNestedInputs(nestedCalls, to: &entries)
     return entries
+}
+
+/// The signal that stopped each process, by its ID.
+func processSignals(_ tools: some Sequence<MergedTool>) -> [String: MergedTool.Signal] {
+    var signals: [String: MergedTool.Signal] = [:]
+    for tool in tools where tool.name == "process_signal" {
+        guard let args = tool.args?.objectValue,
+              let result = tool.result?.objectValue,
+              isTruthy(result["success"])
+        else { continue }
+        let pid = args["process_id"]?.stringValue ?? ""
+        if !pid.isEmpty, let signal = args["signal"]?.stringValue.flatMap(MergedTool.Signal.init(rawValue:)) {
+            signals[pid] = signal
+        }
+    }
+    return signals
+}
+
+extension MergedTool {
+    var hasProcess: Bool { isShellCall || name == "process_output" }
+
+    mutating func markStopped(by signals: [String: Signal]) {
+        guard hasProcess else { return }
+        let record = shellResult?.objectValue
+        if isShellCall, record?["canceled"] == .bool(true) {
+            killedBySignal = .kill
+            return
+        }
+        let pid = nonEmpty(record?["background_process_id"]?.stringValue)
+            ?? nonEmpty(record?["process_id"]?.stringValue)
+            ?? nonEmpty(args?.objectValue?["process_id"]?.stringValue)
+        if let pid, let signal = signals[pid] { killedBySignal = signal }
+    }
 }

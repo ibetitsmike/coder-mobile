@@ -121,11 +121,11 @@ private struct ContextResourceRow: View {
                     .accessibilityHidden(true)
             }
             VStack(alignment: .leading, spacing: 2) {
-                Text(verbatim: name)
+                Text(verbatim: HiddenCharacters.shown(name, isFile: false))
                     .coderTextStyle(.callout)
                     .foregroundStyle(isSecondary ? CoderColor.contentSecondary : CoderColor.contentPrimary)
                 if let description {
-                    Text(verbatim: description)
+                    Text(verbatim: HiddenCharacters.shown(description, isFile: false))
                         .coderTextStyle(.caption)
                         .foregroundStyle(CoderColor.contentSecondary)
                         .fixedSize(horizontal: false, vertical: true)
@@ -149,7 +149,7 @@ private struct ContextResourceServer: View {
                     ContextResourceRow(name: tool.name, description: tool.description.flatMap { $0.isEmpty ? nil : $0 }, isSecondary: true)
                 }
             } header: {
-                Text(verbatim: server.name)
+                Text(verbatim: HiddenCharacters.shown(server.name, isFile: false))
                     .textCase(nil)
             }
         } else {
@@ -158,7 +158,7 @@ private struct ContextResourceServer: View {
                     ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
                     : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 8))
                 layout {
-                    Text(verbatim: server.name)
+                    Text(verbatim: HiddenCharacters.shown(server.name, isFile: false))
                         .coderTextStyle(.callout)
                     if !typeSize.isAccessibilitySize { Spacer(minLength: 8) }
                     Label {
@@ -203,7 +203,7 @@ private struct ContextResourceIssues: View {
 }
 
 private func issueLine(_ issue: PinnedContextList.Issue) -> AttributedString {
-    var name = AttributedString(issue.name + " ")
+    var name = AttributedString(HiddenCharacters.shown(issue.name, isFile: false) + " ")
     name.foregroundColor = CoderColor.contentPrimary
     return name + AttributedString("(\(issue.kindLabel): \(issue.status.rawValue))")
 }
@@ -222,7 +222,7 @@ private struct ContextServerIssues: View {
                     title: L10n.format(issues.count == 1 ? "composer.context.serversNotRunning.one" : "composer.context.serversNotRunning.other", issues.count),
                     titleWeight: .regular
                 ) {
-                    Text(verbatim: issues.map(\.name).joined(separator: ", "))
+                    Text(verbatim: HiddenCharacters.shown(issues.map(\.name).joined(separator: ", "), isFile: false))
                         .fixedSize(horizontal: false, vertical: true)
                     if let onManageMCPs {
                         Button(L10n.string("composer.context.manageMCPs"), action: onManageMCPs)

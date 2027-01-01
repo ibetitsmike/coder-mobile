@@ -27,6 +27,10 @@ extension ComposerModel {
         Dictionary(allMCPServers.map { ($0.slug, $0.iconURL) }) { first, _ in first }
     }
 
+    var mcpSlugs: [String: String] {
+        Dictionary(allMCPServers.map { ($0.id, $0.slug) }) { first, _ in first }
+    }
+
     /// Nil until the servers load.
     var mcpNames: [String: String]? {
         loadedMCPServers.map { Dictionary($0.map { ($0.id, $0.displayName) }) { first, _ in first } }

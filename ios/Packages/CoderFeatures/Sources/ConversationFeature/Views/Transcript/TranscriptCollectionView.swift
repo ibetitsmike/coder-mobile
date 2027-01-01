@@ -123,6 +123,7 @@ struct TranscriptCollection: UIViewControllerRepresentable {
     let composer: ComposerModel?
     let attachments: AttachmentPresenter?
     let buildLogs: WorkspaceBuildLogStore?
+    var innerCalls: InnerCallReader?
     let markdownImages: MarkdownImageStore?
     let portForward: MarkdownPortForward
     let onNearTop: () -> Void
@@ -145,6 +146,7 @@ struct TranscriptCollection: UIViewControllerRepresentable {
         viewController.remoteIcons = context.environment.remoteIcons
         viewController.attachments = attachments
         viewController.buildLogs = buildLogs
+        viewController.innerCalls = innerCalls
         viewController.markdownImages = markdownImages
         viewController.portForward = portForward
         viewController.onNearTop = onNearTop
@@ -259,6 +261,7 @@ final class TranscriptViewController: UIViewController, UICollectionViewDelegate
     var remoteIcons: RemoteIconStore?
     var attachments: AttachmentPresenter?
     var buildLogs: WorkspaceBuildLogStore?
+    var innerCalls: InnerCallReader?
     var markdownImages: MarkdownImageStore?
     var portForward: MarkdownPortForward?
     var onNearTop: () -> Void = {}
@@ -676,6 +679,7 @@ final class TranscriptViewController: UIViewController, UICollectionViewDelegate
                 .environment(attachments)
                 .environment(attachments?.loader)
                 .environment(buildLogs)
+                .environment(innerCalls)
                 .environment(\.markdownImages, markdownImages)
                 .environment(\.markdownPortForward, portForward)
                 .environment(\.transcriptLayoutIntent, environment.layoutIntent)

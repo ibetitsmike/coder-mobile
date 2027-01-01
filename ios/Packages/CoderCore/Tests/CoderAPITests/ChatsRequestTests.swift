@@ -116,6 +116,11 @@ struct ChatsRequestTests {
             method: "GET",
             url: "https://coder.example.com/api/v2/chats/fork/chat%20a%2Fb/nested-calls?min_message_id=40&before_message_id=41&limit=200"
         )
+        expectGolden(
+            API.getChatNestedCalls(chatID: "c", messageID: 40, page: "a=b"),
+            method: "GET",
+            url: "https://coder.example.com/api/v2/chats/fork/c/nested-calls?min_message_id=40&before_message_id=41&limit=200&page=a%3Db"
+        )
     }
 
     @Test("getChatMessages with no params has no query")

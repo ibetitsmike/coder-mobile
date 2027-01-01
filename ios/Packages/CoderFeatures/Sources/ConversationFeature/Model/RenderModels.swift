@@ -99,6 +99,8 @@ public struct MergedTool: Hashable, Sendable, Identifiable {
     public var foundPages: [SourceLink]?
     /// Set on a `bash` call while its arguments stream.
     public var hasPartialArgs = false
+    /// The message of a `bash` call. The stream's calls have none yet.
+    var messageID: Int64?
 
     public init(
         id: String,
