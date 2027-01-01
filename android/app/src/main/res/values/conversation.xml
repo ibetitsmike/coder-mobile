@@ -54,8 +54,8 @@
         <item quantity="one">%1$d tool call</item>
         <item quantity="other">%1$d tool calls</item>
     </plurals>
-    <string name="inner_failed">%1$s, %2$d failed</string>
-    <string name="inner_more">Show more (%1$d hidden)</string>
+    <string name="inner_failed" tools:ignore="PluralsCandidate">%1$s, %2$d failed</string>
+    <string name="inner_more" tools:ignore="PluralsCandidate">Show more (%1$d hidden)</string>
     <string name="inner_loading">Loading tool calls…</string>
     <string name="inner_load_failed">Tool calls could not be loaded.</string>
     <string name="inner_waiting">Waiting for a connected client.</string>
