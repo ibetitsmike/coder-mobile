@@ -14,16 +14,19 @@ struct AccountPanelTests {
         #expect(labels.contains("Settings"))
         #expect(labels.contains { $0.hasPrefix("Notifications") })
         #expect(!labels.contains("Search chats"))
+        #expect(!labels.contains("Projects"))
     }
 
     @Test func settingsHideTheTabs() async throws {
         let labels = try await labels(argument: "CoderInitialTab", value: "settings", until: "Back")
         #expect(!labels.contains("Search chats"))
+        #expect(!labels.contains("Projects"))
     }
 
     @Test func tabsAreReadWithoutThem() async throws {
         let labels = try await labels(argument: "CoderInitialTab", value: "agents", until: "Search chats")
         #expect(!labels.contains("Exit Demo"))
+        #expect(labels.filter { ["Chats", "Projects", "Workspaces", "New chat"].contains($0) } == ["New chat", "Chats", "Projects", "Workspaces"])
     }
 
     private func labels(argument: String, value: Any, until expected: String) async throws -> [String] {

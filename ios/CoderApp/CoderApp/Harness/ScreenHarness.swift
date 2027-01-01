@@ -32,6 +32,7 @@ enum ScreenHarness {
             AnyView(NavigationStack { WelcomeView(onConnect: {}, onTryDemo: {}) })
         },
         Route(ids: ["Debug-Demo"]) { _ in AnyView(HarnessDemo()) },
+        Route(ids: ["Debug-BottomBar"]) { _ in AnyView(BottomBarHarness()) },
         Route(ids: ["Onboarding-URL", "DuoClosed-URL"]) { _ in
             AnyView(PushedHarness { DeploymentURLView(model: HarnessFixtures.urlModel()) })
         },

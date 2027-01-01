@@ -56,15 +56,6 @@ public struct ProjectsListView: View {
         .background(CoderColor.surfacePrimary.ignoresSafeArea())
         .navigationTitle(L10n.string("list.title"))
         .navigationBarTitleDisplayMode(.large)
-        .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
-                Button { model.presentCreateForm() } label: {
-                    Image(systemName: "plus").foregroundStyle(CoderColor.contentPrimary)
-                }
-                .accessibilityLabel(L10n.string("list.new"))
-                .disabled(!model.canCreate)
-            }
-        }
         // On regular the list leads the pane under the shell's top bar.
         .toolbar(layout == .regular ? .hidden : .automatic, for: .navigationBar)
         .refreshable { await model.refresh() }
@@ -112,14 +103,6 @@ public struct ProjectsListView: View {
                     }
                 } header: {
                     if !section.title.isEmpty { SectionLabel(section.title) }
-                }
-            }
-            // Regular puts New Project in the shell's top bar (screen 31).
-            if layout == .compact, model.tab == .yours {
-                Section {
-                    newProjectButton
-                        .listRowInsets(EdgeInsets())
-                        .listRowBackground(Color.clear)
                 }
             }
         }

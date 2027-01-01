@@ -58,6 +58,9 @@ final class SignedInSession: Identifiable {
     private(set) var experiments: [Experiment] = []
     /// True once the experiments request answered or failed.
     private(set) var areExperimentsSettled = false
+    /// What the experiments said last time until they answer, so the bar does not change at every start.
+    private(set) var offersAutomations: Bool
+    @ObservationIgnored private let defaults: UserDefaults
     /// One cache per signed-in deployment, dropped with the session.
     let cache = QueryCache()
     /// The project summaries and pins, shared by every screen that shows them.
@@ -150,6 +153,8 @@ final class SignedInSession: Identifiable {
             scopeStore: ProjectScopeStore(namespace: scope), pins: pins
         )
         self.agentsList = agentsList
+        self.defaults = defaults
+        offersAutomations = accounts != nil && defaults.bool(forKey: Self.offersAutomationsKey(account))
         notificationID = demo == nil ? NotificationSchedule(scope: scope, defaults: defaults).deliveryID() : UUID().uuidString
         let notificationSettings = NotificationSettingsModel(
             scope: scope, defaults: defaults,
@@ -227,7 +232,7 @@ final class SignedInSession: Identifiable {
             remembersCreate: accounts != nil && defaults.bool(forKey: createsWorkspacesKey),
             onAnswer: { answer in
                 if let accounts {
-                    Self.remember(createsWorkspaces: answer, account: account, accounts: accounts, defaults: defaults)
+                    Self.remember(answer, forKey: createsWorkspacesKey, account: account, accounts: accounts, defaults: defaults)
                 }
             }
         )
@@ -304,7 +309,15 @@ final class SignedInSession: Identifiable {
         async let user = try? client.send(API.getAuthenticatedUser())
         async let permissions = try? client.send(API.checkAuthorization(.createChat))
         async let experiments = try? client.send(API.getExperiments())
-        if let experiments = await experiments { self.experiments = experiments }
+        if let experiments = await experiments {
+            self.experiments = experiments
+            if !isDemo {
+                offersAutomations = experiments.contains(.chatAutomations)
+                Self.remember(
+                    offersAutomations, forKey: Self.offersAutomationsKey(account), account: account, accounts: accounts, defaults: defaults
+                )
+            }
+        }
         areExperimentsSettled = true
         if let permissions = await permissions {
             canUseAgents = permissions[AuthorizationRequest.createChatKey] ?? false
@@ -330,11 +343,15 @@ final class SignedInSession: Identifiable {
         "workspaces.canCreate.\(account.notificationScope)"
     }
 
+    static func offersAutomationsKey(_ account: SavedAccount) -> String {
+        "automations.offered.\(account.notificationScope)"
+    }
+
     /// An answer can arrive after the sign-out, which has forgotten the last one.
-    static func remember(createsWorkspaces answer: Bool, account: SavedAccount, accounts: AccountDirectory, defaults: UserDefaults) {
+    static func remember(_ answer: Bool, forKey key: String, account: SavedAccount, accounts: AccountDirectory, defaults: UserDefaults) {
         guard let saved = accounts.account(for: account.deployment),
               saved.userID == account.userID, !saved.signedOut else { return }
-        defaults.set(answer, forKey: createsWorkspacesKey(account))
+        defaults.set(answer, forKey: key)
     }
 
     /// Asks for background time so a restart or update can send its start
@@ -964,6 +981,7 @@ final class AppModel {
         ProxyChoiceStore.purge(deployment: account.deployment.rawValue)
         AutomationDraftStore.purge(account, defaults: defaults)
         defaults.removeObject(forKey: SignedInSession.createsWorkspacesKey(account))
+        defaults.removeObject(forKey: SignedInSession.offersAutomationsKey(account))
     }
 
     private func reloadAccounts() {

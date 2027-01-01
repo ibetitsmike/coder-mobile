@@ -254,17 +254,3 @@ extension ConversationUnarchive {
         )
     }
 }
-
-/// The round button beside the tab bar. The system hides its title, VoiceOver
-/// and the large content viewer read it.
-struct ShellActionLabel: View {
-    let createsWorkspace: Bool
-
-    var body: some View {
-        if createsWorkspace {
-            Label("New workspace", image: "coder.workspace.new")
-        } else {
-            Label("New chat", systemImage: "square.and.pencil")
-        }
-    }
-}

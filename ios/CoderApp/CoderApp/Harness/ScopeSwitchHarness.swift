@@ -215,21 +215,16 @@ struct HarnessScopeSwitch: View {
     @State private var actions: ChatActionsModel?
 
     var body: some View {
-        TabView(selection: .constant(0)) {
-            Tab("Agents", image: "coder.agents", value: 0) {
-                NavigationStack {
-                    if let actions {
-                        AgentsListView(
-                            model: model, actions: actions,
-                            onNewChat: {}, onOpenChat: { _ in }, onOpenProject: { _ in }
-                        )
-                    }
-                }
+        NavigationStack {
+            if let actions {
+                AgentsListView(
+                    model: model, actions: actions,
+                    onNewChat: {}, onOpenChat: { _ in }, onOpenProject: { _ in }
+                )
+                .bottomBarRoom(withButton: true)
             }
-            Tab("Workspaces", systemImage: "display", value: 1) { Color.clear }
-            Tab("Settings", systemImage: "slider.horizontal.3", value: 2) { Color.clear }
-            Tab("New chat", systemImage: "square.and.pencil", value: 3, role: SignedInShell.newChatRole) { Color.clear }
         }
+        .harnessBottomBar(.chats, create: "New chat")
         .onAppear {
             if actions == nil { actions = AgentsHarness.actions(cache: model.cache) }
         }

@@ -178,28 +178,22 @@ struct HarnessWorkspaces: View {
     }
 
     var body: some View {
-        TabView(selection: .constant(1)) {
-            Tab("Agents", image: "coder.agents", value: 0) { Color.clear }
-            Tab("Workspaces", systemImage: "display", value: 1) {
-                NavigationStack(path: $path) {
-                    WorkspacesListView(
-                        model: list,
-                        actions: actions,
-                        onOpenWorkspace: { path = [$0.name] },
-                        onAttachToChat: { _ in },
-                        onOpenChat: { _ in },
-                        batch: batchModel
-                    )
-                    .navigationDestination(for: String.self) { name in
-                        HarnessWorkspaceDetail(name: name, actions: actions, service: service, debugsBuilds: debugsBuilds, startupLogs: startupLogs, sharing: sharing, schedule: schedule, ports: ports, builds: builds, notices: notices)
-                    }
-                }
-                .workspaceActionsPresentations(actions)
+        NavigationStack(path: $path) {
+            WorkspacesListView(
+                model: list,
+                actions: actions,
+                onOpenWorkspace: { path = [$0.name] },
+                onAttachToChat: { _ in },
+                onOpenChat: { _ in },
+                batch: batchModel
+            )
+            .bottomBarRoom(withButton: true)
+            .navigationDestination(for: String.self) { name in
+                HarnessWorkspaceDetail(name: name, actions: actions, service: service, debugsBuilds: debugsBuilds, startupLogs: startupLogs, sharing: sharing, schedule: schedule, ports: ports, builds: builds, notices: notices)
             }
-            Tab("Settings", systemImage: "slider.horizontal.3", value: 2) { Color.clear }
-            Tab(value: 3, role: SignedInShell.newChatRole) { Color.clear }
-                label: { ShellActionLabel(createsWorkspace: true) }
         }
+        .workspaceActionsPresentations(actions)
+        .harnessBottomBar(.workspaces, create: "New workspace", isShown: path.isEmpty && batchModel?.isSelecting != true)
         .sheet(isPresented: .constant(isFilter)) {
             WorkspaceFilterSheet(model: list)
         }

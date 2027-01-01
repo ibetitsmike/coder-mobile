@@ -38,6 +38,8 @@ public struct SettingsView: View {
     /// The page of the account's automations, which AutomationsFeature owns.
     /// Nil hides the row.
     let automations: (() -> AnyView)?
+    /// Where the automations have a tab, their row leads there.
+    let onOpenAutomations: (() -> Void)?
     let onOpenInboxLink: (InboxLink) -> Void
     /// The inbox's settings button; nil hides it.
     let onOpenNotificationSettings: (() -> Void)?
@@ -80,6 +82,7 @@ public struct SettingsView: View {
         inbox: InboxModel? = nil,
         workspaceSchedule: (() -> AnyView)? = nil,
         automations: (() -> AnyView)? = nil,
+        onOpenAutomations: (() -> Void)? = nil,
         onOpenInboxLink: @escaping (InboxLink) -> Void = { _ in },
         onOpenNotificationSettings: (() -> Void)? = nil,
         isConnected: Bool?,
@@ -104,6 +107,7 @@ public struct SettingsView: View {
         self.inbox = inbox
         self.workspaceSchedule = workspaceSchedule
         self.automations = automations
+        self.onOpenAutomations = onOpenAutomations
         self.onOpenInboxLink = onOpenInboxLink
         self.onOpenNotificationSettings = onOpenNotificationSettings
         self.isConnected = isConnected
@@ -459,8 +463,13 @@ public struct SettingsView: View {
 
     @ViewBuilder
     private func routeLink(_ route: Route, @ViewBuilder label: () -> some View) -> some View {
-        if let selection {
-            Button { selection.wrappedValue = route } label: {
+        let open: (() -> Void)? = if route == .automations, let onOpenAutomations {
+            onOpenAutomations
+        } else {
+            selection.map { selection in { selection.wrappedValue = route } }
+        }
+        if let open {
+            Button(action: open) {
                 HStack {
                     label()
                     Image(systemName: "chevron.right")
@@ -470,7 +479,7 @@ public struct SettingsView: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityAddTraits(selection.wrappedValue == route ? .isSelected : [])
+            .accessibilityAddTraits(selection?.wrappedValue == route ? .isSelected : [])
         } else {
             NavigationLink(value: route, label: label)
         }
