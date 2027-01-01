@@ -1,9 +1,6 @@
 import CoderModels
 import DesignKit
 import SwiftUI
-#if DEBUG
-import CoderModels
-#endif
 
 /// How a diff lays out its lines (`agents.diff-view-style`).
 public enum DiffLayout: Hashable, Sendable {
