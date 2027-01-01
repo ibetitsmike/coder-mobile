@@ -8,6 +8,7 @@ import com.coder.agents.alerts.BackgroundChecks
 import com.coder.agents.alerts.NotificationKind
 import com.coder.agents.alerts.backgroundMinutesKey
 import com.coder.agents.alerts.completionSoundKey
+import com.coder.agents.conversation.DraftStores
 import com.coder.agents.conversation.VoiceSettings
 import com.coder.agents.git.styleKey
 import com.coder.agents.attachmentShareDirectory
@@ -43,11 +44,11 @@ internal fun SharedPreferences.keepSettings() {
     }
 }
 
-internal suspend fun forgetAccount(context: Context, store: CredentialStore, account: Account) {
+internal suspend fun forgetAccount(context: Context, account: Account) {
     cleanupStep { SavedCopies.of(context, account).deleteAll() }
     cleanupStep { withContext(Dispatchers.IO) { RecentDeployments(context).add(account.host) } }
     cleanupStep { withContext(Dispatchers.Main.immediate) { BackgroundChecks(context, account).disable() } }
-    cleanupStep { store.write(draftsKey(account), null) }
+    cleanupStep { DraftStores.get(context).end(draftsKey(account)) }
     cleanupStep { context.preferences(account).keepSettings() }
     cleanupStep { ShareTargets(context).forgetAccount(account.windowKey) }
     cleanupStep { withContext(Dispatchers.IO) { logShareDirectory(context, account.origin).deleteRecursively() } }

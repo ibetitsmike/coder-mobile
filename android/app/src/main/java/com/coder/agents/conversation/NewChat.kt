@@ -183,9 +183,13 @@ internal class NewChat(
     }
 
     suspend fun saveDrafts() {
-        snapshotFlow { state.takeUnless { it.submitting }?.let { SavedDraft(it.draft, it.organization) } }.filterNotNull().collect {
+        try {
+            snapshotFlow { state.takeUnless { it.submitting }?.let { SavedDraft(it.draft, it.organization) } }.filterNotNull().collect {
+                keepDraft()
+                delay(250)
+            }
+        } finally {
             keepDraft()
-            delay(250)
         }
     }
 

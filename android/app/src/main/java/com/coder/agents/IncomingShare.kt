@@ -54,8 +54,11 @@ internal fun sharedText(text: String, title: String?): String {
     return if (page && !title.isNullOrBlank() && title.trim() != link) "${title.trim()}\n$link" else text
 }
 
-/** [shortcut] is the chat picked in the share sheet. */
-internal class IncomingShare(val text: String, private val uris: List<Uri>, val shortcut: String? = null) : AppEntry {
+/** [shortcut] names the chat picked in the share sheet, and [chat] is that chat if this app offered it. */
+internal class IncomingShare(val text: String, private val uris: List<Uri>, val shortcut: String? = null,
+    val chat: HomeChat? = null) : AppEntry {
+    fun into(chat: HomeChat?) = IncomingShare(text, uris, shortcut, chat)
+
     val tooMany: Boolean get() = uris.size > 2 * sharedFileLimit
 
     /** Copies the files, which the other app only lends. Null when one cannot be read. */
