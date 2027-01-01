@@ -108,6 +108,7 @@ actor WorkspaceFiles {
                 "read", path, [String(Self.readBlock), String(block)], resume: firstBlock
             )
             guard let data = answer.data else { throw WorkspaceFilesError.damaged }
+            guard done + Int64(data.count) <= before.size else { throw WorkspaceFilesError.changed }
             do {
                 try handle.write(contentsOf: data)
             } catch {

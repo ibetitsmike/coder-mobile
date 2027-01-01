@@ -29,6 +29,11 @@ private struct FileInput: Encodable {
 }
 
 actor FileSession {
+    // As on Android. The longest answer is a folder's names, far below these.
+    static let lineLimit = 4 * 1024 * 1024
+    static let answerLimit = 8 * 1024 * 1024
+    static let answerKeyLimit = 100
+
     private let connector: FileConnector
     private let agentID: String
     private let script: Data
@@ -169,6 +174,7 @@ actor FileSession {
             guard let line = lines.next() else { break }
             handleLine(line)
         }
+        if lines.isTooLong { end() }
     }
 
     private func handleLine(_ line: String) {
@@ -208,6 +214,8 @@ actor FileSession {
         }
         if key != "end" {
             active?.values[key] = value
+            if let values = active?.values, values.count > Self.answerKeyLimit
+                || values.reduce(0, { $0 + $1.key.utf8.count + $1.value.utf8.count }) > Self.answerLimit { end() }
             return
         }
 
@@ -275,6 +283,8 @@ actor FileSession {
 private struct LineBuffer {
     private var bytes: [UInt8] = []
     private var searched = 0
+    /// Once the line being read is longer than `FileSession.lineLimit`. It is never returned.
+    private(set) var isTooLong = false
 
     mutating func add(_ data: Data) {
         bytes.append(contentsOf: data)
@@ -283,6 +293,11 @@ private struct LineBuffer {
     mutating func next() -> String? {
         guard let newline = bytes[searched...].firstIndex(of: 10) else {
             searched = bytes.count
+            isTooLong = bytes.count > FileSession.lineLimit
+            return nil
+        }
+        guard newline <= FileSession.lineLimit else {
+            isTooLong = true
             return nil
         }
         let line = String(decoding: bytes[..<newline], as: UTF8.self)
