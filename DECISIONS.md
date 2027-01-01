@@ -3471,6 +3471,9 @@ actions to copy a pull request's link or the branch. These parts differ:
 - A path longer than three lines loses folders at its start, so the file name always
   shows. TalkBack reads the whole path. Where the buttons leave too little room, the
   path has its own row below them.
+- In a window lower than 480 dp, such as a phone in landscape, the panel hides the
+  row with the views and "View PR" while a file is open, so the diff has more lines.
+  Back to the files brings it back.
 
 ### P105 The iOS app lock covers every way into the app (2026-12-29)
 
