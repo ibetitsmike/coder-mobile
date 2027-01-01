@@ -33,6 +33,9 @@ internal fun ContextCompaction(setting: CompactionSetting, save: CompactionSave,
     val type = CoderTheme.type
     val scope = rememberCoroutineScope()
     var draft by remember(setting.model.id) { mutableStateOf<Int?>(null) }
+    // The slider stays enabled while a value is sent, or it would lose the focus of the keyboard. The last change is sent next.
+    var sending by remember { mutableStateOf(false) }
+    var changed by remember { mutableStateOf(false) }
     val percent = draft ?: setting.percent
     val value = if (percent >= 100) stringResource(R.string.threshold_off) else "$percent%"
     val organization = setting.organizationApplies(percent)
@@ -56,16 +59,22 @@ internal fun ContextCompaction(setting: CompactionSetting, save: CompactionSave,
                     text = AnnotatedString(name)
                     stateDescription = value
                 },
-                enabled = save != CompactionSave.Saving, valueRange = 0f..100f, steps = 19, onValueChangeFinished = {
-                    val next = draft
-                    if (next == null || next == setting.percent) draft = null
+                valueRange = 0f..100f, steps = 19, onValueChangeFinished = {
+                    if (sending) changed = true
+                    else if (draft == setting.percent) draft = null
                     else scope.launch {
-                        onSave(next)
-                        draft = null
+                        sending = true
+                        do {
+                            changed = false
+                            val next = draft
+                            if (next != null) onSave(next)
+                            if (draft == next) draft = null
+                        } while (changed)
+                        sending = false
                     }
                 },
                 // Without the mark for each of the 21 stops.
-                track = { SliderDefaults.Track(it, enabled = save != CompactionSave.Saving, drawTick = { _, _ -> }) })
+                track = { SliderDefaults.Track(it, drawTick = { _, _ -> }) })
             Text(stringResource(R.string.threshold_off), Modifier.clearAndSetSemantics {}, style = type.caption, color = colors.contentSecondary)
         }
         if (organization) Text(
