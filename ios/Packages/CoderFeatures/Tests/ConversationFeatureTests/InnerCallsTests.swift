@@ -118,13 +118,14 @@ private func row(_ number: Int, bash: String = "a", state: String = "completed",
         let read = try await allNestedCalls { page in
             pages.append(page)
             switch page {
-            case nil: return .init(calls: [row(1, state: "started", seq: 1), row(2)], nextPage: "p2")
-            case "p2": return .init(calls: [row(1, seq: 3)], nextPage: "p3")
+            case nil: return .init(calls: [row(1, state: "started", seq: 1), row(2)], nextPage: "p2", cursor: 7)
+            case "p2": return .init(calls: [row(1, seq: 3)], nextPage: "p3", cursor: 9)
             default: return .init(calls: [row(3)], nextPage: "")
             }
         }
         #expect(pages == [nil, "p2", "p3"])
         #expect(read.calls.map(\.seq) == [3, 2, 2])
+        #expect(read.cursor == 7)
     }
 
     @Test func pagingEndsAndKeepsWhatItRead() async throws {
@@ -169,13 +170,14 @@ private func row(_ number: Int, bash: String = "a", state: String = "completed",
         #expect(!showsOutside(nestedFetchCall(input: nestedFetchQuestionInput, result: result), bash: bash))
     }
 
-    @Test func onlyABashCallThatEndedInAMessageShowsItsTools() {
+    @Test func onlyABashCallInAMessageShowsItsTools() {
         var bash = bashTool()
         #expect(presentTool(bash)?.innerCalls == nil)
         bash.messageID = 2
         #expect(presentTool(bash)?.innerCalls?.messageID == 2)
+        #expect(presentTool(bash)?.innerCalls?.hasEnded == true)
         bash.status = .running
-        #expect(presentTool(bash)?.innerCalls == nil)
+        #expect(presentTool(bash)?.innerCalls?.hasEnded == false)
     }
 }
 
@@ -202,9 +204,9 @@ private func row(_ number: Int, bash: String = "a", state: String = "completed",
             fetch: { [unowned self] _ in try await self.fetch() }
         )
 
-        fileprivate func fetch() async throws -> [ChatNestedCall] {
+        fileprivate func fetch() async throws -> ChatNestedCallSnapshot {
             reads += 1
-            return try await answer()
+            return .init(calls: try await answer())
         }
 
         func open(_ bashID: String) async {

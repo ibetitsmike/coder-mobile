@@ -89,11 +89,34 @@ public struct ChatNestedCall: Codable, Hashable, Sendable {
 public struct ChatNestedCallSnapshot: Codable, Hashable, Sendable {
     public var calls: [ChatNestedCall]
     public var nextPage: String?
+    /// The watch goes on from here.
+    public var cursor: Int64?
 
-    public init(calls: [ChatNestedCall], nextPage: String? = nil) {
+    public init(calls: [ChatNestedCall], nextPage: String? = nil, cursor: Int64? = nil) {
         self.calls = calls
         self.nextPage = nextPage
+        self.cursor = cursor
     }
 
-    enum CodingKeys: String, CodingKey { case calls, nextPage = "next_page" }
+    enum CodingKeys: String, CodingKey { case calls, nextPage = "next_page", cursor }
+}
+
+/// One message of the watch.
+public struct ChatNestedCallEvent: Decodable, Hashable, Sendable {
+    public var cursor: Int64
+    /// Nil when the app cannot read it. The cursor still counts.
+    public var call: ChatNestedCall?
+
+    public init(cursor: Int64, call: ChatNestedCall?) {
+        self.cursor = cursor
+        self.call = call
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        cursor = try values.decode(Int64.self, forKey: .cursor)
+        call = try? values.decodeIfPresent(ChatNestedCall.self, forKey: .call)
+    }
+
+    private enum CodingKeys: String, CodingKey { case cursor, call }
 }

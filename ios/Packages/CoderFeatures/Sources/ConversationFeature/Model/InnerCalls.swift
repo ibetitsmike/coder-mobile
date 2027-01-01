@@ -8,6 +8,8 @@ import Foundation
 struct InnerCallHost: Hashable, Sendable {
     var messageID: Int64
     var bash: MergedTool
+
+    var hasEnded: Bool { bash.status != .running && bash.result != nil }
 }
 
 enum InnerNote: Hashable, Sendable {

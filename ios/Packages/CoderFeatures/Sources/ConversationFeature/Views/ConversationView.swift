@@ -290,6 +290,7 @@ public struct ConversationView: View {
             VoiceModeView(model: voiceMode, style: .fullScreen, onClose: closeVoiceMode, onKeyboard: switchToKeyboard)
         }
         .onChange(of: composer?.isVoiceModePresented ?? false) { syncVoiceMode() }
+        .onChange(of: isAppLocked, initial: true) { model.innerCalls?.isLocked = isAppLocked }
         .onChange(of: isAppLocked) { if isAppLocked { voiceMode?.closeForLock() } }
         .onAppear { syncVoiceMode() }
         .overlay(alignment: .top) {
