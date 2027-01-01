@@ -925,24 +925,35 @@
         }
       }
     },
-    "welcome.badge": {
+    "welcome.about": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "AGENTS FOR iOS"
+            "value": "About Coder"
           }
         }
       }
     },
-    "welcome.body": {
+    "welcome.animation.replay": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Connect to your Coder deployment to direct agents, review their changes, and manage workspaces from your phone."
+            "value": "Replay the animation"
+          }
+        }
+      }
+    },
+    "welcome.animation.skip": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Skip the animation"
           }
         }
       }
@@ -953,95 +964,40 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Connect to a Deployment"
+            "value": "Connect to a deployment"
           }
         }
       }
     },
-    "welcome.footnote": {
+    "welcome.headline.1": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This app is a client. Your code, agents, and credentials stay on your deployment."
+            "value": "Start building"
           }
         }
       }
     },
-    "welcome.headline": {
+    "welcome.headline.2": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Your Agents, Wherever You Are"
+            "value": "your autonomous"
           }
         }
       }
     },
-    "welcome.sample.1.title": {
+    "welcome.headline.3": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Fix flaky provisioner test"
-          }
-        }
-      }
-    },
-    "welcome.sample.2.title": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Investigate slow dashboard queries"
-          }
-        }
-      }
-    },
-    "welcome.sample.3.title": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Add workspace quota endpoint"
-          }
-        }
-      }
-    },
-    "welcome.sample.summary": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Example chats: one working, one with an error, one with a pull request open."
-          }
-        }
-      }
-    },
-    "welcome.split.body": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Direct agents, review their changes, and manage workspaces. Unfolded, you get the chat and its panel side by side."
-          }
-        }
-      }
-    },
-    "welcome.split.body.ipad": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Direct agents, review their changes, and manage workspaces. On a larger screen, you get the chat and its panel side by side."
+            "value": "agent workflows"
           }
         }
       }
@@ -1052,18 +1008,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Try the Demo"
-          }
-        }
-      }
-    },
-    "welcome.what_is_coder": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "What Is Coder?"
+            "value": "Try a demo"
           }
         }
       }

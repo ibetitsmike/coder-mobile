@@ -3,7 +3,7 @@
 Native clients for [Coder](https://github.com/coder/coder) Agents and workspaces.
 Chat with agents, review changes and manage workspaces from a phone or tablet.
 
-Choose **Try the Demo** on Welcome to explore either app without signing in.
+Choose the demo on the start page to explore either app without signing in.
 Both clients use their normal screens with a local, fictional deployment.
 **Settings > Exit Demo** ends the session and discards its changes.
 

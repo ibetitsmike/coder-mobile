@@ -581,7 +581,9 @@ final class AppModel {
         } else if let current = auth.accounts.current, !current.signedOut, enter(current) {
             isLocked = requireBiometry
         } else {
-            phase = .onboarding(makeOnboarding(startAtURL: !accounts.isEmpty, prefill: prefill))
+            phase = .onboarding(makeOnboarding(
+                startAtURL: !accounts.isEmpty, playsStart: accounts.isEmpty && prefill.isEmpty, prefill: prefill
+            ))
             isLocked = requireBiometry && hasSignedInAccount
         }
         copies?.isAppLocked = isLocked
@@ -698,6 +700,7 @@ final class AppModel {
 
     /// A deep link from a notification or another app.
     func open(_ url: URL) {
+        showStartAtRest()
         if let route = ExternalRoute(url: url) { open(route) }
         // The user just picked where to share, so nothing holds that back.
         if url.scheme == Bundle.main.bundleIdentifier { hasUnsentFiles = { false } }
@@ -708,12 +711,18 @@ final class AppModel {
 
     // MARK: Shares
 
+    /// Who comes with a link or a share, or from the demo, does not wait for the start page's animation.
+    private func showStartAtRest() {
+        if case .onboarding(let flow) = phase { flow.start.finish() }
+    }
+
     /// Looks for what the share extension left. Its link opens the app, and
     /// a return to the app looks too, in case the link did not get through.
     func receiveShares() {
         let had = hasShares
         hasShares = shareInbox?.hasShares() == true
         if hasShares != had { opensShare = hasShares }
+        if hasShares { showStartAtRest() }
         openSharedChat()
     }
 
@@ -847,6 +856,7 @@ final class AppModel {
     func exitDemo() {
         guard currentSession?.isDemo == true else { return }
         showLaunchPhase(prefill: "")
+        showStartAtRest()
     }
 
     /// Removes what a demo session saved on the device: its attachment
@@ -1032,6 +1042,7 @@ final class AppModel {
 
     private func makeOnboarding(
         startAtURL: Bool,
+        playsStart: Bool = false,
         prefill: String,
         onCancel: (@MainActor () -> Void)? = nil
     ) -> OnboardingFlowModel {
@@ -1041,6 +1052,7 @@ final class AppModel {
         return OnboardingFlowModel(
             auth: auth,
             startAtURL: startAtURL,
+            playsStart: playsStart,
             prefill: prefill,
             offersLock: !requireBiometry,
             onCancel: onCancel,
