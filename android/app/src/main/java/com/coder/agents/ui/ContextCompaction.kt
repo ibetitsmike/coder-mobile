@@ -71,7 +71,7 @@ internal fun ContextCompaction(setting: CompactionSetting, save: CompactionSave,
             else -> null
         }?.let { Text(stringResource(it), style = type.caption, color = colors.contentDestructive) }
         if (setting.saved) TextButton(onClick = { scope.launch { onSave(null) } }, enabled = save != CompactionSave.Saving,
-            contentPadding = PaddingValues(0.dp)) { Text(stringResource(R.string.compaction_reset)) }
+            contentPadding = PaddingValues(0.dp)) { Text(stringResource(R.string.compaction_reset), style = type.bodySmall) }
         Text(stringResource(R.string.compaction_footer), style = type.caption, color = colors.contentSecondary)
     }
 }
