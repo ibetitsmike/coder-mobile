@@ -37,11 +37,14 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -61,6 +64,33 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
+
+/** The path in three lines. When it is longer, folders at the start give way so that the file name stays. */
+@Composable
+private fun DiffTitle(oldPath: String?, path: String, modifier: Modifier) = BoxWithConstraints(modifier) {
+    val style = CoderTheme.type.code
+    val measurer = rememberTextMeasurer()
+    val titles = remember(oldPath, path) { diffTitles(oldPath, path) }
+    val title = remember(titles, constraints.maxWidth, style, LocalDensity.current) {
+        titles.firstOrNull { !measurer.measure(it, style, maxLines = 3, constraints = Constraints(maxWidth = constraints.maxWidth)).hasVisualOverflow }
+            ?: titles.last()
+    }
+    // Only a file name that is longer than three lines itself gets more.
+    Text(title, if (title == titles.first()) Modifier else Modifier.semantics { contentDescription = titles.first() },
+        style = style, maxLines = if (title == titles.last()) 6 else 3, overflow = TextOverflow.Ellipsis)
+}
+
+/** From the whole title to the bare file name, each with one folder less. */
+internal fun diffTitles(oldPath: String?, path: String): List<String> {
+    fun short(text: String, folders: Int): String {
+        val parts = text.split('/')
+        val dropped = folders.coerceAtMost(parts.size - 1)
+        return if (dropped == 0) text else "…/" + parts.drop(dropped).joinToString("/")
+    }
+    val depth = maxOf(path.count { it == '/' }, oldPath?.count { it == '/' } ?: 0)
+    val titles = (0..depth).map { n -> if (oldPath == null) short(path, n) else "${short(oldPath, n)} → ${short(path, n)}" }
+    return (titles + path.substringAfterLast('/')).distinct()
+}
 
 @Composable
 internal fun GitFileView(current: DiffFile, comment: LineComment?, pending: List<LineComment>, style: DiffStyle, editable: Boolean, pane: Boolean,
@@ -104,27 +134,37 @@ internal fun GitFileView(current: DiffFile, comment: LineComment?, pending: List
                 placed = split
             }
         }
-        Row(Modifier.fillMaxWidth().padding(end = 16.dp), verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            IconButton(onClick = onBack) { Icon(painterResource(R.drawable.ic_back), stringResource(R.string.back)) }
-            if (pane) StatusBadge(file.status)
-            val title = file.oldPath?.let { "${fileNameText(it)} → ${fileNameText(file.path)}" } ?: fileNameText(file.path)
-            Column(Modifier.weight(1f)) {
+        val title: @Composable (Modifier) -> Unit = { modifier ->
+            Column(modifier) {
                 GitMetadataRow(Modifier.fillMaxWidth()) {
-                    Text(title, style = type.code, modifier = Modifier.padding(end = 8.dp),
-                        maxLines = 3, overflow = TextOverflow.Ellipsis)
+                    DiffTitle(file.oldPath?.let(::fileNameText), fileNameText(file.path), Modifier.padding(end = 8.dp))
                     if (file.additions != 0 || file.deletions != 0) LineCounts(file.additions, file.deletions)
                 }
                 if (hasHidden) Text(stringResource(R.string.git_contains_hidden_characters),
                     style = type.bodySmall, color = colors.contentWarning)
             }
-            if (file.lines.isNotEmpty()) Row {
-                if (!split) DiffToggle(style.wraps, { style.wraps = it }, R.drawable.ic_wrap_text, R.string.git_wrap_lines)
-                if (wide) DiffToggle(style.split, style::choose, R.drawable.ic_columns, R.string.git_split_diff)
-            }
-            // A comment that is being written would be lost.
-            if (onNext != null) IconButton(onClick = onNext, enabled = comment == null) {
-                Icon(painterResource(R.drawable.ic_key_down), stringResource(R.string.git_next_file))
+        }
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val buttons = 1 + (if (file.lines.isEmpty()) 0 else (if (split) 0 else 1) + (if (wide) 1 else 0)) + (if (onNext == null) 0 else 1)
+            val room = maxWidth - 48.dp * buttons - (if (pane) 64.dp else 32.dp)
+            // A panel can be as narrow as the buttons.
+            val stacked = room / LocalDensity.current.fontScale < 96.dp
+            Column {
+                Row(Modifier.fillMaxWidth().padding(end = 16.dp), verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    IconButton(onClick = onBack) { Icon(painterResource(R.drawable.ic_back), stringResource(R.string.back)) }
+                    if (pane) StatusBadge(file.status)
+                    if (stacked) Spacer(Modifier.weight(1f)) else title(Modifier.weight(1f))
+                    if (file.lines.isNotEmpty()) Row {
+                        if (!split) DiffToggle(style.wraps, { style.wraps = it }, R.drawable.ic_wrap_text, R.string.git_wrap_lines)
+                        if (wide) DiffToggle(style.split, style::choose, R.drawable.ic_columns, R.string.git_split_diff)
+                    }
+                    // A comment that is being written would be lost.
+                    if (onNext != null) IconButton(onClick = onNext, enabled = comment == null) {
+                        Icon(painterResource(R.drawable.ic_key_down), stringResource(R.string.git_next_file))
+                    }
+                }
+                if (stacked) title(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, bottom = 8.dp))
             }
         }
         HorizontalDivider(color = colors.borderDefault)
