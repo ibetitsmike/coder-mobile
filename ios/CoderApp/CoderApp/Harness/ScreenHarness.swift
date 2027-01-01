@@ -877,6 +877,9 @@ enum ScreenHarness {
                 SessionExpiredView(host: "coder.example.com", onSignIn: {}, onSwitch: {})
             })
         },
+        Route(ids: ["Debug-Start-Held"]) { _ in
+            AnyView(StartHeldView(host: "coder.example.com", hasOthers: true, isSigningOut: false, onRetry: {}, onSwitch: {}, onSignOut: {}))
+        },
         Route(ids: ["Debug-Keychain"]) { _ in
             AnyView(KeychainCheck())
         },
