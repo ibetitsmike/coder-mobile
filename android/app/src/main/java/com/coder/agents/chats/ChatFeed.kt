@@ -34,6 +34,8 @@ internal class ChatFeed(
     var confirmedAt by mutableStateOf<Instant?>(null)
         private set
     val failed get() = failure != null
+    /** The server has no more rows after these. */
+    val complete get() = rows != null && nextOffset == null && !failed && !stale
     var refreshing by mutableStateOf(false)
         private set
 

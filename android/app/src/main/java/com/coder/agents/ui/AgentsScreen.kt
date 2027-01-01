@@ -968,6 +968,13 @@ private fun ChatList(
                             contentAlignment = Alignment.Center) { CoderSpinner() }
                     }
                 }
+                if (feed.complete && !query.filters.archived) item(key = "archived") {
+                    Box(Modifier.fillMaxWidth().padding(horizontal = itemMargin).padding(top = 8.dp), contentAlignment = Alignment.Center) {
+                        TextButton(onClick = { selection.filters = selection.filters.selectArchived(active = false) }) {
+                            Text(stringResource(R.string.chat_view_archived))
+                        }
+                    }
+                }
             }
             if (!pane) CreateButton(R.string.new_chat, Modifier.align(Alignment.BottomEnd).padding(16.dp), onCreate)
         }
