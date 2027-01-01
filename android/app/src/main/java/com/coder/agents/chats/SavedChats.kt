@@ -85,7 +85,7 @@ internal class SavedChats(
     private suspend fun read(name: String): ReadArray? {
         val copy = copies.read(name) ?: return null
         return try {
-            val array = JSONArray(copy.bytes.decodeToString())
+            val array = JSONArray(copy.json)
             decodeChatPage(array.toString())
             ids(array)
             ReadArray(array, copy.confirmedAt)

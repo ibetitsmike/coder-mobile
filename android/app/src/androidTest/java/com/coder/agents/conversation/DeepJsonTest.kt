@@ -1,5 +1,6 @@
 package com.coder.agents.conversation
 
+import com.coder.agents.wire.parseableJson
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -20,6 +21,12 @@ class DeepJsonTest {
         assertNull(Payload(objects, true).fields())
         val bash = MessageBlock.Tool("b", "bash", Payload("""{"command":"x","description":"x"}""", false), false)
         assertEquals(lists, bash.shell(ToolResult(Payload(lists, false), false, false, ""), false, emptyMap())!!.output)
+    }
+
+    @Test fun theRestOfADeepResponseIsRead() = runBlocking(Dispatchers.Default) {
+        fun body(levels: Int) = "{\"a\":" + "[".repeat(levels - 1) + "]".repeat(levels - 1) + ",\"b\":1}"
+        assertEquals(body(64), JSONObject(body(64).parseableJson()).toString())
+        assertEquals(1, JSONObject(body(10_000).parseableJson()).getInt("b"))
     }
 
     @Test fun textOfAnInnerCallStaysText() = runBlocking(Dispatchers.Default) {

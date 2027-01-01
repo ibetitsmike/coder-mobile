@@ -688,7 +688,7 @@ internal class ConversationFeed(
         val store = copies ?: return null
         val copy = store.read(copyName) ?: return null
         try {
-            val page = JSONObject(copy.bytes.decodeToString())
+            val page = JSONObject(copy.json)
             val history = decodeCopy(id, page)
             if (history.version <= 0) throw JSONException("Invalid snapshot version")
             val record = decodeRecord(page.getJSONObject("chat"))
