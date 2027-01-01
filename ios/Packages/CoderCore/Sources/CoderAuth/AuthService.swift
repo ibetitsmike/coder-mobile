@@ -38,12 +38,13 @@ public struct AuthService: Sendable {
             .send(API.getAuthenticatedUser())
     }
 
-    /// Stores the tokens and starts the session.
+    /// Stores the tokens and starts the session. Not async, so that nobody can leave the
+    /// sign-in between the caller's last check and the stored session.
     public func start(
         _ signIn: NewSignIn,
         onExpired: @escaping @Sendable () async -> Void = {}
-    ) async throws(AuthFailure) -> SessionCredentials {
-        try await startSession(signIn.tokens, deployment: signIn.deployment, registration: signIn.registration, onExpired: onExpired)
+    ) throws(AuthFailure) -> SessionCredentials {
+        try startSession(signIn.tokens, deployment: signIn.deployment, registration: signIn.registration, onExpired: onExpired)
     }
 
     /// Revokes a sign-in that did not start. A pasted token stays valid, the user can try it again.
@@ -60,7 +61,7 @@ public struct AuthService: Sendable {
         deployment: DeploymentID,
         registration: ClientRegistration?,
         onExpired: @escaping @Sendable () async -> Void
-    ) async throws(AuthFailure) -> SessionCredentials {
+    ) throws(AuthFailure) -> SessionCredentials {
         do { try vault.setTokens(tokens, for: deployment) } catch { throw .storage(String(describing: error)) }
         let session = SessionCredentials(
             deployment: deployment,
@@ -70,7 +71,7 @@ public struct AuthService: Sendable {
             registry: sessions,
             onExpired: onExpired
         )
-        await sessions.register(session)?.retire()
+        sessions.register(session)?.retire()
         return session
     }
 
