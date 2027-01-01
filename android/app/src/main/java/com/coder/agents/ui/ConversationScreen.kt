@@ -223,9 +223,9 @@ internal fun ConversationScreen(view: ConversationView, onBack: (() -> Unit)?, o
             },
             actions = {
                 if (onPullRequest != null && links.isNotEmpty()) PullRequestButton(links, onPullRequest)
-                if (onPanel != null) IconToggleButton(checked = panelOpen, onCheckedChange = { onPanel() },
-                    colors = IconButtonDefaults.iconToggleButtonColors(checkedContainerColor = colors.surfaceSelected,
-                        checkedContentColor = colors.contentPrimary)) {
+                if (onPanel != null) IconButton(onClick = { onPanel() },
+                    colors = if (panelOpen) IconButtonDefaults.iconButtonColors(containerColor = colors.surfaceSelected,
+                        contentColor = colors.contentPrimary) else IconButtonDefaults.iconButtonColors()) {
                     Icon(painterResource(R.drawable.ic_git_panel), stringResource(if (panelOpen) R.string.git_close else R.string.git_open))
                 }
                 if (onActions != null) IconButton(onClick = onActions) {

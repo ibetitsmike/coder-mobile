@@ -56,37 +56,37 @@ internal fun ToolLog(label: String, stages: List<LogStage>, agent: String? = nul
     val rowHeight = with(LocalDensity.current) { style.lineHeight.toDp() }
     val clock = remember { DateTimeFormatter.ofPattern("HH:mm:ss.SSS", Locale.ROOT).withZone(ZoneId.systemDefault()) }
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-        LazyColumn(Modifier.fillMaxWidth().heightIn(max = rowHeight * viewportLines + 1.dp)
-            .semantics { contentDescription = label }
-            .horizontalScroll(rememberScrollState()), state = list) {
-            for (stage in stages) {
-                item {
-                    val detail = agent ?: stage.seconds?.let { seconds ->
-                        pluralStringResource(R.plurals.ws_tool_seconds, seconds.coerceIn(0, Int.MAX_VALUE.toLong()).toInt(), seconds)
+        Box(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
+            LazyColumn(Modifier.heightIn(max = rowHeight * viewportLines + 1.dp).semantics { contentDescription = label }, state = list) {
+                for (stage in stages) {
+                    item {
+                        val detail = agent ?: stage.seconds?.let { seconds ->
+                            pluralStringResource(R.plurals.ws_tool_seconds, seconds.coerceIn(0, Int.MAX_VALUE.toLong()).toInt(), seconds)
+                        }
+                        Box(Modifier.heightIn(min = rowHeight), contentAlignment = Alignment.CenterStart) {
+                            Text(listOfNotNull(stage.name, detail).joinToString("  "), softWrap = false,
+                                color = colors.contentPrimary, style = style, fontWeight = FontWeight.SemiBold)
+                        }
                     }
-                    Box(Modifier.heightIn(min = rowHeight), contentAlignment = Alignment.CenterStart) {
-                        Text(listOfNotNull(stage.name, detail).joinToString("  "), softWrap = false,
-                            color = colors.contentPrimary, style = style, fontWeight = FontWeight.SemiBold)
-                    }
-                }
-                items(stage.lines) { line ->
-                    val (surface, tint) = when (line.level) {
-                        "warn" -> colors.badgeOrangeSurface to colors.contentWarning
-                        "error" -> colors.badgeRedSurface to colors.contentDestructive
-                        "debug" -> colors.badgeSkySurface to colors.badgeSkyContent
-                        else -> colors.surfacePrimary to colors.contentSecondary
-                    }
-                    Row(Modifier.background(surface).heightIn(min = rowHeight), verticalAlignment = Alignment.CenterVertically) {
-                        line.created?.let { Text(clock.format(it), Modifier.padding(end = 12.dp),
-                            style = style, color = colors.contentSecondary, softWrap = false) }
-                        SelectionContainer {
-                            if (agent == null) Text(line.output, style = style, softWrap = false, color = tint)
-                            else Text(startupOutput(line.output), style = style, softWrap = false, color = tint)
+                    items(stage.lines) { line ->
+                        val (surface, tint) = when (line.level) {
+                            "warn" -> colors.badgeOrangeSurface to colors.contentWarning
+                            "error" -> colors.badgeRedSurface to colors.contentDestructive
+                            "debug" -> colors.badgeSkySurface to colors.badgeSkyContent
+                            else -> colors.surfacePrimary to colors.contentSecondary
+                        }
+                        Row(Modifier.background(surface).heightIn(min = rowHeight), verticalAlignment = Alignment.CenterVertically) {
+                            line.created?.let { Text(clock.format(it), Modifier.padding(end = 12.dp),
+                                style = style, color = colors.contentSecondary, softWrap = false) }
+                            SelectionContainer {
+                                if (agent == null) Text(line.output, style = style, softWrap = false, color = tint)
+                                else Text(startupOutput(line.output), style = style, softWrap = false, color = tint)
+                            }
                         }
                     }
                 }
+                item { Spacer(Modifier.height(1.dp)) }
             }
-            item { Spacer(Modifier.height(1.dp)) }
         }
     }
 }

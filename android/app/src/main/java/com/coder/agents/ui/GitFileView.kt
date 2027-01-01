@@ -211,9 +211,9 @@ internal fun GitFileView(current: DiffFile, comment: LineComment?, pending: List
 @Composable
 private fun DiffToggle(checked: Boolean, onChange: (Boolean) -> Unit, icon: Int, label: Int) {
     val colors = CoderTheme.colors
-    IconToggleButton(checked = checked, onCheckedChange = onChange,
-        colors = IconButtonDefaults.iconToggleButtonColors(checkedContainerColor = colors.surfaceSelected,
-            checkedContentColor = colors.contentPrimary)) {
+    // The label names what a tap does, so a check mark would say it twice.
+    IconButton(onClick = { onChange(!checked) }, colors = if (checked) IconButtonDefaults.iconButtonColors(containerColor = colors.surfaceSelected,
+        contentColor = colors.contentPrimary) else IconButtonDefaults.iconButtonColors()) {
         Icon(painterResource(icon), stringResource(label), Modifier.size(20.dp))
     }
 }
@@ -325,8 +325,11 @@ private fun GitDiff(shown: ShownDiff, split: List<SplitRow>?, wraps: Boolean, pe
                 HiddenLinesRow(lines, Modifier.width(width), loading = lines == opener.loading, opener.failure?.takeIf { it.at == lines }) { start, end -> onExpand(lines, start, end) }
                 return true
             }
-            if (split == null) LazyColumn(Modifier.fillMaxSize().then(if (wraps) Modifier else Modifier.horizontalScroll(horizontal)).then(range), state = list) {
-                items(file.lines.size) { if (!hidden(it)) side(it, if (wraps) Modifier.width(width) else Modifier.widthIn(min = width)) }
+            // On one node TalkBack would scroll sideways at the last visible line.
+            if (split == null) Box(Modifier.fillMaxSize().then(if (wraps) Modifier else Modifier.horizontalScroll(horizontal))) {
+                LazyColumn(Modifier.fillMaxSize().then(range), state = list) {
+                    items(file.lines.size) { if (!hidden(it)) side(it, if (wraps) Modifier.width(width) else Modifier.widthIn(min = width)) }
+                }
             } else LazyColumn(Modifier.fillMaxSize().then(range), state = list) {
                 items(split) { (left, right) ->
                     if (left != null && file.lines[left].number == null) {
@@ -353,9 +356,11 @@ internal fun InlineFileDiff(file: DiffFile) {
         BoxWithConstraints(Modifier.fillMaxWidth().heightIn(max = height * 6)) {
             val width = maxWidth
             SelectionContainer {
-                LazyColumn(Modifier.horizontalScroll(rememberScrollState())) {
-                    itemsIndexed(file.lines) { index, line ->
-                        GitLine(line, marked = false, selected = false, Modifier.widthIn(min = width).heightIn(min = height), words[index].orEmpty())
+                Box(Modifier.horizontalScroll(rememberScrollState())) {
+                    LazyColumn {
+                        itemsIndexed(file.lines) { index, line ->
+                            GitLine(line, marked = false, selected = false, Modifier.widthIn(min = width).heightIn(min = height), words[index].orEmpty())
+                        }
                     }
                 }
             }
