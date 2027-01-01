@@ -198,8 +198,8 @@ class DesignActivity : ComponentActivity() {
                                     })
                                 },
                                 workspacesHideTabs = workspaces.terminal != null,
-                                workspaces = { list ->
-                                    WorkspaceScreen(workspaces, remember(screen) { sampleDetailFeed(workspaces, screen.orEmpty()) }, list, host,
+                                workspaces = { list, width ->
+                                    WorkspaceScreen(workspaces, remember(screen) { sampleDetailFeed(workspaces, screen.orEmpty()) }, list, host, width,
                                         chat, openDashboard = { finish() },
                                         selection = rememberSaveable(saver = WorkspaceSelection.saver) {
                                             sampleWorkspaceSelection(screen.orEmpty())

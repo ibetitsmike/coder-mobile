@@ -1,5 +1,10 @@
 [
   {
+    "number": 44,
+    "date": "2027-01-01",
+    "text": "In wide windows a workspace opens beside the list of workspaces."
+  },
+  {
     "number": 43,
     "date": "2027-01-01",
     "text": "Paste the address of a pull request into the search to find its chats."

@@ -65,6 +65,7 @@ internal fun WorkspaceActions(
     dismiss: () -> Unit,
     selection: WorkspaceSelection,
     asPage: Boolean = false,
+    beside: Boolean = false,
     onAttach: ((Workspace) -> Unit)? = null,
     onDebug: ((String) -> Unit)? = null,
 ) {
@@ -211,7 +212,7 @@ internal fun WorkspaceActions(
     if (asPage) {
         check(detail != null)
         WorkspaceDetail(controller, detail, offline, row, now, dismiss, onChat, controls,
-            available, ::choose, dashboard, schedule, links, selection, onDebug)
+            available, ::choose, dashboard, schedule, links, selection, onDebug, beside)
     } else if (log) {
         key(row.build.id) { BuildLog(builds, row, now) { log = false } }
     } else {
@@ -245,7 +246,8 @@ internal fun WorkspaceActions(
         askRestart = false
         submit(WorkspaceAction.Restart)
     }
-    if (selection.deleting) DeleteWorkspaceDialog(row, row.displayName(controller.userId), row.canOrphan(access), now, { selection.deleting = false }) { orphan ->
+    // The actions of a row can be open beside the page of another workspace.
+    if (selection.deleting && (!asPage || selection.actions == null)) DeleteWorkspaceDialog(row, row.displayName(controller.userId), row.canOrphan(access), now, { selection.deleting = false }) { orphan ->
         selection.deleting = false
         controller.submitDelete(row, orphan)
         if (!asPage) dismiss()
