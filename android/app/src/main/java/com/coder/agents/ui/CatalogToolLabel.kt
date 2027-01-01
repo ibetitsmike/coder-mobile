@@ -17,6 +17,10 @@ internal fun catalogToolLabel(
     failed: Boolean,
 ): String? = when (name) {
     "create_workspace", "start_workspace", "stop_workspace" -> workspaceLabel(name, result, running, failed)
+    "request_workspace" -> result?.optJSONObject("workspace")?.takeUnless { failed }?.let {
+        stringResource(if (result.optional("outcome") == "attached") R.string.catalog_uses_workspace else R.string.catalog_asked_workspace,
+            "${it.optional("owner").orEmpty()}/${it.optional("name").orEmpty()}")
+    }
     "read_template" -> {
         val template = result?.optJSONObject("template")
         val title = template?.optional("display_name").orEmpty().ifEmpty { template?.optional("name").orEmpty() }
