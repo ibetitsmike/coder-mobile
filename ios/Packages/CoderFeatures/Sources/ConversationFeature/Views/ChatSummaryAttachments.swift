@@ -113,7 +113,7 @@ public struct ChatSummaryAttachments: View {
                             && !(attachment.file.fileID.map(evicted.contains) ?? false) {
                             loader?.load(attachment.file)
                         }
-                        presenter?.files = all.map { AttachmentViewerFile($0.file) }
+                        presenter?.files = all.filter { !($0.file.fileID.map(evicted.contains) ?? false) }.map { AttachmentViewerFile($0.file) }
                     }
             }
         }

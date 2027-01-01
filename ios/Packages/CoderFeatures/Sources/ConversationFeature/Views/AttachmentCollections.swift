@@ -252,6 +252,7 @@ public struct AttachmentsBrowserView: View {
         let all = model.attachments
         let photos = all.filter { isRasterImageMediaType($0.file.mediaType) }
         let files = all.filter { !isRasterImageMediaType($0.file.mediaType) }
+        let viewerFiles = (segment == .photos ? photos : files).filter { !isEvicted($0) }.map { AttachmentViewerFile($0.file) }
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 Picker(L10n.string("attachment.browser.title"), selection: $segment) {
@@ -276,10 +277,9 @@ public struct AttachmentsBrowserView: View {
         .onAppear {
             guard browserPresenter == nil, let presenter else { return }
             browserPresenter = AttachmentPresenter(loader: presenter.loader)
+            browserPresenter?.files = viewerFiles
         }
-        .onChange(of: (segment == .photos ? photos : files).filter { !isEvicted($0) }, initial: true) { _, shown in
-            browserPresenter?.files = shown.map { AttachmentViewerFile($0.file) }
-        }
+        .onChange(of: viewerFiles) { _, files in browserPresenter?.files = files }
         .attachmentPresentation(browserPresenter)
     }
 
