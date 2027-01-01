@@ -1,5 +1,10 @@
 [
   {
+    "number": 45,
+    "date": "2027-01-01",
+    "text": "Wide windows offer recent chats and workspaces while nothing is open."
+  },
+  {
     "number": 44,
     "date": "2027-01-01",
     "text": "In wide windows a workspace opens beside the list of workspaces."

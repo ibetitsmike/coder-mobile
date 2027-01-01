@@ -82,6 +82,8 @@ internal fun Workspace.rowData(userId: String, icon: ImageBitmap?, caption: Stri
     )
 }
 
+internal val narrowWorkspaceRow = 300.dp
+
 @Composable
 internal fun WorkspaceRow(row: WorkspaceRowData, now: Instant, modifier: Modifier = Modifier, header: Boolean = false,
     // Too little width for the status at the end of the row.

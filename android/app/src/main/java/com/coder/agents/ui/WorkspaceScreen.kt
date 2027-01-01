@@ -311,7 +311,7 @@ internal fun WorkspaceScreen(
     }
     AgentPanes(width, shown != null, list = {
         BoxWithConstraints(Modifier.fillMaxSize().pageInsets()) {
-            val narrow = maxWidth < 300.dp
+            val narrow = maxWidth < narrowWorkspaceRow
             Column(Modifier.fillMaxSize()) {
                 if (batch.selecting) BatchHeader(batch)
                 else {
@@ -404,7 +404,9 @@ internal fun WorkspaceScreen(
             }
         }
     }, chat = { split ->
-        if (shown == null) EmptyPane(R.string.ws_choose)
+        if (shown == null) WorkspaceStartPage(if (offline) emptyList() else rows, controller.userId, now,
+            icon = { icons?.image(it.templateIcon) }, onOpen = { selection.page = it.id },
+            onFind = if (batch.selecting) null else ({ searchOpen = true }))
         else key(shown.id) {
             Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
                 WorkspaceActions(controller, detail, detail.current(shown), now, icons?.image(shown.templateIcon), onChat,
