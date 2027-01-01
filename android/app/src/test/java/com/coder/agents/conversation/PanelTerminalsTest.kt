@@ -4,6 +4,8 @@ import com.coder.agents.chats.ChatStatus
 import com.coder.agents.git.GitPanel
 import com.coder.agents.terminal.TerminalHost
 import com.coder.agents.terminal.TerminalStatus
+import com.coder.agents.terminal.TerminalTarget
+import com.coder.agents.terminal.copyLimit
 import com.coder.agents.testSession
 import com.coder.agents.workspaces.BuildStatus
 import java.io.IOException
@@ -158,6 +160,39 @@ class PanelTerminalsTest {
         val second = panel.tabs[1].id
         panel.close(PanelTerminalTab.builtInId)
         assertEquals(second, panel.active?.id)
+    }
+
+    @Test fun `a program copies only after the user allowed it, until the session ends`() = runTest {
+        val host = TerminalHost("t", TerminalTarget(workspaceId, agentId, "token"), session(), backgroundScope, Pty())
+        val copied = mutableListOf<String>()
+        host.onCopy = { copied += it }
+        host.programCopies("hidden")
+        assertNull(host.copyRequest)
+        host.attach()
+        host.programCopies("x".repeat(copyLimit + 1))
+        host.programCopies("")
+        assertNull(host.copyRequest)
+        host.programCopies("first")
+        host.programCopies("second")
+        assertEquals("second", host.copyRequest)
+        assertTrue(copied.isEmpty())
+        host.answerCopy(true)
+        host.programCopies("third")
+        assertEquals(listOf("second", "third"), copied)
+        host.refresh()
+        host.programCopies("fourth")
+        host.detach()
+        host.programCopies("hidden")
+        assertEquals("fourth", copied.last())
+        host.attach()
+        host.restart("other")
+        host.programCopies("fifth")
+        assertEquals("fifth", host.copyRequest)
+        host.answerCopy(false)
+        host.programCopies("sixth")
+        assertNull(host.copyRequest)
+        assertEquals(listOf("second", "third", "fourth"), copied)
+        host.close()
     }
 
     @Test fun `a new terminal shows its tab`() {

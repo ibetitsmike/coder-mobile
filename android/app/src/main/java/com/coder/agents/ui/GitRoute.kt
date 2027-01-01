@@ -80,7 +80,10 @@ internal fun gitPanelContent(feed: ConversationFeed, view: ConversationView, cha
     return { pane ->
         GitPanelView(views, selected, panel, result?.map { it.files }, waiting, editable, pane, view.composer.draft.comments, feed.diffStyle,
             tab = tab,
-            tabs = { PanelTabBar(feed, view, pane, tab) { navigate(panel.copy(tab = it)) } },
+            tabs = { PanelTabBar(feed, view, pane, tab) {
+                if (it == PanelTab.Preview) feed.previews?.run { active?.let { shown -> select(shown.id) } }
+                navigate(panel.copy(tab = it))
+            } },
             content = when (tab) {
                 PanelTab.Git -> null
                 PanelTab.Summary -> ({

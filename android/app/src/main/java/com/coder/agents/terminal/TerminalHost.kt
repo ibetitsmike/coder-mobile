@@ -32,6 +32,9 @@ private const val controlModifier = 4
 // TERMINAL_IDLE_DETACH_MS (AgentsPage/components/TerminalPanel.tsx:23-24).
 internal const val idleDetach = 30_000L
 
+// The longest text a program may copy at once.
+internal const val copyLimit = 100_000
+
 // generateConnectionSessionId (site/src/utils/random.ts:49-51).
 internal fun newSessionId() = ByteArray(16).also(SecureRandom()::nextBytes).joinToString("") { "%02x".format(it) }
 
@@ -64,6 +67,11 @@ internal class TerminalHost(
         private set
     val holder = WindowHolder()
     var onCopy: (String) -> Unit = {}
+    /** What a program wants to copy, until the user has answered. */
+    var copyRequest by mutableStateOf<String?>(null)
+        private set
+    // The answer holds until the terminal starts a new session.
+    private var mayCopy: Boolean? = null
     // The process ended by itself.
     var onExit: (() -> Unit)? = null
     private var connection: Job? = null
@@ -90,11 +98,27 @@ internal class TerminalHost(
                     size = TerminalSize(it.rows, it.columns).also(screen.pty::resize)
                 },
                 // OSC 52 (WorkspaceTerminal.tsx:104-124).
-                onClipboardCopy = { onCopy(it) },
+                onClipboardCopy = { scope.launch { programCopies(it) } },
                 autoDetectUrls = true,
             )
         }
         return screen
+    }
+
+    internal fun programCopies(text: String) {
+        if (screens == 0 || text.isEmpty() || text.length > copyLimit) return
+        when (mayCopy) {
+            true -> onCopy(text)
+            null -> copyRequest = text
+            false -> {}
+        }
+    }
+
+    fun answerCopy(allowed: Boolean) {
+        val text = copyRequest ?: return
+        copyRequest = null
+        mayCopy = allowed
+        if (allowed) onCopy(text)
     }
 
     // The windows that show it. One can attach before the other lets go.
@@ -154,6 +178,8 @@ internal class TerminalHost(
     // only exit again (TerminalPage.tsx restartSession).
     fun restart(token: String = newTerminalToken()) {
         target = target.copy(token = token)
+        copyRequest = null
+        mayCopy = null
         refresh()
     }
 

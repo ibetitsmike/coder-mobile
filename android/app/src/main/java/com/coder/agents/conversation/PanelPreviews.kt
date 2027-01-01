@@ -12,10 +12,11 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import org.json.JSONObject
 
-internal data class PanelPreviewTab(val id: String, val target: AppPreviewTarget) {
+// A [waiting] tab was published by the agent and loads nothing until the reader opens it.
+internal data class PanelPreviewTab(val id: String, val target: AppPreviewTarget, val waiting: Boolean = false) {
     fun encode(): JSONObject = JSONObject().put("id", id).put("kind", "preview").put("label", target.title)
         .put("workspaceId", target.workspaceId).put("agentName", target.agentName).put("slug", target.slug)
-        .putOpt("urlPath", target.urlPath)
+        .putOpt("urlPath", target.urlPath).putOpt("waiting", true.takeIf { waiting })
 }
 
 // The saved title was checked when its tool call was opened.
@@ -24,7 +25,7 @@ internal fun JSONObject.previewTab(): PanelPreviewTab? {
     if (text("kind") != "preview" || has("urlPath") && text("urlPath") == null) return null
     return PanelPreviewTab(text("id") ?: return null, AppPreviewTarget(text("label") ?: return null,
         text("workspaceId") ?: return null, text("agentName")?.ifEmpty { null } ?: return null,
-        text("slug") ?: return null, text("urlPath")))
+        text("slug") ?: return null, text("urlPath")), optBoolean("waiting"))
 }
 
 internal class PreviewSupport(
@@ -68,31 +69,39 @@ internal class PanelPreviews(
     val active get() = tabs.let { tabs -> tabs.firstOrNull { it.id == selectedId } ?: tabs.firstOrNull() }
 
     fun select(id: String) {
+        if (saved.previews.any { it.id == id && it.waiting }) {
+            saved.previews = saved.previews.map { if (it.id == id) it.copy(waiting = false) else it }
+            saved.save()
+        }
         selectedId = id
         saved.persist(activeKey, id)
         panel.update { (it ?: GitPanel()).copy(tab = PanelTab.Preview) }
     }
 
     // The same preview again takes the new title and loads again.
-    fun open(target: AppPreviewTarget, inBackground: Boolean = false) {
-        val same = tabs.firstOrNull { it.target.copy(title = target.title) == target }
-        val current = same?.let { panel.value?.tab == PanelTab.Preview && active?.id == it.id } == true
-        if (inBackground && current) return
-        val tab = PanelPreviewTab(same?.id ?: "preview-${UUID.randomUUID()}", target)
+    fun open(target: AppPreviewTarget) = select(add(target, waiting = false).id)
+
+    private fun same(target: AppPreviewTarget) = tabs.firstOrNull { it.target.copy(title = target.title) == target }
+
+    private fun add(target: AppPreviewTarget, waiting: Boolean): PanelPreviewTab {
+        val same = same(target)
+        val tab = PanelPreviewTab(same?.id ?: "preview-${UUID.randomUUID()}", target, waiting && same?.waiting != false)
         val refresh = refreshes.getOrPut(tab.id) { PreviewAutoRefresh() }
         saved.previews = if (same == null) saved.previews + tab else saved.previews.map { if (it.id == tab.id) tab else it }
         saved.save()
         models[tab.id]?.reload()
         refresh.reopened()
-        if (!inBackground) select(tab.id)
+        return tab
     }
 
-    fun openPublished(messages: List<ChatMessage>, view: ConversationView, inBackground: Boolean) {
+    // A new preview only gets a tab. One the reader has opened loads again,
+    // unless they are typing in it.
+    fun addPublished(messages: List<ChatMessage>, view: ConversationView, typing: Boolean) {
         if (!available(view)) return
         for (publication in messages.flatMap { it.previewPublications() }) {
-            if (blocked(publication.target, view, publication.mcpServerConfigId) == null) {
-                open(publication.target, inBackground = inBackground)
-            }
+            if (blocked(publication.target, view, publication.mcpServerConfigId) != null) continue
+            val current = panel.value?.tab == PanelTab.Preview && same(publication.target).let { it != null && it.id == active?.id }
+            if (!typing || !current) add(publication.target, waiting = true)
         }
     }
 
