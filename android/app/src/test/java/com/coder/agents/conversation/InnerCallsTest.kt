@@ -27,7 +27,7 @@ class InnerCallsTest {
     }
 
     private fun page(vararg calls: JSONObject, next: String? = null): String =
-        JSONObject().put("calls", JSONArray(calls.toList())).put("next_page", next).toString()
+        JSONObject().put("cursor", if (next == null) 9 else 5).put("calls", JSONArray(calls.toList())).put("next_page", next).toString()
 
     private fun row(number: Int, bash: String = "call-bash", state: String = "completed", seq: Int = 2): JSONObject =
         JSONObject(contract.objects("cases").first().getJSONObject("call").toString()).apply {
@@ -35,7 +35,7 @@ class InnerCallsTest {
             put("state", state).put("seq", seq)
         }
 
-    private fun calls(vararg rows: JSONObject): List<InnerCall> = runBlocking { requests.readInnerCalls(2) { page(*rows) } }
+    private fun calls(vararg rows: JSONObject): List<InnerCall> = runBlocking { requests.readInnerCalls(2) { page(*rows) }.calls }
 
     private fun json(raw: String?) = raw?.let { JSONObject(it).toString(1) }
 
@@ -82,15 +82,16 @@ class InnerCallsTest {
         assertEquals(3, urls.size)
         assertEquals("2", urls[0].queryParameter("min_message_id"))
         assertEquals("3", urls[0].queryParameter("before_message_id"))
-        assertEquals(listOf(3L, 2L, 2L), read.map { it.seq })
-        assertFalse(read[0].running)
+        assertEquals(listOf(3L, 2L, 2L), read.calls.map { it.seq })
+        assertFalse(read.calls[0].running)
+        assertEquals(5L, read.cursor)
     }
 
     @Test fun `paging ends and keeps what it read`() = runBlocking {
         var pages = 0
         val read = requests.readInnerCalls(2) { page(row(++pages), next = "p$pages") }
         assertEquals(50, pages)
-        assertEquals(50, read.size)
+        assertEquals(50, read.calls.size)
     }
 
     @Test fun `an error text in brackets is a text`() {
@@ -137,7 +138,7 @@ class InnerCallsTest {
         var reads = 0
         var answer: suspend () -> List<InnerCall> = { emptyList() }
         var history = history
-        val reader = InnerCallReader({ this.history }) { reads++; answer() }
+        val reader = InnerCallReader({ this.history }) { reads++; InnerSnapshot(answer(), 1) }
         val open: (String) -> Unit = { reader.open(scope, 2, it) }
         val entry get() = reader.state.value.messages[2]
     }

@@ -37,8 +37,13 @@ internal fun InnerToolCards(messageId: Long, bash: MessageBlock.Tool, result: To
     view: ConversationView, transcript: Transcript, state: Transcript.Tools, feed: ConversationFeed) {
     val journal by feed.innerCalls.collectAsState()
     val ended = result != null && !running
-    LaunchedEffect(messageId, bash.id, ended, journal.visit) {
-        if (ended) feed.openInnerCalls(messageId, bash.id)
+    val live = journal.live(messageId)
+    LaunchedEffect(messageId, bash.id, ended, live, journal.visit) {
+        if (ended && !live) feed.openInnerCalls(messageId, bash.id)
+    }
+    val follows = running || journal.messages[messageId]?.running(bash.id) == true
+    LaunchedEffect(messageId, follows) {
+        if (follows) feed.followInnerCalls(messageId)
     }
     val entry = journal.messages[messageId] ?: return
     val servers = view.composer.mcp.enabled
@@ -50,15 +55,16 @@ internal fun InnerToolCards(messageId: Long, bash: MessageBlock.Tool, result: To
     val signals = remember(journal.messages, servers, transcript) {
         transcript.signals + innerSignals(journal.messages.values.flatMap { it.calls }.map { it.tool(null, servers) })
     }
-    if (calls.isEmpty() && !entry.loading && !entry.failed) return
+    val loading = entry.loading && ended
+    if (calls.isEmpty() && !loading && !entry.failed) return
     Column(Modifier.fillMaxWidth().padding(start = 12.dp, end = if (LocalInsideReceipt.current) 0.dp else 12.dp, bottom = 8.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp)) {
         if (calls.isNotEmpty()) Group(calls) { call ->
             ConversationTool(call.tool, call.result, call.running, view, transcript, state, feed, depth = 1, signals = signals)
-        } else if (entry.loading) Loading()
+        } else if (loading) Loading()
         if (entry.failed) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             InnerNoteText(stringResource(R.string.inner_load_failed), Modifier.weight(1f))
-            TextButton(onClick = { feed.openInnerCalls(messageId, bash.id) }) { Text(stringResource(R.string.conversation_retry)) }
+            TextButton(onClick = { if (ended) feed.openInnerCalls(messageId, bash.id) else feed.retryInnerCalls(messageId) }) { Text(stringResource(R.string.conversation_retry)) }
         }
     }
 }
