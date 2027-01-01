@@ -472,6 +472,30 @@ it has as a direct call, such as the diff of `edit_files`. The apps follow
   that a command can run only alone (`WHOLE_CALL_TOOLS`).
 - **Saved copies** do not have these calls.
 
+#### When an agent asks to use an existing workspace (2027-01-01)
+
+An agent in a chat without a workspace can ask for one with `request_workspace`.
+The apps follow `ForkWorkspaceRequestDock.tsx` and `ForkRequestWorkspaceTool.tsx`
+in ibetitsmike/coder (issue #367). Android has it, iOS follows.
+
+- **The card above the composer** names the workspace, its owner, template and
+  status, and says when it belongs to someone else. "Approve" and "Decline" go to
+  `/api/v2/chats/fork/{chat}/workspace-request/answer`. The server writes the
+  answer into the chat and attaches the workspace. Neither is a chat message.
+- **When the apps read the request:** in the user's own chat that waits and has no
+  parent, when the turn after the last user message has such a call with the
+  outcome `waiting`. The web asks for every chat that waits. A call through `bash`
+  comes from the journal, as for a question. A 403 or 404 says nothing. Another
+  error is tried again every 5 seconds.
+- **After an answer that the server refused,** its message shows at the composer
+  and the request is read again, because it can be gone.
+- **The buttons are off** without a connection, while something is being sent and
+  during an edit of an earlier message, which would delete the answer.
+- **The call in the chat** says "Asked to use owner/name", or "Now uses
+  owner/name" when the server attached it without a question.
+  It stays outside of folded steps, like a question.
+- **Alerts** say that the agent asks for a workspace. They have no answer buttons.
+
 #### Questions and plans that an agent sends through `bash` (2026-12-30)
 
 The server keeps a journal of the calls that a `bash` command made. The apps
@@ -768,6 +792,8 @@ would ask again almost every time, so the conversation's model keeps the
 consent per message and source until the conversation closes. Nothing is
 stored across visits, and no external image loads before the reader taps
 Load, so the web's privacy goal (Cure53 CDM-02-006) still holds.
+
+The product owner confirmed on 2026-12-29 which images load without **Load**.
 
 ### P4 Code highlighting ships 232 of shiki's 242 grammars (2026-11-21)
 
@@ -1694,6 +1720,8 @@ picture in its details.
 - A tool search lists the tools it found. The web shows their names and
   descriptions, and Android adds the logo of the server each tool is from. A
   description is cut after three lines until the user taps it.
+
+The product owner confirmed on 2026-12-29 which images load without **Load**.
 
 ### P45 Android's composer shows server logos and no numbers (2026-12-23)
 

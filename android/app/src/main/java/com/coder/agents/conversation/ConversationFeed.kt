@@ -369,6 +369,7 @@ internal class ConversationFeed(
             is WorkspaceChange -> view.accepts(resolved)
             is ContextAction -> view.accepts(resolved)
             is ToolReply -> view.accepts(resolved)
+            is WorkspaceAnswer -> view.accepts(resolved)
             Submission.Send -> view.canSend
             is Spoken -> view.canSpeak
             Submission.Interrupt -> view.canInterrupt
@@ -588,6 +589,7 @@ internal class ConversationFeed(
             launch { prompts.observe() }
             launch { queuePermissions() }
             launch { state.watchCapacity(session) }
+            launch { state.watchWorkspaceRequest(session, requests) }
             launch { previews?.load() }
             if (returning) launch {
                 val history = state.value.history

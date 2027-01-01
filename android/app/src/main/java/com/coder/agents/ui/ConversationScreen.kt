@@ -152,6 +152,7 @@ internal fun ConversationRoute(feed: ConversationFeed, onBack: () -> Unit, actio
                             VoiceModePanel(voice.mode, view, stop, voice.close, keyboard)
                             return@ConversationScreen
                         }
+                        WorkspaceRequestCard(view, feed::submit)
                         PinnedQuestions(view, feed::submit, questionDraft)
                         ComposerBar(view, feed, pick, if (focusComposer) ({ focusComposer = false }) else null, voice.open, offline = !online)
                     }

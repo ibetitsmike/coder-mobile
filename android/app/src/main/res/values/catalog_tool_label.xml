@@ -2,6 +2,8 @@
     <string name="catalog_workspace">workspace</string>
     <string name="catalog_creating_workspace">Creating workspace…</string>
     <string name="catalog_created_workspace">Created workspace</string>
+    <string name="catalog_asked_workspace">Asked to use %1$s</string>
+    <string name="catalog_uses_workspace">Now uses %1$s</string>
     <string name="catalog_created_workspace_named">Created %1$s</string>
     <string name="catalog_workspace_already_exists">Workspace %1$s already exists</string>
     <string name="catalog_failed_create_workspace">Failed to create %1$s</string>

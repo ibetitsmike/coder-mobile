@@ -77,10 +77,10 @@ public final class ComposerModel {
             guard text != oldValue else { return }
             removedFromShared = false
 #if DEBUG
-            invisibleCharacterCount = StreamPerfSpans.measure("composer.invisible") { HiddenCharacters.count(in: text) }
+            invisibleCharacterCount = StreamPerfSpans.measure("composer.invisible") { HiddenCharacters.count(in: text, isFile: false) }
             StreamPerfSpans.measure("composer.draft") { textDidChange() }
 #else
-            invisibleCharacterCount = HiddenCharacters.count(in: text)
+            invisibleCharacterCount = HiddenCharacters.count(in: text, isFile: false)
             textDidChange()
 #endif
         }
@@ -210,7 +210,7 @@ public final class ComposerModel {
         lastStoredDraft = drafts.read(Self.draftKey(conversation.chatID))
         let draft = EditorContent(storedDraft: lastStoredDraft)
         text = draft.text
-        invisibleCharacterCount = HiddenCharacters.count(in: draft.text)
+        invisibleCharacterCount = HiddenCharacters.count(in: draft.text, isFile: false)
         chips = draft.chips
         loadedContent = draft
     }

@@ -322,14 +322,14 @@
       "text": "\ufeffusing System;",
       "hidden": [],
       "shown": "\ufeffusing System;",
-      "shared": "\ufeffusing System;"
+      "shared": "using System;"
     },
     {
       "name": "a byte order mark at the start of a line",
       "text": "a\n\ufeffb",
       "hidden": [],
       "shown": "a\n\ufeffb",
-      "shared": "a\n\ufeffb"
+      "shared": "a\nb"
     },
     {
       "name": "a byte order mark inside",

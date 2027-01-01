@@ -1,5 +1,10 @@
 [
   {
+    "number": 39,
+    "date": "2027-01-01",
+    "text": "When an agent asks to use an existing workspace, you can approve or decline it above the message field."
+  },
+  {
     "number": 38,
     "date": "2027-01-01",
     "text": "An opened command now shows the tools it ran, such as the diff of a file it edited.",

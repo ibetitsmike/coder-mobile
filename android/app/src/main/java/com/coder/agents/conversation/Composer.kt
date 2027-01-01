@@ -151,6 +151,7 @@ internal class SubmissionRequest(
         is ContextAction -> requests.command(action.command)
         Submission.Interrupt -> requests.interrupt()
         is WorkspaceChange -> requests.workspaceChange(action)
+        is WorkspaceAnswer -> requests.answer(action)
         Submission.Plan -> requests.plan(!settings.planning)
         is QueueChange -> requests.queue(action)
     }
@@ -173,7 +174,7 @@ internal class SubmissionRequest(
             )
             is ChatCommand -> before.copy(composer = composer.copy(draft = draft.copy(text = "", files = emptyList())))
             is QueueChange -> before.copy(composer = composer).beginQueue(action)
-            Submission.Interrupt, is ContextAction -> before.copy(composer = composer)
+            Submission.Interrupt, is ContextAction, is WorkspaceAnswer -> before.copy(composer = composer)
             is WorkspaceChange -> before.copy(composer = composer).withWorkspace(
                 requireNotNull(before.record).copy(workspaceId = action.target?.id, agent = null, buildId = null), action.target?.let { BoundWorkspace(it.name) })
             Submission.Plan -> before.copy(composer = composer).planning(!settings.planning)
@@ -190,6 +191,7 @@ internal class SubmissionRequest(
                 action == Submission.Interrupt && result.working -> result.copy(composer = composer.copy(stopRequested = true))
                 action == Submission.Plan -> result.planning(!settings.planning)
                 action is ToolReply && action.implement -> result.planning(false)
+                action is WorkspaceAnswer -> result.copy(workspaceRequest = null)
                 else -> result
             }
         }
@@ -203,7 +205,7 @@ internal class SubmissionRequest(
                         editing = before.composer.editing?.copy(previous = composer.draft))).followQueue()
             }
             is QueueChange -> result.failQueue(action, before, missing)
-            Submission.Interrupt, is ContextAction -> result
+            Submission.Interrupt, is ContextAction, is WorkspaceAnswer -> result
             is WorkspaceChange -> result.copy(
                 record = requireNotNull(view.record).copy(workspaceId = action.from, agent = before.record?.agent,
                     buildId = before.record?.buildId),
