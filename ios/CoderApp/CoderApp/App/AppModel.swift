@@ -576,6 +576,12 @@ final class AppModel {
         currentSession.flatMap { $0.isDemo ? nil : $0 }
     }
 
+    /// `accountSession` until the server refuses it. The refused one stays on the screen, but
+    /// nothing outside the app may show its chats.
+    var sharedSession: SignedInSession? {
+        accountSession.flatMap { auth.accounts.account(for: $0.account.deployment)?.signedOut == false ? $0 : nil }
+    }
+
     func setKeepsChats(_ keeps: Bool) {
         guard let session = accountSession, session.keepsChats != keeps else { return }
         let folder = AccountData.copiesFolder(session.account)
@@ -1018,6 +1024,7 @@ final class AppModel {
         reloadAccounts()
         guard currentSession?.account.deployment == deployment else { return }
         currentSession?.fileTransfers.close()
+        quickActions?.refresh(self)
         expiredAccount = accounts.first { $0.deployment == deployment }
     }
 
