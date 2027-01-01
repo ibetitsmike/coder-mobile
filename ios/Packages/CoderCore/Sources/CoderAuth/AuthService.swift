@@ -114,11 +114,7 @@ public struct AuthService: Sendable {
         }
         if let tokens {
             do {
-                if tokens.isPasted {
-                    try await logOut(tokens, deployment)
-                } else if let registration = try? vault.registration(for: deployment) {
-                    try await tokenEndpoint(registration).revoke(tokens)
-                }
+                try await revoke(tokens, of: deployment, registration: try? vault.registration(for: deployment))
             } catch {
                 result = .failure(error)
             }
@@ -131,10 +127,30 @@ public struct AuthService: Sendable {
     }
 
     /// The deployment leaves the list, and its app registration goes, which a sign-out keeps.
-    public func remove(_ deployment: DeploymentID) {
+    /// A session it still has ends at once on the phone. The task, which nothing has to wait for,
+    /// revokes it on the server.
+    @discardableResult
+    public func remove(_ deployment: DeploymentID) -> Task<Void, Never> {
+        let live = sessions.session(for: deployment).flatMap { sessions.unregister($0) ? $0 : nil }
+        let stored = try? vault.tokens(for: deployment)
+        let registration = try? vault.registration(for: deployment)
         try? vault.setTokens(nil, for: deployment)
         try? vault.setRegistration(nil, for: deployment)
         accounts.remove(deployment)
+        return Task {
+            guard let tokens = await live?.end() ?? stored else { return }
+            try? await revoke(tokens, of: deployment, registration: registration)
+        }
+    }
+
+    private func revoke(
+        _ tokens: TokenSet, of deployment: DeploymentID, registration: ClientRegistration?
+    ) async throws(AuthFailure) {
+        if tokens.isPasted {
+            try await logOut(tokens, deployment)
+        } else if let registration {
+            try await tokenEndpoint(registration).revoke(tokens)
+        }
     }
 
     private func tokenEndpoint(_ registration: ClientRegistration) -> TokenEndpoint {

@@ -3514,7 +3514,8 @@ things of that account on the phone, in one place in the code, `AccountData`.
   whether chats are kept on the phone, and how diffs look.
 - The app's registration at the deployment.
 
-Removing the deployment deletes these too. Before the cleanup the session stops
+Removing the deployment deletes these too. If it is still signed in, its token goes
+from the phone at once, and the app then asks the server to revoke it. Before the cleanup the session stops
 writing, in every window, so a delayed save brings nothing back. Uploads stop. A
 start does the cleanup once more for accounts that are signed out or gone, in case
 the app ended in the middle.
