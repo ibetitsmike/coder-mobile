@@ -13,6 +13,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import okhttp3.WebSocket
@@ -31,6 +33,8 @@ private const val controlModifier = 4
 
 // TERMINAL_IDLE_DETACH_MS (AgentsPage/components/TerminalPanel.tsx:23-24).
 internal const val idleDetach = 30_000L
+
+private const val lateInput = 1_000L
 
 // The longest text a program may copy at once.
 internal const val copyLimit = 100_000
@@ -52,7 +56,17 @@ internal class TerminalHost(
 ) {
     // The emulator starts with the first render or output.
     private class Screen(val pty: PtySession, makeEmulator: () -> TerminalEmulator) {
-        val emulator by lazy(makeEmulator)
+        private val made = lazy(makeEmulator)
+        val emulator by made
+        val pictures = MutableStateFlow(0)
+
+        // A closed emulator throws on input. The keyboard can still deliver some after the picture is gone.
+        suspend fun end(connection: Job?) {
+            connection?.join()
+            pictures.first { it == 0 }
+            delay(lateInput)
+            if (made.isInitialized()) emulator.close()
+        }
     }
 
     var target = target
@@ -165,11 +179,22 @@ internal class TerminalHost(
         }
     }
 
+    /** Counts a picture of the emulator, which stays open until the returned function ran. */
+    fun show(): () -> Unit {
+        val pictures = screen.pictures
+        pictures.value++
+        return { pictures.value-- }
+    }
+
+    /** The end of this terminal, it cannot be shown again. */
     fun close() {
         detaching?.cancel()
         detaching = null
-        connection?.cancel()
+        val ended = screen
+        val last = connection
         connection = null
+        last?.cancel()
+        scope.launch { ended.end(last) }
     }
 
     private fun reset() {
