@@ -1,5 +1,11 @@
 [
   {
+    "number": 49,
+    "date": "2027-01-01",
+    "text": "While an agent's command runs, its opened card shows the tools it uses as they happen.",
+    "try": "Tap a running command in a chat."
+  },
+  {
     "number": 48,
     "date": "2027-01-01",
     "text": "Diffs can wrap long lines and go to the next file. On a phone you can add several comments before you send."

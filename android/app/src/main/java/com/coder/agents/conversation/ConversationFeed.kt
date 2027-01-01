@@ -156,6 +156,22 @@ internal class ConversationFeed(
         inner.open(visitScope?.takeIf { it.isActive } ?: return, messageId, bashId)
     }
 
+    /** Runs while the card of a `bash` call is open and its command or one of its calls runs. */
+    suspend fun followInnerCalls(messageId: Long): Nothing = inner.follow(messageId)
+
+    fun retryInnerCalls(messageId: Long) = inner.retry(messageId)
+
+    private suspend fun watchInnerCalls() = inner.observe { after, onLink, onEvent ->
+        session.watch(
+            requestUrl = { requests.watchNestedCalls(after()) },
+            sockets = sockets,
+            onOpen = { onLink(true) },
+            onDisconnect = { onLink(false) },
+            // A server without the watch says so with one of these. The others can pass.
+            onRejected = { error -> if (error.status in 400..499 && error.status !in setOf(401, 408, 429)) throw error else false },
+        ) { text -> requests.innerEvent(text)?.let { onEvent(it) } }
+    }
+
     private val overviewOrder = OverviewOrder(state) { order ->
         parsePreferences(JSONObject(session.request(PersonalSettingsRequests(origin).overviewOrder(order)))).overviewOrder
     }
@@ -577,6 +593,7 @@ internal class ConversationFeed(
         launch { fetchPages() }
         launch {
             fresh.await()
+            launch { watchInnerCalls() }
             nestedCalls.observe()
         }
         launch { refreshRecord(fresh) }
