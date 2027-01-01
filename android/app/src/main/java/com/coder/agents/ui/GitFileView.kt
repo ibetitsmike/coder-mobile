@@ -37,11 +37,14 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -61,6 +64,33 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
+
+/** The path in three lines. When it is longer, folders at the start give way so that the file name stays. */
+@Composable
+private fun DiffTitle(oldPath: String?, path: String, modifier: Modifier) = BoxWithConstraints(modifier) {
+    val style = CoderTheme.type.code
+    val measurer = rememberTextMeasurer()
+    val titles = remember(oldPath, path) { diffTitles(oldPath, path) }
+    val title = remember(titles, constraints.maxWidth, style, LocalDensity.current) {
+        titles.firstOrNull { !measurer.measure(it, style, maxLines = 3, constraints = Constraints(maxWidth = constraints.maxWidth)).hasVisualOverflow }
+            ?: titles.last()
+    }
+    // Only a file name that is longer than three lines itself gets more.
+    Text(title, if (title == titles.first()) Modifier else Modifier.semantics { contentDescription = titles.first() },
+        style = style, maxLines = if (title == titles.last()) 6 else 3, overflow = TextOverflow.Ellipsis)
+}
+
+/** From the whole title to the bare file name, each with one folder less. */
+internal fun diffTitles(oldPath: String?, path: String): List<String> {
+    fun short(text: String, folders: Int): String {
+        val parts = text.split('/')
+        val dropped = folders.coerceAtMost(parts.size - 1)
+        return if (dropped == 0) text else "…/" + parts.drop(dropped).joinToString("/")
+    }
+    val depth = maxOf(path.count { it == '/' }, oldPath?.count { it == '/' } ?: 0)
+    val titles = (0..depth).map { n -> if (oldPath == null) short(path, n) else "${short(oldPath, n)} → ${short(path, n)}" }
+    return if (oldPath == null) titles else titles + short(path, depth)
+}
 
 @Composable
 internal fun GitFileView(current: DiffFile, comment: LineComment?, pending: List<LineComment>, style: DiffStyle, editable: Boolean, pane: Boolean,
@@ -108,11 +138,9 @@ internal fun GitFileView(current: DiffFile, comment: LineComment?, pending: List
             horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             IconButton(onClick = onBack) { Icon(painterResource(R.drawable.ic_back), stringResource(R.string.back)) }
             if (pane) StatusBadge(file.status)
-            val title = file.oldPath?.let { "${fileNameText(it)} → ${fileNameText(file.path)}" } ?: fileNameText(file.path)
             Column(Modifier.weight(1f)) {
                 GitMetadataRow(Modifier.fillMaxWidth()) {
-                    Text(title, style = type.code, modifier = Modifier.padding(end = 8.dp),
-                        maxLines = 8, overflow = TextOverflow.Ellipsis)
+                    DiffTitle(file.oldPath?.let(::fileNameText), fileNameText(file.path), Modifier.padding(end = 8.dp))
                     if (file.additions != 0 || file.deletions != 0) LineCounts(file.additions, file.deletions)
                 }
                 if (hasHidden) Text(stringResource(R.string.git_contains_hidden_characters),

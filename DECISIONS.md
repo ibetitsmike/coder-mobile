@@ -3454,6 +3454,8 @@ actions to copy a pull request's link or the branch. These parts differ:
 - On a phone the diff stays open after a comment is added. Review closes the panel
   and opens the keyboard for the message. A window with room for the panel shows
   the comments in the composer beside it, so it has no bar.
+- A path longer than three lines loses folders at its start, so the file name always
+  shows. TalkBack reads the whole path.
 
 ### P105 The iOS app lock covers every way into the app (2026-12-29)
 
