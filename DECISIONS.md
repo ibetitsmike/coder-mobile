@@ -3588,3 +3588,17 @@ What an earlier version kept without the account:
 The web data of previews stays on a list until it is deleted, because a preview that is
 still closing can hold it. The app tries again for a while and at the next start. A
 window that was open also forgets its last chat.
+
+### P125 iOS: limits for what a server or a workspace sends (2027-01-01)
+
+These are Android's limits (P96, P97). Each is far above what a real deployment or
+workspace needs.
+
+- **Files page:** one line of a workspace's answer may have 4 MiB, a whole answer 8 MiB
+  and 100 fields. More ends the file session, and the page offers Retry. A download
+  stops as soon as the file gives more than the size it had at the start.
+- **Answers of a deployment:** 8 MiB unpacked, 1 MiB during sign-in and for the check of
+  a region's latency, which also ends after 5 seconds. A longer one stops while it
+  arrives and counts as an answer that the app cannot read, or as no Coder deployment
+  during sign-in. A file of a chat may have 100 MiB, because that is the longest
+  recording that Coder stores.

@@ -210,6 +210,58 @@ struct FileSessionTests {
         await session.close()
     }
 
+    @Test(arguments: [0, 1])
+    func aStartLineLongerThanTheLimitEndsTheSession(over: Int) async throws {
+        let server = makeServer()
+        let session = makeSession(server)
+        let starting = Task { try await session.start() }
+        #expect(await server.waitForConnection())
+        server.open()
+        server.send(String(repeating: "x", count: FileSession.lineLimit + over))
+        if over == 0 {
+            server.send("\n" + load + "\n" + ready + "\n")
+            _ = try await starting.value
+            #expect(await !session.isClosed)
+            await session.close()
+        } else {
+            await #expect(throws: FileSessionError.connectionLost) { try await starting.value }
+        }
+    }
+
+    /// The sizes of the values, by how many bytes the answer is over its limit.
+    @Test(arguments: [0, 1])
+    func anAnswerLongerThanTheLimitEndsTheSession(over: Int) async throws {
+        let sizes = [3, 3, 2].map { $0 * 1024 * 1024 - 1 }
+        let server = FakeFileServer(nonce: nonce) { _, fields in
+            zip(["a", "b", "c"], sizes).map { key, size in
+                "\(fields[0]) \(key) " + String(repeating: "x", count: key == "c" ? size + over : size)
+            } + ["\(fields[0]) end ok "]
+        }
+        let session = makeSession(server)
+        _ = try await startReady(session, server)
+        if over == 0 {
+            #expect(try await session.ask("ls", Data()).values.values.map(\.count).sorted() == sizes.sorted())
+            await session.close()
+        } else {
+            await #expect(throws: FileSessionError.connectionLost) { try await session.ask("ls", Data()) }
+        }
+    }
+
+    @Test(arguments: [0, 1])
+    func anAnswerWithTooManyKeysEndsTheSession(over: Int) async throws {
+        let server = FakeFileServer(nonce: nonce) { _, fields in
+            (0..<FileSession.answerKeyLimit + over).map { "\(fields[0]) k\($0) v" } + ["\(fields[0]) end ok "]
+        }
+        let session = makeSession(server)
+        _ = try await startReady(session, server)
+        if over == 0 {
+            #expect(try await session.ask("ls", Data()).values.count == FileSession.answerKeyLimit)
+            await session.close()
+        } else {
+            await #expect(throws: FileSessionError.connectionLost) { try await session.ask("ls", Data()) }
+        }
+    }
+
     @Test func aSecondRequestWaitsForTheFirstAnswer() async throws {
         let server = FakeFileServer(nonce: nonce) { _, fields in
             ["\(fields[0]) end ok "]
