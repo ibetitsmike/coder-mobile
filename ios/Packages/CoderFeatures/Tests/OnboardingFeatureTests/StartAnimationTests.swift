@@ -78,13 +78,24 @@ struct StartAnimationTests {
         let animation = animation()
         animation.setRunning(true, for: page)
         clock.now += 2
-        animation.finish()
+        animation.skipOrReplay()
         #expect(animation.showsContent && animation.isResting)
         #expect(animation.pose(at: clock.now).pull == 1)
         clock.now += 3
-        animation.replay()
+        animation.skipOrReplay()
         #expect(!animation.showsContent && !animation.isResting)
         #expect(animation.pose(at: clock.now).pull == 0)
+    }
+
+    @Test func aTapBetweenTheContentAndTheEndEndsIt() async {
+        let animation = animation()
+        animation.setRunning(true, for: page)
+        await endWait()
+        await until { animation.showsContent }
+        #expect(!animation.isResting)
+        animation.skipOrReplay()
+        #expect(animation.showsContent && animation.isResting)
+        #expect(animation.pose(at: clock.now).pull == 1)
     }
 
     @Test func noTimePassesWhileThePageIsCovered() async {

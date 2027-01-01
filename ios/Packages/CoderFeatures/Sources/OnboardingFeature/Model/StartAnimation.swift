@@ -101,6 +101,11 @@ public final class StartAnimation {
         scheduleSteps()
     }
 
+    /// The content is there before the figure is at its end, so it does not tell which one.
+    func skipOrReplay() {
+        if isResting { replay() } else { finish() }
+    }
+
     func replay() {
         elapsed = 0
         runningSince = isRunning ? now() : nil

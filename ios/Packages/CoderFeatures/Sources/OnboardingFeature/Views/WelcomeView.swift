@@ -153,21 +153,17 @@ public struct WelcomeView: View {
             .fixedSize()
     }
 
-    private func skipOrReplay() {
-        if animation.showsContent { animation.replay() } else { animation.finish() }
-    }
-
     @ViewBuilder
     private var replayArea: some View {
         if !reduceMotion {
             // Not a button, which a swipe that ends on it would set off.
             Color.clear
                 .contentShape(Rectangle())
-                .onTapGesture(perform: skipOrReplay)
+                .onTapGesture(perform: animation.skipOrReplay)
                 .accessibilityElement()
                 .accessibilityAddTraits(.isButton)
-                .accessibilityAction { skipOrReplay() }
-                .accessibilityLabel(L10n.string(animation.showsContent ? "welcome.animation.replay" : "welcome.animation.skip"))
+                .accessibilityAction { animation.skipOrReplay() }
+                .accessibilityLabel(L10n.string(animation.isResting ? "welcome.animation.replay" : "welcome.animation.skip"))
             .accessibilitySortPriority(-1)
         }
     }
