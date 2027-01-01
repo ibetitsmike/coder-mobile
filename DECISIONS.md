@@ -538,6 +538,8 @@ rule 1 of `handoff/docs/01`. Browser sign-in stays the first choice.
 - The token has the user's full access. OAuth2 asks for `coder:all` too (Q4).
 - There is no refresh. The server extends a session key while it is used, but
   not a token from `coder tokens create`. The first 401 ends the session.
+- After a sign-in with a pasted token, Android clears the clipboard if it still
+  holds that token.
 - Signing out revokes the token with `POST /api/v2/users/logout`, as
   `coder logout` does. A token that is also used elsewhere stops working there,
   and the page says that signing out revokes it.
@@ -1623,6 +1625,9 @@ differ or are easy to undo by mistake:
   exist.
 - App Shortcuts, the widget and the tile stay as they are. They need no
   assistant.
+- The service is off before Android 16, which has no App Functions.
+- A title in the answer is one line of at most 100 characters, without hidden
+  characters.
 
 ### P43 MCP server icons on iOS (2026-12-23)
 

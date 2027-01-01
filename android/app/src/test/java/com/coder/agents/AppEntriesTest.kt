@@ -1,5 +1,6 @@
 package com.coder.agents
 
+import com.coder.agents.assistant.assistantTitle
 import com.coder.agents.chats.ChatStatus
 import com.coder.agents.chats.ChatSummary
 import com.coder.agents.chats.named
@@ -74,6 +75,12 @@ class AppEntriesTest {
         assertNull(rows.named("fork"))
         assertNull(rows.named("missing"))
         assertNull((rows + chat("4", "Release")).named("release"))
+    }
+
+    @Test fun `a long title the report shortened still names its chat`() {
+        val chat = ChatSummary("1", "Plan the next release ".repeat(10), ChatStatus.Waiting, Instant.EPOCH)
+        val name = NamedChat.from("com.coder.agents.OPEN_NAMED_CHAT", assistantTitle(chat.title))!!.name
+        assertEquals("1", listOf(chat).named(name)?.id)
     }
 
     @Test fun `latest valid destination wins and sign out drops pending navigation`() {
