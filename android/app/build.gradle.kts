@@ -1,8 +1,8 @@
 import java.util.Properties
 
 plugins {
-    id("com.android.application") version "9.1.1"
-    id("org.jetbrains.kotlin.plugin.compose") version "2.2.21"
+    id("com.android.application") version "9.5.3"
+    id("org.jetbrains.kotlin.plugin.compose") version "2.5.0"
     id("com.google.devtools.ksp") version "2.3.16"
 }
 
@@ -45,7 +45,9 @@ tasks.named("preBuild") { dependsOn(copyEmojiPickerData) }
 
 android {
     namespace = "com.coder.agents"
-    compileSdk = 37
+    compileSdk {
+        version = release(37) { minorApiLevel = 1 }
+    }
     buildToolsVersion = "36.0.0"
 
     defaultConfig {
@@ -109,7 +111,7 @@ kotlin {
 }
 
 dependencies {
-    implementation(platform("androidx.compose:compose-bom:2025.12.01"))
+    implementation(platform("androidx.compose:compose-bom:2026.12.00"))
     implementation("androidx.compose.material3:material3")
     implementation("androidx.compose.runtime:runtime-retain")
     implementation("androidx.core:core-ktx:1.18.0")

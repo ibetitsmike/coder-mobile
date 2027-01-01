@@ -4,8 +4,8 @@ A native iOS client for [Coder](https://github.com/coder/coder) Agents and
 workspaces. Chat with agents, review their changes and manage workspaces
 from an iPhone or iPad.
 
-To explore without an account, run the app and choose **Try the Demo** on
-Welcome. The demo uses sample data and runs in the app without a server.
+To explore without an account, run the app and choose **Try a demo** on
+the start page. The demo uses sample data and runs in the app without a server.
 Choose **Exit Demo** in Settings to leave. The next demo starts with a
 fresh copy of the sample chats and workspaces.
 
@@ -128,7 +128,7 @@ xcodebuild -project CoderApp/CoderApp.xcodeproj -scheme CoderApp \
 ### Check demo behavior
 
 When a feature changes a screen, request, or stream event, try it through
-**Try the Demo** on Welcome. Update the in-process server and sample data in
+**Try a demo** on the start page. Update the in-process server and sample data in
 `Packages/CoderCore/Sources/CoderDemo` alongside the feature. If an action
 needs a real deployment, hide it or explain the limitation before submission.
 

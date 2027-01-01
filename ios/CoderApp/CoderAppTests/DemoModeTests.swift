@@ -120,6 +120,25 @@ struct DemoModeTests {
         if case .onboarding = app.phase { true } else { false }
     }
 
+    @Test func theStartPagePlaysOnlyOnAFreshStart() throws {
+        let suite = "demo-mode-tests-\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        func isAtRest(_ app: AppModel) -> Bool? {
+            if case .onboarding(let flow) = app.phase { flow.start.isResting } else { nil }
+        }
+        let app = makeApp(defaults)
+        #expect(isAtRest(app) == false)
+        app.open(try #require(URL(string: "com.coder.ios://share")))
+        #expect(isAtRest(app) == true)
+
+        let other = makeApp(defaults)
+        #expect(isAtRest(other) == false)
+        other.enterDemo()
+        other.exitDemo()
+        #expect(isAtRest(other) == true)
+    }
+
     @Test func theDemoKnowsAtTheStartThatItCreatesWorkspaces() async throws {
         let suite = "demo-mode-tests-\(UUID().uuidString)"
         let defaults = try #require(UserDefaults(suiteName: suite))
@@ -145,7 +164,7 @@ struct DemoModeTests {
         let app = makeApp(defaults)
         #expect(isOnboarding(app))
 
-        // Enter as Welcome's "Try the Demo" does: the session is built on
+        // Enter as the start page's "Try a demo" does: the session is built on
         // the in-process deployment.
         guard case .onboarding(let welcome) = app.phase else {
             Issue.record("A fresh install starts at onboarding")

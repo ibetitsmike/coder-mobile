@@ -1116,7 +1116,7 @@ handoff's voice for device-only screens. Approved copy:
 
 | Where | Copy |
 |---|---|
-| Welcome | "Try the Demo" |
+| Start page | "Try a demo" (P131; Android until it follows: "Try the Demo") |
 | The account badge (replaces the avatar on narrow Android phones) | "Demo" |
 | The Settings row that stands in for "Sign Out" | "Exit Demo" |
 | Where a deployment's host shows (the deployment pill, the Settings account row) | "Coder Demo" |
@@ -3749,3 +3749,27 @@ for any other code.
 - A block of 16 KB with only lines just below that limit can still take about 5 seconds on
   iOS. The app stays usable, but other blocks get their colors later. Such a block is rare,
   so iOS has no time limit. Android stops after 3 seconds.
+
+### P131 The start page with the figure (2027-01-01)
+
+The product owner's demo of 2027-01-01 replaces the page of `Onboarding-Welcome`. It has
+the logo, the figure as thin lines, "Start building your autonomous agent workflows",
+"Connect to a deployment", "Try a demo" and "About Coder". The sample rows, the long text
+and the badge are gone. Colors follow O1. iOS has it, and Android gets the same.
+
+- The lines are the demo's. Both apps test their port against
+  `shared/fixtures/contracts/onboarding-figure.json`.
+- It plays on a fresh start of an app without accounts, for 5.6 seconds. The final picture
+  is there at once after a link, a share, a sign-out, an ended session, the demo, and back
+  from a later page. A rotation or a fold does not start it again.
+- A tap ends it, and a tap at the end plays it again. The buttons can be used as soon as
+  they show.
+- With less motion it is the final picture, without blinks and swing. With VoiceOver or
+  Switch Control the headline and the buttons are there from the start.
+- No time passes while the page is covered or the app is in the background, and nothing is
+  drawn. At rest it draws 12 frames a second, and all frames only for a blink.
+- The figure is as large as on a phone on every screen. Where the headline is high up it is
+  smaller, and it is gone in landscape on a phone and with the largest text. Then the page
+  scrolls, so every button stays in reach.
+- On the iPad and the open Duo the page stands left of the address form, without
+  "Connect to a deployment", because the form is the way in.

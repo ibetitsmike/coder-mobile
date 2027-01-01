@@ -33,9 +33,14 @@ public final class OnboardingFlowModel {
     }
 
     public var path: [Route] {
-        didSet { if isSigningIn, !path.starts(with: oldValue) { leaveSignIn() } }
+        didSet {
+            // Back from a later page finds the final picture.
+            if !path.isEmpty { start.finish() }
+            if isSigningIn, !path.starts(with: oldValue) { leaveSignIn() }
+        }
     }
     public let urlModel: DeploymentURLModel
+    public let start: StartAnimation
     public private(set) var report: DeploymentCheckReport?
     public private(set) var isSigningIn = false {
         didSet { if isSigningIn { hasLeft = false } }
@@ -77,9 +82,11 @@ public final class OnboardingFlowModel {
     /// `startAtURL` makes 02 the root, for adding a deployment or signing in
     /// again, so Welcome is not reachable. `onOpenSaved` enters a deployment
     /// that is still signed in, or returns false: no sign-in replaces a live session.
+    /// `playsStart` plays the animation of the start page.
     public init(
         auth: AuthService,
         startAtURL: Bool,
+        playsStart: Bool = false,
         prefill: String = "",
         offersLock: Bool = true,
         onCancel: (@MainActor () -> Void)? = nil,
@@ -92,6 +99,7 @@ public final class OnboardingFlowModel {
         onFinish: @escaping @MainActor (OnboardingResult, _ requireBiometry: Bool) -> Void
     ) {
         self.auth = auth
+        start = StartAnimation(plays: playsStart)
         self.offersLock = offersLock
         self.defaults = defaults
         notifications = NotificationSettings()

@@ -47,7 +47,7 @@ beside the model, then enable GitHub and check **1 MCP**. Mic and Send
 should stay together on the right, below the chips only when needed.
 `Agents-NewChat` adds Plan first and `NewChat-Workspace` adds a workspace.
 
-Also enter **Try the Demo** from Welcome without `-CoderScreen` to test
+Also enter **Try a demo** on the start page without `-CoderScreen` to test
 the production navigation path. If a chat opens, return to **All chats**
 on iPhone. Tap the visible **New chat** button, not the hidden keyboard
 shortcut with the same label. The demo has only one organization.
