@@ -37,7 +37,7 @@ struct JSONValueDepthTests {
             }
             let end = innermost(try #require(value))
             #expect(end.depth == min(levels, 64))
-            #expect(end.value == (levels > 64 ? .string("…") : .number(1)))
+            #expect(end.value == (levels > 64 ? .string("[nested too deeply]") : .number(1)))
         }
     }
 

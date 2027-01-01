@@ -37,9 +37,18 @@ public enum JSONValue: Hashable, Sendable {
 }
 
 extension JSONValue: Codable {
-    /// The levels of a payload that are kept. What lies deeper becomes "…".
-    /// Values are for display, so the stand-in is not sent back.
+    /// The levels of a payload that are kept. What lies deeper becomes the
+    /// stand-in, which must not go back to the server.
     static let maxDepth = 64
+    static let tooDeep = JSONValue.string("[nested too deeply]")
+
+    var isComplete: Bool {
+        switch self {
+        case .array(let values): values.allSatisfy(\.isComplete)
+        case .object(let values): values.values.allSatisfy(\.isComplete)
+        default: self != Self.tooDeep
+        }
+    }
 
     public init(from decoder: any Decoder) throws {
         let container = try decoder.singleValueContainer()
@@ -52,7 +61,7 @@ extension JSONValue: Codable {
         } else if let value = try? container.decode(String.self) {
             self = .string(value)
         } else if decoder.codingPath.count >= Self.maxDepth {
-            self = .string("…")
+            self = Self.tooDeep
         } else if let value = try? container.decode([JSONValue].self) {
             self = .array(value)
         } else {
