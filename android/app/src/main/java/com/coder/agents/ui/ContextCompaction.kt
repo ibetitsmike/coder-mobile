@@ -1,7 +1,9 @@
 package com.coder.agents.ui
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
@@ -23,6 +25,7 @@ import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
 
 // iOS ContextCompactionSection: the threshold of the chat's model, saved when the finger lifts.
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun ContextCompaction(setting: CompactionSetting, save: CompactionSave, onSave: suspend (Int?) -> Unit) {
     val colors = CoderTheme.colors
@@ -46,20 +49,21 @@ internal fun ContextCompaction(setting: CompactionSetting, save: CompactionSave,
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("0%", Modifier.clearAndSetSemantics {}, style = type.caption, color = colors.contentSecondary)
-            // It rounds to 5 itself: steps would draw a mark for each of the 21 stops.
-            Slider(percent.toFloat(), { draft = (it / 5).roundToInt() * 5 },
+            Slider(percent.toFloat(), { draft = it.roundToInt() },
                 Modifier.weight(1f).semantics {
                     contentDescription = name
                     stateDescription = value
                 },
-                enabled = save != CompactionSave.Saving, valueRange = 0f..100f, onValueChangeFinished = {
+                enabled = save != CompactionSave.Saving, valueRange = 0f..100f, steps = 19, onValueChangeFinished = {
                     val next = draft
                     if (next == null || next == setting.percent) draft = null
                     else scope.launch {
                         onSave(next)
                         draft = null
                     }
-                })
+                },
+                // Without the mark for each of the 21 stops.
+                track = { SliderDefaults.Track(it, enabled = save != CompactionSave.Saving, drawTick = { _, _ -> }) })
             Text(stringResource(R.string.threshold_off), Modifier.clearAndSetSemantics {}, style = type.caption, color = colors.contentSecondary)
         }
         if (organization) Text(
