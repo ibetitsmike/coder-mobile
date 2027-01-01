@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -117,120 +116,123 @@ internal fun ProjectFormSheet(
     }
 
     AgentSheet(onDismiss, Modifier.semantics { paneTitle = title }, canHide = { !model.saving }) {
-        Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 24.dp), verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onDismiss, enabled = !model.saving) { Text(stringResource(android.R.string.cancel), style = type.button) }
-            Spacer(Modifier.weight(1f))
-            Button(
-                onClick = {
-                    scope.launch {
-                        model.submit()?.let {
-                            onSaved(it)
-                            onDismiss()
+        SheetForm({
+            Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 24.dp), verticalAlignment = Alignment.CenterVertically) {
+                TextButton(onDismiss, enabled = !model.saving) { Text(stringResource(android.R.string.cancel), style = type.button) }
+                Spacer(Modifier.weight(1f))
+                Button(
+                    onClick = {
+                        scope.launch {
+                            model.submit()?.let {
+                                onSaved(it)
+                                onDismiss()
+                            }
                         }
-                    }
-                },
-                enabled = model.canSave,
-            ) { if (model.saving) CoderSpinner() else Text(submitLabel, style = type.button) }
-        }
-        Column(Modifier.weight(1f, fill = false).fillMaxWidth().imePadding().verticalScroll(rememberScrollState())
-            .padding(horizontal = 24.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(title, Modifier.semantics { heading() }, style = type.heading)
-            LaunchedEffect(Unit) { if (model.isCreate) focus.requestFocus() }
-            OutlinedTextField(
-                model.name,
-                onValueChange = { model.name = it },
-                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).focusRequester(focus)
-                    .onFocusChanged {
-                        if (nameHadFocus && !it.isFocused) model.touch(ProjectForm.Field.Name)
-                        nameHadFocus = it.isFocused
                     },
-                enabled = !model.saving,
-                singleLine = true,
-                label = { Text(nameLabel) },
-                textStyle = type.body,
-                shape = RoundedCornerShape(12.dp),
-                colors = OutlinedTextFieldDefaults.colors(unfocusedBorderColor = colors.borderControl,
-                    focusedBorderColor = colors.contentLink, focusedLabelColor = colors.contentLink),
-            )
-            FieldNote(model, ProjectForm.Field.Name)
-            OutlinedTextField(
-                model.description,
-                onValueChange = { model.description = it },
-                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                    .onFocusChanged {
-                        if (descriptionHadFocus && !it.isFocused) model.touch(ProjectForm.Field.Description)
-                        descriptionHadFocus = it.isFocused
-                    },
-                enabled = !model.saving,
-                minLines = 3,
-                label = { Text(descriptionLabel) },
-                textStyle = type.body,
-                shape = RoundedCornerShape(12.dp),
-                colors = OutlinedTextFieldDefaults.colors(unfocusedBorderColor = colors.borderControl,
-                    focusedBorderColor = colors.contentLink, focusedLabelColor = colors.contentLink),
-            )
-            FieldNote(model, ProjectForm.Field.Description)
-            if (model.isCreate) {
-                ChoiceField(
-                    label = stringResource(R.string.projects_form_organization),
-                    options = model.organizations,
-                    current = model.selectedOrganization,
-                    text = { it.name },
-                    enabled = !model.saving && model.organizations.isNotEmpty(),
-                    onSelect = { organization ->
-                        model.organizationID = organization.id
-                        model.touch(ProjectForm.Field.Organization)
-                    },
-                )
-                when (val problem = model.problem(ProjectForm.Field.Organization)) {
-                    is ProjectForm.Problem.Required -> Note(stringResource(R.string.projects_form_organization_required), error = true)
-                    is ProjectForm.Problem.Unavailable -> Note(stringResource(R.string.projects_form_organization_unavailable), error = true)
-                    is ProjectForm.Problem.Api -> Note(problem.message, error = true)
-                    else -> when (val help = model.organizationHelp) {
-                        ProjectForm.OrganizationHelp.NoneAvailable ->
-                            Note(stringResource(R.string.projects_form_organization_none), error = false)
-                        ProjectForm.OrganizationHelp.Vanished ->
-                            Note(stringResource(R.string.projects_form_organization_vanished), error = false)
-                        else -> {}
-                    }
-                }
+                    enabled = model.canSave,
+                ) { if (model.saving) CoderSpinner() else Text(submitLabel, style = type.button) }
             }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically) {
+        }) {
+            Column(Modifier.weight(1f, fill = false).fillMaxWidth().verticalScroll(rememberScrollState())
+                .padding(horizontal = 24.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(title, Modifier.semantics { heading() }, style = type.heading)
+                LaunchedEffect(Unit) { if (model.isCreate) focus.requestFocus() }
                 OutlinedTextField(
-                    model.icon,
-                    onValueChange = { model.icon = it },
-                    modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                    model.name,
+                    onValueChange = { model.name = it },
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).focusRequester(focus)
                         .onFocusChanged {
-                            if (iconHadFocus && !it.isFocused) model.touch(ProjectForm.Field.Icon)
-                            iconHadFocus = it.isFocused
+                            if (nameHadFocus && !it.isFocused) model.touch(ProjectForm.Field.Name)
+                            nameHadFocus = it.isFocused
                         },
                     enabled = !model.saving,
                     singleLine = true,
-                    label = { Text(iconLabel) },
-                    placeholder = { Text(iconPlaceholder, style = type.bodySmall, color = colors.contentSecondary) },
+                    label = { Text(nameLabel) },
                     textStyle = type.body,
                     shape = RoundedCornerShape(12.dp),
-                    keyboardOptions = KeyboardOptions(
-                        keyboardType = KeyboardType.Uri, capitalization = KeyboardCapitalization.None,
-                        autoCorrectEnabled = false,
-                    ),
                     colors = OutlinedTextFieldDefaults.colors(unfocusedBorderColor = colors.borderControl,
                         focusedBorderColor = colors.contentLink, focusedLabelColor = colors.contentLink),
                 )
-                IconTile(model.name, model.icon.ifBlank { null }, size = 28.dp)
-                TextButton(onClick = { openPicker() }, Modifier.heightIn(min = 48.dp),
-                    enabled = !model.saving) {
-                    Text(stringResource(R.string.projects_form_icon_pick), Modifier.semantics { contentDescription = pickLabel },
-                        style = type.body, maxLines = 1)
+                FieldNote(model, ProjectForm.Field.Name)
+                OutlinedTextField(
+                    model.description,
+                    onValueChange = { model.description = it },
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                        .onFocusChanged {
+                            if (descriptionHadFocus && !it.isFocused) model.touch(ProjectForm.Field.Description)
+                            descriptionHadFocus = it.isFocused
+                        },
+                    enabled = !model.saving,
+                    minLines = 3,
+                    label = { Text(descriptionLabel) },
+                    textStyle = type.body,
+                    shape = RoundedCornerShape(12.dp),
+                    colors = OutlinedTextFieldDefaults.colors(unfocusedBorderColor = colors.borderControl,
+                        focusedBorderColor = colors.contentLink, focusedLabelColor = colors.contentLink),
+                )
+                FieldNote(model, ProjectForm.Field.Description)
+                if (model.isCreate) {
+                    ChoiceField(
+                        label = stringResource(R.string.projects_form_organization),
+                        options = model.organizations,
+                        current = model.selectedOrganization,
+                        text = { it.name },
+                        enabled = !model.saving && model.organizations.isNotEmpty(),
+                        onSelect = { organization ->
+                            model.organizationID = organization.id
+                            model.touch(ProjectForm.Field.Organization)
+                        },
+                    )
+                    when (val problem = model.problem(ProjectForm.Field.Organization)) {
+                        is ProjectForm.Problem.Required -> Note(stringResource(R.string.projects_form_organization_required), error = true)
+                        is ProjectForm.Problem.Unavailable -> Note(stringResource(R.string.projects_form_organization_unavailable), error = true)
+                        is ProjectForm.Problem.Api -> Note(problem.message, error = true)
+                        else -> when (val help = model.organizationHelp) {
+                            ProjectForm.OrganizationHelp.NoneAvailable ->
+                                Note(stringResource(R.string.projects_form_organization_none), error = false)
+                            ProjectForm.OrganizationHelp.Vanished ->
+                                Note(stringResource(R.string.projects_form_organization_vanished), error = false)
+                            else -> {}
+                        }
+                    }
                 }
-            }
-            FieldNote(model, ProjectForm.Field.Icon)
-            model.alert?.let { (message, detail) ->
-                Column {
-                    Text(message ?: genericFailure, style = type.body, color = colors.contentDestructive)
-                    detail?.let { Text(it, style = type.caption, color = colors.contentSecondary) }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    OutlinedTextField(
+                        model.icon,
+                        onValueChange = { model.icon = it },
+                        modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                            .onFocusChanged {
+                                if (iconHadFocus && !it.isFocused) model.touch(ProjectForm.Field.Icon)
+                                iconHadFocus = it.isFocused
+                            },
+                        enabled = !model.saving,
+                        singleLine = true,
+                        label = { Text(iconLabel) },
+                        placeholder = { Text(iconPlaceholder, style = type.bodySmall, color = colors.contentSecondary) },
+                        textStyle = type.body,
+                        shape = RoundedCornerShape(12.dp),
+                        keyboardOptions = KeyboardOptions(
+                            keyboardType = KeyboardType.Uri, capitalization = KeyboardCapitalization.None,
+                            autoCorrectEnabled = false,
+                        ),
+                        colors = OutlinedTextFieldDefaults.colors(unfocusedBorderColor = colors.borderControl,
+                            focusedBorderColor = colors.contentLink, focusedLabelColor = colors.contentLink),
+                    )
+                    IconTile(model.name, model.icon.ifBlank { null }, size = 28.dp)
+                    TextButton(onClick = { openPicker() }, Modifier.heightIn(min = 48.dp),
+                        enabled = !model.saving) {
+                        Text(stringResource(R.string.projects_form_icon_pick), Modifier.semantics { contentDescription = pickLabel },
+                            style = type.body, maxLines = 1)
+                    }
+                }
+                FieldNote(model, ProjectForm.Field.Icon)
+                model.alert?.let { (message, detail) ->
+                    Column {
+                        Text(message ?: genericFailure, style = type.body, color = colors.contentDestructive)
+                        detail?.let { Text(it, style = type.caption, color = colors.contentSecondary) }
+                    }
                 }
             }
         }

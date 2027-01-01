@@ -1,5 +1,10 @@
 [
   {
+    "number": 40,
+    "date": "2027-01-01",
+    "text": "A search in the chat list keeps your filters, so you can find archived chats. Wide windows show a chat's pull requests at the top."
+  },
+  {
     "number": 39,
     "date": "2027-01-01",
     "text": "When an agent asks to use an existing workspace, you can approve or decline it above the message field."
