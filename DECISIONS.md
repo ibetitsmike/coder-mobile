@@ -3689,3 +3689,6 @@ for any other code.
 - **A line of more than 2,000 characters** stays plain, and the lines around it keep their
   colors. The time for a line grows with the square of its length. The limit is in the
   highlighter that both apps share (`tools/shiki/core.mjs`).
+- A block of 16 KB with only lines just below that limit can still take about 5 seconds on
+  iOS. The app stays usable, but other blocks get their colors later. Such a block is rare,
+  so iOS has no time limit. Android stops after 3 seconds.
