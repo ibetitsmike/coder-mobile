@@ -356,7 +356,7 @@ struct DemoModeTests {
 
         // A new chat: the page's lists, then the first message and its reply.
         let newChat = NewChatModel(
-            service: .live(client: session.client), cache: session.cache, currentUserID: session.account.userID
+            service: .live(client: session.client), cache: session.cache, storage: session.drafts, currentUserID: session.account.userID
         )
         running.append(Task {
             async let page: Void = newChat.load()

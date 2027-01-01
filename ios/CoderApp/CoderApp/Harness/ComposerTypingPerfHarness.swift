@@ -40,7 +40,7 @@ struct HarnessComposerTypingPerf: View {
         }
         .task {
             content = AnyView(HarnessConversation(composer: { [runner] model in
-                let composer = ConversationHarness.composer(for: model, drafts: .userDefaults)
+                let composer = ConversationHarness.composer(for: model, drafts: SessionDefaults(.standard).drafts("harness"))
                 runner.composer = composer
                 return composer
             }))

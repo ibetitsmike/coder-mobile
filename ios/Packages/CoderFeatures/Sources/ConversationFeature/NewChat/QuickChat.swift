@@ -54,7 +54,7 @@ public enum QuickChat {
         choices: Choices = Choices(),
         service: NewChatService,
         cache: QueryCache,
-        storage: DraftStorage = .userDefaults,
+        storage: DraftStorage,
         timeout: Duration = .seconds(20)
     ) async throws(Failure) -> Chat {
         let model = NewChatModel(service: service, cache: cache, storage: storage.readOnly, entryProject: choices.project)
@@ -83,7 +83,7 @@ public enum QuickChat {
     public static func options(
         service: NewChatService,
         cache: QueryCache,
-        storage: DraftStorage = .userDefaults,
+        storage: DraftStorage,
         timeout: Duration = .seconds(20)
     ) async throws(Failure) -> Options {
         let model = NewChatModel(service: service, cache: cache, storage: storage.readOnly)
