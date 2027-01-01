@@ -21,6 +21,14 @@ extension API {
         APIRequest(method: .get, path: "/api/v2/users/me")
     }
 
+    /// `getUsers` (`api.ts:619-630`), `GET /api/v2/users`.
+    public static func getUsers(q: String, limit: Int) -> APIRequest<GetUsersResponse> {
+        var params = SearchParams()
+        params.add("q", q)
+        params.add("limit", limit)
+        return APIRequest(method: .get, path: "/api/v2/users", query: params.items)
+    }
+
     /// `getUserAISpend` (`api.ts:527-532`), `GET /api/v2/users/me/ai/spend`.
     public static func getUserAISpend() -> APIRequest<UserAISpendStatus> {
         APIRequest(method: .get, path: "/api/v2/users/me/ai/spend")
@@ -102,6 +110,15 @@ extension AuthorizationRequest {
             ),
         ])
     }
+
+    /// The key of `viewAllUsers` in the response.
+    public static let viewAllUsersKey = "viewAllUsers"
+
+    /// `permissions.viewAllUsers` (`site/permissions.json:2-5`), which the
+    /// web's filters ask before they list users (`TemplatesFilter.tsx:41`).
+    public static let viewAllUsers = AuthorizationRequest(checks: [
+        viewAllUsersKey: AuthorizationCheck(object: AuthorizationObject(resourceType: .user), action: .read),
+    ])
 
     /// The key of `viewAllLicenses` in the response.
     public static let viewAllLicensesKey = "viewAllLicenses"

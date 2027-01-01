@@ -694,6 +694,18 @@ follows the number.
   sheet of Workspaces brings the chips back.
 - "Mine" and the organization of Automations are in a filter sheet.
 
+On iOS, from the product owner's demo (2027-01-01):
+
+- The end of the chat list has "View archived chats", and the archived list has "Back to
+  active chats". The filter sheet keeps the same choice.
+- The owner in the filter of Workspaces has a search over the users, for those who may
+  read users (`viewAllUsers`). Everyone else has "Me" and "Everyone".
+- A notice after an action that worked shows only where the page does not show the result:
+  a pin set on a project's page, and a workspace that goes with its archived chat.
+- The panel has "Help & support" with the support links of the deployment that are not
+  for the web's navbar, else its docs, else coder.com/docs. One link opens at once, more
+  open a menu. The demo opens coder.com/docs.
+
 **The panel** opens from the right with a tap on the picture, no longer the
 switcher (O9).
 

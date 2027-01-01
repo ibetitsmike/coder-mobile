@@ -29,6 +29,19 @@ public struct WorkspaceFilterSheet: View {
                     SectionLabel(L10n.string("filter.owner")).padding(.horizontal, -16)
                 }
                 .listSectionSpacing(10)
+                if model.canSearchOwners {
+                    Section {
+                        NavigationLink {
+                            WorkspaceOwnerPicker(model: model)
+                        } label: {
+                            LabeledContent(L10n.string("filter.owner.user")) {
+                                Text(verbatim: model.chosenOwner ?? L10n.string("filter.owner.choose")).lineLimit(1)
+                            }
+                        }
+                        .listRowInsets(Self.rowInsets)
+                    }
+                    .listSectionSpacing(10)
+                }
                 if model.filter.owner != nil {
                     Section {
                         Toggle(L10n.string("filter.includeShared"), isOn: binding(\.includeShared))
@@ -115,6 +128,7 @@ public struct WorkspaceFilterSheet: View {
             }
         }
         .presentationDetents([.large])
+        .task { await model.checkOwnerSearch() }
     }
 
     /// The query exactly as the web's filter box shows it, and the result count.

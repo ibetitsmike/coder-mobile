@@ -144,6 +144,28 @@
         }
       }
     },
+    "actions.delete.done": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chat archived"
+          }
+        }
+      }
+    },
+    "actions.delete.doneDescription": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ is being deleted."
+          }
+        }
+      }
+    },
     "actions.delete.failed": {
       "extractionState": "manual",
       "localizations": {
@@ -833,6 +855,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "Clear search"
+          }
+        }
+      }
+    },
+    "archived.leave": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Back to active chats"
+          }
+        }
+      }
+    },
+    "archived.view": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "View archived chats"
           }
         }
       }

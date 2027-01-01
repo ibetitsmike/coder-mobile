@@ -1376,6 +1376,17 @@
         }
       }
     },
+    "pin.done": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Project pinned"
+          }
+        }
+      }
+    },
     "pin.failed": {
       "extractionState": "manual",
       "localizations": {
@@ -1438,6 +1449,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Unpin project"
+          }
+        }
+      }
+    },
+    "pin.unpinDone": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Project unpinned"
           }
         }
       }

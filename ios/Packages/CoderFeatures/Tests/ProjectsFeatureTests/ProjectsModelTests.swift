@@ -370,8 +370,10 @@ struct ProjectPinsTests {
         page.togglePin()
         await until { calls.all.contains("pin p-1") }
         #expect(page.isPinned)
+        await until { page.toast?.text == "Project pinned" }
         page.togglePin()
         await until { calls.all.contains("unpin p-1") }
+        await until { page.toast?.text == "Project unpinned" }
     }
 }
 

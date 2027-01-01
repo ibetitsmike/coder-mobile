@@ -284,6 +284,23 @@ public struct AgentsListView: View {
                 .listRowBackground(Color.clear)
             }
         }
+        if !searching, !isReordering, !model.listState.hasNextPage {
+            Section {
+                Button { model.setArchived(!model.params.archived) } label: {
+                    Label(
+                        L10n.string(model.params.archived ? "archived.leave" : "archived.view"),
+                        systemImage: model.params.archived ? "bubble.left.and.bubble.right" : "archivebox"
+                    )
+                    .coderTextStyle(.callout)
+                    .foregroundStyle(CoderColor.contentSecondary)
+                    .frame(maxWidth: .infinity, minHeight: CoderMetrics.touchTarget)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .listRowInsets(EdgeInsets())
+                .listRowBackground(Color.clear)
+            }
+        }
         if model.isOffline, !searching, model.listState.hasNextPage {
             Section {
                 Text(L10n.string("offline.more"))

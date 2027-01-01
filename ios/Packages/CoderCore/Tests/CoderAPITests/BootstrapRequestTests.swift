@@ -33,6 +33,14 @@ struct BootstrapRequestTests {
         #expect(AppearanceConfig(docsURL: "").panelLinks.isEmpty)
     }
 
+    @Test("getUsers sends the search and the limit (api.ts:619-630)")
+    func users() {
+        let request = API.getUsers(q: "al", limit: 25)
+        #expect(request.path == "/api/v2/users")
+        #expect(request.query.map { "\($0.name)=\($0.value ?? "")" } == ["q=al", "limit=25"])
+        #expect(AuthorizationRequest.viewAllUsers.checks["viewAllUsers"]?.object.resourceType == .user)
+    }
+
     @Test("getAuthenticatedUser is an authenticated GET (api.ts:522-523)")
     func authenticatedUser() {
         expectGolden(

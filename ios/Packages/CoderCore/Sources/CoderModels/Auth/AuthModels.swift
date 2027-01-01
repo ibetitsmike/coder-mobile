@@ -380,6 +380,13 @@ public struct BuildInfoResponse: Codable, Hashable, Sendable {
     }
 }
 
+/// `GetUsersResponse` from codersdk/users.go, with what a picker shows.
+public struct GetUsersResponse: Codable, Hashable, Sendable {
+    public var users: [MinimalUser]
+
+    public init(users: [MinimalUser]) { self.users = users }
+}
+
 /// `User` (`User extends ReducedUser extends MinimalUser` in
 /// reference/types/auth.ts), flattened into one struct.
 public struct User: Codable, Hashable, Sendable, Identifiable {
