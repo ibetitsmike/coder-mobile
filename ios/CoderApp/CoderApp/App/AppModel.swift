@@ -454,6 +454,7 @@ final class AppModel {
                 pendingNotification = nil
                 openNotification(route, accountID: id)
             }
+            if isLocked { endedShare = nil }
             if oldValue, !isLocked { openSharedChat() }
         }
     }
@@ -464,6 +465,8 @@ final class AppModel {
     private(set) var hasShares = false
     /// The chat opened for a share that is for it.
     private(set) var sharedChat: ShareInbox.Target?
+    /// A share for a chat whose sign-in has ended. It goes to no other account before the user says so.
+    private(set) var endedShare: ShareInbox.Target?
     @ObservationIgnored private(set) var sharedChatTask: Task<Void, Never>?
     /// Whether the page that took the last share has files it did not send.
     /// They go when it closes, so the next share's chat waits.
@@ -574,6 +577,12 @@ final class AppModel {
     /// act on. The demo is not one: nothing outside its screens reaches it.
     var accountSession: SignedInSession? {
         currentSession.flatMap { $0.isDemo ? nil : $0 }
+    }
+
+    /// `accountSession` until the server refuses it. The refused one stays on the screen, but
+    /// nothing outside the app may show its chats.
+    var sharedSession: SignedInSession? {
+        accountSession.flatMap { auth.accounts.account(for: $0.account.deployment)?.signedOut == false ? $0 : nil }
     }
 
     func setKeepsChats(_ keeps: Bool) {
@@ -701,9 +710,12 @@ final class AppModel {
                 sharedChat = target
             } else {
                 sharedChat = nil
-                shareInbox?.dropTarget(target)
-                hasShares = shareInbox?.hasShares() == true
-                opensShare = hasShares
+                guard notificationAccount(target.accountID) != nil else {
+                    // Without a session the question waits for the next one.
+                    endedShare = sharedSession == nil ? nil : target
+                    return
+                }
+                startNewChat(withShareFor: target)
             }
         }
     }
@@ -737,6 +749,25 @@ final class AppModel {
         shareInbox?.take { _ in }
         hasShares = false
         opensShare = false
+    }
+
+    private func startNewChat(withShareFor target: ShareInbox.Target) {
+        shareInbox?.dropTarget(target)
+        hasShares = shareInbox?.hasShares() == true
+        opensShare = hasShares
+    }
+
+    func startNewChatWithEndedShare() {
+        guard let target = endedShare else { return }
+        endedShare = nil
+        startNewChat(withShareFor: target)
+    }
+
+    func discardEndedShare() {
+        guard let target = endedShare else { return }
+        endedShare = nil
+        shareInbox?.take(for: target) { _ in }
+        openSharedChat()
     }
 
     // MARK: Demo
@@ -1018,6 +1049,7 @@ final class AppModel {
         reloadAccounts()
         guard currentSession?.account.deployment == deployment else { return }
         currentSession?.fileTransfers.close()
+        quickActions?.refresh(self)
         expiredAccount = accounts.first { $0.deployment == deployment }
     }
 

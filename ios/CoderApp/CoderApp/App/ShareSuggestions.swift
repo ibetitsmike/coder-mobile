@@ -40,6 +40,10 @@ enum ShareSuggestions {
     /// outside the app, so this runs as the app leaves the screen.
     @MainActor
     static func publish(_ app: AppModel) {
+        if app.accountSession != nil, app.sharedSession == nil {
+            recentChats?.clear()
+            return
+        }
         // A sign-out removes the list first and keeps the session until the end.
         // Rows from the encrypted copies stay in the app (DECISIONS.md P82).
         guard let session = app.accountSession, !session.isDemo, !app.requireBiometry, !app.isSigningOut,
