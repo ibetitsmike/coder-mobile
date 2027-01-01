@@ -2084,8 +2084,9 @@ the rest. A tap lists the files.
   what it shows. No other app can ask for a fixed list.
 - A tap opens that chat, on its account, with the share in its draft. Nothing is
   sent until the user sends it. "Coder" still starts a new chat (P56).
-- When the chat is archived, gone or out of reach, a new chat takes the share, on
-  the same account if it is still signed in.
+- When the chat is archived, gone or out of reach, a new chat on the same account
+  takes the share. When that sign-in has ended, the app asks first whether a new
+  chat on the open deployment may take it, or whether to discard it (2027-01-01).
 - Shares for several chats open one after the other, the newest last. Leaving a
   page drops its unsent files, so after a share with files, or one that went to
   a new chat, the rest wait. They go on when the app is opened again and the

@@ -31,6 +31,15 @@ struct AppRootView: View {
             } message: {
                 Text("This device has no passcode, so Coder cannot check who opens it. Set a passcode, then turn the lock on again in Settings.")
             }
+            .alert("Couldn't Add to the Chat", isPresented: askingAboutShare) {
+                Button("New Chat") { model.startNewChatWithEndedShare() }
+                Button("Discard", role: .destructive) { model.discardEndedShare() }
+            } message: {
+                Text("The sign-in that this chat belonged to has ended. You can start a new chat on \(model.sharedSession?.account.deployment.displayHost ?? "") with what you shared.")
+            }
+            .onChange(of: model.sharedSession.map(ObjectIdentifier.init)) { _, session in
+                if session != nil, model.sharedChat == nil { model.receiveShares() }
+            }
             .onChange(of: scenePhase, initial: true) { _, phase in
                 if phase == .active { model.receiveShares() }
                 if phase == .background { model.lockInBackground() }
@@ -73,6 +82,11 @@ struct AppRootView: View {
                     onPasscodeMissing: model.turnOffLockWithoutPasscode, isLocked: $model.isLocked
                 ))
         }
+    }
+
+    /// Only an answer ends the question.
+    private var askingAboutShare: Binding<Bool> {
+        Binding(get: { model.endedShare != nil }, set: { _ in })
     }
 
     private var addingDeployment: Binding<Bool> {

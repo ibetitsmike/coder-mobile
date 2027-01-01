@@ -1013,6 +1013,50 @@
         }
       }
     },
+    "Couldn't Add to the Chat": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't Add to the Chat"
+          }
+        }
+      }
+    },
+    "New Chat": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New Chat"
+          }
+        }
+      }
+    },
+    "Discard": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Discard"
+          }
+        }
+      }
+    },
+    "The sign-in that this chat belonged to has ended. You can start a new chat on %@ with what you shared.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The sign-in that this chat belonged to has ended. You can start a new chat on %@ with what you shared."
+          }
+        }
+      }
+    },
     "App Lock Is Off": {
       "extractionState": "manual",
       "localizations": {

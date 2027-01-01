@@ -149,11 +149,11 @@ struct ShareInboxTests {
         composer.text = ""
     }
 
-    @Test(arguments: ["archived", "missing", "account"])
+    @Test(arguments: ["archived", "missing"])
     func aNewChatTakesAShareItsChatCannot(reason: String) async throws {
         let (h, app, accountID) = try await signedIn()
         if reason == "archived" { await h.server.archive() }
-        try add("kept", for: .init(accountID: reason == "account" ? "gone" : accountID, chatID: reason == "missing" ? "gone" : "same"))
+        try add("kept", for: .init(accountID: accountID, chatID: reason == "missing" ? "gone" : "same"))
         app.receiveShares()
         await app.sharedChatTask?.value
         #expect(app.sharedChat == nil && app.hasShares && app.opensShare)
@@ -161,6 +161,38 @@ struct ShareInboxTests {
         var texts: [String] = []
         inbox.take { texts.append($0.text) }
         #expect(texts == ["kept"])
+    }
+
+    @Test(arguments: [false, true])
+    func aShareForAnEndedSignInAsks(newChat: Bool) async throws {
+        let (h, app, accountID) = try await signedIn()
+        let target = ShareInbox.Target(accountID: accountID, chatID: "same")
+        try add("private", files: ["plan.pdf"], for: target)
+        let account = try #require(app.accountSession?.account)
+        _ = try? await #require(app.notificationCredentials(account)).refresh()
+        // The refused session is still on the screen.
+        app.receiveShares()
+        await app.sharedChatTask?.value
+        #expect(app.endedShare == nil && !app.hasShares && inbox.nextTarget() == target)
+
+        app.select(try h.add("two.test", .init()))
+        app.receiveShares()
+        await app.sharedChatTask?.value
+        #expect(app.endedShare == target && !app.hasShares && !app.opensShare && inbox.nextTarget() == target)
+        app.isLocked = true
+        #expect(app.endedShare == nil)
+        app.isLocked = false
+        await app.sharedChatTask?.value
+        #expect(app.endedShare == target)
+
+        let model = try #require(app.accountSession).makeNewChat()
+        app.takeShares(into: model)
+        #expect(model.text.isEmpty && model.attachments.isEmpty && inbox.nextTarget() == target)
+
+        if newChat { app.startNewChatWithEndedShare() } else { app.discardEndedShare() }
+        #expect(app.endedShare == nil && inbox.nextTarget() == nil)
+        #expect(app.hasShares == newChat && app.opensShare == newChat && inbox.hasShares() == newChat)
+        #expect(try FileManager.default.contentsOfDirectory(atPath: inbox.directory.path).isEmpty == !newChat)
     }
 
     @Test(arguments: [false, true])
