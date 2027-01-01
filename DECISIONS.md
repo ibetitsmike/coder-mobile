@@ -3684,3 +3684,14 @@ user can try it again.
 - Latency checks run 6 at a time, for at most 64 regions. A check does not follow a redirect.
 - A link that opens New chat to debug a workspace build attaches the user's own build log
   in the user's own organization, as on the web.
+
+### P129 iOS: how much of an arriving block is repaired (2027-01-01)
+
+The app closes open bold text, links and code marks of a reply that still arrives, with
+the web's own remend. The web repairs the whole block. The app repairs the last item,
+paragraph or table row only, since these marks do not reach into the next one. The parts
+before it get remend's escapes.
+
+remend reads a text again for each of some markers. A part for which that would take about
+10 ms shows its open marks as written. The estimate counts characters and no time, so the
+same text always shows the same way.
