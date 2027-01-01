@@ -242,7 +242,7 @@ private struct FilesTransferBar: View {
         case .share:
             title = L10n.format("files.transferPreparing", transfer.name)
         case .upload:
-            title = L10n.format("files.uploading", transfer.name)
+            title = L10n.format("files.uploading", fileNameText(transfer.name))
         }
         let progress = transfer.total.map { total in
             L10n.format("files.transferProgress", fileSizeText(transfer.done), fileSizeText(total))
@@ -303,7 +303,7 @@ private struct FilesTransferBar: View {
     private func doneBar(_ transfer: FileTransfers.Transfer) -> some View {
         let id = transfer.id
         return HStack(spacing: CoderMetrics.space12) {
-            Text(verbatim: L10n.format("files.uploaded", transfer.name))
+            Text(verbatim: L10n.format("files.uploaded", fileNameText(transfer.name)))
             Spacer(minLength: 0)
             Button(L10n.string("files.dismiss")) {
                 transfers.finish()

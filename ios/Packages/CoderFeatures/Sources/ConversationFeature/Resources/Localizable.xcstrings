@@ -5985,6 +5985,39 @@
         }
       }
     },
+    "tool.origin.named": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@, through %2$@"
+          }
+        }
+      }
+    },
+    "tool.origin.through": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Through %1$@"
+          }
+        }
+      }
+    },
+    "tool.origin.unlisted": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "an MCP server"
+          }
+        }
+      }
+    },
     "tool.policy.modified": {
       "extractionState": "manual",
       "localizations": {

@@ -76,6 +76,8 @@ public struct ToolPresentationContext: Hashable, Sendable {
     public var previewAccess: ToolPreviewAccess?
     /// The `icon_url` of each MCP server that has one, keyed by server ID.
     public var mcpIcons: [String: String] = [:]
+    /// The name of every MCP server, keyed by server ID. Nil until they load.
+    public var mcpNames: [String: String]?
     /// The `icon_url` of every MCP server, empty without one, keyed by the
     /// slug its tools' names start with.
     public var mcpSlugIcons: [String: String] = [:]
@@ -328,6 +330,9 @@ public struct ToolPresentation: Hashable, Sendable {
     /// The `icon_url` of the MCP server the tool belongs to, drawn instead
     /// of `icon` once it loads (`Tool.tsx`, `mcpServer?.icon_url`).
     public var mcpIcon: String?
+    /// The tool and the MCP server that ran it, as far as the label does not
+    /// name them. The opened card starts with it (DECISIONS P100).
+    public var origin: String?
     /// The web's header label, also the start of the accessibility label.
     public var label: String
     /// Text after the label that stays whole while the label truncates:
@@ -408,6 +413,9 @@ public func presentTool(_ tool: MergedTool, context: ToolPresentationContext = T
     var presentation = presentRegisteredTool(tool, context: context)
     presentation?.hookRewritten = tool.hookRewritten == true
     presentation?.startedAt = tool.startedAt?.date
+    if let label = presentation?.label { presentation?.origin = toolOrigin(tool, label: label, names: context.mcpNames) }
+    // A preview has its own symbol.
+    if tool.name != "open_preview" { presentation?.mcpIcon = tool.mcpServerConfigID.flatMap { context.mcpIcons[$0] } }
     if !tool.isShellCall {
         switch presentation?.trailing {
         case .diffStat?: break
@@ -418,6 +426,15 @@ public func presentTool(_ tool: MergedTool, context: ToolPresentationContext = T
         presentation?.status = .completed
     }
     return presentation
+}
+
+private func toolOrigin(_ tool: MergedTool, label: String, names: [String: String]?) -> String? {
+    let intent = formatModelIntentLabel(tool.modelIntent)
+    let name = !intent.isEmpty && label == intent
+        ? humanizeMCPToolName(slug: "", tool.name.components(separatedBy: "__").last ?? tool.name) : nil
+    guard let id = nonEmpty(tool.mcpServerConfigID), let names else { return name }
+    let server = names[id].map { HiddenCharacters.shown($0, isFile: false) } ?? L10n.string("tool.origin.unlisted")
+    return name.map { L10n.format("tool.origin.named", $0, server) } ?? L10n.format("tool.origin.through", server)
 }
 
 private func presentRegisteredTool(_ tool: MergedTool, context: ToolPresentationContext) -> ToolPresentation? {

@@ -44,6 +44,29 @@ struct CoreToolPresenterTests {
         #expect(try #require(presentTool(call(nil), context: context)).mcpIcon == nil)
     }
 
+    @Test("An opened card names the tool behind the agent's sentence, and the server that ran it")
+    func origin() {
+        func origin(_ name: String, _ server: String?, intent: String? = nil, names: [String: String]? = ["1": "GitHub"]) -> String? {
+            var context = ToolPresentationContext()
+            context.mcpNames = names
+            let tool = MergedTool(
+                id: "call", name: name, args: json(#"{"command":"ls","path":"a.txt"}"#), result: json(#"{"output":"ok"}"#),
+                isError: false, status: .completed, mcpServerConfigID: server, modelIntent: intent
+            )
+            return presentTool(tool, context: context)?.origin
+        }
+        #expect(origin("github__delete_branch", "1", intent: "clean up") == "Delete branch, through GitHub")
+        #expect(origin("my__server__list_issues", nil, intent: "look") == "List issues")
+        #expect(origin("github__delete_branch", "1") == "Through GitHub")
+        #expect(origin("github__delete_branch", "2") == "Through an MCP server")
+        #expect(origin("github__delete_branch", "2", intent: "clean up") == "Delete branch, through an MCP server")
+        #expect(origin("github__delete_branch", "1", intent: "clean up", names: nil) == "Delete branch")
+        #expect(origin("execute", "1") == "Through GitHub")
+        #expect(origin("execute", "1", names: nil) == nil)
+        #expect(origin("execute", nil) == nil)
+        #expect(origin("process_list", nil) == nil)
+    }
+
     @Test("A finished command shows the parsed command summary, then its duration as a suffix")
     func executeCompleted() throws {
         let card = try #require(presentTool(tool(
