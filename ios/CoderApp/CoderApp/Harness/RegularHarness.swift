@@ -13,6 +13,28 @@ import UsageKit
 import TerminalKit
 import WorkspacesFeature
 
+/// `-CoderBarNeedsYou YES` lets the figure rise, `-CoderListScroll middle` or `end` scrolls the list.
+@MainActor
+enum HarnessWideList {
+    static var needsYou: Int { UserDefaults.standard.bool(forKey: "CoderBarNeedsYou") ? 1 : 0 }
+
+    static func scroll() async {
+        guard let place = UserDefaults.standard.string(forKey: "CoderListScroll") else { return }
+        func lists(in view: UIView) -> [UICollectionView] {
+            (view as? UICollectionView).map { [$0] } ?? view.subviews.flatMap(lists(in:))
+        }
+        // The rows get their heights only on the way, so the end moves.
+        for _ in 0..<12 {
+            try? await Task.sleep(for: .milliseconds(250))
+            let windows = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.flatMap(\.windows)
+            guard let list = windows.flatMap(lists(in:)).min(by: { $0.convert($0.bounds, to: nil).minX < $1.convert($1.bounds, to: nil).minX })
+            else { continue }
+            let end = list.contentSize.height + list.adjustedContentInset.bottom - list.bounds.height
+            list.contentOffset.y = place == "end" ? end : (end / 2).rounded()
+        }
+    }
+}
+
 /// The panel's widths while the probe runs (`-CoderAutoToggleSidebar`).
 @MainActor
 enum PanelLayoutProbe {
@@ -153,11 +175,13 @@ struct HarnessRegular: View {
 
     var body: some View {
         RegularShellFrame(
-            tabs: BottomBarTab.allCases, selection: BottomBarTab.allCases.first { $0.id == selection }, onSelect: { selection = $0.id }
+            tabs: BottomBarTab.allCases, selection: BottomBarTab.allCases.first { $0.id == selection },
+            needsYou: HarnessWideList.needsYou, onSelect: { selection = $0.id }
         ) { leading } trailing: { trailing } content: { content }
         .environment(\.selectedChatID, agents.activeChatID)
         .chatActionsPresentations(chatActions)
         .task { await setUp() }
+        .task { await HarnessWideList.scroll() }
         .task { await toggleSidebarForProbe() }
     }
 

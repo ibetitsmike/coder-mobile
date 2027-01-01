@@ -28,6 +28,11 @@ public struct OnboardingFlowView: View {
                 startStack
             }
         }
+        // Back from a page over the start page finds the final picture. Beside the steps it
+        // stays in sight and goes on.
+        .onChange(of: !branded && !model.path.isEmpty, initial: true) { _, isCovered in
+            if isCovered { model.start.finish() }
+        }
         .onChange(of: branded) { if !branded { model.keepConnectingInSheet() } }
     }
 

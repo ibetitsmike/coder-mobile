@@ -19,7 +19,7 @@ struct ShellBottomBar: View {
         tightBottom + BottomBar.tightHeight + (withButton ? tightGap + tightButton + 16 : 16)
     }
 
-    private static let tightBottom: CGFloat = 20
+    private static let tightBottom = TuckingFigure.bottom
     private static let tightGap: CGFloat = 12
     private static let tightButton: CGFloat = 48
     private static let barHeight: CGFloat = 72

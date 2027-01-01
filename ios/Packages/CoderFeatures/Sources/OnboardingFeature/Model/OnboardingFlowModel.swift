@@ -32,8 +32,6 @@ public final class OnboardingFlowModel {
 
     public var path: [Route] {
         didSet {
-            // Back from a later page finds the final picture.
-            if !path.isEmpty { start.finish() }
             if isSigningIn, !path.starts(with: oldValue) { leaveSignIn() }
         }
     }
@@ -83,11 +81,11 @@ public final class OnboardingFlowModel {
     /// `startAtURL` makes 02 the root, for adding a deployment or signing in
     /// again, so Welcome is not reachable. `onOpenSaved` enters a deployment
     /// that is still signed in, or returns false: no sign-in replaces a live session.
-    /// `playsStart` plays the animation of the start page.
+    /// `playsStart` is false when the start page shows its final picture at once.
     public init(
         auth: AuthService,
         startAtURL: Bool,
-        playsStart: Bool = false,
+        playsStart: Bool = true,
         prefill: String = "",
         offersLock: Bool = true,
         onCancel: (@MainActor () -> Void)? = nil,
