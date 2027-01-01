@@ -3496,6 +3496,9 @@ on the device then uses it, also after a restart. Until then the size follows th
 - **The magnifier** of the terminal library is gone. It made the picture larger only while
   two fingers were down.
 - **While text is selected** two fingers do not change the size.
+- **TalkBack:** the size is a stop of its own above the lines, and a swipe up or down changes
+  it. On iOS the whole terminal is that element. Here it is small, so it covers nothing that
+  the terminal library offers to TalkBack.
 
 ### P105 The iOS app lock covers every way into the app (2026-12-29)
 

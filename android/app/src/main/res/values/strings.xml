@@ -18,6 +18,7 @@
     <string name="terminal_key_down">Down arrow</string>
     <string name="terminal_key_left">Left arrow</string>
     <string name="terminal_key_right">Right arrow</string>
+    <string name="terminal_text_size">Terminal text size</string>
     <string name="terminal_keyboard_show">Show keyboard</string>
     <string name="terminal_keyboard_hide">Hide keyboard</string>
     <string name="terminal_exited">The process exited.</string>
