@@ -6,6 +6,8 @@ private nonisolated struct ParsedTail: Sendable {
     let converted: [MarkdownConverter.Child], endsInOpenFence: Bool
     /// The child from which the rest shows as it was written.
     let over: Int?
+    /// The start of the line where the last item, paragraph or table row begins.
+    let lastPart: Int
 
     init(_ tail: String, options: MarkdownParseOptions, limits: MarkdownLimits) {
         let document = Document(parsing: tail, options: .disableSmartOpts)
@@ -16,8 +18,19 @@ private nonisolated struct ParsedTail: Sendable {
         converted = MarkdownConverter(source: tail, options: options, limits: limits).children(document)
         over = converted.last?.limits.isOver == true ? converted.count - 1 : nil
         isCode = children.map { $0 is CodeBlock }
+        lastPart = lines[max(0, lastPartLine(document) - 1)]
         endsInOpenFence = over == nil && MarkdownKit.endsInOpenFence(document, source: tail)
     }
+}
+
+/// The line of the innermost last block. Emphasis, links and code spans do
+/// not cross from one item, paragraph or table row into the next.
+private nonisolated func lastPartLine(_ document: Document) -> Int {
+    var part: any Markup = document
+    while part.childCount > 0, !(part is any InlineContainer), !(part is Table.Row), let child = part.child(at: part.childCount - 1) {
+        part = child
+    }
+    return part.range?.lowerBound.line ?? 1
 }
 
 /// The blocks of a message that is still arriving, parsed so that a finished
@@ -82,7 +95,7 @@ final class MarkdownStreamParser {
         if let over { cut = (over, over > 0 ? parsed.starts[over] : 0) }
         if cut.count > 0 {
             let source = text(tail, to: cut.length)
-            let repaired = repairing(tail, parsed.isCode[..<cut.count], starts: parsed.starts, in: 0..<cut.length, finished: true)
+            let repaired = repairing(tail, parsed.isCode[..<cut.count], starts: parsed.starts, in: 0..<cut.length, openFrom: nil)
             finishedSource += repaired
             finishedLength += cut.length
             if !parsesWholeText {
@@ -99,7 +112,9 @@ final class MarkdownStreamParser {
             return (finished + [markdownAsWritten(text(source, from: finishedLength))], false)
         }
         let growing = text(tail, from: cut.length)
-        let repaired = repairing(tail, parsed.isCode[cut.count...], starts: parsed.starts, in: cut.length..<tail.utf8.count, finished: false)
+        let repaired = repairing(
+            tail, parsed.isCode[cut.count...], starts: parsed.starts, in: cut.length..<tail.utf8.count, openFrom: parsed.lastPart
+        )
         let blocks = if parsesWholeText {
             parseMarkdown(finishedSource + repaired, options: options)
         } else if repaired == growing {
@@ -131,12 +146,13 @@ final class MarkdownStreamParser {
 
     /// The source of `isCode`, `range` of `tail`, repaired around its code
     /// blocks: remend protects only backtick fences, and would add its
-    /// markers and escapes to other code.
+    /// markers and escapes to other code. Only what starts at `openFrom` is
+    /// still open at the end of the text.
     private func repairing(
-        _ tail: String, _ isCode: ArraySlice<Bool>, starts: [Int], in range: Range<Int>, finished: Bool
+        _ tail: String, _ isCode: ArraySlice<Bool>, starts: [Int], in range: Range<Int>, openFrom: Int?
     ) -> String {
         guard starts.count >= isCode.endIndex, isCode.contains(true) else {
-            return repair(text(tail, from: range.lowerBound, to: range.upperBound), finished)
+            return repairing(tail, in: range, openFrom: openFrom)
         }
         var result = ""
         var from = range.lowerBound
@@ -145,11 +161,20 @@ final class MarkdownStreamParser {
             let code = isCode[index]
             guard isLast || isCode[index + 1] != code else { continue }
             let end = isLast ? range.upperBound : starts[index + 1]
-            let run = text(tail, from: from, to: end)
-            result += code ? run : repair(run, finished || !isLast)
+            result += code ? text(tail, from: from, to: end) : repairing(tail, in: from..<end, openFrom: isLast ? openFrom : nil)
             from = end
         }
         return result
+    }
+
+    private func repairing(_ tail: String, in range: Range<Int>, openFrom: Int?) -> String {
+        guard let openFrom else { return repair(text(tail, from: range.lowerBound, to: range.upperBound), true) }
+        let open = text(tail, from: max(openFrom, range.lowerBound), to: range.upperBound)
+        // Whether "-" or "=" starts an item or underlines a heading depends on the line before.
+        guard openFrom > range.lowerBound, open.contains(where: { !$0.isWhitespace && $0 != "-" && $0 != "=" }) else {
+            return repair(text(tail, from: range.lowerBound, to: range.upperBound), false)
+        }
+        return repair(text(tail, from: range.lowerBound, to: openFrom), true) + repair(open, false)
     }
 
     private func scanForWholeTextMarkers(_ source: inout String) {
