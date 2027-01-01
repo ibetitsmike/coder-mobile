@@ -26,6 +26,8 @@ import com.coder.agents.conversation.WorkspaceAnswer
 import com.coder.agents.conversation.canAnswerWorkspace
 import com.coder.agents.conversation.requestWorkspaceTool
 
+private val buttonRow = 57.dp
+
 /** Held above the composer while the agent waits for a yes or no to the workspace it wants to use. */
 @Composable
 internal fun WorkspaceRequestCard(view: ConversationView, submit: (WorkspaceAnswer) -> Unit) {
@@ -33,10 +35,10 @@ internal fun WorkspaceRequestCard(view: ConversationView, submit: (WorkspaceAnsw
     val colors = CoderTheme.colors
     val type = CoderTheme.type
     BoxWithConstraints(Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, top = 8.dp)) {
-        val limit = (maxHeight * 0.4f).coerceIn(48.dp, 280.dp)
-        Column(Modifier.fillMaxWidth().questionCard()) {
-            Column(Modifier.heightIn(max = limit).verticalScroll(rememberScrollState()).padding(horizontal = 14.dp, vertical = 12.dp),
-                Arrangement.spacedBy(4.dp)) {
+        val limit = (maxHeight * 0.4f).coerceIn(48.dp, 280.dp) + buttonRow
+        // The buttons scroll with the text, so that nobody approves before all of it was on the screen.
+        Column(Modifier.fillMaxWidth().questionCard().heightIn(max = limit).verticalScroll(rememberScrollState())) {
+            Column(Modifier.padding(horizontal = 14.dp, vertical = 12.dp), Arrangement.spacedBy(4.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     ToolIcon(requestWorkspaceTool)
                     Text(stringResource(R.string.workspace_request_title), style = type.bodySmall, color = colors.contentSecondary)
