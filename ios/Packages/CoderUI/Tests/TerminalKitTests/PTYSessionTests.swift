@@ -133,6 +133,33 @@ struct PTYSessionTests {
         host.stop()
     }
 
+    @Test("Escape characters in pasted text show as a sign and cannot end the paste")
+    func paste() async throws {
+        let harness = FakePTY()
+        let host = TerminalHost(target: target, sessionID: "s", service: harness.service)
+        host.attach()
+        await harness.send(.open)
+        let view = host.terminalView
+        let delegate = try #require(view.terminalDelegate as? TerminalHost.Delegate)
+        let copied = "a\u{1B}[201~\r\nb\u{9B}201~ \u{E9}\u{1F600}"
+        let sent = harness.sentStrings.count
+        // What SwiftTerm sends for a paste. The clipboard is off limits to a test without an app.
+        delegate.paste { view.send(txt: copied) }
+        delegate.paste {
+            view.send(txt: "\u{1B}[200~")
+            view.send(txt: copied)
+            view.send(txt: "\u{1B}[201~")
+        }
+        delegate.paste {}
+        view.send(txt: "\u{1B}[A")
+
+        let text = #"{"data":"a\#u{241B}[201~\r\nb\#u{241B}201~ \#u{E9}\#u{1F600}"}"#
+        #expect(Array(harness.sentStrings.dropFirst(sent)) == [
+            text, ##"{"data":"\u001b[200~"}"##, text, ##"{"data":"\u001b[201~"}"##, ##"{"data":"\u001b[A"}"##,
+        ])
+        host.stop()
+    }
+
     @Test("A program copies only on screen and after the user allowed it, until a restart")
     func programCopy() {
         let host = TerminalHost(target: target, sessionID: "s", service: FakePTY().service)
