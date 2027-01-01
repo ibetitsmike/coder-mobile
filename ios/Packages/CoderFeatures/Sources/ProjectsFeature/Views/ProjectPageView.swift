@@ -12,6 +12,9 @@ public struct ProjectPageView: View {
     let onNewChat: ((ChatProject) -> Void)?
     /// The chat actions menu content for a row, from the Agents feature.
     let chatMenu: ((Chat) -> AnyView)?
+    /// Opens an automation in its own place. Nil where the deployment has none.
+    let onOpenAutomation: ((Automation) -> Void)?
+    let isOffline: Bool
     /// The project was deleted; the app leaves the page.
     let onDeleted: () -> Void
 
@@ -21,6 +24,8 @@ public struct ProjectPageView: View {
     @State private var form: ProjectFormModel?
     @State private var destination: Destination?
     @State private var confirmsDelete = false
+    @State private var showsSearch = false
+    @FocusState private var searchFocused: Bool
 
     enum Destination: Hashable, Identifiable {
         case instructions(ProjectInstructionsModel)
@@ -46,12 +51,16 @@ public struct ProjectPageView: View {
         onOpenChat: @escaping (Chat) -> Void,
         onNewChat: ((ChatProject) -> Void)?,
         chatMenu: ((Chat) -> AnyView)? = nil,
+        onOpenAutomation: ((Automation) -> Void)? = nil,
+        isOffline: Bool = false,
         onDeleted: @escaping () -> Void
     ) {
         self.model = model
         self.onOpenChat = onOpenChat
         self.onNewChat = onNewChat
         self.chatMenu = chatMenu
+        self.onOpenAutomation = onOpenAutomation
+        self.isOffline = isOffline
         self.onDeleted = onDeleted
     }
 
@@ -82,6 +91,7 @@ public struct ProjectPageView: View {
         .toolbar(layout == .regular ? .hidden : .automatic, for: .navigationBar)
         .onAppear { model.start() }
         .onDisappear { model.stop() }
+        .onChange(of: onOpenAutomation != nil, initial: true) { _, offers in model.setOffersAutomations(offers) }
         .onChange(of: model.project) { _, _ in model.syncProjectQueries() }
         .onChange(of: scenePhase) { old, new in
             if old == .background, new != .background { model.cache.refetchOnForeground() }
@@ -113,6 +123,17 @@ public struct ProjectPageView: View {
     }
 
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
+        if model.project != nil {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button(L10n.string("search.title"), systemImage: "magnifyingglass") {
+                    let shows = !showsSearchField
+                    withAnimation { showsSearch = shows }
+                    searchFocused = shows
+                    if !shows { model.search.setText("") }
+                }
+                .foregroundStyle(CoderColor.contentPrimary)
+            }
+        }
         if model.canEdit || model.canDelete || model.canPin {
             ToolbarItem(placement: .topBarTrailing) {
                 if model.canEdit, !model.canDelete, !model.canPin {
@@ -184,16 +205,20 @@ public struct ProjectPageView: View {
     private func page(_ project: ChatProject) -> some View {
         ScrollView {
             VStack(alignment: .leading, spacing: CoderMetrics.space24) {
-                header(project)
+                // The results need the room above the keyboard.
+                if !showsOnlyResults { header(project) }
                 if layout == .regular, !stacksActions {
                     HStack(alignment: .top, spacing: CoderMetrics.space20) {
-                        chatsBlock.frame(maxWidth: .infinity)
+                        searchableChats.frame(maxWidth: .infinity)
                         VStack(alignment: .leading, spacing: CoderMetrics.space24) {
                             setupBlock(project)
+                            automationsBlock
                             detailsBlock(project)
                         }
                         .frame(maxWidth: .infinity)
                     }
+                } else if showsOnlyResults {
+                    searchResults
                 } else {
                     if layout != .regular, let onNewChat {
                         Button { onNewChat(project) } label: {
@@ -202,12 +227,22 @@ public struct ProjectPageView: View {
                         .primaryActionStyle()
                     }
                     setupBlock(project)
-                    chatsBlock
+                    automationsBlock
+                    if layout == .regular { searchableChats } else { chatsBlock }
                     detailsBlock(project)
                 }
             }
             .padding(.horizontal, CoderMetrics.listMargin)
+            .padding(.top, showsOnlyResults ? CoderMetrics.space8 : 0)
             .padding(.bottom, CoderMetrics.space32)
+        }
+        .safeAreaInset(edge: .top, spacing: 0) {
+            if layout == .compact, showsSearchField {
+                searchField
+                    .padding(.horizontal, CoderMetrics.listMargin)
+                    .padding(.vertical, CoderMetrics.space8)
+                    .background(CoderColor.surfacePrimary)
+            }
         }
         .scrollTopFade()
         .refreshable { await model.refresh() }
@@ -350,6 +385,80 @@ public struct ProjectPageView: View {
         }
     }
 
+    // MARK: Automations
+
+    /// As in the chat overview: only when there are some, or when they could not be read.
+    @ViewBuilder private var automationsBlock: some View {
+        let rows = model.automations
+        let error = model.automationsError
+        if let onOpenAutomation, !rows.isEmpty || error != nil {
+            CardBlock(title: L10n.string("automations.title")) {
+                ForEach(Array(rows.enumerated()), id: \.element.id) { index, automation in
+                    if index > 0 { CardDivider() }
+                    SetupRow(
+                        systemImage: automation.kind == .schedule ? "clock" : "bolt",
+                        title: automation.name,
+                        value: automation.isEnabled ? nil : L10n.string("automations.paused"),
+                        valueColor: CoderColor.warning
+                    ) { onOpenAutomation(automation) }
+                }
+                if let error {
+                    if !rows.isEmpty { CardDivider() }
+                    ProjectLoadErrorView(error: error, fallback: L10n.string("automations.failed"), onRetry: model.retryAutomations)
+                        .padding(CoderMetrics.space16)
+                }
+            }
+        }
+    }
+
+    // MARK: Search
+
+    /// Phones show the field from the button in the bar (DECISIONS O19).
+    private var showsSearchField: Bool { showsSearch || !model.search.text.isEmpty }
+
+    private var showsOnlyResults: Bool { layout == .compact && model.search.isSearching }
+
+    private var searchField: some View {
+        PageSearchField(
+            L10n.string("search.title"), clearLabel: L10n.string("search.clear"),
+            text: Binding(get: { model.search.text }, set: model.search.setText),
+            isFocused: $searchFocused, onSubmit: model.search.search, onClear: { model.search.setText("") }
+        )
+    }
+
+    private var searchableChats: some View {
+        VStack(alignment: .leading, spacing: CoderMetrics.space24) {
+            searchField
+            if model.search.isSearching { searchResults } else { chatsBlock }
+        }
+    }
+
+    private var searchResults: some View {
+        CardBlock(title: model.search.resultCountText ?? L10n.string("chats.title")) {
+            if let results = model.search.results {
+                if results.isEmpty {
+                    VStack(spacing: CoderMetrics.space8) {
+                        Text(L10n.string("search.noResults")).coderTextStyle(.callout)
+                        Text(L10n.string("search.indexingNote")).coderTextStyle(.caption)
+                    }
+                    .foregroundStyle(CoderColor.contentSecondary)
+                    .multilineTextAlignment(.center)
+                    .frame(maxWidth: .infinity)
+                    .padding(CoderMetrics.space16)
+                } else {
+                    chatRows(results)
+                }
+            } else if isOffline {
+                RetryNotice(title: L10n.string("offline.list"), retryTitle: L10n.string("error.retry"), onRetry: model.search.retry)
+                    .padding(CoderMetrics.space16)
+            } else if let error = model.search.error {
+                ProjectLoadErrorView(error: error, onRetry: model.search.retry).padding(CoderMetrics.space16)
+            } else {
+                chatPlaceholders
+            }
+        }
+    }
+
     // MARK: Chats
 
     private var chatsBlock: some View {
@@ -384,12 +493,16 @@ public struct ProjectPageView: View {
                 } else if let error = model.chatsState.error {
                     ProjectLoadErrorView(error: error, onRetry: model.retryChats).padding(CoderMetrics.space16)
                 } else {
-                    ForEach(0..<3, id: \.self) { index in
-                        if index > 0 { CardDivider() }
-                        ProjectChatRowPlaceholder()
-                    }
+                    chatPlaceholders
                 }
             }
+        }
+    }
+
+    private var chatPlaceholders: some View {
+        ForEach(0..<3, id: \.self) { index in
+            if index > 0 { CardDivider() }
+            ProjectChatRowPlaceholder()
         }
     }
 
@@ -461,6 +574,7 @@ struct SetupRow: View {
     var subtitle: String?
     var subtitleLines: Int? = 1
     var value: String?
+    var valueColor = CoderColor.contentSecondary
     var isLoading = false
     var showsChevron = true
     let action: () -> Void
@@ -536,7 +650,7 @@ struct SetupRow: View {
         } else if let value {
             Text(verbatim: value)
                 .coderTextStyle(.callout)
-                .foregroundStyle(CoderColor.contentSecondary)
+                .foregroundStyle(valueColor)
                 .fixedSize(horizontal: false, vertical: true)
         }
     }
