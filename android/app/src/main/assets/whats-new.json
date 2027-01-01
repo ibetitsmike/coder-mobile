@@ -1,5 +1,11 @@
 [
   {
+    "number": 52,
+    "date": "2027-01-01",
+    "text": "TalkBack reads the lines of a terminal and says new output.",
+    "try": "Turn on TalkBack, open a terminal and swipe through its lines."
+  },
+  {
     "number": 51,
     "date": "2027-01-01",
     "text": "Change the text size of the terminal with two fingers. Every terminal keeps it.",
