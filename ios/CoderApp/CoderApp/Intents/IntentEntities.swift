@@ -98,7 +98,7 @@ struct ChatEntityQuery: EntityStringQuery {
     @MainActor
     func entities(matching string: String) async throws -> [ChatEntity] {
         let session = try SignedInSession.forIntent()
-        let chats = try await AgentsListService.live(client: session.client).search(string, nil)
+        let chats = try await AgentsListService.live(client: session.client).search(string)
         return chats.filter { $0.parentChatID == nil }.map(ChatEntity.init)
     }
 }

@@ -11,20 +11,13 @@ struct ShellPlace: Equatable {
 
     /// Compact only: Settings lies over the tab, so closing it shows the page before.
     private(set) var showsSettings = false
-    /// Compact only: the account panel.
+    /// The account panel.
     var showsPanel = false
     private var tabBeforeSettings: SignedInShell.TabID = .agents
 
-    /// The regular layout has this path only. There `.projects` or an automation
-    /// as its first route stands for the tab that compact has for it.
     var agents: [SignedInShell.AgentsRoute] = []
-    /// Compact only.
     var projects: [SignedInShell.AgentsRoute] = []
-    /// Compact only.
     var automations: [SignedInShell.AgentsRoute] = []
-
-    /// The chat that Automate had open without its automation when a Duo opened.
-    private var automateChatID: String?
 
     typealias Stack = WritableKeyPath<ShellPlace, [SignedInShell.AgentsRoute]>
 
@@ -75,56 +68,18 @@ struct ShellPlace: Equatable {
         if tabBeforeSettings == .agents { tabBeforeSettings = .workspaces }
     }
 
-    /// The page on screen stays when a Duo opens or closes. Regular has one path, so
-    /// opening gives up what is open in the tabs that are not on screen.
+    /// The page on screen stays when a Duo opens or closes. Only Settings has another place.
     @MainActor mutating func fold(into layout: ShellLayout, settings: SettingsNavigation) {
         switch layout {
         case .compact:
-            if tab == .settings {
-                tab = tabBeforeSettings
-                if settings.regularRoute == .automations {
-                    settings.regularRoute = nil
-                    tab = .automations
-                } else {
-                    settings.fold(into: .compact)
-                    showsSettings = true
-                }
-            }
-            switch agents.first {
-            case .projects:
-                projects = Array(agents.dropFirst())
-                agents = []
-                if tab == .agents { tab = .projects }
-            case .chat(let id) where id != automateChatID: break
-            case .automation, .chat:
-                automations = agents
-                agents = []
-                if tab == .agents { tab = .automations }
-            case .project, nil: break
-            }
-            automateChatID = nil
+            guard tab == .settings else { return }
+            tab = tabBeforeSettings
+            showsSettings = true
         case .regular:
-            showsPanel = false
-            let showedSettings = showsSettings
+            guard showsSettings else { return }
+            tab = .settings
             showsSettings = false
-            if tab == .projects {
-                agents = [.projects] + projects
-                tab = .agents
-            } else if tab == .automations, !automations.isEmpty {
-                agents = automations
-                automateChatID = automations.first?.chatID
-                tab = .agents
-            } else if tab == .automations, !showedSettings {
-                settings.regularRoute = .automations
-                tab = .settings
-                tabBeforeSettings = .agents
-            }
-            projects = []
-            automations = []
-            if showedSettings {
-                settings.fold(into: .regular)
-                tab = .settings
-            }
         }
+        settings.fold(into: layout)
     }
 }

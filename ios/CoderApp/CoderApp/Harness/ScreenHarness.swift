@@ -29,7 +29,10 @@ enum ScreenHarness {
     /// the debug-only ones. This is the only list of ids.
     @MainActor static let routes: [Route] = [
         Route(ids: ["Onboarding-Welcome"]) { _ in
-            AnyView(NavigationStack { WelcomeView(onConnect: {}, onTryDemo: {}) })
+            AnyView(NavigationStack { WelcomeView(animation: StartAnimation(plays: false), onConnect: {}, onTryDemo: {}) })
+        },
+        Route(ids: ["Debug-StartAnimation"]) { _ in
+            AnyView(NavigationStack { WelcomeView(animation: StartAnimation(plays: true), onConnect: {}, onTryDemo: {}) })
         },
         Route(ids: ["Debug-Demo"]) { _ in AnyView(HarnessDemo()) },
         Route(ids: ["Debug-BottomBar"]) { _ in AnyView(BottomBarHarness()) },
@@ -348,7 +351,7 @@ enum ScreenHarness {
             AnyView(HarnessPanelConversation(variant: .summaryAttachments))
         },
         Route(ids: ["DuoOpen-Onboarding"]) { _ in
-            AnyView(OnboardingSplitView(onTryDemo: {}) {
+            AnyView(OnboardingSplitView(animation: StartAnimation(plays: false), onTryDemo: {}) {
                 NavigationStack {
                     DeploymentFoundView(report: HarnessFixtures.foundReport(), isSigningIn: false, onSignIn: {}, onUseDifferent: {}, onUseToken: {})
                 }
@@ -356,9 +359,6 @@ enum ScreenHarness {
         },
         Route(ids: ["DuoOpen-Chats"]) { _ in
             AnyView(HarnessRegular(variant: .chats))
-        },
-        Route(ids: ["Debug-RegularScopeSwitch"]) { _ in
-            AnyView(HarnessRegular(variant: .chats, agents: ScopeSwitchHarness.model()).remoteIconStore(HarnessIcons.store))
         },
         Route(ids: ["Debug-RegularAgentsOffline"]) { _ in
             AnyView(HarnessRegular(variant: .chats, agents: AgentsHarness.model(connected: false)))
@@ -1141,7 +1141,7 @@ struct PushedHarness<Content: View>: View {
 
     var body: some View {
         NavigationStack(path: $path) {
-            WelcomeView(onConnect: {})
+            WelcomeView(animation: StartAnimation(plays: false), onConnect: {})
                 .navigationDestination(for: Int.self) { _ in content }
         }
     }

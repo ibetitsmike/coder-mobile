@@ -23,7 +23,7 @@ struct ShellPlaceTests {
         #expect(place.tab == .workspaces)
     }
 
-    @Test func settingsAreATabOnRegular() {
+    @Test func settingsTakeThePlaceOfTheTabOnRegular() {
         var place = ShellPlace()
         place.tab = .workspaces
         place.openSettings(in: .regular)
@@ -34,7 +34,6 @@ struct ShellPlaceTests {
     @Test func openSettingsStayWhenTheDuoOpensAndCloses() {
         var place = ShellPlace()
         place.tab = .workspaces
-        place.showsPanel = true
         place.openSettings(in: .compact)
         let start = place
         place.fold(into: .regular, settings: settings)
@@ -43,10 +42,9 @@ struct ShellPlaceTests {
         place.fold(into: .compact, settings: settings)
         #expect(place.tab == start.tab)
         #expect(place.showsSettings == start.showsSettings)
-        #expect(place.showsPanel == start.showsPanel)
     }
 
-    @Test func settingsFromTheTopBarFoldToTheTabBefore() {
+    @Test func settingsOpenedOnRegularFoldToTheTabBefore() {
         var place = ShellPlace()
         place.tab = .workspaces
         place.tab = .settings
@@ -66,14 +64,15 @@ struct ShellPlaceTests {
         #expect(!place.showsPanel)
     }
 
-    @Test func thePanelClosesWhenTheDuoOpens() {
+    @Test func thePanelStaysOpenBothWays() {
         var place = ShellPlace()
         place.tab = .workspaces
         place.showsPanel = true
+        let start = place
         place.fold(into: .regular, settings: settings)
-        #expect(!place.showsPanel)
-        #expect(place.tab == .workspaces)
-        #expect(!place.showsSettings)
+        #expect(place == start)
+        place.fold(into: .compact, settings: settings)
+        #expect(place == start)
     }
 
     @Test func withoutAgentsSettingsCloseToWorkspaces() {
@@ -85,72 +84,18 @@ struct ShellPlaceTests {
         #expect(place.showsSettings)
     }
 
-    @Test func aProjectStaysOpenBothWays() {
+    @Test(arguments: [Tab.agents, .projects, .automations, .workspaces])
+    func everyTabKeepsItsPagesBothWays(tab: Tab) {
         var place = ShellPlace()
-        place.tab = .projects
-        place.projects = [.project("p"), .chat("c")]
-        let start = place
-        place.fold(into: .regular, settings: settings)
-        #expect(place.tab == .agents)
-        #expect(place.agents == [.projects, .project("p"), .chat("c")])
-        #expect(place.visibleChatID == "c")
-        place.fold(into: .compact, settings: settings)
-        #expect(place == start)
-    }
-
-    @Test func anAutomationStaysOpenBothWays() {
-        var place = ShellPlace()
-        place.tab = .automations
+        place.tab = tab
+        place.agents = [.chat("a")]
+        place.projects = [.project("p"), .chat("b")]
         place.automations = [.automation(automation), .chat("c")]
         let start = place
         place.fold(into: .regular, settings: settings)
-        #expect(place.tab == .agents)
-        #expect(place.agents == start.automations)
+        #expect(place == start)
         place.fold(into: .compact, settings: settings)
         #expect(place == start)
-    }
-
-    @Test func aChatFromTheAutomationsListGoesBackThere() {
-        var place = ShellPlace()
-        place.tab = .automations
-        place.automations = [.chat("c"), .chat("child")]
-        let start = place
-        place.fold(into: .regular, settings: settings)
-        #expect(place.tab == .agents)
-        #expect(place.agents == start.automations)
-        place.fold(into: .compact, settings: settings)
-        #expect(place == start)
-
-        place.fold(into: .regular, settings: settings)
-        place.agents = [.chat("other")]
-        place.fold(into: .compact, settings: settings)
-        #expect(place.tab == .agents)
-        #expect(place.agents == [.chat("other")])
-    }
-
-    @Test func theAutomationsListIsAPageOfSettingsOnRegular() {
-        var place = ShellPlace()
-        place.tab = .automations
-        place.fold(into: .regular, settings: settings)
-        #expect(place.tab == .settings)
-        #expect(settings.regularRoute == .automations)
-        place.fold(into: .compact, settings: settings)
-        #expect(place.tab == .automations)
-        #expect(!place.showsSettings)
-    }
-
-    @Test func settingsAfterTheAutomationsListOpenOnTheirOwnPage() {
-        var place = ShellPlace()
-        place.tab = .automations
-        place.fold(into: .regular, settings: settings)
-        place.fold(into: .compact, settings: settings)
-        place.show(.agents)
-        place.openSettings(in: .compact)
-        place.fold(into: .regular, settings: settings)
-        #expect(settings.regularRoute == nil)
-        place.fold(into: .compact, settings: settings)
-        #expect(place.tab == .agents)
-        #expect(place.showsSettings)
     }
 
     @Test func settingsOverTheAutomationsListStayBothWays() {
@@ -180,7 +125,9 @@ struct ShellPlaceTests {
         #expect(place.tab == .settings)
         #expect(settings.regularRoute == .notifications)
         place.fold(into: .compact, settings: settings)
-        #expect(place == start)
+        #expect(place.tab == start.tab)
+        #expect(place.showsSettings)
+        #expect(place.projects == start.projects)
         #expect(settings.compactPath == [.notifications])
     }
 

@@ -4,8 +4,8 @@ A native iOS client for [Coder](https://github.com/coder/coder) Agents and
 workspaces. Chat with agents, review their changes and manage workspaces
 from an iPhone or iPad.
 
-To explore without an account, run the app and choose **Try the Demo** on
-Welcome. The demo uses sample data and runs in the app without a server.
+To explore without an account, run the app and choose **Try a demo** on
+the start page. The demo uses sample data and runs in the app without a server.
 Choose **Exit Demo** in Settings to leave. The next demo starts with a
 fresh copy of the sample chats and workspaces.
 
@@ -81,6 +81,10 @@ The script does not derive a build number from Git or query App Store Connect.
 To sign and export to `build/TestFlight/Export/` without uploading, run
 `tools/device/testflight.sh --export` from `ios/` with that variable set.
 
+Before a submission to the App Store, decide about "Send feedback" in the account
+panel. The app shows it where purchases run in the sandbox and there is no
+provisioning profile, which is also true for Apple's reviewers, so they would see it.
+
 The install and TestFlight scripts stamp builds with the short commit SHA.
 Settings shows the SHA beside the version, with `-dirty` for a local build with
 uncommitted changes. Ordinary Xcode builds omit the SHA.
@@ -124,7 +128,7 @@ xcodebuild -project CoderApp/CoderApp.xcodeproj -scheme CoderApp \
 ### Check demo behavior
 
 When a feature changes a screen, request, or stream event, try it through
-**Try the Demo** on Welcome. Update the in-process server and sample data in
+**Try a demo** on the start page. Update the in-process server and sample data in
 `Packages/CoderCore/Sources/CoderDemo` alongside the feature. If an action
 needs a real deployment, hide it or explain the limitation before submission.
 

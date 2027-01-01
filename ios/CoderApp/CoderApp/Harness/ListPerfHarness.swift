@@ -291,12 +291,14 @@ struct HarnessListPerf: View {
     private var agentsList: some View {
         AgentsListView(
             model: agents, actions: chatActions,
-            onNewChat: {}, onOpenChat: { _ in }, onOpenProject: { _ in }
+            onNewChat: {}, onOpenChat: { _ in }
         )
     }
 
     private var regular: some View {
-        RegularShellFrame(selection: $selection, onReselect: { _ in }) {
+        RegularShellFrame(
+            tabs: BottomBarTab.allCases, selection: BottomBarTab.allCases.first { $0.id == selection }, onSelect: { selection = $0.id }
+        ) {
             AccountButton(drawsGlass: true)
                 .task { await usage.observe(username: ListPerfHarness.username) }
             UsageIndicatorButton(model: usage)

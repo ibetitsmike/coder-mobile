@@ -20,7 +20,7 @@ public struct OnboardingFlowView: View {
 
     public var body: some View {
         if branded {
-            OnboardingSplitView(onTryDemo: model.onTryDemo) { stack }
+            OnboardingSplitView(animation: model.start, onTryDemo: model.onTryDemo) { stack }
         } else {
             stack
         }
@@ -55,7 +55,7 @@ public struct OnboardingFlowView: View {
                     }
                 }
         } else {
-            WelcomeView(onConnect: { model.showDeploymentURL() }, onTryDemo: model.onTryDemo)
+            WelcomeView(animation: model.start, onConnect: { model.showDeploymentURL() }, onTryDemo: model.onTryDemo)
         }
     }
 

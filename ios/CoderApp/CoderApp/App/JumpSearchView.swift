@@ -28,9 +28,7 @@ struct JumpSearchView: View {
         self.openChat = openChat
         self.openWorkspace = openWorkspace
         self.newChat = newChat
-        let search = ChatSearchModel(list: session.agentsList)
-        search.searchesAllChats = true
-        _search = State(initialValue: search)
+        _search = State(initialValue: ChatSearchModel(list: session.agentsList))
     }
 
     private struct Result: Identifiable {

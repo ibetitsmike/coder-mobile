@@ -1,3 +1,4 @@
+import AgentsFeature
 import CoderAuth
 import CoderModels
 import Foundation
@@ -108,10 +109,8 @@ struct AccountDataTests {
         open.drafts.write(RecentModels.key(userID: one.userID), "left")
         open.panelPreferences.write("agents.right-panel-tabs.chat", "left")
         _ = open.proxies.select(server)
-        open.agentsList.selectScope("project", label: "left")
         open.portPreferences.set(.https, workspaceID: "workspace")
         #expect(left(h, of: one, two) == after)
-        #expect(h.defaults.object(forKey: "\(one.notificationScope).agents.project-scope") == nil)
         #expect(h.defaults.object(forKey: ProxyChoiceStore.key(deployment: one.deployment.rawValue)) == nil)
         #expect(after.isSuperset(of: session(two)))
     }
@@ -252,7 +251,6 @@ struct AccountDataTests {
         open.makeNewChat().text = "a draft"
         chat.panel.git.setDiffStyle(.split)
         open.portPreferences.set(.https, workspaceID: "workspace")
-        open.agentsList.selectScope("project", label: "Project")
         RecentModels.record("model", in: open.drafts, userID: account.userID)
         app.requireBiometry = true
         await app.signOut()
