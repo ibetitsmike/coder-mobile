@@ -65,6 +65,9 @@ internal data class InnerJournal(val messages: Map<Long, InnerCalls> = emptyMap(
 
 internal class InnerEvent(val cursor: Long, val call: InnerCall?)
 
+/** Keeps a watch after the cursor that it asks for, until it is cancelled or the server refuses with [HttpFailure]. */
+internal typealias WatchCalls = suspend (after: () -> Long, onLink: (Boolean) -> Unit, onEvent: suspend (InnerEvent) -> Unit) -> Nothing
+
 private sealed interface Link {
     data object Down : Link
     data object Open : Link
@@ -117,8 +120,7 @@ internal class InnerCallReader(
         }
     }
 
-    /** [connect] keeps a watch after the cursor that it asks for, until it is cancelled or [HttpFailure] says no. */
-    suspend fun observe(connect: suspend (after: () -> Long, onLink: (Boolean) -> Unit, onEvent: suspend (InnerEvent) -> Unit) -> Nothing) =
+    suspend fun observe(connect: WatchCalls) =
         coroutineScope {
             launch {
                 followers.combine(journal) { cards, now -> now.unread(cards) }.distinctUntilChanged().collect { unread ->
@@ -153,9 +155,7 @@ internal class InnerCallReader(
         return cards.mapNotNull { messages[it.messageId]?.cursor }.minOrNull()
     }
 
-    private suspend fun watch(start: Long,
-        connect: suspend (() -> Long, (Boolean) -> Unit, suspend (InnerEvent) -> Unit) -> Nothing,
-        onOpen: () -> Unit): HttpFailure? {
+    private suspend fun watch(start: Long, connect: WatchCalls, onOpen: () -> Unit): HttpFailure? {
         var ended = emptyMap<Long, Set<String>>()
         try {
             journal.update { old ->
