@@ -31,8 +31,6 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalViewConfiguration
-import androidx.compose.ui.platform.ViewConfiguration
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -176,10 +174,6 @@ private fun TerminalSurface(host: TerminalHost, forward: PortForwardHost?, keybo
     val textSize = remember(context) { TerminalTextSize.of(context) }
     val density = LocalDensity.current
     val size = textSize.dp(density.fontScale)
-    val configuration = LocalViewConfiguration.current
-    var pinches by remember { mutableIntStateOf(0) }
-    // A new object ends the gesture that the first finger began in the emulator, or it would select text.
-    val touch = remember(configuration, pinches) { object : ViewConfiguration by configuration {} }
     val pinch = remember(host, emulator, density) {
         object : PinchListener {
             private var wanted = 0f
@@ -187,7 +181,6 @@ private fun TerminalSurface(host: TerminalHost, forward: PortForwardHost?, keybo
                 if (selection?.isSelectionActive == true) return false
                 wanted = textSize.dp(density.fontScale)
                 host.holdSize(true)
-                pinches++
                 return true
             }
             override fun zoom(factor: Float) {
@@ -204,48 +197,51 @@ private fun TerminalSurface(host: TerminalHost, forward: PortForwardHost?, keybo
         emulator.applyColorScheme(ansiPalette, colors.contentPrimary.toArgb(), colors.surfacePrimary.toArgb())
     }
     key(emulator) {
+        // Before the terminal, so that it goes after it.
+        DisposableEffect(emulator) {
+            val hide = host.show()
+            onDispose(hide)
+        }
         Box(modifier.fillMaxWidth()) {
-            CompositionLocalProvider(LocalViewConfiguration provides touch) {
-                Terminal(
-                    emulator,
-                    Modifier.fillMaxSize().onFocusChanged { shortcuts.inTerminal = it.hasFocus },
-                    typeface = typeface,
-                    initialFontSize = with(density) { size.dp.toSp() },
-                    backgroundColor = colors.surfacePrimary,
-                    foregroundColor = colors.contentPrimary,
-                    keyboardEnabled = true,
-                    showSoftKeyboard = keyboard,
-                    focusRequester = focus,
-                    modifierManager = host.modifiers,
-                    onTerminalTap = onTap,
-                    onSelectionControllerAvailable = { selection = it },
-                    onHyperlinkClick = { text ->
-                        terminalLink(text, forward)?.let { url ->
-                            val urls = emulator.getUrls(UrlScanScope.ScreenAndScrollback)
-                            if (opensTerminalLinkDirectly(text, urls)) context.openWebLink(url) else question?.url = url
+            Terminal(
+                emulator,
+                Modifier.fillMaxSize().onFocusChanged { shortcuts.inTerminal = it.hasFocus },
+                typeface = typeface,
+                initialFontSize = with(density) { size.dp.toSp() },
+                backgroundColor = colors.surfacePrimary,
+                foregroundColor = colors.contentPrimary,
+                keyboardEnabled = true,
+                showSoftKeyboard = keyboard,
+                focusRequester = focus,
+                modifierManager = host.modifiers,
+                onTerminalTap = onTap,
+                onSelectionControllerAvailable = { selection = it },
+                onHyperlinkClick = { text ->
+                    terminalLink(text, forward)?.let { url ->
+                        val urls = emulator.getUrls(UrlScanScope.ScreenAndScrollback)
+                        if (opensTerminalLinkDirectly(text, urls)) context.openWebLink(url) else question?.url = url
+                    }
+                },
+                onPasteRequest = ::paste,
+                // The terminal gets every Ctrl key, so Shift makes Ctrl+C and Ctrl+V
+                // the clipboard's, as in desktop terminals, and the rest the app's.
+                onInterceptKey = { event ->
+                    val app = if (event.isShiftPressed) event.nativeKeyEvent.let { KeyShortcut.of(it.keyCode, it.metaState) } else null
+                    if (app != null) {
+                        if (event.type == KeyEventType.KeyDown && event.nativeKeyEvent.repeatCount == 0) shortcuts.handle(app)
+                        return@Terminal true
+                    }
+                    val shortcut = event.isCtrlPressed && event.isShiftPressed && (event.key == Key.C || event.key == Key.V)
+                    if (shortcut && event.type == KeyEventType.KeyDown) {
+                        if (event.key == Key.V) paste()
+                        else selection?.takeIf { it.isSelectionActive }?.let {
+                            context.copyTerminalText(it.copySelection())
+                            it.clearSelection()
                         }
-                    },
-                    onPasteRequest = ::paste,
-                    // The terminal gets every Ctrl key, so Shift makes Ctrl+C and Ctrl+V
-                    // the clipboard's, as in desktop terminals, and the rest the app's.
-                    onInterceptKey = { event ->
-                        val app = if (event.isShiftPressed) event.nativeKeyEvent.let { KeyShortcut.of(it.keyCode, it.metaState) } else null
-                        if (app != null) {
-                            if (event.type == KeyEventType.KeyDown && event.nativeKeyEvent.repeatCount == 0) shortcuts.handle(app)
-                            return@Terminal true
-                        }
-                        val shortcut = event.isCtrlPressed && event.isShiftPressed && (event.key == Key.C || event.key == Key.V)
-                        if (shortcut && event.type == KeyEventType.KeyDown) {
-                            if (event.key == Key.V) paste()
-                            else selection?.takeIf { it.isSelectionActive }?.let {
-                                context.copyTerminalText(it.copySelection())
-                                it.clearSelection()
-                            }
-                        }
-                        shortcut
-                    },
-                )
-            }
+                    }
+                    shortcut
+                },
+            )
             PinchLayer(pinch, Modifier.matchParentSize())
             if (touchExplorationEnabled()) TextSizeStop(size.roundToInt()) { textSize.choose(it, density.fontScale) }
         }

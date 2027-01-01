@@ -1,5 +1,5 @@
 <resources>
-    <string name="demo_try">Try the Demo</string>
+    <string name="demo_try">Try a demo</string>
     <string name="demo_exit">Exit Demo</string>
     <string name="demo_label">Demo</string>
     <string name="demo_deployment">Coder demo</string>
