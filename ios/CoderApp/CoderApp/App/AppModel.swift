@@ -493,7 +493,7 @@ final class AppModel {
     /// The lock covers an open page without removing it, so the page must
     /// not take a share, and upload its files, before the app is unlocked.
     var canTakeShares: Bool { hasShares && !isLocked }
-    /// Set by a share until a shell has gone to the new chat page for it.
+    /// Set by a share until a shell has shown the new chat page for it. A page that was there may have taken it already.
     var opensShare = false
     var requireBiometry: Bool {
         didSet {
@@ -763,7 +763,6 @@ final class AppModel {
         shareInbox?.take { model.addShared(text: $0.text, files: $0.files) }
         hasUnsentFiles = { [weak model] in model?.attachments.isEmpty == false }
         hasShares = false
-        opensShare = false
     }
 
     /// The user closed the page before it could take them.

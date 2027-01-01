@@ -273,7 +273,7 @@ struct SignedInShell: View {
             guard opens, app.opensShare else { return }
             app.opensShare = false
             closeLists()
-            newChat()
+            if app.hasShares { newChat() }
         }
         .onChange(of: place.openChatIDs, initial: true) { _, ids in
             chatScreens.retain(only: ids)
