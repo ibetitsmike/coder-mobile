@@ -68,6 +68,9 @@ final class SignedInSession: Identifiable {
     let agentsList: AgentsListModel
     let chatActions: ChatActionsModel
     let chatStores = ChatStoreRegistry()
+    /// The open chats of each window. They run without a view, so nothing but `endChats` ends them with the session.
+    @ObservationIgnored private let chatScreens = NSHashTable<ChatScreenStore>.weakObjects()
+    @ObservationIgnored private(set) var hasEndedChats = false
     let attachments: AttachmentLoader
     let workspacesService: WorkspacesService
     let workspacesList: WorkspacesListModel
@@ -124,6 +127,14 @@ final class SignedInSession: Identifiable {
             dataStoreID: AppPreviewDataStore.identifier(deployment: account.deployment.rawValue, userID: account.userID),
             keepsWebView: true
         )
+    }
+
+    func keepChats(_ store: ChatScreenStore) { chatScreens.add(store) }
+
+    /// A shell can still render on its way out. It starts no chat after this.
+    func endChats() {
+        hasEndedChats = true
+        for store in chatScreens.allObjects { store.end() }
     }
 
     /// "Debug with Coder Agents" on a failed build.
@@ -413,6 +424,7 @@ final class AppModel {
             }
             let old: SignedInSession? = if case .signedIn(let session) = oldValue { session } else { nil }
             guard old !== currentSession else { return }
+            old?.endChats()
             openCopies(accountSession)
             if accountSession == nil { startGuard?.stopTrial() }
             // The old deployment's watch stream must not outlive its session.
@@ -883,6 +895,7 @@ final class AppModel {
         case .launching, .onboarding: return
         }
         isSigningOut = true
+        currentSession?.endChats()
         startGuard?.release()
         removingAccounts.insert(account.deployment)
         stopWrites(account)
@@ -1061,7 +1074,7 @@ final class AppModel {
         LocalNotifications.shared.remove(account, defaults: defaults)
     }
 
-    private func sessionExpired(_ deployment: DeploymentID) {
+    func sessionExpired(_ deployment: DeploymentID) {
         if let account = auth.accounts.accounts.first(where: { $0.deployment == deployment }) {
             forgetNotifications(account)
             purgeAccountData(account)
@@ -1070,6 +1083,7 @@ final class AppModel {
         auth.accounts.markSignedOut(deployment)
         reloadAccounts()
         guard currentSession?.account.deployment == deployment else { return }
+        currentSession?.endChats()
         currentSession?.fileTransfers.close()
         quickActions?.refresh(self)
         expiredAccount = accounts.first { $0.deployment == deployment }
