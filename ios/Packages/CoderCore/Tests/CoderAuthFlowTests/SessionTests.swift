@@ -160,7 +160,7 @@ struct PastedTokenTests {
     }
 
     @Test func aTokenIsRestoredWithoutAClientRegistration() async throws {
-        _ = try await service.start(NewSignIn(pastedToken: "id-secret", on: localDeployment))
+        _ = try service.start(NewSignIn(pastedToken: "id-secret", on: localDeployment))
         let restored = try #require(relaunched().restore(localDeployment))
         #expect(try await restored.accessToken() == "id-secret")
     }
@@ -168,7 +168,7 @@ struct PastedTokenTests {
     @Test func aRejectedTokenEndsTheSessionWithoutARefresh() async throws {
         try service.vault.setRegistration(sampleRegistration, for: localDeployment)
         let expired = Atomic(0)
-        let session = try await service.start(NewSignIn(pastedToken: "id-secret", on: localDeployment), onExpired: { expired.add(1, ordering: .relaxed) })
+        let session = try service.start(NewSignIn(pastedToken: "id-secret", on: localDeployment), onExpired: { expired.add(1, ordering: .relaxed) })
         await #expect(throws: AuthFailure.sessionExpired) { try await session.refreshedToken(after: "id-secret") }
         #expect(expired.load(ordering: .relaxed) == 1)
         #expect(server.requests.isEmpty)
@@ -178,7 +178,7 @@ struct PastedTokenTests {
     @Test(arguments: [200, 401])
     func signOutLogsTheTokenOutAndNeverSendsItToTheOAuthClient(status: Int) async throws {
         try service.vault.setRegistration(sampleRegistration, for: localDeployment)
-        _ = try await service.start(NewSignIn(pastedToken: "id-secret", on: localDeployment))
+        _ = try service.start(NewSignIn(pastedToken: "id-secret", on: localDeployment))
         server.on("POST", "/api/v2/users/logout", status: status)
         let result = await relaunched().signOut(localDeployment)
         #expect((try? result.get()) != nil)
@@ -188,7 +188,7 @@ struct PastedTokenTests {
     }
 
     @Test func aFailedLogOutIsReportedAndStillDeletesTheToken() async throws {
-        _ = try await service.start(NewSignIn(pastedToken: "id-secret", on: localDeployment))
+        _ = try service.start(NewSignIn(pastedToken: "id-secret", on: localDeployment))
         server.on("POST", "/api/v2/users/logout", status: 500)
         let result = await service.signOut(localDeployment)
         #expect((try? result.get()) == nil)

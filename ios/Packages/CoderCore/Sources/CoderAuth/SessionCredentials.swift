@@ -1,6 +1,7 @@
 import CoderAPI
 import Foundation
 import os
+import Synchronization
 
 /// The token pair of one signed-in deployment, with single-flight refresh.
 ///
@@ -17,7 +18,11 @@ public actor SessionCredentials: CredentialProvider {
     private let registry: SessionRegistry?
     private let onExpired: @Sendable () async -> Void
     private var refreshTask: Task<TokenSet, any Error>?
-    private var expired = false
+    private nonisolated let ended = Mutex(false)
+    private var expired: Bool {
+        get { ended.withLock { $0 } }
+        set { ended.withLock { $0 = newValue } }
+    }
 
     private static let log = Logger(subsystem: "com.coder.ios", category: "CoderAuth")
 
@@ -90,8 +95,8 @@ public actor SessionCredentials: CredentialProvider {
     /// Stops this object after another sign-in to its deployment replaced
     /// it. The new sign-in owns the Keychain pair; the old grant is not
     /// revoked.
-    func retire() {
-        expired = true
+    nonisolated func retire() {
+        ended.withLock { $0 = true }
     }
 
     /// Ends the session for a sign-out: no refresh starts after this, and
