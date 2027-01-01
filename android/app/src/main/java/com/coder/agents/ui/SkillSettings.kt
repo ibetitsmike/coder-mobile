@@ -173,7 +173,7 @@ private fun SkillFile(initial: SkillEditor, readOnly: Boolean, busy: Boolean, er
         }
     }
     AgentSheet(close, canHide = { !busy }) {
-        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp),
+        Column(Modifier.fillMaxWidth().imePadding().verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(initial.name ?: stringResource(R.string.skills_add), style = CoderTheme.type.heading)
             if (readOnly) Text(stringResource(R.string.skills_readonly), style = CoderTheme.type.caption)
