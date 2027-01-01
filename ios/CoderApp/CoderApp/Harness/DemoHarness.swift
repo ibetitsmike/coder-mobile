@@ -2,7 +2,7 @@
 import CoderAuth
 import SwiftUI
 
-/// `Debug-Demo`: the app inside the built-in demo, as "Try the Demo" opens
+/// `Debug-Demo`: the app inside the built-in demo, as "Try a demo" opens
 /// it, with the Demo badge. "Exit Demo" in Settings returns to Welcome.
 struct HarnessDemo: View {
     @State private var app: AppModel = {
