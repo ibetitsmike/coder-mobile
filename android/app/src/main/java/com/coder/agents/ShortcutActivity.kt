@@ -43,8 +43,9 @@ internal class NamedChat(val name: String) : AppEntry {
         fun intent(context: Context, name: String): Intent =
             context.internalIntent(action).putExtra(Intent.EXTRA_TEXT, name)
 
+        // The report of the chats shortens a long title and ends it with an ellipsis.
         fun from(action: String?, name: String?): NamedChat? =
-            name?.trim()?.takeIf { action == this.action && it.isNotEmpty() }?.let(::NamedChat)
+            name?.trim()?.removeSuffix("…")?.trimEnd()?.takeIf { action == this.action && it.isNotEmpty() }?.let(::NamedChat)
     }
 }
 
