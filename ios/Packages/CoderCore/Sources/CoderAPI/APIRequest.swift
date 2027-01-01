@@ -41,6 +41,8 @@ public struct APIRequest<Response: Sendable>: Sendable {
     public var requiresAuth: Bool
     /// How long the connection may stay silent, or nil for the system's 60 seconds.
     public var idleTimeout: TimeInterval?
+    /// Whether a redirect within the API may be followed.
+    public var followsRedirects = true
 
     public init(
         method: HTTPMethod,
@@ -64,6 +66,12 @@ public struct APIRequest<Response: Sendable>: Sendable {
         self.idleTimeout = idleTimeout
     }
 
+    public var withoutRedirects: Self {
+        var request = self
+        request.followsRedirects = false
+        return request
+    }
+
     /// Builds the `URLRequest` against a deployment base URL, without auth.
     public func urlRequest(baseURL: URL) -> URLRequest {
         var url = baseURL.absoluteString
@@ -75,6 +83,7 @@ public struct APIRequest<Response: Sendable>: Sendable {
         var request = URLRequest(url: URL(string: url)!)
         request.httpMethod = method.rawValue
         request.httpBody = body
+        if !followsRedirects { request.refuseRedirects() }
         if let idleTimeout { request.timeoutInterval = idleTimeout }
         if let contentType {
             request.setValue(contentType, forHTTPHeaderField: "Content-Type")

@@ -54,7 +54,7 @@ class SameOriginRedirects: NSObject, URLSessionTaskDelegate, @unchecked Sendable
         newRequest request: URLRequest
     ) async -> URLRequest? {
         guard let original = task.originalRequest, let from = original.url, let to = request.url,
-              original.httpMethod == "GET", let origin = WebOrigin(from), WebOrigin(to) == origin else { return nil }
+              original.httpMethod == "GET", !original.refusesRedirects, let origin = WebOrigin(from), WebOrigin(to) == origin else { return nil }
         let authorization = original.value(forHTTPHeaderField: "Authorization")
         if authorization != nil, !TokenRoute.isAPI(to) { return nil }
         var next = request
@@ -72,5 +72,17 @@ private final class BodyProgress: SameOriginRedirects, @unchecked Sendable {
         _ session: URLSession, task: URLSessionTask, didSendBodyData bytesSent: Int64, totalBytesSent: Int64, totalBytesExpectedToSend: Int64
     ) {
         onBodySent(totalBytesSent)
+    }
+}
+
+extension URLRequest {
+    private static let refusesRedirectsKey = "com.coder.ios.refusesRedirects"
+
+    var refusesRedirects: Bool { URLProtocol.property(forKey: Self.refusesRedirectsKey, in: self) as? Bool == true }
+
+    mutating func refuseRedirects() {
+        guard let request = (self as NSURLRequest).mutableCopy() as? NSMutableURLRequest else { return }
+        URLProtocol.setProperty(true, forKey: Self.refusesRedirectsKey, in: request)
+        self = request as URLRequest
     }
 }

@@ -3587,3 +3587,19 @@ What an earlier version kept without the account:
 The web data of previews stays on a list until it is deleted, because a preview that is
 still closing can hold it. The app tries again for a while and at the next start. A
 window that was open also forgets its last chat.
+
+### P126 iOS: the sign-in page of an MCP server has no session (2027-01-01)
+
+- The app sends the connect and the callback request to the deployment itself. The web
+  view between them shows the provider's pages, keeps nothing and has no session of
+  the deployment. It opens web pages only and gives them no camera or microphone.
+- The app takes the provider's answer only at the address that the connect request
+  named, with the state of this attempt, and once. It sends the answer to the address
+  of the deployment that it uses itself.
+- Below the server's name the sheet shows the address of the open page: with a lock for
+  https, with "http://" otherwise, and foreign letters in their "xn--" form.
+- When the provider or the server refuses, the sheet closes and the page shows the
+  server's message.
+- A provider that is the deployment itself asks for a sign-in in the sheet. A sign-in
+  service that does not allow web views inside apps, such as Google, cannot be used
+  there.

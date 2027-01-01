@@ -1,8 +1,6 @@
 import CoderModels
 import DesignKit
-import os
 import SwiftUI
-import WebKit
 
 /// "MCP connections" (docs/06 section 9.4).
 struct MCPConnectionsView: View {
@@ -61,7 +59,7 @@ struct MCPConnectionsView: View {
         .onChange(of: model.selectedOrganization?.id) { model.start() }
         .refreshable { model.retry() }
         .sheet(item: $model.connectSession, onDismiss: { Task { await model.connectFinished() } }) { session in
-            MCPConnectSheet(session: session) { model.connectSession = nil }
+            MCPConnectSheet(session: session, onCallback: model.connectReached) { model.connectSession = nil }
         }
         .alert(
             L10n.format("mcp.disconnect.title", model.disconnectTarget?.displayName ?? ""),
@@ -184,92 +182,4 @@ private struct MCPServerRow<Action: View>: View {
         }
         .surfaceListRow()
     }
-}
-
-/// The sign-in page in a web view with its own cookie store holding the
-/// session cookies: the connect and callback steps keep state in HttpOnly
-/// cookies (docs/05 note 13). It closes itself once the callback answers.
-private struct MCPConnectSheet: View {
-    let session: MCPConnectSession
-    let onClose: () -> Void
-
-    var body: some View {
-        NavigationStack {
-            MCPConnectWebView(session: session, onComplete: onClose)
-                .ignoresSafeArea(edges: .bottom)
-                .navigationTitle(Text(verbatim: session.server.displayName))
-                .navigationBarTitleDisplayMode(.inline)
-                .toolbar {
-                    ToolbarItem(placement: .cancellationAction) {
-                        Button(L10n.string("mcp.close"), action: onClose)
-                    }
-                }
-        }
-    }
-}
-
-private struct MCPConnectWebView: UIViewRepresentable {
-    let session: MCPConnectSession
-    let onComplete: () -> Void
-
-    func makeCoordinator() -> Coordinator { Coordinator(session: session, onComplete: onComplete) }
-
-    func makeUIView(context: Context) -> WKWebView {
-        let configuration = WKWebViewConfiguration()
-        configuration.websiteDataStore = .nonPersistent()
-        let webView = WKWebView(frame: .zero, configuration: configuration)
-        webView.navigationDelegate = context.coordinator
-        let store = configuration.websiteDataStore.httpCookieStore
-        Task {
-            for cookie in session.cookies { await store.setCookie(cookie) }
-            webView.load(URLRequest(url: session.url))
-        }
-        return webView
-    }
-
-    func updateUIView(_ webView: WKWebView, context: Context) {}
-
-    @MainActor
-    final class Coordinator: NSObject, WKNavigationDelegate {
-        let session: MCPConnectSession
-        let onComplete: () -> Void
-        private var completed = false
-
-        init(session: MCPConnectSession, onComplete: @escaping () -> Void) {
-            self.session = session
-            self.onComplete = onComplete
-        }
-
-        /// The callback route (`coderd/coderd.go:1421`) answers 200 once the
-        /// token is stored.
-        func webView(
-            _ webView: WKWebView,
-            decidePolicyFor navigationResponse: WKNavigationResponse
-        ) async -> WKNavigationResponsePolicy {
-            let response = navigationResponse.response as? HTTPURLResponse
-            Logger.mcp.debug("MCP sign-in response \(response?.statusCode ?? 0) for \(navigationResponse.response.url?.path ?? "", privacy: .public)")
-            if navigationResponse.isForMainFrame, session.isCallback(navigationResponse.response.url), response?.statusCode == 200 {
-                complete()
-                return .cancel
-            }
-            return .allow
-        }
-
-        /// A fallback for a callback page that loads without a readable
-        /// response: the refetch afterwards says whether sign-in worked.
-        func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
-            Logger.mcp.debug("MCP sign-in finished at \(webView.url?.path ?? "", privacy: .public)")
-            if session.isCallback(webView.url) { complete() }
-        }
-
-        private func complete() {
-            guard !completed else { return }
-            completed = true
-            onComplete()
-        }
-    }
-}
-
-extension Logger {
-    static let mcp = Logger(subsystem: "com.coder.ios", category: "mcp")
 }

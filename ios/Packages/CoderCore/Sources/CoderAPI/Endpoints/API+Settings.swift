@@ -164,4 +164,10 @@ extension API {
     public static func mcpServerOAuth2ConnectPath(organizationID: String, serverID: String) -> String {
         "/api/v2/organizations/\(encodeURIComponent(organizationID))/mcp-servers/\(encodeURIComponent(serverID))/oauth2/connect"
     }
+
+    /// Where the provider sends the browser back to (`mcpServerOAuth2CallbackPath`, `coderd/mcp.go`).
+    /// Providers keep it from the first sign-in, so the server takes both prefixes.
+    public static func mcpServerOAuth2CallbackPaths(serverID: String) -> [String] {
+        ["/api/experimental", "/api/v2"].map { "\($0)/mcp/servers/\(encodeURIComponent(serverID))/oauth2/callback" }
+    }
 }
