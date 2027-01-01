@@ -166,6 +166,31 @@ struct OnboardingFlowModelTests {
         #expect(checks == 1 && opened == 0 && model.phase == .found)
     }
 
+    @Test func aSavedSessionOpensWhileACheckRuns() async throws {
+        let (stream, answer) = AsyncStream<Void>.makeStream()
+        var checks = 0, opened: [String] = [], isSaved = false
+        let model = DeploymentURLModel(
+            check: { _ in checks += 1; for await _ in stream { break }; return nil },
+            openSaved: { address in
+                if isSaved { opened.append(address.displayHost) }
+                return isSaved
+            }
+        )
+        model.input = "coder.example.com"
+        let check = Task { await model.checkAfterPause() }
+        while model.phase != .checking { try await Task.sleep(for: .milliseconds(5)) }
+        await model.submit()
+        #expect(checks == 1 && opened.isEmpty)
+        isSaved = true
+        await model.submit()
+        let recent = try #require(DeploymentAddress("https://other.example.com"))
+        await model.choose(RecentDeployment(address: recent, lastUsedAt: .now, signedOut: false))
+        #expect(checks == 1 && opened == ["coder.example.com", "other.example.com"])
+        answer.finish()
+        await check.value
+        #expect(model.phase == .editing)
+    }
+
     @Test func theSheetKeepsTheAddressAndEndsTheSignIn() async throws {
         let server = StubTransport()
         try scriptHappyDeployment(server)

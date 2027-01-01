@@ -42,6 +42,31 @@ struct DeploymentProbeTests {
         #expect(check?.value(forHTTPHeaderField: "Authorization") == "Bearer reg-token")
     }
 
+    @Test func twoChecksAtOnceRegisterOneClient() async throws {
+        let body = try Fixture.data("oauth2-register")
+        let client = try WireJSON.decoder.decode(OAuth2ClientRegistrationResponse.self, from: body)
+        server.on("GET", try #require(URL(string: client.registrationClientURI)).path(), status: 200, json: "{}")
+        server.on("POST", "/oauth2/register") { [server] _ in
+            // The answer comes once the other check could register too.
+            while server.count("GET", "/.well-known/oauth-authorization-server") < 2 { try await Task.sleep(for: .milliseconds(5)) }
+            try await Task.sleep(for: .milliseconds(100))
+            return (201, body)
+        }
+        let defaults = try #require(UserDefaults(suiteName: "test-\(UUID())"))
+        let auth = AuthService(store: store, accounts: AccountDirectory(defaults: defaults), transport: server)
+        async let first = auth.makeProbe().run(baseURL: localBase)
+        async let second = auth.makeProbe().run(baseURL: localBase)
+        let ids = try await [first.registration.clientID, second.registration.clientID]
+        #expect(server.count("POST", "/oauth2/register") == 1)
+        #expect(Set(ids) == [client.clientID])
+        // A failed turn passes on too.
+        try vault.setRegistration(nil, for: localDeployment)
+        server.on("POST", "/oauth2/register", status: 403)
+        for _ in 0..<2 {
+            await #expect(throws: AuthFailure.registrationDisabled) { try await auth.makeProbe().run(baseURL: localBase) }
+        }
+    }
+
     @Test func aStoredClientDeletedOnTheServerIsReplaced() async throws {
         try vault.setRegistration(sampleRegistration, for: localDeployment)
         server.on("GET", sampleRegistration.registrationClientURI.path(), status: 401, json: #"{"error":"invalid_token","error_description":"Client not found"}"#)

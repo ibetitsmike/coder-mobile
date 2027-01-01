@@ -3805,8 +3805,11 @@ into the sheet and back with everything in it.
   known, so nobody signs in at another address than the field shows.
 - As before, the check registers this app with the deployment once (Q7). Now that happens
   without a tap on "Continue".
+  An edit drops a check but not its request, so the checks of one deployment register one
+  after the other, and the later one finds the client of the earlier one.
 - The check after a pause never opens a session that is signed in. Return, a recent
   deployment, "Try Again" and "Continue in browser" do (P127).
+  Return and a recent deployment do so also while a check runs.
 - The demo says "Signs in with your identity provider" and "No client secret is stored". The
   app does not know how the deployment signs people in, so it says that the browser does it.
 - The sheet can be closed at any time. It keeps the address, and a sign-in that runs ends as
