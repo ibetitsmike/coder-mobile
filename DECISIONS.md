@@ -3760,9 +3760,14 @@ and the badge are gone. Colors follow O1. iOS has it, and Android gets the same.
 
 - The lines are the demo's. Both apps test their port against
   `shared/fixtures/contracts/onboarding-figure.json`.
-- It plays on a fresh start of an app without accounts, for 5.6 seconds. The final picture
-  is there at once after a link, a share, a sign-out, an ended session, the demo, and back
-  from a later page. A rotation or a fold does not start it again.
+- It plays for 5.6 seconds each time the page newly comes up, also beside the address form
+  and for someone who has accounts: at a start of the app, after a sign-out, an ended
+  session or the demo, and when the user switches the deployment (product owner,
+  2027-01-02). The final picture is there at once after a link, with a share, and back from
+  a later page on a phone. A rotation, a fold or a return to the app goes on where it was.
+- Beside the address form it goes on while the user types or takes the next step.
+- On a phone someone who has accounts gets the address form without this page, and so does
+  Add Deployment everywhere.
 - A tap ends it, and a tap at the end plays it again. The buttons can be used as soon as
   they show.
 - With less motion it is the final picture, without blinks and swing. With VoiceOver or
