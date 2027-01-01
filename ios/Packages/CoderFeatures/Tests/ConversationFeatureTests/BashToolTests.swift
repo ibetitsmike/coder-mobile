@@ -54,6 +54,21 @@ struct BashToolTests {
         #expect(try presentTool(bash(#"{"script":"ls"}"#)) != nil)
     }
 
+    @Test func aRunningCallSaysThatTheChatWaitsForAClient() throws {
+        var context = ToolPresentationContext()
+        func waits(_ tool: MergedTool) -> Bool? { presentTool(tool, context: context)?.waitsForClient }
+        #expect(try waits(bash()) == false)
+        context.waitsForClient = true
+        #expect(try waits(bash()) == true)
+        #expect(try waits(bash(Self.command, #"{"output":"ok","exit_code":0}"#)) == false)
+        #expect(try waits(MergedTool(id: "e", name: "execute", args: json(Self.command), status: .running)) == false)
+        #expect(try waits(MergedTool(id: "p", name: "bash", args: json(Self.command), status: .running, providerExecuted: true)) == false)
+        let folded = try ReceiptSummary(tools: [bash()], context: context)
+        #expect(folded.lines.first?.spoken.contains("Waiting for a connected client.") == true)
+        context.isStale = true
+        #expect(try waits(bash()) == false)
+    }
+
     @Test func aServerToolsResultIsTheOutput() throws {
         let data = try ExecuteRenderData(bash(Self.command, #"{"note":"No agents yet."}"#))
         #expect(data.blocks.map(\.kind) == [.output])

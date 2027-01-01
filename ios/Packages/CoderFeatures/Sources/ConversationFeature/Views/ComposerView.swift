@@ -11,6 +11,8 @@ struct ComposerView: View {
     /// The host's own views above the composer at the bottom of the
     /// screen, which share its room.
     var heightAbove: CGFloat = 0
+    /// While the message field has the focus, the least height that shows a line of it with the controls.
+    var typingHeight: Binding<CGFloat?> = .constant(nil)
     @State private var isFocused = false
     @State private var selection: Range<Int>?
     @State private var showsFileImporter = false
@@ -46,6 +48,28 @@ struct ComposerView: View {
     ) -> (composer: CGFloat, text: CGFloat) {
         let composer = bottom - top - roomMargin
         return (composer, composer - (composerHeight - textHeight))
+    }
+
+    /// The same for a text of any length, or a card that gives way to it would come and go.
+    /// On one row the controls are taller than a line.
+    nonisolated static func typingHeight(
+        composerHeight: CGFloat, textHeight: CGFloat, line: CGFloat, isOneRow: Bool
+    ) -> CGFloat {
+        min(composerHeight, composerHeight - textHeight + (isOneRow ? max(line, CoderMetrics.touchTarget) : line))
+    }
+
+    /// Whether a card above the composer leaves the message field `typingHeight`.
+    nonisolated static func fitsCard(_ card: CGFloat, room: CGFloat, typingHeight: CGFloat?) -> Bool {
+        guard let typingHeight else { return true }
+        return card + typingHeight + roomMargin <= room
+    }
+
+    private var focusedTypingHeight: CGFloat? {
+        guard isFocused else { return nil }
+        return bottomPadding + Self.typingHeight(
+            composerHeight: composerHeight, textHeight: textHeight,
+            line: ceil(ComposerUITextView.bodyFont().lineHeight), isOneRow: isOneRow
+        )
     }
 
     private var isRegular: Bool { layout == .regular }
@@ -149,6 +173,8 @@ struct ComposerView: View {
         .onChange(of: isFocused) {
             if !isFocused { model.dismissSlashMenu() }
         }
+        .onChange(of: focusedTypingHeight, initial: true) { typingHeight.wrappedValue = focusedTypingHeight }
+        .onDisappear { typingHeight.wrappedValue = nil }
         .modifier(SlashTriggerTracking(model: model, selection: selection))
         .modifier(ProjectActionsForegroundRefetch(host: model))
     }
