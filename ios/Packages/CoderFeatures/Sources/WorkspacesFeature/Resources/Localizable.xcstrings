@@ -5006,28 +5006,6 @@
         }
       }
     },
-    "list.query.accessibility": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Filter: %@"
-          }
-        }
-      }
-    },
-    "list.query.empty": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "All workspaces"
-          }
-        }
-      }
-    },
     "list.removeFilter": {
       "extractionState": "manual",
       "localizations": {

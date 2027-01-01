@@ -114,12 +114,11 @@ struct ChatFilterSheet: View {
     }
 }
 
-/// The segmented control: All, Unread, Open PR, Working (docs/12 D8).
+/// The segmented control of wide windows: All, Unread, Open PR, Working (docs/12 D8).
 struct QuickFilterBar: View {
     let selection: ChatQuickFilter?
     let hasUnread: Bool
     let onSelect: (ChatQuickFilter) -> Void
-    @Environment(\.shellLayout) private var layoutMode
 
     var body: some View {
         ViewThatFits(in: .horizontal) {
@@ -129,17 +128,14 @@ struct QuickFilterBar: View {
             }
             .clipShape(Capsule())
         }
-        .padding(.horizontal, layoutMode == .regular ? 2 : 3)
-        .padding(.vertical, layoutMode == .regular ? 0 : 3)
+        .padding(.horizontal, 2)
         .background {
             Capsule().fill(CoderColor.surfaceTertiary)
-                .padding(.vertical, layoutMode == .regular ? 4 : 0)
+                .padding(.vertical, 4)
         }
-        .padding(.top, layoutMode == .regular ? 0 : CoderMetrics.space8)
     }
 
     private func segments(equalWidth: Bool) -> some View {
-        let inset: CGFloat = layoutMode == .regular ? 4 : (equalWidth ? 0 : CoderMetrics.space12)
         let layout = equalWidth ? AnyLayout(EqualWidthRow(spacing: 2)) : AnyLayout(HStackLayout(spacing: 2))
         return layout {
             ForEach(ChatQuickFilter.allCases, id: \.self) { filter in
@@ -153,12 +149,12 @@ struct QuickFilterBar: View {
                             Circle().fill(CoderColor.contentLink).frame(width: 8, height: 8).accessibilityHidden(true)
                         }
                     }
-                    .coderTextStyle(.rowTitle, size: layoutMode == .regular ? 13 : 14)
+                    .coderTextStyle(.rowTitle, size: 13)
                     .foregroundStyle(isOn ? CoderColor.contentInvert : CoderColor.contentSecondary)
-                    .padding(.horizontal, inset)
-                    .frame(minWidth: layoutMode == .regular ? CoderMetrics.touchTarget : nil, maxWidth: equalWidth ? .infinity : nil, minHeight: layoutMode == .regular ? 32 : 36)
+                    .padding(.horizontal, 4)
+                    .frame(minWidth: CoderMetrics.touchTarget, maxWidth: equalWidth ? .infinity : nil, minHeight: 32)
                     .background(isOn ? CoderColor.surfaceInvertPrimary : Color.clear, in: Capsule())
-                    .padding(.vertical, layoutMode == .regular ? 6 : 0)
+                    .padding(.vertical, 6)
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)

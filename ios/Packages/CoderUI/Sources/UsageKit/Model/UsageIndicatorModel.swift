@@ -317,6 +317,9 @@ public final class UsageIndicatorModel {
     /// show (DECISIONS P1).
     public var hasUsage: Bool { menuSpend != nil || quotaSection != nil }
 
+    /// AI spend or the workspace quota is near or over its limit.
+    public var isNearLimit: Bool { sections.contains { $0.severity != .normal } }
+
     /// The account panel's rows (DECISIONS O19): only to read, and AI spend also without a limit.
     public var panelRows: [UsagePanelRow] {
         var rows: [UsagePanelRow] = []

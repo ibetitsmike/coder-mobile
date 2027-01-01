@@ -108,7 +108,7 @@ open chat and the draft.
 
 ### O7 The Agents list leads with chats; projects sit in the filter control (2026-12-01)
 
-On Android O19 replaces this and O8.
+On Android, on phones and on the closed Duo O19 replaces this and O8.
 
 Superseded by O8: the project choice moved from the filter sheet to the
 title. The chat tags below still hold.
@@ -147,6 +147,9 @@ design PNGs there.
   VoiceOver hint) and "Project: %@" (the tag for VoiceOver).
 
 ### O8 The list's title picks the project scope (2026-12-01)
+
+On Android, on phones and on the closed Duo O19 replaces this: the list shows all
+chats, and Projects is a place of the bar.
 
 This replaces O7's Project section in the filter sheet, its project chip
 under the quick filters and its badge count. It still replaces docs/12 D7
@@ -545,8 +548,8 @@ rule 1 of `handoff/docs/01`. Browser sign-in stays the first choice.
 
 The product owner chose this after trying it on his phone, and then the same for
 wide windows on Android. "The bar" below is the one of a narrow window, below 600 dp.
-What differs in a wide window is at the end. iOS has the bar, the
-figure and the panel on the iPhone and the closed Duo; the header follows.
+What differs in a wide window is at the end. iOS has all of it on the
+iPhone and the closed Duo.
 
 **The bar** floats 16 dp from the sides above the system's bar and has Chats,
 Projects, Automate and Workspaces. It takes the place of the tabs. Every tab has
@@ -620,6 +623,11 @@ switcher (O9).
 
 On iOS:
 
+- On the closed Duo the header has no room for the title, so it is the large title
+  below the header there.
+- Search and filter stand together, and the search field opens below the header.
+  Selecting workspaces is the button beside that field and in a row's menu.
+- In the demo the badge "Demo" stands in the place of the picture.
 - Send feedback is not in the panel. It is only on Android (P86, product owner,
   2026-12-31).
 - Settings lies over the tab where it was opened, with its own back button and the
@@ -672,8 +680,8 @@ else. They stand until the product owner changes them.
 
 ### P1 The usage rings show on the chat list on every layout; Settings has Usage everywhere (2026-11-21, compact 2026-12-30)
 
-On Android O19 replaces this: the rings are not there, the panel behind the profile
-picture has the numbers.
+On Android, on phones and on the closed Duo O19 replaces this: the rings are not
+there, the panel behind the profile picture has the numbers.
 
 The web shows the usage rings (`UsageIndicator.tsx`: AI spend and workspace
 quota) only in the sidebar footer, which is hidden below the `sm` breakpoint

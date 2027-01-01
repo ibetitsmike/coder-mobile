@@ -445,18 +445,3 @@ struct WorkspaceBatchUpdateTests {
         #expect(actions.sequences.isEmpty)
     }
 }
-
-@MainActor
-@Suite("Workspaces bar")
-struct WorkspacesBarTests {
-    @Test("Select keeps its place on a phone: the query label goes first when the bar is tight")
-    func queryLabelGivesWaySelect() {
-        // iPhone 17e, with the Demo badge: no room for the label beside Select.
-        #expect(WorkspacesListView.queryLabelWidth(barWidth: 390, hasBadge: true, hasSelect: true) == nil)
-        #expect(WorkspacesListView.queryLabelWidth(barWidth: 390, hasBadge: false, hasSelect: true) == 74)
-        #expect(WorkspacesListView.queryLabelWidth(barWidth: 390, hasBadge: true, hasSelect: false) == 66)
-        #expect(WorkspacesListView.queryLabelWidth(barWidth: 440, hasBadge: true, hasSelect: true) == nil)
-        #expect(WorkspacesListView.queryLabelWidth(barWidth: 1000, hasBadge: true, hasSelect: true) == 220)
-        #expect(WorkspacesListView.queryLabelWidth(barWidth: 1000, hasBadge: false, hasSelect: true, isAccessibilitySize: true) == nil)
-    }
-}

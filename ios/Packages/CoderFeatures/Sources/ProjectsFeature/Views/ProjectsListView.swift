@@ -30,23 +30,19 @@ public struct ProjectsListView: View {
         let _ = StreamPerfSpans.count("body.ProjectsList")
 #endif
         List {
-            Section {
-                if layout == .compact {
-                    Text(L10n.string("list.intro"))
-                        .coderTextStyle(.callout)
-                        .foregroundStyle(CoderColor.contentSecondary)
-                        .padding(.bottom, CoderMetrics.space12)
+            if layout == .regular {
+                Section {
+                    Picker(L10n.string("list.title"), selection: $model.tab) {
+                        Text(L10n.string("list.tab.yours")).tag(ProjectsListModel.Tab.yours)
+                        Text(L10n.string("list.shared")).tag(ProjectsListModel.Tab.shared)
+                    }
+                    .pickerStyle(.segmented)
+                    .labelsHidden()
                 }
-                Picker(L10n.string("list.title"), selection: $model.tab) {
-                    Text(L10n.string("list.tab.yours")).tag(ProjectsListModel.Tab.yours)
-                    Text(L10n.string("list.shared")).tag(ProjectsListModel.Tab.shared)
-                }
-                .pickerStyle(.segmented)
-                .labelsHidden()
+                .listRowInsets(EdgeInsets())
+                .listRowBackground(Color.clear)
+                .listRowSeparator(.hidden)
             }
-            .listRowInsets(EdgeInsets())
-            .listRowBackground(Color.clear)
-            .listRowSeparator(.hidden)
             content
         }
         .listStyle(.insetGrouped)
@@ -54,8 +50,8 @@ public struct ProjectsListView: View {
         .scrollContentBackground(.hidden)
         .scrollTopFade()
         .background(CoderColor.surfacePrimary.ignoresSafeArea())
-        .navigationTitle(L10n.string("list.title"))
-        .navigationBarTitleDisplayMode(.large)
+        .pageHeaderTitle(L10n.string("list.title"))
+        .toolbar { PageHeader(title: L10n.string("list.title")) }
         // On regular the list leads the pane under the shell's top bar.
         .toolbar(layout == .regular ? .hidden : .automatic, for: .navigationBar)
         .refreshable { await model.refresh() }
@@ -79,7 +75,7 @@ public struct ProjectsListView: View {
     }
 
     @ViewBuilder private var content: some View {
-        let sections = model.sections
+        let sections = layout == .compact ? model.groups : model.sections
         if let error = model.loadError {
             Section {
                 ProjectLoadErrorView(error: error, onRetry: model.retry).listRowBackground(Color.clear)
@@ -122,7 +118,7 @@ public struct ProjectsListView: View {
                     if index > 0 {
                         Button(L10n.string("pin.moveUp"), systemImage: "arrow.up") { model.movePinned(row.id, by: -1) }
                     }
-                    if index < section.rows.count - 1 {
+                    if index + 1 < section.rows.count, section.rows[index + 1].isPinned {
                         Button(L10n.string("pin.moveDown"), systemImage: "arrow.down") { model.movePinned(row.id, by: 1) }
                     }
                 }
@@ -162,7 +158,7 @@ public struct ProjectsListView: View {
 
     /// The tab's empty state (`ProjectsPageView.tsx`).
     @ViewBuilder private var emptyState: some View {
-        let yours = model.tab == .yours
+        let yours = layout == .compact || model.tab == .yours
         VStack(spacing: CoderMetrics.space8) {
             Text(L10n.string(yours ? "list.empty.yours.title" : "list.empty.shared.title"))
                 .coderTextStyle(.rowTitle)

@@ -73,6 +73,11 @@ struct ProjectsListSectionsTests {
 
         list.tab = .shared
         #expect(list.sections == shared)
+
+        #expect(list.groups.map(\.title) == ["My projects", "Shared with me"])
+        #expect(list.groups.map { $0.rows.map(\.id) } == [
+            ["p-pin-1", "p-pin-2", "p-new", "p-old", "p-idle-a", "p-idle-b"], ["p-hers-pin", "p-hers"],
+        ])
     }
 
     @Test("A project is in the tab of its owner only, and in none until the list loads")
@@ -286,9 +291,9 @@ struct ProjectPinsTests {
         ))
     }
 
-    private func started(_ calls: Calls) async throws -> ProjectsListModel {
+    private func started(_ calls: Calls, projects more: [ChatProject] = []) async throws -> ProjectsListModel {
         let mine = "user-me"
-        let projects = [
+        let projects = more + [
             try project("p-1", ownerID: mine, organizationID: "org-a", name: "One"),
             try project("p-2", ownerID: mine, organizationID: "org-a", name: "Two"),
             try project("p-shared", ownerID: "user-her", organizationID: "org-a", name: "Hers"),
@@ -336,6 +341,19 @@ struct ProjectPinsTests {
         #expect(list.toast?.style == .error)
         #expect(list.toast?.text == "Failed to reorder pinned projects.")
         #expect(calls.all.contains("reorder p-2,p-shared,p-1"))
+    }
+
+    @Test("A shared project moves among the shared pins while the tab is still yours")
+    func moveShared() async throws {
+        let calls = Calls()
+        let list = try await started(calls, projects: [try project("p-shared-2", ownerID: "user-her", organizationID: "org-a", name: "Hers too")])
+        let second = try #require(list.projects?.first { $0.id == "p-shared-2" })
+        list.setPinned(second, true)
+        await until { calls.all.contains("pin p-shared-2") }
+        #expect(list.tab == .yours)
+        list.movePinned("p-shared-2", by: -1)
+        await until { list.groups.last?.rows.map(\.id) == ["p-shared-2", "p-shared"] }
+        #expect(calls.all.filter { $0.hasPrefix("reorder") }.count == 1)
     }
 
     @Test("The project page pins and unpins its project")

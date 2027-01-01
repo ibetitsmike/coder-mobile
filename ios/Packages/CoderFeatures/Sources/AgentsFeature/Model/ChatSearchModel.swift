@@ -50,6 +50,7 @@ public final class ChatSearchModel {
     }
 
     @ObservationIgnored private let list: AgentsListModel
+    @ObservationIgnored private let followsProject: Bool
     @ObservationIgnored private let sleep: @Sendable (Duration) async throws -> Void
     @ObservationIgnored private var debounceTask: Task<Void, Never>?
     @ObservationIgnored private var observedKey: QueryKey?
@@ -57,8 +58,10 @@ public final class ChatSearchModel {
     /// (`placeholderData: keepPreviousData`).
     private var previousKey: QueryKey?
 
-    public init(list: AgentsListModel, sleep: @escaping @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) }) {
+    /// Without `followsProject` the list's project does not limit the search.
+    public init(list: AgentsListModel, followsProject: Bool = true, sleep: @escaping @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) }) {
         self.list = list
+        self.followsProject = followsProject
         self.sleep = sleep
     }
 
@@ -102,12 +105,12 @@ public final class ChatSearchModel {
     public var isStale: Bool { list.isStale }
     public func isMissing(_ chat: Chat) -> Bool { list.isMissing(chat) }
 
-    public var recentChats: [Chat] { Array((list.chats ?? []).prefix(Self.recentCount)) }
+    public var recentChats: [Chat] { Array((list.chats(in: followsProject ? list.projectID : nil) ?? []).prefix(Self.recentCount)) }
 
     /// The project the search is limited to, if any.
-    public var searchProjectID: String? { searchesAllChats ? nil : list.projectID }
+    public var searchProjectID: String? { searchesAllChats || !followsProject ? nil : list.projectID }
     /// The scoped project's label for the search scope bar.
-    public var scopeLabel: String? { list.scopeLabel }
+    public var scopeLabel: String? { followsProject ? list.scopeLabel : nil }
 
     private var currentKey: QueryKey? { debouncedQuery.map { .chatSearch(q: $0, projectID: searchProjectID) } }
     private var currentResults: [Chat]? { currentKey.flatMap { cache.data($0, as: [Chat].self) } }

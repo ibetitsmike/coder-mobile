@@ -1079,13 +1079,24 @@
         }
       }
     },
-    "list.intro": {
+    "list.group.yours": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "A project gives its chats shared instructions and skills."
+            "value": "My projects"
+          }
+        }
+      }
+    },
+    "list.group.shared": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shared with me"
           }
         }
       }

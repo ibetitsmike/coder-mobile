@@ -16,12 +16,7 @@ struct ScopeMenuActions {
 /// The Agents list's title: the scope's name and a chevron that open the
 /// project menu (DECISIONS.md O8, SPEC section 3).
 struct ScopeTitleButton: View {
-    enum Style { case large, inline, sidebar }
-
     let menu: ScopeMenu
-    let style: Style
-    /// Where the title has no gear, "Project settings" is a row.
-    let showsProjectSettingsInMenu: Bool
     let actions: ScopeMenuActions
 
     var body: some View {
@@ -30,10 +25,10 @@ struct ScopeTitleButton: View {
                 .accessibilityAddTraits(.isHeader)
         } else {
             Menu {
-                ScopeMenuContent(menu: menu, showsProjectSettings: showsProjectSettingsInMenu, actions: actions)
+                ScopeMenuContent(menu: menu, actions: actions)
                     .onAppear(perform: actions.opened)
             } label: {
-                HStack(alignment: .center, spacing: style == .large ? 10 : 6) {
+                HStack(alignment: .center, spacing: 6) {
                     titleText
                     chevron
                         .layoutPriority(1)
@@ -55,7 +50,7 @@ struct ScopeTitleButton: View {
 
     private var titleText: some View {
         Text(verbatim: menu.title)
-            .coderTextStyle(style == .large ? .title : .rowTitle, size: style == .large ? nil : style == .sidebar ? 20 : 17)
+            .coderTextStyle(.rowTitle, size: 20)
             .foregroundStyle(CoderColor.contentPrimary)
             .lineLimit(1)
             .minimumScaleFactor(0.85)
@@ -63,11 +58,10 @@ struct ScopeTitleButton: View {
     }
 
     private var chevron: some View {
-        let size: CGFloat = style == .large ? 26 : 20
-        return Image(systemName: "chevron.down")
-            .font(.system(size: style == .large ? 12 : 10, weight: .bold))
+        Image(systemName: "chevron.down")
+            .font(.system(size: 10, weight: .bold))
             .foregroundStyle(CoderColor.contentPrimary)
-            .frame(width: size, height: size)
+            .frame(width: 20, height: 20)
             .background(Circle().fill(CoderColor.surfaceTertiary))
             .overlay(alignment: .topTrailing) {
                 if menu.hasUnreadElsewhere {
@@ -82,10 +76,9 @@ struct ScopeTitleButton: View {
     }
 }
 
-/// The menu's rows (SPEC section 4), shared by the large and inline title.
+/// The menu's rows (SPEC section 4).
 struct ScopeMenuContent: View {
     let menu: ScopeMenu
-    let showsProjectSettings: Bool
     let actions: ScopeMenuActions
     @Environment(\.remoteIcons) private var icons
     @Environment(\.colorScheme) private var scheme
@@ -135,7 +128,7 @@ struct ScopeMenuContent: View {
             EmptyView()
         }
         Section {
-            if showsProjectSettings, menu.scopedProjectID != nil {
+            if menu.scopedProjectID != nil {
                 Button(L10n.string("scope.project_settings"), systemImage: "slider.horizontal.3", action: actions.projectSettings)
             }
             if menu.canCreateProject {
@@ -264,26 +257,5 @@ enum MenuGlyph {
                     }
                 }
         }
-    }
-}
-
-/// The gear at the end of the scoped large title, which opens the project's
-/// settings. It scales with the title and never gives up width to it.
-struct ProjectSettingsButton: View {
-    let action: () -> Void
-    @ScaledMetric(relativeTo: .largeTitle) private var glyph: CGFloat = 20
-
-    var body: some View {
-        Button(action: action) {
-            Image(systemName: "gearshape")
-                .font(.system(size: glyph, weight: .medium))
-                .foregroundStyle(CoderColor.contentPrimary)
-                .frame(width: max(CoderMetrics.touchTarget, glyph + 24), height: max(CoderMetrics.touchTarget, glyph + 24))
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(L10n.string("scope.project_settings"))
-        .fixedSize()
-        .layoutPriority(2)
     }
 }

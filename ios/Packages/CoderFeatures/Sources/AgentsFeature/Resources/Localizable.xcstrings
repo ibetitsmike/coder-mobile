@@ -837,6 +837,17 @@
         }
       }
     },
+    "chats.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chats"
+          }
+        }
+      }
+    },
     "agents.search": {
       "extractionState": "manual",
       "localizations": {

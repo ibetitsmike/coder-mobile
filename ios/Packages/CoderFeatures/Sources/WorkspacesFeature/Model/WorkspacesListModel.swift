@@ -170,6 +170,29 @@ public final class WorkspacesListModel {
         Segment.allCases.first { $0.status == filter.status } ?? .all
     }
 
+    /// A filter is set beside the search text.
+    public var hasFilter: Bool {
+        var filter = filter
+        filter.freeText = ""
+        return filter.query != WorkspaceFilterQuery.fallback
+    }
+
+    /// The phone's groups (DECISIONS O19), without the empty ones. A
+    /// workspace that starts is under Running, every other one that neither
+    /// runs nor failed under Stopped, as on Android.
+    static func groups(_ workspaces: [Workspace]) -> [(segment: Segment, workspaces: [Workspace])] {
+        let bySegment = Dictionary(grouping: workspaces) { workspace -> Segment in
+            switch workspace.latestBuild.status {
+            case .running, .starting, .pending: .running
+            case .failed: .failed
+            default: .stopped
+            }
+        }
+        return [Segment.running, .failed, .stopped].compactMap { segment in
+            bySegment[segment].map { (segment, $0) }
+        }
+    }
+
     /// The count beside a segment: the response's `count` for the selected
     /// one, else the tally of the last unfiltered load of the same query
     /// (docs/10 screen 19: counts come from the loaded result).
