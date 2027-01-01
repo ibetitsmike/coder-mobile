@@ -7,8 +7,7 @@ import Foundation
 import QueryCache
 import Testing
 
-/// Project summaries and pins in the title menu, the "All projects" sheet
-/// and the move toast.
+/// Project summaries and pins beside the chat list, and the move toast.
 @MainActor
 @Suite("Project pins in the Agents list")
 struct ProjectPinsListTests {
@@ -55,7 +54,6 @@ struct ProjectPinsListTests {
         ] as [String: Any])
         let service = AgentsListService(
             chats: { _, _ in listed },
-            projectChats: { _, _, _ in [] },
             projects: { projects },
             organizations: { [makeOrganization()] },
             models: { _ in models },
@@ -73,53 +71,13 @@ struct ProjectPinsListTests {
 
     private func load(_ model: AgentsListModel) async throws {
         model.start()
-        for _ in 0..<300 where model.projectsAvailability == .loading || model.cache.state(.chatProjectSummaries).isFetching
-            || (model.projectSummaries == nil && model.cache.state(.chatProjectSummaries).error == nil) {
+        for _ in 0..<300 where model.pins?.summaries == nil {
             model.syncOrganizationQueries()
             try await Task.sleep(for: .milliseconds(10))
         }
     }
 
     private let projects = (0..<5).map { makeProject(id: "p\($0)", name: "Project \($0)") }
-
-    @Test("Summaries pin projects to the menu's top and mark projects no page has loaded")
-    func summariesDriveTheMenu() async throws {
-        let recorder = Recorder([
-            ChatProjectSummary(projectID: "p3", pinned: true, pinOrder: 4, ownChatCount: 2, ownNeedsAttention: true),
-            ChatProjectSummary(projectID: "p1", ownChatCount: 1, ownRunning: true),
-            ChatProjectSummary(projectID: "p4", ownChatCount: 9, ownUnreadCount: 2),
-        ])
-        let model = makeModel(recorder, projects: projects)
-        try await load(model)
-        let menu = model.scopeMenu(capacity: 4)
-        #expect(menu.rows.map(\.id) == ["p3", "p0", "p1"])
-        #expect(menu.rows.map(\.activity) == [.needsAttention, nil, .working])
-        #expect(menu.hiddenHaveUnread)
-        #expect(menu.allChatsHasUnread)
-        #expect(model.canPinProjects)
-
-        let sections = model.allProjectsSections(search: "")
-        #expect(sections.map(\.id) == ["pinned", "all"])
-        #expect(sections.map(\.title) == ["Pinned", nil])
-        #expect(sections.map { $0.rows.map(\.id) } == [["p3"], ["p0", "p1", "p2", "p4"]])
-        #expect(model.allProjectsSections(search: "Project 3").map(\.id) == ["pinned"])
-    }
-
-    @Test("Without the summaries route the marks come from the loaded chats, with no error and no pin controls")
-    func summariesRouteMissing() async throws {
-        let recorder = Recorder([])
-        recorder.summariesError = .http(status: 404, response: nil, body: nil)
-        let running = makeChat(id: "a", status: "running", updatedAt: "2026-06-15T11:00:00Z", extra: ["project_id": "p2"])
-        let model = makeModel(recorder, listed: [running], projects: projects)
-        try await load(model)
-        try await waitFor { model.chats?.count == 1 }
-        let menu = model.scopeMenu(capacity: 8)
-        #expect(menu.availability == .loaded)
-        #expect(menu.rows.map(\.id) == ["p0", "p1", "p2", "p3", "p4"])
-        #expect(menu.rows.first { $0.id == "p2" }?.activity == .working)
-        #expect(!model.canPinProjects)
-        #expect(model.allProjectsSections(search: "").map(\.id) == ["all"])
-    }
 
     @Test("Watch events that change a project's counts refetch the summaries", arguments: [
         ("status_change", ["project_id": "p1"], true),

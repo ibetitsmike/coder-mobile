@@ -109,10 +109,8 @@ struct AccountDataTests {
         open.drafts.write(RecentModels.key(userID: one.userID), "left")
         open.panelPreferences.write("agents.right-panel-tabs.chat", "left")
         _ = open.proxies.select(server)
-        open.agentsList.selectScope("project", label: "left")
         open.portPreferences.set(.https, workspaceID: "workspace")
         #expect(left(h, of: one, two) == after)
-        #expect(h.defaults.object(forKey: "\(one.notificationScope).agents.project-scope") == nil)
         #expect(h.defaults.object(forKey: ProxyChoiceStore.key(deployment: one.deployment.rawValue)) == nil)
         #expect(after.isSuperset(of: session(two)))
     }
@@ -241,18 +239,6 @@ struct AccountDataTests {
         #expect(left(h, of: one, two) == settings(one).union(session(two)).union(settings(two)))
     }
 
-    /// Earlier versions had a project menu on wide windows. What was chosen there would limit the search unseen.
-    @Test func aProjectChosenInAnEarlierVersionLimitsNothing() async throws {
-        let h = try await RefreshHarness()
-        let account = try h.add("one.test", .init())
-        h.app.auth.accounts.setCurrent(account.deployment)
-        ProjectScopeStore(defaults: h.defaults, namespace: account.notificationScope).setScope(.init(projectID: "project", label: "Project"))
-        let app = AppModel(auth: h.app.auth, defaults: h.defaults)
-        let open = try #require(app.accountSession)
-        #expect(open.agentsList.projectID == nil)
-        #expect(ChatSearchModel(list: open.agentsList).searchProjectID == nil)
-    }
-
     /// A new key needs the account's address or ID in it, or a place in this list.
     @Test func everyKeyNamesItsAccountOrIsOneOfTheApp() async throws {
         let h = try await RefreshHarness()
@@ -265,7 +251,6 @@ struct AccountDataTests {
         open.makeNewChat().text = "a draft"
         chat.panel.git.setDiffStyle(.split)
         open.portPreferences.set(.https, workspaceID: "workspace")
-        open.agentsList.selectScope("project", label: "Project")
         RecentModels.record("model", in: open.drafts, userID: account.userID)
         app.requireBiometry = true
         await app.signOut()
