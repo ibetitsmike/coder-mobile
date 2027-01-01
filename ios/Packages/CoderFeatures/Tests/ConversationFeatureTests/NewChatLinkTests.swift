@@ -119,22 +119,20 @@ struct NewChatPromptLinkTests {
         #expect(fixture.storage.read(NewChatModel.draftKey) == "draft the user typed earlier")
     }
 
-    @Test("The caution hides on the first edit that changes the text, and stays hidden")
-    func hidesOnEdit() throws {
-        let model = try fixture().model
-        model.text = link
-        #expect(model.linkPromptWarning != nil)
+    @Test("The caution stays after an edit, and Discard brings the user's own draft back")
+    func discard() throws {
+        let fixture = try fixture(storage: [NewChatModel.draftKey: "draft the user typed earlier"])
+        let model = fixture.model
         model.text = link + "!"
-        #expect(model.linkPromptWarning == nil)
-        model.text = link
-        #expect(model.linkPromptWarning == nil)
-    }
-
-    @Test("Adding a skill chip counts as an edit")
-    func chipEdit() throws {
-        let model = try fixture().model
         model.chips = [.skill(source: .personal, name: "review")]
+        #expect(model.linkPromptWarning != nil)
+        model.discardLinkPrompt()
         #expect(model.linkPromptWarning == nil)
+        #expect(model.text == "draft the user typed earlier")
+        #expect(model.chips.isEmpty)
+        #expect(fixture.storage.read(NewChatModel.draftKey) == "draft the user typed earlier")
+        model.text += ", and more"
+        #expect(fixture.storage.read(NewChatModel.draftKey) == "draft the user typed earlier, and more")
     }
 
     @Test("A failed send keeps the text and the caution")

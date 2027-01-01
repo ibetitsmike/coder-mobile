@@ -3316,8 +3316,8 @@ Both apps. Android leads the wording, iOS uses the same words.
 
 - The text of a link shows alone in New chat. The user's own draft stays as it is
   and comes back with "Discard", or once the form closes or the chat is sent.
-- Above it stands "This text came from a link" with the caution of the web. On
-  Android the note stays until the text is sent or discarded.
+- Above it stands "This text came from a link" with the caution of the web. It
+  stays until the text is sent or discarded, also after an edit.
 - The text is never saved, also not after an edit. Without the process it is gone.
 
 **Copying in the terminal** (2027-01-01)

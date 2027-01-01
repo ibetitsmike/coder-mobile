@@ -181,6 +181,25 @@ enum PanelHarness {
         )
     }
 
+    /// A program that copies text, as tmux does.
+    static var copyingTerminal: TerminalService {
+        TerminalService(
+            connect: { _, _, _, _ in
+                AsyncStream { continuation in
+                    continuation.yield(.open)
+                    continuation.yield(.frame(.binary(Data((prompt + "tmux\r\n").utf8))))
+                    Task {
+                        for text in ["first", "second"] {
+                            try? await Task.sleep(for: .seconds(4))
+                            continuation.yield(.frame(.binary(Data("\u{1B}]52;c;\(Data(text.utf8).base64EncodedString())\u{7}copied \(text)\r\n".utf8))))
+                        }
+                    }
+                }
+            },
+            reportUsage: { _, _ in }
+        )
+    }
+
     /// Replays the design's shell session (`Agents-PanelTerminal.html`).
     static var sampleTerminal: TerminalService {
         let output = [

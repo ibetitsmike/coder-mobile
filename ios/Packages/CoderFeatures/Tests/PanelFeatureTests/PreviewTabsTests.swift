@@ -97,7 +97,7 @@ struct PreviewTabsTests {
         #expect(factory.made.map(\.title) == ["Docs site", "Docs (dark)"])
     }
 
-    @Test func livePreviewOpensOnlyBesideTheChat() async {
+    @Test func livePreviewWaitsInATabBesideTheChat() async throws {
         let factory = PreviewFactory()
         let (model, _) = await previewPanel(factory)
         let host = FakeHost()
@@ -106,35 +106,55 @@ struct PreviewTabsTests {
         #expect(model.previews.isEmpty)
 
         host.isBesideChat = true
+        model.tab = .git
         model.openLivePreviews([docs])
-        #expect(model.activePreview?.label == "Docs site")
-        #expect(model.tab == .preview)
-        #expect(model.focusRequest == 1)
+        model.openLivePreviews([docs])
+        #expect(model.previews.count == 1)
+        #expect(model.tab == .git)
+        #expect(model.focusRequest == 0)
+        let waiting = try #require(model.activePreview)
+        #expect(model.previewModel(for: waiting) == nil)
+        let saved = PanelUserTabs.decode(PanelUserTabs.encode(terminals: [], previews: [waiting]))
+        #expect(saved.previews == [waiting])
+
+        model.selectPreview(waiting.id)
+        let opened = try #require(model.activePreview)
+        #expect(model.previewModel(for: opened) != nil)
+        #expect(factory.made.count == 1)
     }
 
-    @Test func livePreviewStaysInTheBackgroundWhileTheUserTypesInThePanel() async throws {
+    @Test func aPreviewShownAfterAnotherClosedStillWaits() async throws {
         let factory = PreviewFactory()
         let (model, _) = await previewPanel(factory)
         let host = FakeHost()
         host.isBesideChat = true
-        host.panelHasFocus = true
         model.host = host
-        model.tab = .terminal
-        model.openLivePreviews([docs])
-        #expect(model.previews.map(\.label) == ["Docs site"])
-        #expect(model.tab == .terminal)
-        #expect(model.focusRequest == 0)
-
-        // The preview the user is in does not load again.
-        let tab = try #require(model.previews.first)
-        model.selectPreview(tab.id)
-        let shown = try #require(model.previewModel(for: tab))
-        model.openLivePreviews([docs])
-        #expect(model.previewModel(for: tab) === shown)
-        // Another one does, behind it.
+        model.openPreview(docs)
         model.openLivePreviews([api])
-        #expect(model.activePreview?.id == tab.id)
-        #expect(model.previews.count == 2)
+        model.closePreview(try #require(model.activePreview).id)
+        #expect(model.tab == .preview)
+        #expect(model.activePreview?.isWaiting == true)
+        model.openPreview(api)
+        #expect(model.activePreview?.isWaiting == nil)
+    }
+
+    @Test func aPublishedPreviewLoadsAgainUnlessTheUserTypesInIt() async throws {
+        let factory = PreviewFactory()
+        let (model, _) = await previewPanel(factory)
+        let host = FakeHost()
+        host.isBesideChat = true
+        model.host = host
+        model.openPreview(docs)
+        let tab = try #require(model.activePreview)
+        let first = try #require(model.previewModel(for: tab))
+        host.panelHasFocus = true
+        model.openLivePreviews([docs])
+        #expect(model.previewModel(for: tab) === first)
+        host.panelHasFocus = false
+        model.openLivePreviews([docs])
+        let reopened = try #require(model.activePreview)
+        let again = try #require(model.previewModel(for: reopened))
+        #expect(again !== first)
     }
 
     @Test func reopenKeepsTheAutoRefreshSwitch() async throws {

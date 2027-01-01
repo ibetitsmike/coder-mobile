@@ -574,6 +574,9 @@ enum ScreenHarness {
         Route(ids: ["Debug-WorkspaceTerminal"]) { _ in
             AnyView(HarnessWorkspaces(variant: .terminal("coder-dev-jordan")))
         },
+        Route(ids: ["Debug-WorkspaceTerminalCopy"]) { _ in
+            AnyView(HarnessWorkspaces(variant: .terminal("coder-dev-jordan"), terminal: PanelHarness.copyingTerminal))
+        },
         Route(ids: ["Debug-WorkspaceTerminalDisconnected"]) { _ in
             AnyView(HarnessWorkspaces(variant: .terminal("coder-dev-jordan"), terminal: PanelHarness.logged(PanelHarness.droppingTerminal)))
         },

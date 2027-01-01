@@ -133,6 +133,41 @@ struct PTYSessionTests {
         host.stop()
     }
 
+    @Test("A program copies only on screen and after the user allowed it, until a restart")
+    func programCopy() {
+        let host = TerminalHost(target: target, sessionID: "s", service: FakePTY().service)
+        var copied: [String] = []
+        var isOnScreen = false
+        host.copy = { copied.append($0) }
+        host.isOnScreen = { isOnScreen }
+        func program(_ text: String) {
+            host.terminalView.feed(text: "\u{1B}]52;c;\(Data(text.utf8).base64EncodedString())\u{7}")
+        }
+
+        program("hidden")
+        #expect(host.copyRequest == nil)
+        isOnScreen = true
+        program(String(repeating: "a", count: TerminalHost.copyLimit + 1))
+        #expect(host.copyRequest == nil)
+
+        program("one")
+        #expect(host.copyRequest == "one" && copied.isEmpty)
+        host.answerCopy(true)
+        program("two")
+        #expect(host.copyRequest == nil && copied == ["one", "two"])
+        host.refresh()
+        program("three")
+        #expect(copied == ["one", "two", "three"])
+
+        host.restart(reconnectionToken: "token-2")
+        program("four")
+        #expect(host.copyRequest == "four")
+        host.answerCopy(false)
+        program("five")
+        #expect(host.copyRequest == nil && copied.count == 3)
+        host.stop()
+    }
+
     @Test("A text size applies to the emulator and its session, and to the next one after a relaunch")
     func textSize() async throws {
         let name = "terminal-text-size-\(UUID().uuidString)"

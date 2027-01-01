@@ -22,7 +22,6 @@ public final class NewChatModel {
             guard text != oldValue else { return }
             removedFromShared = false
             invisibleCharacterCount = HiddenCharacters.count(in: text, isFile: false)
-            if let linkPrompt, text != linkPrompt { isLinkPromptEdited = true }
             if !isSubmitting { persistDraft() }
         }
     }
@@ -36,7 +35,6 @@ public final class NewChatModel {
     public internal(set) var chips: [ComposerChip] = [] {
         didSet {
             guard chips != oldValue else { return }
-            if linkPrompt != nil { isLinkPromptEdited = true }
             if !isSubmitting { persistDraft() }
         }
     }
@@ -99,10 +97,9 @@ public final class NewChatModel {
     /// The logs file, uploaded once the organization is known
     /// (`AgentCreateForm.tsx:904-929`).
     private var pendingPrefillFile: (name: String, text: String)?
-    /// The text a prompt link opened the page with (`AgentCreatePage.tsx:193-197`).
-    public let linkPrompt: String?
-    /// `isPrefillEdited` (`AgentCreateForm.tsx:349, 1064-1068`).
-    private var isLinkPromptEdited = false
+    /// The text a prompt link opened the page with (`AgentCreatePage.tsx:193-197`),
+    /// nil once discarded.
+    public private(set) var linkPrompt: String?
     /// False while a prefill fills the page: the stored draft is neither
     /// read nor written (`useEmptyStateDraft`, `AgentCreateForm.tsx:131-150`).
     @ObservationIgnored private var usesStoredDraft: Bool
@@ -156,14 +153,15 @@ public final class NewChatModel {
         self.entryProject = entryProject
         self.debugBuildID = debugBuildID
         // The debug link wins when both are present.
-        self.linkPrompt = debugBuildID == nil ? linkPrompt.map(HiddenCharacters.removed(from:)) : nil
+        let prompt = debugBuildID == nil ? linkPrompt.map(HiddenCharacters.removed(from:)) : nil
+        self.linkPrompt = prompt
         debugPrefill = debugBuildID == nil ? nil : .loading
-        usesStoredDraft = debugBuildID == nil && self.linkPrompt == nil
+        usesStoredDraft = debugBuildID == nil && prompt == nil
         let storedDraft = usesStoredDraft ? storage.read(Self.draftStorageKey(entryProject)) : nil
-        let draft = self.linkPrompt.map { EditorContent(text: $0, chips: []) } ?? EditorContent(storedDraft: storedDraft)
+        let draft = prompt.map { EditorContent(text: $0, chips: []) } ?? EditorContent(storedDraft: storedDraft)
         text = draft.text
         invisibleCharacterCount = HiddenCharacters.count(in: draft.text, isFile: false)
-        removedFromShared = self.linkPrompt != nil && self.linkPrompt != linkPrompt
+        removedFromShared = prompt != nil && prompt != linkPrompt
         chips = draft.chips
         selectedOrganizationID = entryProject?.organizationID ?? storage.read(Self.organizationKey)
         pickedProject = entryProject
@@ -871,13 +869,24 @@ public final class NewChatModel {
         isOrganizationSettled && !isDenied && effectiveOrganization != nil
     }
 
-    /// The caution shown with a prompt link's text until the user changes
-    /// it (`AgentCreatePage.tsx:258-266`).
+    /// The caution shown with a prompt link's text (`AgentCreatePage.tsx:258-266`).
+    /// Unlike on the web it stays after an edit (DECISIONS.md P100).
     public var linkPromptWarning: String? {
-        linkPrompt != nil && !isLinkPromptEdited ? L10n.string("newChat.promptLink.warning") : nil
+        linkPrompt != nil ? L10n.string("newChat.promptLink.warning") : nil
     }
 
-    private func adoptStoredDraft(_ outcome: DebugBuildPrefill) {
+    /// Drops the link's text with the files added to it, and shows the user's own draft.
+    public func discardLinkPrompt() {
+        guard linkPrompt != nil, !isSubmitting else { return }
+        if dictation.isRecording { cancelDictation() }
+        linkPrompt = nil
+        for file in attachments { removeAttachment(file.id) }
+        undoableEdit = nil
+        createError = nil
+        adoptStoredDraft()
+    }
+
+    private func adoptStoredDraft(_ outcome: DebugBuildPrefill? = nil) {
         let draft = EditorContent(storedDraft: storage.read(draftStorageKey))
         text = draft.text
         chips = draft.chips
