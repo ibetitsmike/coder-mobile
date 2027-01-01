@@ -81,6 +81,10 @@ The script does not derive a build number from Git or query App Store Connect.
 To sign and export to `build/TestFlight/Export/` without uploading, run
 `tools/device/testflight.sh --export` from `ios/` with that variable set.
 
+Before a submission to the App Store, decide about "Send feedback" in the account
+panel. The app shows it where purchases run in the sandbox and there is no
+provisioning profile, which is also true for Apple's reviewers, so they would see it.
+
 The install and TestFlight scripts stamp builds with the short commit SHA.
 Settings shows the SHA beside the version, with `-dirty` for a local build with
 uncommitted changes. Ordinary Xcode builds omit the SHA.

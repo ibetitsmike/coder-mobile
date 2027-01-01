@@ -41,7 +41,6 @@ struct HarnessRegular: View {
     @State private var workspaces: WorkspacesListModel
     @State private var workspaceActions: WorkspaceActionsModel
     @State private var workspaceBatch: WorkspaceBatchModel?
-    @State private var projectsPath: [Int] = [1]
     @State private var settings = SettingsHarness.model()
     @State private var settingsRoute: SettingsView.Route?
     @State private var requireBiometry = true
@@ -99,6 +98,7 @@ struct HarnessRegular: View {
         let tab: SignedInShell.TabID = switch variant {
         case .workspaces: .workspaces
         case .settings: .settings
+        case .project: .projects
         default: .agents
         }
         _selection = State(initialValue: tab)
@@ -152,7 +152,9 @@ struct HarnessRegular: View {
     }
 
     var body: some View {
-        RegularShellFrame(selection: $selection, onReselect: { _ in }) { leading } trailing: { trailing } content: { content }
+        RegularShellFrame(
+            tabs: BottomBarTab.allCases, selection: BottomBarTab.allCases.first { $0.id == selection }, onSelect: { selection = $0.id }
+        ) { leading } trailing: { trailing } content: { content }
         .environment(\.selectedChatID, agents.activeChatID)
         .chatActionsPresentations(chatActions)
         .task { await setUp() }
@@ -201,21 +203,13 @@ struct HarnessRegular: View {
     @ViewBuilder private var leading: some View {
         SidebarControls(
             collapsed: sidebarHidden, toggle: toggleSidebar,
-            showsNewChat: selection == .agents && variant != .project, newChat: {}
+            showsNewChat: selection == .agents, newChat: {}
         )
-    }
-
-    // Keep the rings on every tab so the tabs beside them do not move with each switch.
-    private var showsUsageRings: Bool {
-        !agents.isOffline
-            && usage?.sections.isEmpty == false
     }
 
     @ViewBuilder private var trailing: some View {
         JumpButton(action: {})
-        InboxBellButton(count: 0, action: {})
-        if showsUsageRings, let usage { UsageIndicatorButton(model: usage) }
-        AccountMenu(usage: usage, showsRings: showsUsageRings)
+        AccountButton(detail: .picture, drawsGlass: true)
             .task { await usage?.observe(username: UsageHarness.username) }
     }
 
@@ -248,19 +242,16 @@ struct HarnessRegular: View {
             }
         case .project:
             TwoPane(showsLeading: showsSidebar) {
-                NavigationStack(path: $projectsPath) {
-                    agentsList
-                        .navigationDestination(for: Int.self) { _ in
-                            ProjectsListView(model: projects, selectedProjectID: project?.projectID) { opened in
-                                project = ProjectPageModel(
-                                    projectID: opened.id, cache: projectsCache, service: projectsService, currentUserID: ProjectsHarness.userID
-                                )
-                            }
-                            // As `SignedInShell.regularAgents` does.
-                            .onChange(of: projects.tab) { _, tab in
-                                if let id = project?.projectID, let projectTab = projects.tab(of: id), projectTab != tab { project = nil }
-                            }
-                        }
+                NavigationStack {
+                    ProjectsListView(model: projects, selectedProjectID: project?.projectID) { opened in
+                        project = ProjectPageModel(
+                            projectID: opened.id, cache: projectsCache, service: projectsService, currentUserID: ProjectsHarness.userID
+                        )
+                    }
+                    // As `SignedInShell.regularProjects` does.
+                    .onChange(of: projects.tab) { _, tab in
+                        if let id = project?.projectID, let projectTab = projects.tab(of: id), projectTab != tab { project = nil }
+                    }
                 }
             } detail: {
                 NavigationStack {
@@ -328,7 +319,7 @@ struct HarnessRegular: View {
         AgentsListView(
             model: agents, actions: chatActions,
             // A tap selects the row, as the app's chat detail does on open.
-            onNewChat: {}, onOpenChat: { agents.showChat($0.id) }, onOpenProject: { _ in }
+            onNewChat: {}, onOpenChat: { agents.showChat($0.id) }
         )
     }
 

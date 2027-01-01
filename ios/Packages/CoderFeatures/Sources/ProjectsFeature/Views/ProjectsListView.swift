@@ -25,6 +25,20 @@ public struct ProjectsListView: View {
         self.onOpenProject = onOpenProject
     }
 
+    /// On regular the navigation bar is hidden.
+    @ViewBuilder
+    private var wideTitle: some View {
+        if layout == .regular {
+            SidebarTitleRow(
+                L10n.string("list.title"), createLabel: L10n.string("list.newProject"), systemImage: "plus",
+                onCreate: model.canCreate ? { model.presentCreateForm() } : nil
+            )
+            .padding(.horizontal, CoderMetrics.space12)
+            .padding(.top, CoderMetrics.space4)
+            .background(CoderColor.surfacePrimary)
+        }
+    }
+
     public var body: some View {
 #if DEBUG
         let _ = StreamPerfSpans.count("body.ProjectsList")
@@ -45,6 +59,7 @@ public struct ProjectsListView: View {
             }
             content
         }
+        .safeAreaInset(edge: .top, spacing: 0) { wideTitle }
         .listStyle(.insetGrouped)
         .paneListMargins()
         .scrollContentBackground(.hidden)
