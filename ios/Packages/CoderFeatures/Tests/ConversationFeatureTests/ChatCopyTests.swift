@@ -115,6 +115,27 @@ struct ChatCopyTests {
         }
     }
 
+    @Test func aJournalEntryCountsWithItsMessage() throws {
+        var state = ChatStoreState()
+        state.seed(ChatMessagesResponse(
+            messages: nestedFetchMessages().reversed(), queuedMessages: [], hasMore: false, snapshotVersion: 1
+        ))
+        let chat = try chat()
+        let call = nestedFetchCall(input: nestedFetchQuestionInput, result: nestedFetchTextResult("sent"))
+        func size(_ value: some Encodable) throws -> Int { try WireJSON.encoder.encode(value).count }
+        let total = try nestedFetchMessages().reduce(size(call)) { try $0 + size($1) }
+
+        let whole = try #require(ChatCopy(state: state, chat: chat, nestedCalls: [call], maxBytes: total))
+        #expect(whole.nestedCalls == [call])
+        #expect(whole.page.messages.count == 3)
+        // Without the user's message and the bash call its entry leaves too.
+        let cut = try #require(ChatCopy(
+            state: state, chat: chat, nestedCalls: [call], maxBytes: size(nestedFetchMessages()[2]) + size(nestedFetchMessages()[1])
+        ))
+        #expect(cut.page.messages.map(\.id) == [3])
+        #expect(cut.nestedCalls.isEmpty)
+    }
+
     @Test func anOlderPageMovesTheTurnStart() throws {
         let root = try fixture()
         let chat = try chat()

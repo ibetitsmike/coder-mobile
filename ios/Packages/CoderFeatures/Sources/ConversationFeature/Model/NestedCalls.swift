@@ -12,6 +12,19 @@ extension MergedTool {
     }
 }
 
+/// The questions and plans that were sent. A newer entry of a call replaces the older ones, also when it did not complete.
+func completedInputs(_ calls: [ChatNestedCall]) -> [ChatNestedCall] {
+    var latest: [ChatNestedCall.Key: ChatNestedCall] = [:]
+    for call in calls where (latest[call.key]?.seq ?? .min) < call.seq { latest[call.key] = call }
+    return latest.values.filter { call in
+        call.state == "completed" && call.result?.status == "completed"
+            && (call.toolID == "builtin:ask_user_question" || call.toolID == "builtin:propose_plan")
+            && UUID(uuidString: call.key.requestID) != nil
+    }.sorted {
+        $0.createdAt == $1.createdAt ? $0.key.requestID < $1.key.requestID : $0.createdAt < $1.createdAt
+    }
+}
+
 /// The server stores the size in place of a large input.
 private func nestedArgs(_ input: JSONValue?) -> JSONValue? {
     guard let object = input?.objectValue, object.count == 2,
@@ -31,28 +44,14 @@ private func nestedResult(_ call: ChatNestedCall, bash: MergedTool) -> JSONValue
 
 /// Puts each question and plan that ran inside a `bash` call directly after that call, as if the agent had called it itself (DECISIONS.md O17).
 func addNestedInputs(_ calls: [ChatNestedCall], to entries: inout [ParsedMessageEntry]) {
+    let calls = completedInputs(calls)
     guard !calls.isEmpty else { return }
     for entryIndex in entries.indices {
         let bashTools = entries[entryIndex].parsed.tools.filter(\.mayHoldNestedInput)
         for bash in bashTools {
-            var latest: [String: ChatNestedCall] = [:]
+            var additions: [MergedTool] = []
             for call in calls where call.key.assistantMessageID == entries[entryIndex].message.id
                 && call.key.providerCallID == bash.id {
-                if let existing = latest[call.key.requestID], existing.seq >= call.seq { continue }
-                latest[call.key.requestID] = call
-            }
-            let ordered = latest.values.sorted {
-                $0.createdAt == $1.createdAt ? $0.key.requestID < $1.key.requestID : $0.createdAt < $1.createdAt
-            }
-            let completed = ordered.filter { call in
-                call.state == "completed" && call.result?.status == "completed"
-            }
-            let selected = completed.filter { call in
-                (call.toolID == "builtin:ask_user_question" || call.toolID == "builtin:propose_plan")
-                    && UUID(uuidString: call.key.requestID) != nil
-            }
-            var additions: [MergedTool] = []
-            for call in selected {
                 let args = nestedArgs(call.input)
                 if call.toolID == "builtin:ask_user_question"
                     && call.rewrittenBy != nil && args == nil { continue }

@@ -268,8 +268,8 @@ public final class ConversationModel {
     /// messages change, which unchanged storage answers at once; a 2,000 message scan takes
     /// about 1.5 ms in a debug build and the waiter rechecks on every chunk.
     @ObservationIgnored private var persistedSpawnModelIDs: (messages: [ChatMessage], ids: Set<String>)?
-    private var nestedCalls: [ChatNestedCall] = []
-    private var readNestedInputCalls: Set<NestedInputCall> = []
+    private var nestedCalls: [ChatNestedCall] { store?.nestedCalls ?? [] }
+    private var readNestedInputCalls: Set<NestedInputCall> { store?.readNestedInputCalls ?? [] }
     private var hasNestedCalls = true
 
     /// The workspace tool cards' build logs.
@@ -404,6 +404,7 @@ public final class ConversationModel {
         guard let copies = copies(), let store, let chat, isConfirmed, !registry.isRefused(chatID),
               !store.isFromAnotherBuild else { return nil }
         let state = store.state
+        let nestedCalls = store.nestedCalls
         var copiedChat = chat
         copiedChat.status = store.chatStatus ?? lastStatus ?? copiedChat.status
         let snapshot = copiedChat
@@ -413,7 +414,7 @@ public final class ConversationModel {
         let copySaved = onCopySaved
         return registry.enqueue(chatID) {
             let data = await Task.detached {
-                ChatCopy(state: state, chat: snapshot)?.encoded()
+                ChatCopy(state: state, chat: snapshot, nestedCalls: nestedCalls)?.encoded()
             }.value
             if let data {
                 if await copies.write(name, data, confirmedAt: at) {
@@ -685,16 +686,16 @@ public final class ConversationModel {
         guard let fetch = service.fetchNestedCalls else { return }
         var delay = 1.0
         while !Task.isCancelled {
-            if let messageID = nextNestedMessageID {
+            if let store, let messageID = nextNestedMessageID {
                 let asked = (transcript?.nestedInputCalls ?? []).filter { $0.messageID == messageID }
                 do {
                     guard let calls = try await fetchNestedCalls(messageID, fetch) else {
                         hasNestedCalls = false
                         return
                     }
-                    nestedCalls.removeAll { $0.key.assistantMessageID == messageID }
-                    nestedCalls.append(contentsOf: calls)
-                    readNestedInputCalls.formUnion(asked)
+                    store.nestedCalls.removeAll { $0.key.assistantMessageID == messageID }
+                    store.nestedCalls.append(contentsOf: calls)
+                    store.readNestedInputCalls.formUnion(asked)
                     delay = 1
                 } catch {
                     // The read of a new call does not wait.
@@ -882,6 +883,13 @@ public final class ConversationModel {
         next.batch { $0.seed(copy.page) }
         next.savedAt = saved.confirmedAt
         next.isFromAnotherBuild = saved.build != copies.build
+        next.nestedCalls = copy.nestedCalls
+        // Only completed calls are saved, which do not change. Another build can have dropped fields of them.
+        if !next.isFromAnotherBuild {
+            next.readNestedInputCalls = Set(copy.nestedCalls.map {
+                NestedInputCall(messageID: $0.key.assistantMessageID, toolID: $0.key.providerCallID)
+            })
+        }
         registry.insert(next)
         let recordFailed = chatQueryState.status == .error
         if chat == nil {
