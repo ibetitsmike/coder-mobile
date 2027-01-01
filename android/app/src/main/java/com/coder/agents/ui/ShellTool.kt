@@ -25,7 +25,7 @@ import com.coder.agents.ui.theme.CoderTheme
 
 @Composable
 internal fun ShellTool(tool: MessageBlock.Tool, shell: ShellCommand, media: ToolMedia?, running: Boolean,
-    failed: Boolean, mode: String, origin: ToolOrigin?) {
+    failed: Boolean, mode: String, origin: ToolOrigin?, calls: (@Composable () -> Unit)? = null) {
     val recessed = LocalInsideReceipt.current
     val poll = tool.name == "process_output"
     if (!poll && shell.command.isBlank()) return
@@ -75,6 +75,7 @@ internal fun ShellTool(tool: MessageBlock.Tool, shell: ShellCommand, media: Tool
             if (media != null) ToolMediaContent(media.copy(text = ""), stringResource(R.string.tool_media_image))
             if (shell.note.isNotEmpty()) Text(shell.note, Modifier.padding(start = 12.dp, end = 12.dp, bottom = 10.dp),
                 style = CoderTheme.type.caption, color = colors.contentSecondary)
+            calls?.invoke()
         }
     }
     key(mode, auto && preview) {

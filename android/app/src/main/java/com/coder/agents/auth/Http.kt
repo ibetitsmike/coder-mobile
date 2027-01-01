@@ -1,5 +1,6 @@
 package com.coder.agents.auth
 
+import com.coder.agents.wire.parseableJson
 import java.io.IOException
 import java.io.InterruptedIOException
 import java.io.OutputStream
@@ -68,7 +69,7 @@ private fun Response.failure(): HttpFailure {
         return HttpFailure(code)
     }
     val data = try {
-        JSONObject(peekBody(16 * 1024).string())
+        JSONObject(peekBody(16 * 1024).string().parseableJson())
     } catch (_: JSONException) {
         return HttpFailure(code)
     } catch (_: IOException) {
@@ -89,7 +90,7 @@ private fun Response.failure(): HttpFailure {
 internal class ResponseTooLarge : IOException()
 
 internal suspend fun OkHttpClient.send(request: Request, maxBytes: Long = 1024L * 1024): String =
-    receive(request.newBuilder().header("Accept", "application/json").build(), maxBytes) { it?.string().orEmpty() }
+    receive(request.newBuilder().header("Accept", "application/json").build(), maxBytes) { it?.string().orEmpty().parseableJson() }
 
 internal suspend fun OkHttpClient.download(request: Request, maxBytes: Int): ByteArray =
     receive(request, maxBytes.toLong()) { it?.bytes() ?: ByteArray(0) }
