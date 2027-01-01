@@ -22,7 +22,7 @@ public final class CoderFigureMotion {
         }
     }
     @ObservationIgnored private let sleep: @MainActor (Duration) async throws -> Void
-    private var running: Task<Void, Never>?
+    private(set) var running: Task<Void, Never>?
 
     public init(sleep: @escaping @MainActor (Duration) async throws -> Void = { try await Task.sleep(for: $0) }) {
         self.sleep = sleep
