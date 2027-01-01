@@ -585,8 +585,8 @@ private fun RetryInfo(retry: TurnRetry) {
         value = 0L
     }
     FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-        if (seconds > 0) Text(stringResource(R.string.conversation_retry_in, seconds), style = CoderTheme.type.caption)
-        Text(stringResource(R.string.conversation_attempt, retry.attempt), style = CoderTheme.type.caption)
+        if (seconds > 0) Text(stringResource(R.string.conversation_retry_in, seconds), style = CoderTheme.type.caption, color = CoderTheme.colors.contentSecondary)
+        Text(stringResource(R.string.conversation_attempt, retry.attempt), style = CoderTheme.type.caption, color = CoderTheme.colors.contentSecondary)
     }
 }
 
