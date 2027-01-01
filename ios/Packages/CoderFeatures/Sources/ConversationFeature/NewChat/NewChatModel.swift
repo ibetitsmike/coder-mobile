@@ -21,7 +21,7 @@ public final class NewChatModel {
         didSet {
             guard text != oldValue else { return }
             removedFromShared = false
-            invisibleCharacterCount = HiddenCharacters.count(in: text)
+            invisibleCharacterCount = HiddenCharacters.count(in: text, isFile: false)
             if let linkPrompt, text != linkPrompt { isLinkPromptEdited = true }
             if !isSubmitting { persistDraft() }
         }
@@ -162,7 +162,7 @@ public final class NewChatModel {
         let storedDraft = usesStoredDraft ? storage.read(Self.draftStorageKey(entryProject)) : nil
         let draft = self.linkPrompt.map { EditorContent(text: $0, chips: []) } ?? EditorContent(storedDraft: storedDraft)
         text = draft.text
-        invisibleCharacterCount = HiddenCharacters.count(in: draft.text)
+        invisibleCharacterCount = HiddenCharacters.count(in: draft.text, isFile: false)
         removedFromShared = self.linkPrompt != nil && self.linkPrompt != linkPrompt
         chips = draft.chips
         selectedOrganizationID = entryProject?.organizationID ?? storage.read(Self.organizationKey)

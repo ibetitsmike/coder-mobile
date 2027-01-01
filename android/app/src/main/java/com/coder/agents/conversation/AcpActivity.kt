@@ -1,7 +1,6 @@
 package com.coder.agents.conversation
 
 import org.json.JSONArray
-import org.json.JSONException
 import org.json.JSONObject
 
 internal fun acpActivity(messages: JSONArray?): MessageContent = activity(transcriptParts(messages))
@@ -79,7 +78,7 @@ private fun JSONObject.transcriptRole() = opt("role") == "assistant" || opt("rol
 
 internal fun parseRecord(value: Any?): JSONObject? = when (value) {
     null, JSONObject.NULL -> null
-    is String -> if (value.isEmpty()) null else try { JSONObject(value) } catch (_: JSONException) { null }
+    is String -> if (value.isEmpty()) null else parsedOrNull { JSONObject(value) }
     is JSONObject -> value
     else -> null
 }

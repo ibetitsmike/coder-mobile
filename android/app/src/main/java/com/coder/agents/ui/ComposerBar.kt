@@ -352,7 +352,7 @@ private fun ComposerNotices(view: ConversationView, feed: ConversationFeed, offl
             is ContextAction -> view.accepts(error.action)
             Submission.Plan -> view.editable && state.connected
             Submission.Interrupt -> view.canInterrupt
-            is QueueChange, is ToolReply -> false
+            is QueueChange, is ToolReply, is WorkspaceAnswer -> false
         }
         Snackbar(Modifier.padding(horizontal = 8.dp).semantics { liveRegion = LiveRegionMode.Polite },
             containerColor = colors.surfaceSecondary, contentColor = colors.contentDestructive,
@@ -401,6 +401,7 @@ internal fun EditAndQueue(view: ConversationView, onCancel: (ComposerEdit) -> Un
 private fun Submission.failureLabel(): Int = when (this) {
     is ContextAction -> command.failureLabel()
     is WorkspaceChange -> R.string.workspace_binding_failed
+    is WorkspaceAnswer -> R.string.workspace_request_failed
     Submission.Plan -> R.string.composer_plan_failed
     ChatCommand.Clear -> R.string.command_clear_failed
     ChatCommand.Compact -> R.string.command_compact_failed

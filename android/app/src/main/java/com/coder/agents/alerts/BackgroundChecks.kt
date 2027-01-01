@@ -221,7 +221,7 @@ internal class BackgroundChecks(private val context: Context, val account: Accou
                     if (kind == NotificationKind.Failures) chat.error else chat.lastTurn.takeIf { kind == NotificationKind.Finishes })
                 val result = pending[chat.id]
                 val question = result?.question?.takeUnless { it.async && ledger.announced(chat.id, it.id) }
-                add(ChatAlert(turn, question, plan = result?.plan == true))
+                add(ChatAlert(turn, question, plan = result?.plan == true, workspace = result?.workspace == true))
             }
             if (chats != null && NotificationKind.NeedsYou in kinds) for (chat in chats) {
                 if (chat.status !in runningStatuses || chat.id in keep) continue

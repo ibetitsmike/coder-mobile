@@ -18,6 +18,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
 import com.coder.agents.R
+import com.coder.agents.chats.ChatStatus
 import com.coder.agents.conversation.*
 import com.coder.agents.git.GitPanel
 import com.coder.agents.files.fileNameText
@@ -36,16 +37,20 @@ internal fun ConversationTools(tools: List<MessageBlock.Tool>, transcript: Trans
         Render(tools.single())
         return
     }
-    val reading = tools.any(state::running)
-    val label = stringResource(if (reading) R.string.tool_reading_files else R.string.tool_read_files, tools.size)
-    val saved = rememberSaveableStateHolder()
     if (tools.any { it.rewritten }) Text(stringResource(R.string.tool_policy), style = CoderTheme.type.label)
-    ToolCard(label, detail = null, running = reading, failed = tools.any { state.result(it)?.failed == true },
+    FoldedReads(tools.size, tools.any(state::running), tools.any { state.result(it)?.failed == true }) {
+        tools.forEach { tool -> key(tool.id) { Render(tool) } }
+    }
+}
+
+@Composable
+internal fun FoldedReads(count: Int, reading: Boolean, failed: Boolean, content: @Composable () -> Unit) {
+    val label = stringResource(if (reading) R.string.tool_reading_files else R.string.tool_read_files, count)
+    val saved = rememberSaveableStateHolder()
+    ToolCard(label, detail = null, running = reading, failed = failed,
         initiallyExpanded = false, leadingIcon = { ToolIcon("read_file", reading) }) {
         saved.SaveableStateProvider("files") {
-            Column(Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                tools.forEach { tool -> key(tool.id) { Render(tool) } }
-            }
+            Column(Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) { content() }
         }
     }
 }
@@ -53,8 +58,9 @@ internal fun ConversationTools(tools: List<MessageBlock.Tool>, transcript: Trans
 private const val maxAcpDepth = 3
 
 @Composable
-private fun ConversationTool(tool: MessageBlock.Tool, result: ToolResult?, running: Boolean,
-    view: ConversationView, transcript: Transcript, state: Transcript.Tools, feed: ConversationFeed?, depth: Int = 0) {
+internal fun ConversationTool(tool: MessageBlock.Tool, result: ToolResult?, running: Boolean,
+    view: ConversationView, transcript: Transcript, state: Transcript.Tools, feed: ConversationFeed?, depth: Int = 0,
+    signals: Map<String, String> = transcript.signals) {
     val prefs = view.preferences
     val args = remember(tool.args) { tool.args.fields() }
     val output = remember(result?.value) { result?.value.fields() }
@@ -117,9 +123,13 @@ private fun ConversationTool(tool: MessageBlock.Tool, result: ToolResult?, runni
         }
         return
     }
-    val shell = remember(tool, result, running, transcript.signals) { tool.shell(result, running, transcript.signals) }
+    val shell = remember(tool, result, running, signals) { tool.shell(result, running, signals) }
     if (shell != null) {
-        ShellTool(tool, shell, result?.media, running, failed, prefs.shell, toolOrigin(tool, result, showsIntent = false, mcp))
+        val runsTools = name == "bash" && depth == 0 && !tool.providerExecuted
+        val message = if (runsTools && feed != null) remember(transcript, tool) { transcript.messageId(tool) } else null
+        ShellTool(tool, shell, result?.media, running, failed, prefs.shell, toolOrigin(tool, result, showsIntent = false, mcp),
+            calls = if (message == null || feed == null) null else ({ InnerToolCards(message, tool, result, running, view, transcript, state, feed) }))
+        if (runsTools && running && view.history?.status == ChatStatus.RequiresAction) InnerNoteText(stringResource(R.string.inner_waiting))
         return
     }
     if (name == "edit_files" || name == "write_file") {
@@ -189,7 +199,7 @@ private fun ConversationTool(tool: MessageBlock.Tool, result: ToolResult?, runni
         ToolCard(label, detail, running = running, failed = failed,
             initiallyExpanded = name == "advisor" && running || screenshot,
             leadingIcon = { ToolIcon(name, running, servers.running(tool, result)) },
-            proseHeader = name == "chat_summarized" || name == "chat_cleared", origin = origin,
+            proseHeader = name == "chat_summarized" || name == "chat_cleared" || name == "request_workspace", origin = origin,
             content = if (media == null) null else ({
                 if (!detail.isNullOrBlank()) ToolDetail(AnnotatedString(detail))
                 ToolMediaContent(media, stringResource(if (screenshot) R.string.tool_screenshot_image else R.string.tool_media_image))

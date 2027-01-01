@@ -92,7 +92,7 @@ public final class DefaultScheduleModel {
                 self.isOffered = true
                 self.loadError = nil
                 if self.form == before, self.form == self.saved?.form, self.waiting == nil, self.saveError == nil {
-                    let answer = SavedDefaultSchedule(body: body, timeZone: self.timeZone)
+                    let answer = try SavedDefaultSchedule(body: body, timeZone: self.timeZone)
                     self.saved = answer
                     self.form = answer.form
                 }
@@ -161,7 +161,7 @@ public final class DefaultScheduleModel {
             return
         }
         do {
-            let current = SavedDefaultSchedule(body: try await service.schedule(), timeZone: timeZone)
+            let current = try SavedDefaultSchedule(body: try await service.schedule(), timeZone: timeZone)
             guard form == next else { return }
             let recovered = failedBody != nil && failedBody == current.body
             if current != before && !recovered {
@@ -187,7 +187,7 @@ public final class DefaultScheduleModel {
                 return
             }
             failedBody = body
-            let answer = SavedDefaultSchedule(body: try await service.save(body), timeZone: timeZone)
+            let answer = try SavedDefaultSchedule(body: try await service.save(body), timeZone: timeZone)
             saved = answer
             if form == next {
                 form = answer.form

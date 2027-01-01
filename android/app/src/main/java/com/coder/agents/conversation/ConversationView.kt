@@ -69,6 +69,7 @@ internal data class ConversationView(
     val starting: Boolean = false,
     val startError: StartError? = null,
     val capacity: CapacityNotice? = null,
+    val workspaceRequest: WorkspaceRequest? = null,
     /** When the server last confirmed what is on screen, while it may be old. Null once the chat was read again. */
     val copiedAt: Instant? = null,
 ) {

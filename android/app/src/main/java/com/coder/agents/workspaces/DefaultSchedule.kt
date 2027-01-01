@@ -6,6 +6,7 @@ import androidx.compose.runtime.setValue
 import com.coder.agents.R
 import com.coder.agents.auth.HttpFailure
 import com.coder.agents.auth.Session
+import com.coder.agents.wire.deepPart
 import com.coder.agents.wire.jsonBody
 import com.coder.agents.wire.optional
 import java.math.BigDecimal
@@ -21,6 +22,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import okhttp3.Request
 import org.json.JSONArray
+import org.json.JSONException
 import org.json.JSONObject
 
 private const val saveDelay = 1_000L
@@ -78,6 +80,8 @@ internal class SavedDefaultSchedule(
 // scheduleToFormValues (userWorkspaceSchedule.ts). A part that is off keeps
 // usable values, so its switch shows a complete schedule.
 internal fun decodeDefaultSchedule(body: String, zone: String): SavedDefaultSchedule {
+    // A save sends the whole object back.
+    if (deepPart in body) throw JSONException("Nested too deeply")
     val row = JSONObject(body)
     val cron = row.optional("autostart_schedule").orEmpty()
     val ttl = row.optLong("ttl_ms").takeIf { it > 0 }

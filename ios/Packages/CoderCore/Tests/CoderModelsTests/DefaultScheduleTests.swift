@@ -110,7 +110,7 @@ struct DefaultScheduleTests {
         let fixture = try loadContract()
         #expect(!fixture.schedules.isEmpty)
         for testCase in fixture.schedules {
-            let saved = SavedDefaultSchedule(body: testCase.response, timeZone: fixture.deviceTimezone)
+            let saved = try SavedDefaultSchedule(body: testCase.response, timeZone: fixture.deviceTimezone)
             let expected = testCase.form
             let form = DefaultSchedule(
                 autostart: AutostartForm(
@@ -132,7 +132,7 @@ struct DefaultScheduleTests {
         let fixture = try loadContract()
         #expect(!fixture.edits.isEmpty)
         for testCase in fixture.edits {
-            let saved = SavedDefaultSchedule(body: testCase.response, timeZone: fixture.deviceTimezone)
+            let saved = try SavedDefaultSchedule(body: testCase.response, timeZone: fixture.deviceTimezone)
             var next = saved.form
             if let edit = testCase.edit.autostart {
                 next.autostart.isOn = edit.on ?? true
@@ -179,7 +179,7 @@ struct DefaultScheduleTests {
         let fixture = try loadContract()
         #expect(!fixture.schedules.isEmpty)
         for testCase in fixture.schedules {
-            let saved = SavedDefaultSchedule(body: testCase.response, timeZone: fixture.deviceTimezone)
+            let saved = try SavedDefaultSchedule(body: testCase.response, timeZone: fixture.deviceTimezone)
             #expect(saved.request(for: saved.form) == testCase.response, Comment(rawValue: testCase.name))
         }
     }

@@ -1,6 +1,5 @@
 import CoderModels
 import DesignKit
-import CoderModels
 import Foundation
 import MarkdownKit
 import SwiftUI
