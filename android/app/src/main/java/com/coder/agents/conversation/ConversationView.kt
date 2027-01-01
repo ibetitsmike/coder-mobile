@@ -62,6 +62,7 @@ internal data class ConversationView(
     val prompts: List<String> = emptyList(),
     val contextSettings: ContextSettings? = null,
     val contextRefresh: ContextRefresh = ContextRefresh.Idle,
+    val compactionSave: CompactionSave = CompactionSave.Idle,
     val workspaces: List<ChatWorkspace>? = null,
     val workspaceListFailed: Boolean = false,
     val workspaceFailed: Boolean = false,

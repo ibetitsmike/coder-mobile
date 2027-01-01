@@ -26,6 +26,7 @@ import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
@@ -37,6 +38,7 @@ import kotlinx.coroutines.yield
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.Request
+import okhttp3.RequestBody
 import okio.Buffer
 import org.json.JSONArray
 import org.json.JSONObject
@@ -128,6 +130,67 @@ class ConversationFeedTest : ConversationServer() {
             feed.refreshContext()
             assertEquals(ContextRefresh.Done, feed.view.value.contextRefresh)
             assertEquals(2, attempts.get())
+            job.cancelAndJoin()
+        }
+    }
+
+    @Test fun `a threshold from the sheet shows once the server has it and a refusal keeps the old one`() = runBlocking {
+        val methods = CopyOnWriteArrayList<String>()
+        var status = 204
+        val feed = feed(titled("Chat"), write = { request ->
+            if (!request.url.encodedPath.endsWith("/user-compaction-thresholds/m")) 400 to "" else {
+                methods += request.method
+                status to ""
+            }
+        }) { 200 to newest }
+        withTimeout(5000) {
+            val job = launch { feed.run() }
+            opened.receive()
+            feed.view.first { it.editable && it.contextSettings != null }
+            fun personal() = feed.view.value.contextSettings!!.personal
+            feed.saveCompaction("m", 75)
+            assertTrue(methods.isEmpty())
+            feed.saveCompaction("m", 40)
+            feed.saveCompaction("m", 40)
+            assertEquals(mapOf("m" to 40.0), personal())
+            assertEquals(CompactionSave.Idle, feed.view.value.compactionSave)
+            status = 500
+            feed.saveCompaction("m", 60)
+            assertEquals(CompactionSave.SaveFailed, feed.view.value.compactionSave)
+            feed.saveCompaction("m", null)
+            assertEquals(CompactionSave.ResetFailed, feed.view.value.compactionSave)
+            assertEquals(mapOf("m" to 40.0), personal())
+            feed.forgetCompactionFailure()
+            assertEquals(CompactionSave.Idle, feed.view.value.compactionSave)
+            status = 204
+            feed.saveCompaction("m", null)
+            assertEquals(emptyMap<String, Double>(), personal())
+            assertEquals(listOf("PUT", "PUT", "DELETE", "DELETE"), methods)
+            job.cancelAndJoin()
+        }
+    }
+
+    @Test fun `of the thresholds that wait for a reset only the last is sent`() = runBlocking {
+        val sent = CopyOnWriteArrayList<String>()
+        val asked = CompletableDeferred<Unit>()
+        val release = CountDownLatch(1)
+        val feed = feed(titled("Chat"), write = { request ->
+            sent += request.method + (request.body as RequestBody).let { body -> Buffer().also(body::writeTo).readUtf8() }
+            asked.complete(Unit)
+            release.await(5, TimeUnit.SECONDS)
+            204 to ""
+        }) { 200 to newest }
+        withTimeout(5000) {
+            val job = launch { feed.run() }
+            opened.receive()
+            feed.view.first { it.editable && it.contextSettings != null }
+            val reset = launch { feed.saveCompaction("m", null) }
+            asked.await()
+            val waiting = listOf(40, 60).map { launch(start = CoroutineStart.UNDISPATCHED) { feed.saveCompaction("m", it) } }
+            release.countDown()
+            (waiting + reset).joinAll()
+            assertEquals(listOf("DELETE", "PUT{\"threshold_percent\":60}"), sent)
+            assertEquals(mapOf("m" to 60.0), feed.view.value.contextSettings!!.personal)
             job.cancelAndJoin()
         }
     }
