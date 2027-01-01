@@ -33,6 +33,10 @@ struct ComposerView: View {
     /// Kept clear below the top bars, as the "/" menu keeps.
     nonisolated static let roomMargin: CGFloat = 8
 
+    /// The limits come from these heights and change them again. Without the rounding, the last
+    /// bits of a height never settle, and the screen lays out forever.
+    nonisolated static func settled(_ height: CGFloat) -> CGFloat { (height * 64).rounded() / 64 }
+
     /// How tall the composer may be between `top` and `bottom`, and its
     /// text: what is left once the rest of the composer, its strips and
     /// controls, has its height. The rest is the measured composer minus
@@ -110,7 +114,7 @@ struct ComposerView: View {
                     .allowsHitTesting(false)
             }
         }
-        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { composerHeight = $0 }
+        .onGeometryChange(for: CGFloat.self) { Self.settled($0.size.height) } action: { composerHeight = $0 }
         // With too little room even for one line of text, as in landscape
         // with the keyboard up, the composer scrolls instead of pushing the
         // screen up under the bars, its text and the controls below first.
@@ -216,7 +220,7 @@ struct ComposerView: View {
                     recallsPrompts: true,
                     onKey: handleKey
                 )
-                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { textHeight = $0 }
+                    .onGeometryChange(for: CGFloat.self) { Self.settled($0.size.height) } action: { textHeight = $0 }
                     .id(Self.textID)
                     .overlay(alignment: .topLeading) {
                         if model.text.isEmpty {

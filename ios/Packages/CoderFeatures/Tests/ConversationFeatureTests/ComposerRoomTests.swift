@@ -65,4 +65,12 @@ import Testing
         #expect(ScreenRoom.bottom(safeBottom: 1356, keyboard: CGRect(x: 300, y: 700, width: 320, height: 250), window: window) == 1356)
         #expect(ScreenRoom.bottom(safeBottom: 1356, keyboard: .zero, window: window) == 1356)
     }
+
+    @Test("Heights that differ only in their last bits are the same height, so the layout settles")
+    func heightsSettle() {
+        let height: CGFloat = 97 / 3
+        #expect(height != height.nextUp)
+        #expect(ComposerView.settled(height) == ComposerView.settled(height.nextUp))
+        #expect(abs(ComposerView.settled(height) - height) < 0.01)
+    }
 }
