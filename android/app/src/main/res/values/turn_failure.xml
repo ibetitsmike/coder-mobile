@@ -1,0 +1,18 @@
+<resources>
+    <string name="failure_overloaded">Service overloaded</string>
+    <string name="failure_rate_limit">Rate limited</string>
+    <string name="failure_timeout">Request timed out</string>
+    <string name="failure_stalled">Response stalled</string>
+    <string name="failure_auth">Authentication failed</string>
+    <string name="failure_config">Configuration error</string>
+    <string name="failure_usage_limit">Usage limit reached</string>
+    <string name="failure_missing_key">Chat interrupted</string>
+    <string name="failure_provider_disabled">Provider disabled</string>
+    <string name="failure_content_filter">Response blocked</string>
+    <string name="failure_hook">Lifecycle hook failed</string>
+    <string name="failure_policy">Blocked by policy</string>
+    <string name="failure_other">Request failed</string>
+    <string name="failure_retrying">Retrying request</string>
+    <string name="failure_http">HTTP %1$d</string>
+    <string name="failure_status">Status</string>
+</resources>

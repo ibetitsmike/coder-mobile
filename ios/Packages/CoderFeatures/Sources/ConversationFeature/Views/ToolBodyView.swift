@@ -189,12 +189,16 @@ struct ToolBodyView: View {
                 }
             }
         case .text(let text, let isError):
-            Text(verbatim: text)
-                .coderTextStyle(.callout)
-                .foregroundStyle(isError ? CoderColor.destructive : CoderColor.contentSecondary)
-                .padding(.horizontal, CoderMetrics.space12)
-                .padding(.vertical, 10)
-                .textSelection(.enabled)
+            let long = LongText(text, limit: .code)
+            VStack(alignment: .leading, spacing: 0) {
+                Text(verbatim: long.shown)
+                    .coderTextStyle(.callout)
+                    .foregroundStyle(isError ? CoderColor.destructive : CoderColor.contentSecondary)
+                    .padding(.horizontal, CoderMetrics.space12)
+                    .padding(.vertical, 10)
+                    .textSelection(.enabled)
+                if long.isCut { ToolRestTooLong() }
+            }
         case .rows(let rows):
             VStack(alignment: .leading, spacing: 6) {
                 ForEach(Array(rows.enumerated()), id: \.offset) { index, row in
@@ -350,15 +354,27 @@ struct CodeBox: View {
     var color: Color = CoderColor.contentSecondary
 
     var body: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            Text(verbatim: text)
-                .coderTextStyle(.codeBlock)
-                .foregroundStyle(color)
-                .fixedSize(horizontal: true, vertical: false)
-                .textSelection(.enabled)
-                .padding(.horizontal, CoderMetrics.space12)
-                .padding(.vertical, 10)
+        let long = LongText(text, limit: .code)
+        VStack(alignment: .leading, spacing: 0) {
+            ScrollView(.horizontal, showsIndicators: false) {
+                Text(verbatim: long.shown)
+                    .coderTextStyle(.codeBlock)
+                    .foregroundStyle(color)
+                    .fixedSize(horizontal: true, vertical: false)
+                    .textSelection(.enabled)
+                    .padding(.horizontal, CoderMetrics.space12)
+                    .padding(.vertical, 10)
+            }
+            if long.isCut { ToolRestTooLong() }
         }
+    }
+}
+
+private struct ToolRestTooLong: View {
+    var body: some View {
+        RestTooLong(copiesAll: false)
+            .padding(.horizontal, CoderMetrics.space12)
+            .padding(.bottom, 10)
     }
 }
 

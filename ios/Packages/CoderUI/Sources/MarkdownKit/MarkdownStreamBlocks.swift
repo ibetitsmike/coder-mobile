@@ -3,18 +3,20 @@ import Markdown
 
 private nonisolated struct ParsedTail: Sendable {
     let isCode: [Bool], starts: [Int], lastLine: Int
-    let blocks: [MarkdownBlock?], endsInOpenFence: Bool
+    let converted: [MarkdownConverter.Child], endsInOpenFence: Bool
+    /// The child from which the rest shows as it was written.
+    let over: Int?
 
-    init(_ tail: String, options: MarkdownParseOptions) {
+    init(_ tail: String, options: MarkdownParseOptions, limits: MarkdownLimits) {
         let document = Document(parsing: tail, options: .disableSmartOpts)
         let children = Array(document.children)
         let lines = lineStarts(tail)
         starts = children.compactMap { $0.range.map { lines[$0.lowerBound.line - 1] } }
         lastLine = lines[lines.count - 1]
-        let converter = MarkdownConverter(source: tail, options: options)
-        blocks = children.map { converter.block($0) }
+        converted = MarkdownConverter(source: tail, options: options, limits: limits).children(document)
+        over = converted.last?.limits.isOver == true ? converted.count - 1 : nil
         isCode = children.map { $0 is CodeBlock }
-        endsInOpenFence = MarkdownKit.endsInOpenFence(document, source: tail)
+        endsInOpenFence = over == nil && MarkdownKit.endsInOpenFence(document, source: tail)
     }
 }
 
@@ -35,6 +37,8 @@ final class MarkdownStreamParser {
     /// that ends at a line start.
     private(set) var finishedLength = 0
     private var finished: [MarkdownBlock] = []
+    /// What `finished` leaves. Once it is over, everything after `finished` shows as it was written.
+    private var limits = MarkdownLimits()
     /// The first `finishedLength` bytes of `previous`, repaired.
     private var finishedSource = ""
     /// How much of `previous` was scanned for `]:`.
@@ -55,6 +59,7 @@ final class MarkdownStreamParser {
             self.options = options
             finishedLength = 0
             finished = []
+            limits = MarkdownLimits()
             finishedSource = ""
             scannedLength = 0
             parsesWholeText = false
@@ -63,36 +68,51 @@ final class MarkdownStreamParser {
         scanForWholeTextMarkers(&source)
 
         let tail = text(source, from: finishedLength)
+        if limits.isOver { return (finished + [markdownAsWritten(tail)], false) }
         let delimiters = MarkdownNesting.delimiters(tail)
         if delimiters > MarkdownNesting.maxDelimiters {
             if parsesWholeText { return ([.paragraph([.text(source)])], false) }
             return (finished + [.paragraph([.text(tail)])], false)
         }
         let parsed = delimiters <= MarkdownNesting.shallowDelimiters
-            ? ParsedTail(tail, options: options)
-            : MarkdownNesting.onDeepStack { ParsedTail(tail, options: options) }
-        let cut = finishedChildren(parsed.isCode.count, starts: parsed.starts, lastLine: parsed.lastLine)
+            ? ParsedTail(tail, options: options, limits: limits)
+            : MarkdownNesting.onDeepStack { [limits] in ParsedTail(tail, options: options, limits: limits) }
+        var cut = finishedChildren(parsed.isCode.count, starts: parsed.starts, lastLine: parsed.lastLine)
+        let over = parsesWholeText ? nil : parsed.over.flatMap { $0 <= cut.count ? $0 : nil }
+        if let over { cut = (over, over > 0 ? parsed.starts[over] : 0) }
         if cut.count > 0 {
             let source = text(tail, to: cut.length)
             let repaired = repairing(tail, parsed.isCode[..<cut.count], starts: parsed.starts, in: 0..<cut.length, finished: true)
             finishedSource += repaired
             finishedLength += cut.length
             if !parsesWholeText {
-                finished += repaired == source
-                    ? parsed.blocks[..<cut.count].compactMap { $0 }
-                    : parseMarkdown(repaired, options: options)
+                if repaired == source {
+                    finished += parsed.converted[..<cut.count].compactMap(\.block)
+                    limits = parsed.converted[cut.count - 1].limits
+                } else {
+                    finished += parseMarkdown(repaired, options: options, limits: &limits)
+                }
             }
+        }
+        if over != nil {
+            limits.pieces = -1
+            return (finished + [markdownAsWritten(text(source, from: finishedLength))], false)
         }
         let growing = text(tail, from: cut.length)
         let repaired = repairing(tail, parsed.isCode[cut.count...], starts: parsed.starts, in: cut.length..<tail.utf8.count, finished: false)
         let blocks = if parsesWholeText {
             parseMarkdown(finishedSource + repaired, options: options)
         } else if repaired == growing {
-            finished + parsed.blocks[cut.count...].compactMap { $0 }
+            finished + parsed.converted[cut.count...].compactMap(\.block)
         } else {
-            finished + parseMarkdown(repaired, options: options)
+            finished + parseGrowing(repaired, options: options)
         }
         return (blocks, parsed.endsInOpenFence)
+    }
+
+    private func parseGrowing(_ source: String, options: MarkdownParseOptions) -> [MarkdownBlock] {
+        var limits = limits
+        return parseMarkdown(source, options: options, limits: &limits)
     }
 
     /// How many of the top-level blocks can no longer change, and the UTF-8
