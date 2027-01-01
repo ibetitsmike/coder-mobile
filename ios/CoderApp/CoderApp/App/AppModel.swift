@@ -516,6 +516,7 @@ final class AppModel {
     private let shareInbox: ShareInbox?
     private let quickActions: QuickActions?
     private let startGuard: StartGuard?
+    @ObservationIgnored private var removesOldSignIns: Bool
 
     /// The app's one model, which App Intents reach too: Siri can run one
     /// before any window exists.
@@ -529,7 +530,10 @@ final class AppModel {
                 guard let model else { return nil }
                 return model.foldersToKeep
             })
-        }
+        },
+        // Settings that were first read before the phone was unlocked can look empty.
+        removesOldSignIns: UIApplication.shared.isProtectedDataAvailable
+            && ProcessInfo.processInfo.environment["ActivePrewarm"] != "1"
     )
     private static let requireBiometryKey = "coder.device.requireBiometry"
     private static let log = Logger(subsystem: "com.coder.ios", category: "App")
@@ -539,12 +543,14 @@ final class AppModel {
         shareInbox: ShareInbox? = Bundle.main.bundleIdentifier.flatMap(ShareInbox.init(appID:)),
         quickActions: QuickActions? = nil,
         startGuard: StartGuard? = nil,
-        copies: ((AppModel) -> CopyAccess)? = nil
+        copies: ((AppModel) -> CopyAccess)? = nil,
+        removesOldSignIns: Bool = false
     ) {
         self.auth = auth
         self.shareInbox = shareInbox
         self.quickActions = quickActions
         self.startGuard = startGuard
+        self.removesOldSignIns = removesOldSignIns
         self.defaults = defaults
         requireBiometry = defaults.bool(forKey: Self.requireBiometryKey)
         self.copies = copies?(self)
@@ -556,6 +562,14 @@ final class AppModel {
             purgeDemo(server, account: account)
         }
         showLaunchPhase(prefill: prefill)
+    }
+
+    /// The first time the app is in front, which is before anyone can begin a sign-in. A cold start
+    /// counts as in the background while the model is made.
+    func cameToFront() {
+        guard removesOldSignIns else { return }
+        removesOldSignIns = false
+        auth.removeUnlisted()
     }
 
     /// The saved current account behind the lock, else onboarding.

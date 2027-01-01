@@ -38,6 +38,11 @@ private struct UntouchedStore: SecureStore {
     func delete(_ key: SecureStoreKey) throws {
         Issue.record("The demo deleted the Keychain item \(key.account)")
     }
+
+    func keys() throws -> [SecureStoreKey] {
+        Issue.record("The demo listed the Keychain items")
+        return []
+    }
 }
 
 /// A Keychain stand-in that holds a real account's credentials.
@@ -55,6 +60,10 @@ final class MemoryStore: SecureStore, @unchecked Sendable {
 
     func delete(_ key: SecureStoreKey) throws {
         lock.withLock { items[key] = nil }
+    }
+
+    func keys() throws -> [SecureStoreKey] {
+        lock.withLock { Array(items.keys) }
     }
 }
 

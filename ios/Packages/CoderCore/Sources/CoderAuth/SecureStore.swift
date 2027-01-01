@@ -18,6 +18,13 @@ public struct SecureStoreKey: Hashable, Sendable {
         self.item = item
     }
 
+    init?(account: String) {
+        let parts = account.split(separator: "#")
+        guard parts.count == 2, let item = Item(rawValue: String(parts[1])) else { return nil }
+        deployment = String(parts[0])
+        self.item = item
+    }
+
     /// The Keychain account attribute.
     public var account: String { "\(deployment)#\(item.rawValue)" }
 }
@@ -29,4 +36,6 @@ public protocol SecureStore: Sendable {
     func read(_ key: SecureStoreKey) throws -> Data?
     func write(_ data: Data, for key: SecureStoreKey) throws
     func delete(_ key: SecureStoreKey) throws
+    /// Every item in the store, also those of an earlier install.
+    func keys() throws -> [SecureStoreKey]
 }

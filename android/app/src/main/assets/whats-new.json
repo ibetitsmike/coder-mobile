@@ -1,5 +1,11 @@
 [
   {
+    "number": 51,
+    "date": "2027-01-01",
+    "text": "Change the text size of the terminal with two fingers. Every terminal keeps it.",
+    "try": "Open a terminal and move two fingers apart."
+  },
+  {
     "number": 50,
     "date": "2027-01-01",
     "text": "Set when a chat compacts its context right where you see how full the context is.",
