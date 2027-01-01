@@ -634,7 +634,10 @@ What differs in a wide window is at the end.
 **The bar** floats 16 dp from the sides above the system's bar and has Chats,
 Projects, Automate and Workspaces. It takes the place of the tabs. Every tab has
 the same width, with three tabs too, and all labels have one size (product owner,
-2026-12-31).
+2026-12-31). On iOS the tabs are called Agents, Projects, Automations and Workspaces,
+as in the product owner's demo (2027-01-01). The page behind Agents is still called
+Chats, and below "the tab Chats" and "Automate" are these two. All four labels shrink
+together until the longest fits.
 
 - Automate is there only when the deployment has automations. What it said last
   time counts until it has answered, so the bar does not change at every start.

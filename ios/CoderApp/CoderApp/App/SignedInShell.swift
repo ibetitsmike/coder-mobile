@@ -581,7 +581,7 @@ struct SignedInShell: View {
         }
     }
 
-    /// A second tap on Projects or Automate closes the open page.
+    /// A second tap on Projects or Automations closes the open page.
     private func selectRegular(_ tab: BottomBarTab) {
         guard tab.id == place.tab else { return place.show(tab.id) }
         switch tab {

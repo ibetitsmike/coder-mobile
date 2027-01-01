@@ -26,9 +26,9 @@ struct AccountPanelTests {
     @Test func tabsAreReadWithoutThem() async throws {
         let labels = try await labels(argument: "CoderInitialTab", value: "agents", until: "Search chats")
         #expect(!labels.contains("Exit Demo"))
-        let read = labels.filter { ["Chats", "Projects", "Workspaces", "New chat"].contains($0) }
+        let read = labels.filter { ["Agents", "Chats", "Projects", "Workspaces", "New chat"].contains($0) }
         // The first is the page's title.
-        #expect(read == ["Chats", "New chat", "Chats", "Projects", "Workspaces"], "\(read)")
+        #expect(read == ["Chats", "New chat", "Agents", "Projects", "Workspaces"], "\(read)")
     }
 
     @Test func theBarKeepsTouchesFromTheRowsBehindIt() async throws {
