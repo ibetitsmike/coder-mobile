@@ -1,6 +1,9 @@
 package com.coder.agents.conversation
 
+import android.content.Context
+import com.coder.agents.auth.CredentialStore
 import com.coder.agents.wire.optional
+import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -52,6 +55,31 @@ internal class ChatDraftStore(
         lock.withLock {
             contents = null
             write(null)
+        }
+    }
+}
+
+/** One store per account for as long as the app runs, so a save that comes late cannot undo the end of an account. */
+internal class DraftStores(
+    private val read: suspend (String) -> JSONObject?,
+    private val write: suspend (String, JSONObject?) -> Unit,
+) {
+    private val stores = ConcurrentHashMap<String, ChatDraftStore>()
+
+    fun of(key: String): ChatDraftStore = stores.computeIfAbsent(key) { ChatDraftStore({ read(key) }, { write(key, it) }) }
+
+    suspend fun end(key: String) {
+        val store = of(key)
+        stores.remove(key, store)
+        store.clear()
+    }
+
+    companion object {
+        private var instance: DraftStores? = null
+
+        @Synchronized
+        fun get(context: Context): DraftStores = instance ?: CredentialStore(context.applicationContext).let { files ->
+            DraftStores(files::read, files::write).also { instance = it }
         }
     }
 }
