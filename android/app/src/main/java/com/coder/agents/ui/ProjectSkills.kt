@@ -246,46 +246,49 @@ private fun SkillEditorSheet(model: ProjectSkillsModel, name: String?, onClose: 
         return !confirmDiscard
     }
     AgentSheet(onDismissRequest = onClose, canHide = ::canClose) {
-        Row(
-            Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            TextButton(onClick = { if (canClose()) onClose() }, enabled = !editor.saving) {
-                Text(stringResource(
-                    if (editor.isReadOnly) R.string.project_skills_editor_close else R.string.project_skills_editor_cancel))
-            }
-            Spacer(Modifier.weight(1f))
-            if (!editor.isReadOnly) Button(
-                onClick = { scope.launch { if (editor.submit()) onClose() } },
-                enabled = editor.canSave,
+        SheetForm({
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                if (editor.saving) CoderSpinner(label = null) else Text(stringResource(R.string.project_skills_editor_save))
-            }
-        }
-        Column(
-            Modifier.weight(1f, fill = false).fillMaxWidth().imePadding()
-                .verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            val title = when {
-                editor.isCreate -> stringResource(R.string.project_skills_editor_new)
-                editor.isReadOnly -> stringResource(R.string.project_skills_editor_view)
-                else -> stringResource(R.string.project_skills_editor_edit)
-            }
-            Text(title, style = type.heading)
-            Text(stringResource(R.string.project_skills_editor_description), style = type.bodySmall, color = colors.contentSecondary)
-            editor.submitError?.let { error ->
-                ErrorText(error, if (editor.isCreate) R.string.project_skills_error_create else R.string.project_skills_error_save)
-            }
-            val loadError = editor.loadError
-            when {
-                editor.hasOpened -> SkillEditorFields(editor)
-                loadError != null -> {
-                    ErrorText(loadError, R.string.project_skills_load_failed)
-                    TextButton(onClick = { scope.launch { editor.load() } }) { Text(stringResource(R.string.chat_retry)) }
+                TextButton(onClick = { if (canClose()) onClose() }, enabled = !editor.saving) {
+                    Text(stringResource(
+                        if (editor.isReadOnly) R.string.project_skills_editor_close else R.string.project_skills_editor_cancel))
                 }
-                else -> Box(Modifier.fillMaxWidth().padding(vertical = 24.dp),
-                    contentAlignment = Alignment.Center) { CoderSpinner() }
+                Spacer(Modifier.weight(1f))
+                if (!editor.isReadOnly) Button(
+                    onClick = { scope.launch { if (editor.submit()) onClose() } },
+                    enabled = editor.canSave,
+                ) {
+                    if (editor.saving) CoderSpinner(label = null) else Text(stringResource(R.string.project_skills_editor_save))
+                }
+            }
+        }) {
+            Column(
+                Modifier.weight(1f, fill = false).fillMaxWidth()
+                    .verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                val title = when {
+                    editor.isCreate -> stringResource(R.string.project_skills_editor_new)
+                    editor.isReadOnly -> stringResource(R.string.project_skills_editor_view)
+                    else -> stringResource(R.string.project_skills_editor_edit)
+                }
+                Text(title, style = type.heading)
+                Text(stringResource(R.string.project_skills_editor_description), style = type.bodySmall, color = colors.contentSecondary)
+                editor.submitError?.let { error ->
+                    ErrorText(error, if (editor.isCreate) R.string.project_skills_error_create else R.string.project_skills_error_save)
+                }
+                val loadError = editor.loadError
+                when {
+                    editor.hasOpened -> SkillEditorFields(editor)
+                    loadError != null -> {
+                        ErrorText(loadError, R.string.project_skills_load_failed)
+                        TextButton(onClick = { scope.launch { editor.load() } }) { Text(stringResource(R.string.chat_retry)) }
+                    }
+                    else -> Box(Modifier.fillMaxWidth().padding(vertical = 24.dp),
+                        contentAlignment = Alignment.Center) { CoderSpinner() }
+                }
             }
         }
     }

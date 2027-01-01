@@ -490,6 +490,8 @@ in ibetitsmike/coder (issue #367). Both apps have it.
   controls do not both fit, the card leaves until the keyboard does. Its state is
   kept. Android's chat header leaves in the same way, because in landscape the
   header, the controls and the keyboard alone hid the text (2027-01-01).
+  So do the buttons at the top of the project and project skill forms, which hid
+  half of the line being typed.
 - **When the apps read the request:** in the user's own chat that waits and has no
   parent, when the turn after the last user message has such a call with the
   outcome `waiting`. The web asks for every chat that waits. A call through `bash`
