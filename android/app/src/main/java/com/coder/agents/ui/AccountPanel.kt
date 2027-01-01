@@ -244,7 +244,7 @@ private fun AccountPanelContent(
                             Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 16.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            if (demo != null) DemoBadge() else Avatar(
+                            if (demo != null) DemoPicture(48.dp) else Avatar(
                                 host,
                                 account.avatar?.url?.toString(),
                                 48.dp,
@@ -252,10 +252,15 @@ private fun AccountPanelContent(
                             )
                             Column(Modifier.weight(1f).padding(start = 12.dp)) {
                                 Text(
-                                    demo?.displayName ?: account.username,
+                                    if (demo != null) stringResource(R.string.demo_user) else account.username,
                                     style = CoderTheme.type.barTitle,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
+                                )
+                                if (demo != null) Text(
+                                    stringResource(R.string.demo_signed_in),
+                                    style = CoderTheme.type.bodySmall,
+                                    color = CoderTheme.colors.contentSecondary,
                                 )
                             }
                         }

@@ -160,6 +160,7 @@ internal fun AgentsHome(signedIn: SignedIn, home: Home, savedCount: Int, selecti
     CompositionLocalProvider(
         LocalWorkspaceLogs provides signedIn.workspaceLogs,
         LocalImageOrigin provides origin,
+        LocalExitDemo provides onSignOut.takeIf { demo },
         LocalProjectIcons provides remember(account) { DeploymentIcons(origin) },
         LocalMarkdownEngine provides rememberMarkdownEngine(),
         LocalOpenWindow provides if (LocalConfiguration.current.smallestScreenWidthDp < railThreshold.value) null else { section, id ->

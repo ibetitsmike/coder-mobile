@@ -45,7 +45,6 @@ internal class DemoServer(now: () -> Instant = Instant::now, read: (String) -> S
         timestamp.replace(read(name)) { Instant.parse(it.value).plus(offset).toString() }
     }
     private val user = JSONObject(fixture("user"))
-    val displayName = user.getString("name")
     private val settings = DemoSettings(fixture)
     private val workspaces = DemoWorkspaces(fixture, now)
     private val chats = DemoChats(fixture, scope, this, ::publish)
