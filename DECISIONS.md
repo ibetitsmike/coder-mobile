@@ -1500,6 +1500,8 @@ shows most of a template's fields at once.
   web's tab does. A masked field shows its value only while its button is on,
   and hides it again when the app leaves the foreground, so the app
   switcher's snapshot never holds it.
+- On iOS leaving the form asks "Discard your changes?" while a value differs from
+  what it was (2027-01-01).
 
 ### P34 The parameters form on another template version (2026-12-10)
 
