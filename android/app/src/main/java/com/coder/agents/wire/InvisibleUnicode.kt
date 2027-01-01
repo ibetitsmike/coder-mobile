@@ -24,7 +24,7 @@ internal fun countInvisibleCharacters(text: String, file: Boolean = true): Int =
 internal fun shownText(text: String, file: Boolean = true): String = hiddenText(text, replace = true, file = file)
 
 /** Remove hidden characters from text received from another app or a link. */
-internal fun withoutHidden(text: String): String = hiddenText(text, replace = false, file = true)
+internal fun withoutHidden(text: String): String = hiddenText(text, replace = false, file = false)
 
 private fun hiddenText(text: String, replace: Boolean, file: Boolean): String {
     var result: StringBuilder? = null

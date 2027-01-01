@@ -32,6 +32,18 @@ struct InvisibleUnicodeTests {
         #expect(composer.invisibleCharacterCount == 1)
     }
 
+    @Test("A byte order mark at the start of a line counts, because a prompt is not a file")
+    func byteOrderMark() throws {
+        let text = "\u{FEFF}Ship\n\u{FEFF}it"
+        let composer = try ComposerFixture().composer
+        composer.text = text
+        #expect(composer.invisibleCharacterCount == 2)
+        let newChat = try NewChatFixture(storage: [NewChatModel.draftKey: text]).model
+        #expect(newChat.invisibleCharacterCount == 2)
+        newChat.text = "\u{FEFF}Ship"
+        #expect(newChat.invisibleCharacterCount == 1)
+    }
+
     @Test("Shared text loses its hidden characters, and the composer says so until the next edit")
     func sharedText() throws {
         let note = "Hidden characters were removed from the shared text."
