@@ -95,6 +95,7 @@ final class SignedInSession: Identifiable {
     /// live in memory: the New chat draft has one key for every deployment,
     /// so a demo that wrote it would change the draft of a real one.
     let drafts: DraftStorage
+    let portPreferences: PortProtocolPreference
     let store: SessionDefaults
     let uploads: BackgroundUploads
     @ObservationIgnored var inboxWatch: Task<Void, Never>?
@@ -142,13 +143,14 @@ final class SignedInSession: Identifiable {
         self.keepsChats = keepsChats
         let store = store ?? SessionDefaults(defaults)
         self.store = store
-        drafts = demo == nil ? store.drafts : .inMemory()
+        let scope = account.notificationScope
+        drafts = demo == nil ? store.drafts(scope) : .inMemory()
+        portPreferences = demo == nil ? store.ports(scope) : .inMemory()
         let fetcher = ImageFetcher.live(client: client)
         icons = RemoteIconStore(deployment: client.baseURL) { url in
             WebOrigin(url) == WebOrigin(fetcher.origin) ? try await fetcher.fetchSameOrigin(url) : try await fetcher.fetchExternal(url)
         }
-        let scope = NotificationSettings.scope(deployment: account.deployment.rawValue, userID: account.userID)
-        uploads = demo == nil ? .account(scope, storage: store.drafts) : BackgroundUploads(storage: .inMemory())
+        uploads = demo == nil ? .account(scope, storage: store.uploads) : BackgroundUploads(storage: .inMemory())
         let pins = ProjectPins(cache: cache, service: .live(client: client))
         self.pins = pins
         let agentsList = AgentsListModel(
@@ -214,7 +216,7 @@ final class SignedInSession: Identifiable {
             deploymentURL: account.deployment.baseURL,
             pins: pins
         )
-        panelPreferences = demo == nil ? store.panel.scoped(to: scope) : .userDefaults
+        panelPreferences = demo == nil ? store.panel(scope) : .userDefaults
         chatActions.onArchived = { [panelPreferences, notificationID] in
             ChatPanelModel.clearPersistedState(for: $0, preferences: panelPreferences)
             ShareSuggestions.forget(chatID: $0, accountID: notificationID)
@@ -525,6 +527,7 @@ final class AppModel {
         requireBiometry = defaults.bool(forKey: Self.requireBiometryKey)
         self.copies = copies?(self)
         AccountData.removeLeftovers(accounts: auth.accounts.accounts, defaults: defaults)
+        AccountData.assignOldKeys(accounts: auth.accounts.accounts, current: auth.accounts.current, defaults: defaults)
         AccountData.removeSharedFiles()
         showLaunchPhase(prefill: prefill)
     }
@@ -1022,6 +1025,9 @@ final class AppModel {
         stopWrites(account)
         startGuard?.forget(account.deployment)
         AccountData.removeSession(account, defaults: defaults)
+        if !auth.accounts.accounts.contains(where: { !$0.signedOut && $0.deployment != account.deployment }) {
+            AccountData.removeOldKeys(defaults: defaults)
+        }
         if currentSession == nil || currentSession?.account.deployment == account.deployment { AccountData.removeSharedFiles() }
     }
 

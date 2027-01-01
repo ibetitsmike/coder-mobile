@@ -1,10 +1,12 @@
 import CoderAuth
 import CoderModels
-import ConversationFeature
 import Foundation
+import PanelFeature
 import PortsFeature
 import Testing
+import WebKit
 @testable import CoderApp
+@testable import ConversationFeature
 
 /// What is on the phone after each way a session can end (DECISIONS P124).
 @MainActor
@@ -15,7 +17,8 @@ struct AccountDataTests {
         return [
             "agents.running-uploads.\(scope)", "workspaces.canCreate.\(scope)", "automations.offered.\(scope)",
             "automation.draft.\(scope)", "workspaces.pendingSequences.\(deployment)", "user-selected-proxy.\(deployment)",
-            "coder.recent-models.\(account.userID)",
+            "\(scope).coder.recent-models.\(account.userID)", "\(scope).agents.draft-input.chat", "\(scope).agents.empty-input",
+            "\(scope).agents.selected-organization-id", "\(scope).listening-ports-protocol-workspace-workspace",
             "\(scope).agents.project-scope", "\(scope).agents.recent-project-ids", "\(scope).agents.right-panel-tabs.chat",
             "notifications.\(scope).enabled", "notifications.\(scope).attempt", "notifications.\(scope).retry",
             "notifications.\(scope).identifier", "notifications.\(scope).pushWindow", "notifications.\(scope).memory",
@@ -98,13 +101,14 @@ struct AccountDataTests {
             id: "region", name: "region", displayName: "Region", healthy: true, pathAppURL: "https://one.test", wildcardHostname: ""
         )
         open.drafts.write("before", "left")
-        #expect(h.defaults.string(forKey: "before") == "left")
+        #expect(h.defaults.string(forKey: "\(one.notificationScope).before") == "left")
         await app.signOut()
         let after = left(h, of: one, two)
         open.drafts.write(RecentModels.key(userID: one.userID), "left")
         open.panelPreferences.write("agents.right-panel-tabs.chat", "left")
         _ = open.proxies.select(server)
         open.agentsList.selectScope("project", label: "left")
+        open.portPreferences.set(.https, workspaceID: "workspace")
         #expect(left(h, of: one, two) == after)
         #expect(h.defaults.object(forKey: "\(one.notificationScope).agents.project-scope") == nil)
         #expect(h.defaults.object(forKey: ProxyChoiceStore.key(deployment: one.deployment.rawValue)) == nil)
@@ -117,7 +121,7 @@ struct AccountDataTests {
         _ = try h.add("one.test", .init())
         #expect(app.openSaved(one.deployment))
         app.accountSession?.drafts.write("after", "left")
-        #expect(h.defaults.string(forKey: "after") == "left")
+        #expect(h.defaults.string(forKey: "\(one.notificationScope).after") == "left")
     }
 
     @Test func aStartFinishesWhatAnEarlierRunLeft() async throws {
@@ -130,6 +134,164 @@ struct AccountDataTests {
         _ = AppModel(auth: h.app.auth, defaults: h.defaults)
         #expect(left(h, of: one, two, gone) == settings(one).union(session(two)).union(settings(two)))
         #expect(h.defaults.string(forKey: "voice.sendAfterPause") == "left")
+    }
+
+    @Test func aDraftTypedWhileTheSessionEndsIsNotKept() async throws {
+        let (h, app, one, two) = try await twoAccounts()
+        let open = try #require(app.accountSession)
+        let chat = ChatScreenModels(session: open, chatID: "chat")
+        let newChat = open.makeNewChat()
+        chat.composer.text = "before"
+        newChat.text = "before"
+        #expect(h.defaults.string(forKey: "\(one.notificationScope).agents.draft-input.chat")?.contains("before") == true)
+        async let end: Void = app.signOut()
+        for index in 0..<50 {
+            chat.composer.text = "typed \(index)"
+            newChat.text = "typed \(index)"
+            await Task.yield()
+        }
+        await end
+        chat.composer.text = "after"
+        newChat.text = "after"
+        #expect(left(h, of: one, two) == settings(one).union(session(two)).union(settings(two)))
+    }
+
+    /// A new key needs the account's address or ID in it, or a place in this list.
+    @Test func everyKeyNamesItsAccountOrIsOneOfTheApp() async throws {
+        let h = try await RefreshHarness()
+        let account = try h.add("one.test", .init())
+        h.app.auth.accounts.setCurrent(account.deployment)
+        let app = AppModel(auth: h.app.auth, defaults: h.defaults)
+        let open = try #require(app.accountSession)
+        let chat = ChatScreenModels(session: open, chatID: "chat")
+        chat.composer.text = "a draft"
+        open.makeNewChat().text = "a draft"
+        chat.panel.git.setDiffStyle(.split)
+        open.portPreferences.set(.https, workspaceID: "workspace")
+        open.agentsList.selectScope("project", label: "Project")
+        RecentModels.record("model", in: open.drafts, userID: account.userID)
+        app.requireBiometry = true
+        await app.signOut()
+        let system = Set(UserDefaults(suiteName: UUID().uuidString)!.dictionaryRepresentation().keys)
+        let ofTheApp: Set = [
+            "coder.accounts.v1", "coder.accounts.current", "coder.device.requireBiometry",
+            "accountData.removed", "accountData.assigned", "accountData.previews",
+        ]
+        let other = Set(h.defaults.dictionaryRepresentation().keys).subtracting(system).subtracting(ofTheApp)
+        #expect(other.filter { !$0.contains(account.deployment.rawValue) && !$0.contains(account.userID) }.isEmpty)
+    }
+
+    // MARK: Keys of earlier versions
+
+    private let withoutID: Set = ["agents.empty-input", "agents.selected-organization-id", "agents.selected-workspace-id"]
+    private let withID: Set = [
+        "agents.draft-input.chat", "agents.draft-input.chat.queued.1", "agents.empty-input:project",
+        "agents.selected-mcp-server-ids.organization", "agents.reasoning-effort.model",
+        "listening-ports-protocol-workspace-workspace",
+    ]
+
+    private func has(_ key: String, _ h: RefreshHarness) -> Bool { h.defaults.object(forKey: key) != nil }
+
+    /// The harness has started once already, without an account.
+    private func beforeTheUpdate(_ h: RefreshHarness) {
+        h.defaults.removeObject(forKey: "accountData.assigned")
+        for key in withoutID.union(withID) { h.defaults.set("old", forKey: key) }
+    }
+
+    @Test func theOnlyAccountGetsTheOldKeysAtTheFirstStart() async throws {
+        let h = try await RefreshHarness()
+        let one = try h.add("one.test", .init())
+        h.app.auth.accounts.setCurrent(one.deployment)
+        beforeTheUpdate(h)
+        h.defaults.set("new", forKey: "\(one.notificationScope).agents.draft-input.chat")
+        let app = AppModel(auth: h.app.auth, defaults: h.defaults)
+        for key in withoutID.union(withID) {
+            #expect(!has(key, h), "\(key)")
+            #expect(app.accountSession?.drafts.read(key) == (key == "agents.draft-input.chat" ? "new" : "old"), "\(key)")
+        }
+    }
+
+    @Test func withSeveralAccountsAnOldKeyGoesToTheOneThatReadsIt() async throws {
+        let h = try await RefreshHarness()
+        let one = try h.add("one.test", .init()), two = try h.add("two.test", .init())
+        h.app.auth.accounts.setCurrent(two.deployment)
+        beforeTheUpdate(h)
+        let app = AppModel(auth: h.app.auth, defaults: h.defaults)
+        #expect(withoutID.allSatisfy { !has($0, h) && has("\(two.notificationScope).\($0)", h) })
+        #expect(withID.allSatisfy { has($0, h) })
+        #expect(app.openSaved(one.deployment))
+        let drafts = try #require(app.accountSession?.drafts)
+        #expect(drafts.read("agents.empty-input") == nil)
+        #expect(drafts.read("agents.draft-input.chat") == "old")
+        #expect(has("\(one.notificationScope).agents.draft-input.chat", h) && !has("agents.draft-input.chat", h))
+        #expect(app.accountSession?.portPreferences.value(workspaceID: "workspace") == .http)
+        drafts.write("agents.empty-input:project", nil)
+        #expect(drafts.read("agents.empty-input:project") == nil)
+
+        let accounts = h.app.auth.accounts
+        func start(after days: Double) {
+            AccountData.assignOldKeys(
+                accounts: accounts.accounts, current: accounts.current, defaults: h.defaults, now: .now.addingTimeInterval(days * 86400)
+            )
+        }
+        start(after: 6)
+        #expect(has("agents.draft-input.chat.queued.1", h))
+        start(after: 8)
+        #expect(withID.allSatisfy { !has($0, h) })
+        #expect(has("\(one.notificationScope).agents.draft-input.chat", h))
+    }
+
+    @Test func oldKeysGoWithTheLastAccount() async throws {
+        let h = try await RefreshHarness()
+        let one = try h.add("one.test", .init()), two = try h.add("two.test", .init())
+        h.app.auth.accounts.setCurrent(one.deployment)
+        beforeTheUpdate(h)
+        let app = AppModel(auth: h.app.auth, defaults: h.defaults)
+        await app.signOut()
+        #expect(withID.allSatisfy { has($0, h) })
+        #expect(app.openSaved(two.deployment))
+        await app.signOut()
+        #expect(withID.allSatisfy { !has($0, h) })
+
+        beforeTheUpdate(h)
+        _ = AppModel(auth: h.app.auth, defaults: h.defaults)
+        #expect(withoutID.union(withID).allSatisfy { !has($0, h) })
+    }
+
+    // MARK: Previews
+
+    @Test func aPreviewStorageStaysListedUntilItIsGone() async throws {
+        let defaults = UserDefaults(suiteName: UUID().uuidString)!
+        let refused = UUID(), signedInAgain = UUID()
+        defaults.set([refused, signedInAgain].map(\.uuidString), forKey: "accountData.previews")
+        var tries: [UUID] = []
+        await AccountData.removeListedPreviews(defaults: defaults, waits: [.zero, .zero]) { id in
+            tries.append(id)
+            defaults.set([refused.uuidString], forKey: "accountData.previews")
+            return false
+        }
+        #expect(tries == [refused, refused])
+        #expect(defaults.stringArray(forKey: "accountData.previews") == [refused.uuidString])
+        await AccountData.removeListedPreviews(defaults: defaults, waits: [.zero, .zero]) { _ in true }
+        #expect(!defaults.dictionaryRepresentation().keys.contains("accountData.previews"))
+    }
+
+    @Test func aStorageThatIsInUseIsEmptiedAndRemovedLater() async throws {
+        let id = UUID()
+        var store: WKWebsiteDataStore? = WKWebsiteDataStore(forIdentifier: id)
+        let cookie = try #require(HTTPCookie(properties: [.name: "session", .value: "1", .domain: "one.test", .path: "/"]))
+        await store?.httpCookieStore.setCookie(cookie)
+        #expect(await store?.httpCookieStore.allCookies().isEmpty == false)
+        _ = await AppPreviewDataStore.remove(id)
+        #expect(await store?.httpCookieStore.allCookies().isEmpty != false)
+        store = nil
+        var isGone = false
+        for _ in 0..<50 where !isGone {
+            isGone = await AppPreviewDataStore.remove(id)
+            if !isGone { try await Task.sleep(for: .milliseconds(100)) }
+        }
+        #expect(isGone)
+        #expect(await !AppPreviewDataStore.identifiers().contains(id))
     }
 
     @Test func textsForThePreviewAndTheShareSheetGoAtTheStart() async throws {

@@ -385,7 +385,7 @@ struct DemoModeTests {
         #expect(workspaces.listState.error == nil)
         let detail = WorkspaceDetailModel(
             ownerName: "demo", workspaceName: "storefront-api", actions: session.workspaceActions,
-            service: session.workspacesService, canUseAgents: true
+            service: session.workspacesService, canUseAgents: true, portPreferences: session.portPreferences
         )
         detail.start()
         await eventually("the workspace's page") {

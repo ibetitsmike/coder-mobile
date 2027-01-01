@@ -8,24 +8,24 @@ import Observation
 @MainActor
 @Observable
 public final class PortProtocolPreference {
-    public static let shared = PortProtocolPreference()
-
     /// Values set while the app runs, so the screens that read one update.
     private var values: [String: WorkspaceAgentPortShareProtocol] = [:]
     @ObservationIgnored private let read: (String) -> String?
     @ObservationIgnored private let write: (String, String) -> Void
 
-    public init(
-        read: @escaping (String) -> String? = { UserDefaults.standard.string(forKey: $0) },
-        write: @escaping (String, String) -> Void = { UserDefaults.standard.set($1, forKey: $0) }
-    ) {
+    public init(read: @escaping (String) -> String?, write: @escaping (String, String) -> Void) {
         self.read = read
         self.write = write
     }
 
-    public static func key(workspaceID: String) -> String {
-        "listening-ports-protocol-workspace-\(workspaceID)"
+    /// For the demo, tests and the harness: nothing outlives the app.
+    public static func inMemory() -> PortProtocolPreference {
+        PortProtocolPreference(read: { _ in nil }, write: { _, _ in })
     }
+
+    public nonisolated static let keyPrefix = "listening-ports-protocol-workspace-"
+
+    public static func key(workspaceID: String) -> String { keyPrefix + workspaceID }
 
     public func value(workspaceID: String) -> WorkspaceAgentPortShareProtocol {
         if let value = values[workspaceID] { return value }

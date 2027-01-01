@@ -66,14 +66,28 @@ public enum AppPreviewDataStore {
         ))
     }
 
-    /// Deletes an account's storage, on sign out.
+    /// Every storage of an account on the phone.
     @MainActor
-    public static func purge(deployment: String, userID: String) {
-        let id = identifier(deployment: deployment, userID: userID)
+    public static func identifiers() async -> Set<UUID> {
+        _ = WKWebsiteDataStore.default()
+        return Set(await WKWebsiteDataStore.allDataStoreIdentifiers)
+    }
+
+    /// Deletes an account's storage. WebKit refuses while a web view still has it, so what is in
+    /// it goes first. False when the storage itself is still there.
+    @MainActor
+    public static func remove(_ id: UUID) async -> Bool {
         // Removing a store crashes in WebKit unless something has started
         // WebKit in this process first, which `default()` does.
-        _ = WKWebsiteDataStore.default()
-        Task { try? await WKWebsiteDataStore.remove(forIdentifier: id) }
+        guard await identifiers().contains(id) else { return true }
+        await WKWebsiteDataStore(forIdentifier: id)
+            .removeData(ofTypes: WKWebsiteDataStore.allWebsiteDataTypes(), modifiedSince: .distantPast)
+        do {
+            try await WKWebsiteDataStore.remove(forIdentifier: id)
+            return true
+        } catch {
+            return false
+        }
     }
 }
 

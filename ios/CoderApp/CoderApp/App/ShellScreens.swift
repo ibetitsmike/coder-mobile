@@ -230,7 +230,8 @@ struct WorkspaceScreen: View {
             workspaceName: route.name,
             actions: session.workspaceActions,
             service: session.workspacesService,
-            canUseAgents: session.canUseAgents == true
+            canUseAgents: session.canUseAgents == true,
+            portPreferences: session.portPreferences
         ))
         self.onAttachToChat = onAttachToChat
         self.onDebugBuild = onDebugBuild

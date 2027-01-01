@@ -57,6 +57,7 @@ struct CoderApp: App {
             CoderColor.surfacePrimary.ignoresSafeArea()
                 .onAppear {
                     model = .shared
+                    Task { await AccountData.removeLeftPreviews(accounts: AppModel.shared.auth.accounts, defaults: AppModel.shared.defaults) }
                     if model?.accountSession == nil { LocalNotifications.shared.scheduleRefresh() }
                     #if DEBUG
                     if let route = LaunchArguments.route { AppModel.shared.open(route) }
