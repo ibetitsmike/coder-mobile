@@ -77,7 +77,9 @@ public struct WorkspaceAbilities: Equatable, Sendable {
         case .canceled:
             self.init(actions: [.start, .stop], canCancel: false, canAcceptJobs: true)
         case .failed:
-            var actions: [WorkspaceActionType] = [.retry]
+            var actions: [WorkspaceActionType] = []
+            // A retry repeats the transition, so it needs one that the app knows.
+            if case .unknown = workspace.latestBuild.transition {} else { actions.append(.retry) }
             if canDebug { actions.append(.debug) }
             if workspace.outdated { actions.insert(.updateAndStart, at: 0) }
             self.init(actions: actions, canCancel: false, canAcceptJobs: true)

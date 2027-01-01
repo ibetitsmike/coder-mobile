@@ -42,6 +42,15 @@ struct WorkspaceAbilitiesTests {
         #expect(result.actions == [.updateAndStart, .retry])
     }
 
+    @Test("A failed transition that the app does not know cannot be repeated")
+    func failedUnknownTransition() throws {
+        let result = try abilities {
+            $0.latestBuild.status = .failed
+            $0.latestBuild.transition = .unknown("archive")
+        }
+        #expect(result.actions.isEmpty)
+    }
+
     @Test("Dormancy wins over the build status")
     func dormant() throws {
         let result = try abilities {

@@ -164,7 +164,11 @@ final class LocalNotifications: NSObject, UNUserNotificationCenterDelegate {
         let id = schedule.identifier
         schedule.remove()
         scheduleRefresh()
-        guard let id else { return }
+        // An account whose session expired has no identifier any more.
+        guard let id else {
+            ShareSuggestions.recentChats?.clear()
+            return
+        }
         ShareSuggestions.forget(accountID: id)
         Task {
             await finishPosting()

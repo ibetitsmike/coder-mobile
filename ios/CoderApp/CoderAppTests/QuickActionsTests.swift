@@ -160,4 +160,38 @@ struct QuickActionsTests {
         #expect(store.load()?.accountID != first)
         await h.app.signOut()
     }
+
+    @Test func aRefusedSessionShowsNoChatsOutsideTheApp() async throws {
+        let store = try #require(Bundle.main.bundleIdentifier.flatMap(AgentsWidgetStore.init(appID:)))
+        let recent = try #require(ShareSuggestions.recentChats)
+        defer { recent.clear() }
+        let h = try await RefreshHarness(quickActions: .shared)
+        let account = try h.add("one.test", .init())
+        h.app.select(account)
+        await QuickActions.shared.refreshInBackground(h.app)
+        let accountID = try #require(h.app.accountSession?.notificationID)
+        #expect(store.load()?.accountID == accountID)
+        let entry = RecentChats.Entry(target: .init(accountID: accountID, chatID: "a"), title: "A")
+        recent.save([entry])
+
+        _ = try? await #require(h.app.notificationCredentials(account)).refresh()
+        #expect(h.app.expiredAccount?.deployment == account.deployment)
+        #expect(store.load() == nil)
+        #expect(UIApplication.shared.shortcutItems == [])
+        #expect(recent.load() == [])
+
+        // The user closes the question and leaves the app. An earlier version has left a list.
+        h.app.expiredAccount = nil
+        recent.save([entry])
+        await QuickActions.shared.refreshInBackground(h.app)
+        ShareSuggestions.publish(h.app)
+        #expect(store.load() == nil)
+        #expect(UIApplication.shared.shortcutItems == [])
+        #expect(recent.load() == [])
+
+        h.app.switchDeployment()
+        recent.save([entry])
+        await h.app.remove(account)
+        #expect(recent.load() == [])
+    }
 }

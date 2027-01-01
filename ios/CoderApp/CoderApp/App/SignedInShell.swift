@@ -802,7 +802,7 @@ struct SignedInShell: View {
             if takes { app.takeShares(into: models.composer) }
         }
         .onChange(of: suggestedTitle(models), initial: true) { _, title in
-            if let title { ShareSuggestions.donate(chatID: chatID, title: title, accountID: session.notificationID) }
+            if let title, app.sharedSession === session { ShareSuggestions.donate(chatID: chatID, title: title, accountID: session.notificationID) }
         }
         .onChange(of: restoringChatID == chatID ? models.conversation.pageState : nil, initial: true) { _, state in
             guard let state, state != .loading, place.agents == [.chat(chatID)] else { return }

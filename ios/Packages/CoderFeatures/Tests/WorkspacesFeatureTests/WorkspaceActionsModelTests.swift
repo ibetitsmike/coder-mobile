@@ -42,6 +42,20 @@ struct WorkspaceActionsModelTests {
         #expect(actions.items(for: workspace, surface: .detail).map(\.label) == ["Update and restart…", "Stop", "Restart…"])
     }
 
+    @Test("Retry never deletes a workspace after a transition that the app does not know")
+    func retryUnknownTransition() async throws {
+        let workspace = try Fixture.workspace {
+            $0.latestBuild.status = .failed
+            $0.latestBuild.transition = .unknown("archive")
+        }
+        let log = CallLog()
+        let actions = model(service(workspace, log: log))
+        actions.perform(.retry, on: workspace, surface: .list)
+        await until { actions.toast != nil }
+        #expect(actions.toast?.style == .error)
+        #expect(log.calls.isEmpty)
+    }
+
     @Test("A starting build shows a disabled placeholder on the page and Cancel where allowed")
     func placeholders() throws {
         let workspace = try Fixture.workspace {

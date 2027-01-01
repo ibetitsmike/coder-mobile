@@ -14,8 +14,8 @@ public enum FileExport {
     /// Writes `text` to a temporary file named `fileName`.
     public static func file(named fileName: String, text: String) throws -> ExportedFile {
         let folder = try temporaryFolder()
-        let url = folder.appendingPathComponent(fileName)
-        try Data(text.utf8).write(to: url)
+        let url = folder.appendingPathComponent(safeFileName(fileName))
+        try Data(text.utf8).write(to: url, options: .completeFileProtectionUnlessOpen)
         return ExportedFile(url: url)
     }
 
@@ -26,20 +26,29 @@ public enum FileExport {
     public static func zip(named name: String, files: [(path: String, text: String)]) throws -> ExportedFile {
         let fileManager = FileManager.default
         let root = try temporaryFolder()
-        let folder = root.appendingPathComponent(name, isDirectory: true)
+        let folder = root.appendingPathComponent(safeFileName(name), isDirectory: true)
         try fileManager.createDirectory(at: folder, withIntermediateDirectories: true)
+        var written: Set<String> = []
         for file in files {
-            let url = folder.appendingPathComponent(file.path)
+            var url = file.path.split(separator: "/").reduce(folder) { $0.appendingPathComponent(safeFileName(String($1))) }
+            // Different names can become the same safe name. A Mac also ignores case.
+            let (parent, fileName) = (url.deletingLastPathComponent(), url.lastPathComponent)
+            var number = 2
+            while !written.insert(url.path.lowercased()).inserted {
+                url = parent.appendingPathComponent(safeFileName("\(number) \(fileName)"))
+                number += 1
+            }
             try fileManager.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-            try Data(file.text.utf8).write(to: url)
+            try Data(file.text.utf8).write(to: url, options: .completeFileProtectionUnlessOpen)
         }
-        let destination = root.appendingPathComponent("\(name).zip")
+        let destination = root.appendingPathComponent(safeFileName("\(name).zip"))
         var coordinationError: NSError?
         var copyError: (any Error)?
         NSFileCoordinator().coordinate(readingItemAt: folder, options: .forUploading, error: &coordinationError) { zipped in
             do { try fileManager.copyItem(at: zipped, to: destination) } catch { copyError = error }
         }
         if let error = coordinationError ?? copyError { throw error }
+        try fileManager.setAttributes([.protectionKey: FileProtectionType.completeUnlessOpen], ofItemAtPath: destination.path)
         return ExportedFile(url: destination)
     }
 
