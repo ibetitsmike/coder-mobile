@@ -11,7 +11,7 @@ struct ToolCardSlot: View {
     @Environment(\.insideReceipt) private var insideReceipt
 
     var body: some View {
-        Group {
+        VStack(alignment: .leading, spacing: 4) {
             switch presentation.interaction {
             case .question(let form)?:
                 AskUserQuestionCard(presentation: presentation, form: form)
@@ -26,9 +26,21 @@ struct ToolCardSlot: View {
                     ToolCardView(presentation: presentation)
                         .policyBadge(presentation.hookRewritten)
                 }
+                if presentation.waitsForClient { ClientWaitNote() }
             }
         }
         .environment(\.markdownPortForward, nil)
+    }
+}
+
+/// Below a running `bash` call while the chat waits for a client.
+struct ClientWaitNote: View {
+    @Environment(\.insideReceipt) private var insideReceipt
+
+    var body: some View {
+        InnerNoteText(text: L10n.string("tool.bash.waitingForClient"))
+            .padding(.leading, insideReceipt ? StepRowMetrics.iconWidth + StepRowMetrics.iconSpacing : 0)
+            .padding(.bottom, insideReceipt ? CoderMetrics.space8 : 0)
     }
 }
 

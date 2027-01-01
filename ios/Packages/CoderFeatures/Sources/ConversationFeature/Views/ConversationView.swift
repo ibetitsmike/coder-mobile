@@ -801,6 +801,7 @@ public struct ConversationView: View {
         }
         var context = context
         context.isStale = model.isStale
+        context.waitsForClient = transcript.chatStatus == .requiresAction
         context.mcpIcons = composer?.mcpIcons ?? [:]
         context.mcpNames = composer?.mcpNames
         context.mcpSlugIcons = composer?.mcpSlugIcons ?? [:]
