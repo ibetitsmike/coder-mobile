@@ -1,5 +1,6 @@
 import CoderAPI
 import CoderModels
+import CoderRealtime
 import Foundation
 
 extension MergedTool {
@@ -91,19 +92,31 @@ func addNestedInputs(_ calls: [ChatNestedCall], to entries: inout [ParsedMessage
 
 public typealias ChatNestedCallsFetch = @Sendable (_ messageID: Int64) async throws -> ChatNestedCallSnapshot
 
+/// Opens the watch of the chat's calls. The closure gives the cursor before each connect.
+public typealias ChatNestedCallsWatch = @Sendable (_ cursor: @escaping @Sendable () async -> Int64) -> AsyncStream<RealtimeEvent>
+
+/// Keeps the newest copy of each call. The first of two that are as new counts.
+func newestCalls(_ calls: [ChatNestedCall]) -> [ChatNestedCall] {
+    var latest: [ChatNestedCall.Key: ChatNestedCall] = [:]
+    for call in calls where (latest[call.key]?.seq ?? .min) < call.seq { latest[call.key] = call }
+    return latest.values.sorted {
+        $0.createdAt == $1.createdAt ? $0.key.requestID < $1.key.requestID : $0.createdAt < $1.createdAt
+    }
+}
+
 /// Reads every page. The newest copy of each call counts.
 func allNestedCalls(_ page: (String?) async throws -> ChatNestedCallSnapshot) async throws -> ChatNestedCallSnapshot {
-    var latest: [ChatNestedCall.Key: ChatNestedCall] = [:]
+    var calls: [ChatNestedCall] = []
+    var cursor: Int64?
     var next: String?
     for _ in 0..<50 {
         let snapshot = try await page(next)
-        for call in snapshot.calls where (latest[call.key]?.seq ?? .min) < call.seq { latest[call.key] = call }
+        calls += snapshot.calls
+        cursor = cursor ?? snapshot.cursor
         next = nonEmpty(snapshot.nextPage)
         if next == nil { break }
     }
-    return ChatNestedCallSnapshot(calls: latest.values.sorted {
-        $0.createdAt == $1.createdAt ? $0.key.requestID < $1.key.requestID : $0.createdAt < $1.createdAt
-    })
+    return ChatNestedCallSnapshot(calls: newestCalls(calls), cursor: cursor)
 }
 
 func fetchNestedCalls(_ messageID: Int64, _ fetch: ChatNestedCallsFetch) async throws -> [ChatNestedCall]? {

@@ -73,6 +73,13 @@ extension API {
         return APIRequest(method: .get, path: "/api/v2/chats/fork/\(encodeURIComponent(chatID))/nested-calls", query: params.items)
     }
 
+    /// A WebSocket with the changes of the chat's calls after a cursor.
+    public static func watchChatNestedCalls(chatID: String, after cursor: Int64) -> APIRequest<EmptyResponse> {
+        var params = SearchParams()
+        params.add("after", String(cursor))
+        return APIRequest(method: .get, path: "/api/v2/chats/fork/\(encodeURIComponent(chatID))/nested-calls/watch", query: params.items, decoding: .empty)
+    }
+
     /// The workspace that the agent waits for. The body is empty when it does not wait.
     public static func getChatWorkspaceRequest(chatID: String) -> APIRequest<Data> {
         APIRequest(method: .get, path: "/api/v2/chats/fork/\(encodeURIComponent(chatID))/workspace-request", decoding: .data)

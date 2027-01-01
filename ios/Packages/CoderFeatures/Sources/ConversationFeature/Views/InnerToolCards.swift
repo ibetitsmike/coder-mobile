@@ -16,17 +16,29 @@ struct InnerToolCards: View {
         var messageID: Int64
         var bashID: String
         var visit: Int
+        /// The watch brings the calls, and before its end the command has no result to read.
+        var reads: Bool
+    }
+
+    private struct FollowKey: Hashable {
+        var messageID: Int64
+        var follows: Bool
     }
 
     var body: some View {
         if let reader {
             let journal = reader.messages[host.messageID]
+            let reads = host.hasEnded && !reader.isPaused && !reader.isLive(host.messageID)
+            let follows = host.bash.status == .running || journal?.runs(host.bash.id) == true
             // The task needs a view also while there is nothing to show.
             VStack(alignment: .leading, spacing: 0) {
                 if let journal { content(journal, reader: reader) }
             }
-            .task(id: ReadKey(messageID: host.messageID, bashID: host.bash.id, visit: reader.visit)) {
-                reader.open(host.messageID, bashID: host.bash.id)
+            .task(id: ReadKey(messageID: host.messageID, bashID: host.bash.id, visit: reader.visit, reads: reads)) {
+                if reads { reader.open(host.messageID, bashID: host.bash.id) }
+            }
+            .task(id: FollowKey(messageID: host.messageID, follows: follows)) {
+                if follows { await reader.follow(host.messageID) }
             }
         }
     }
@@ -34,20 +46,23 @@ struct InnerToolCards: View {
     @ViewBuilder
     private func content(_ journal: InnerCallReader.Journal, reader: InnerCallReader) -> some View {
         let calls = innerTools(journal.calls, reader: reader)
-        if !calls.isEmpty || journal.hasFailed || journal.isLoading {
+        let isLoading = journal.isLoading && host.hasEnded
+        if !calls.isEmpty || journal.hasFailed || isLoading {
             VStack(alignment: .leading, spacing: 4) {
                 if !calls.isEmpty {
                     InnerToolGroup(calls: calls, context: context)
-                } else if journal.isLoading {
+                } else if isLoading {
                     InnerLoadingLine()
                 }
                 if journal.hasFailed {
                     HStack(spacing: CoderMetrics.space8) {
                         InnerNoteText(text: L10n.string("tool.inner.loadFailed"))
                         Spacer(minLength: 0)
-                        Button(L10n.string("tool.inner.retry")) { reader.open(host.messageID, bashID: host.bash.id) }
-                            .coderTextStyle(.callout)
-                            .frame(minHeight: CoderMetrics.touchTarget)
+                        Button(L10n.string("tool.inner.retry")) {
+                            if host.hasEnded { reader.open(host.messageID, bashID: host.bash.id) } else { reader.retry(host.messageID) }
+                        }
+                        .coderTextStyle(.callout)
+                        .frame(minHeight: CoderMetrics.touchTarget)
                     }
                 }
             }

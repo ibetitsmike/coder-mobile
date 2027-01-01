@@ -14,6 +14,8 @@ public struct ConversationService: Sendable {
     public var fetchMessages: ChatMessagesFetch
     /// Nil reads no calls inside bash commands.
     public var fetchNestedCalls: ChatNestedCallsFetch?
+    /// Nil shows the calls of a command only after it ended.
+    public var watchNestedCalls: ChatNestedCallsWatch?
     /// Opens the chat stream. `snapshotVersion` is read before every attempt
     /// so a reconnect resumes from the last applied version.
     public var streamEvents: @Sendable (
@@ -56,8 +58,10 @@ public struct ConversationService: Sendable {
         fetchImage: (@Sendable (MarkdownImageFetch) async throws -> Data)? = nil,
         getChatModel: (@Sendable (String, String) async throws -> ChatModel)? = nil,
         getChatByID: (@Sendable (String) async throws -> Chat)? = nil,
-        fetchNestedCalls: ChatNestedCallsFetch? = nil
+        fetchNestedCalls: ChatNestedCallsFetch? = nil,
+        watchNestedCalls: ChatNestedCallsWatch? = nil
     ) {
+        self.watchNestedCalls = watchNestedCalls
         self.fetchNestedCalls = fetchNestedCalls
         self.getChatByID = getChatByID
         self.fetchImage = fetchImage
@@ -76,6 +80,11 @@ public struct ConversationService: Sendable {
     /// The server then answers the stream handshake with 400.
     public static func rejectsResume(_ closed: SocketClosed) -> Bool {
         closed.httpStatus == 400
+    }
+
+    /// A server without the watch says so with one of these. The others can pass.
+    public static func rejectsWatch(_ closed: SocketClosed) -> Bool {
+        closed.httpStatus.map { (400..<500).contains($0) && ![401, 408, 429].contains($0) } ?? false
     }
 
     public static func live(client: APIClient, chatID: String) -> ConversationService {
@@ -110,6 +119,13 @@ public struct ConversationService: Sendable {
             getChatByID: { try await client.send(API.getChat(chatID: $0)) },
             fetchNestedCalls: { messageID in
                 try await allNestedCalls { try await client.send(API.getChatNestedCalls(chatID: chatID, messageID: messageID, page: $0)) }
+            },
+            watchNestedCalls: { cursor in
+                ReconnectingSocket(
+                    client: client,
+                    makeRequest: { API.watchChatNestedCalls(chatID: chatID, after: await cursor()) },
+                    stopsOn: ConversationService.rejectsWatch
+                ).events()
             }
         )
     }
@@ -276,7 +292,7 @@ public final class ConversationModel {
 
     /// The cards of the tools that `bash` commands ran.
     @ObservationIgnored private(set) lazy var innerCalls: InnerCallReader? = service.fetchNestedCalls.map { fetch in
-        InnerCallReader(entries: { [weak self] in self?.transcript?.parsedMessages ?? [] }) { try await fetch($0).calls }
+        InnerCallReader(entries: { [weak self] in self?.transcript?.parsedMessages ?? [] }, fetch: fetch)
     }
 
     /// The workspace tool cards' build logs.
@@ -370,6 +386,7 @@ public final class ConversationModel {
     }
 
     func setInFront(_ value: Bool) {
+        innerCalls?.isInFront = value
         if !value && isInFront { leftFrontAt = clock() }
         if value && !isInFront {
             returns += 1
@@ -715,6 +732,11 @@ public final class ConversationModel {
         }
     }
 
+    private func observeInnerCalls() async {
+        guard let watch = service.watchNestedCalls else { return }
+        await innerCalls?.observe(watch)
+    }
+
     private func observeParentChat() async {
         guard let fetch = service.getChatByID else { return }
         var observed: String?
@@ -762,6 +784,7 @@ public final class ConversationModel {
         async let licensePermission: Void = checkLicensePermissionOnceQueued()
         async let spawnModelQueries: Void = observeSpawnModels()
         async let nestedCallQueries: Void = observeNestedCalls()
+        async let innerCallWatch: Void = observeInnerCalls()
         async let parentChatQuery: Void = observeParentChat()
         await loadNewestPage()
         // After a failed load the stream opens once Try again loads the page.
@@ -778,6 +801,7 @@ public final class ConversationModel {
         _ = await licensePermission
         _ = await spawnModelQueries
         _ = await nestedCallQueries
+        _ = await innerCallWatch
         _ = await parentChatQuery
         if holdsStore, let store {
             registry.release(store)

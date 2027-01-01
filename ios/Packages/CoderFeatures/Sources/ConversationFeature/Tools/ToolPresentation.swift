@@ -430,7 +430,7 @@ public func presentTool(_ tool: MergedTool, context: ToolPresentationContext = T
         default: presentation?.receiptTime = tool.duration(execute: nil)
         }
     }
-    if tool.name == "bash", tool.isShellCall, tool.status != .running, tool.result != nil, let messageID = tool.messageID {
+    if tool.name == "bash", tool.isShellCall, tool.status == .running || tool.result != nil, let messageID = tool.messageID {
         presentation?.innerCalls = InnerCallHost(messageID: messageID, bash: tool)
     }
     presentation?.waitsForClient = tool.waitsForClient(context)
