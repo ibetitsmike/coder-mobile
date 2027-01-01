@@ -8,6 +8,7 @@ import androidx.compose.ui.input.pointer.PointerEvent
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.node.ModifierNodeElement
 import androidx.compose.ui.node.PointerInputModifierNode
+import androidx.compose.ui.platform.InspectorInfo
 import androidx.compose.ui.unit.IntSize
 
 internal interface PinchListener {
@@ -24,6 +25,7 @@ internal fun PinchLayer(listener: PinchListener, modifier: Modifier) = Spacer(mo
 private data class PinchElement(val listener: PinchListener) : ModifierNodeElement<PinchNode>() {
     override fun create() = PinchNode(listener)
     override fun update(node: PinchNode) { node.listener = listener }
+    override fun InspectorInfo.inspectableProperties() { name = "pinch" }
 }
 
 internal class PinchNode(var listener: PinchListener) : Modifier.Node(), PointerInputModifierNode {
