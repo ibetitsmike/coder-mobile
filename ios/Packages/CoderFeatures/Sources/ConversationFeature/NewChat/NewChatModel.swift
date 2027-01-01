@@ -20,13 +20,16 @@ public final class NewChatModel {
     public var text: String {
         didSet {
             guard text != oldValue else { return }
-            invisibleCharacterCount = PromptText.countInvisibleCharacters(text)
+            removedFromShared = false
+            invisibleCharacterCount = HiddenCharacters.count(in: text)
             if let linkPrompt, text != linkPrompt { isLinkPromptEdited = true }
             if !isSubmitting { persistDraft() }
         }
     }
     /// The web's `invisibleCharCount` (`AgentChatInput.tsx:720-741`).
     public private(set) var invisibleCharacterCount = 0
+    private var removedFromShared = false
+    public var hiddenCharactersNotice: String? { ConversationFeature.hiddenCharactersNotice(count: invisibleCharacterCount, removed: removedFromShared) }
     public private(set) var attachments: [ComposerAttachment] = []
     /// Skill chips from the "/" menu, sent ahead of the text. Writes persist
     /// the draft, as the text's do.
@@ -153,17 +156,25 @@ public final class NewChatModel {
         self.entryProject = entryProject
         self.debugBuildID = debugBuildID
         // The debug link wins when both are present.
-        self.linkPrompt = debugBuildID == nil ? linkPrompt : nil
+        self.linkPrompt = debugBuildID == nil ? linkPrompt.map(HiddenCharacters.removed(from:)) : nil
         debugPrefill = debugBuildID == nil ? nil : .loading
         usesStoredDraft = debugBuildID == nil && self.linkPrompt == nil
         let storedDraft = usesStoredDraft ? storage.read(Self.draftStorageKey(entryProject)) : nil
         let draft = self.linkPrompt.map { EditorContent(text: $0, chips: []) } ?? EditorContent(storedDraft: storedDraft)
         text = draft.text
-        invisibleCharacterCount = PromptText.countInvisibleCharacters(draft.text)
+        invisibleCharacterCount = HiddenCharacters.count(in: draft.text)
+        removedFromShared = self.linkPrompt != nil && self.linkPrompt != linkPrompt
         chips = draft.chips
         selectedOrganizationID = entryProject?.organizationID ?? storage.read(Self.organizationKey)
         pickedProject = entryProject
         storedWorkspaceID = storage.read(Self.workspaceKey)
+    }
+
+    func addShared(text shared: String) {
+        let visible = HiddenCharacters.removed(from: shared)
+        let removed = removedFromShared || visible != shared
+        if !visible.allSatisfy(\.isWhitespace) { text += (text.isEmpty ? "" : "\n") + visible }
+        removedFromShared = removed
     }
 
     // MARK: Loading

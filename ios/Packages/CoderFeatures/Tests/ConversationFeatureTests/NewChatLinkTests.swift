@@ -75,17 +75,17 @@ struct NewChatLinkParsingTests {
 @MainActor
 @Suite("A prompt link on the new chat page (AgentCreateForm.tsx:101-115, 1064-1070)")
 struct NewChatPromptLinkTests {
-    private let link = "Summarize my open pull requests\u{200B} and flag failing checks."
+    private let link = "Summarize my open pull requests and flag failing checks."
 
     private func fixture(storage: [String: String] = [:]) throws -> NewChatFixture {
-        try NewChatFixture(storage: storage, linkPrompt: link)
+        try NewChatFixture(storage: storage, linkPrompt: link.replacing(" and", with: "\u{200B} and"))
     }
 
-    @Test("The page opens with the link's text verbatim and the caution")
+    @Test("The page opens with the link's text, without hidden characters, and the caution")
     func opens() throws {
         let model = try fixture(storage: [NewChatModel.draftKey: "draft the user typed earlier"]).model
         #expect(model.text == link)
-        #expect(model.invisibleCharacterCount == 1)
+        #expect(model.hiddenCharactersNotice == "Hidden characters were removed from the shared text.")
         #expect(model.linkPromptWarning == "Use caution before running this prompt. Malicious content could trick Coder Agents into attempting harmful actions or sharing your data.")
         #expect(model.debugPrefill == nil)
     }

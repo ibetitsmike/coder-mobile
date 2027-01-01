@@ -159,7 +159,7 @@ struct ComposerView: View {
 
     private var hasBanners: Bool {
         !model.queuedMessages.isEmpty || model.isEditingMessage || !model.attachments.isEmpty || !model.chips.isEmpty
-            || (model.dictation.error != nil && !model.dictation.isRecording) || model.invisibleCharacterCount > 0
+            || (model.dictation.error != nil && !model.dictation.isRecording) || model.hiddenCharactersNotice != nil
     }
 
     /// A capsule on one row, as the brief draws it; banners above the row
@@ -187,8 +187,8 @@ struct ComposerView: View {
                     if let error = model.dictation.error, !model.dictation.isRecording {
                         DictationErrorView(error: error)
                     }
-                    if model.invisibleCharacterCount > 0 {
-                        InvisibleUnicodeWarning(count: model.invisibleCharacterCount)
+                    if let notice = model.hiddenCharactersNotice {
+                        InvisibleUnicodeWarning(text: notice)
                     }
                 }
                 .padding(.leading, isOneRow ? 8 : 0)

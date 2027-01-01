@@ -1,3 +1,4 @@
+import CoderModels
 import Foundation
 import Observation
 import Synchronization
@@ -29,7 +30,7 @@ public final class FileTransfers {
         }
     }
 
-    private enum UploadAnswer: Sendable { case replace, keepBoth }
+    private enum UploadAnswer: Sendable { case confirm, replace, keepBoth }
 
     private struct ChangeListener {
         let workspace: String
@@ -153,6 +154,14 @@ public final class FileTransfers {
         drop()
     }
 
+    /// Answers the question about an unusual name, asked as `.name`.
+    func confirmName() {
+        guard let current, case .asking(.name) = current.state,
+              let answer = uploadAnswer, answer.id == current.id, answer.end == .name else { return }
+        uploadAnswer = nil
+        answer.continuation.resume(returning: .confirm)
+    }
+
     func replace() {
         guard let current, case .asking(.exists) = current.state,
               let answer = uploadAnswer, answer.id == current.id, answer.end == .exists else { return }
@@ -161,7 +170,7 @@ public final class FileTransfers {
     }
 
     func keepBoth() {
-        guard let current, case .asking(let end) = current.state,
+        guard let current, case .asking(let end) = current.state, end != .name,
               let answer = uploadAnswer, answer.id == current.id, answer.end == end else { return }
         uploadAnswer = nil
         answer.continuation.resume(returning: .keepBoth)
@@ -224,6 +233,11 @@ public final class FileTransfers {
         var saved = false
         do {
             try Task.checkCancellation()
+            // Before anything is sent (DECISIONS P100).
+            let text = String(decoding: name, as: UTF8.self)
+            if text.hasPrefix(".") || HiddenCharacters.count(in: text, isFile: false) > 0 {
+                _ = try await waitForAnswer(id, .name)
+            }
             try await upload.send(url, size: size, to: folder, name: name, progress: progress)
             var number = 0
             var replace = false

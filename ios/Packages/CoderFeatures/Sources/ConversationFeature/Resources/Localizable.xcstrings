@@ -1761,6 +1761,17 @@
         }
       }
     },
+    "composer.invisible.removed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hidden characters were removed from the shared text."
+          }
+        }
+      }
+    },
     "composer.keys.returnSend": {
       "extractionState": "manual",
       "localizations": {
