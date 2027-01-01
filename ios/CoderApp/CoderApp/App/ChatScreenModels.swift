@@ -106,6 +106,7 @@ final class ChatScreenModels {
     }
 
     func stop() {
+        guard task != nil else { return }
         task?.cancel()
         task = nil
         composer.endVisit()
@@ -113,6 +114,16 @@ final class ChatScreenModels {
         conversation.onStreamConnection = nil
         conversation.onStreamStart = nil
         agentsList?.chatScreenStopped(chatID)
+    }
+
+    /// Stops for good, once the composer has no request in flight. The wait
+    /// holds the models, because their store can be gone by then.
+    func stopOnceSettled() {
+        guard composer.isSubmissionPending else { return stop() }
+        Task {
+            for await pending in Observations({ self.composer.isSubmissionPending }) where !pending { break }
+            stop()
+        }
     }
 }
 
@@ -146,7 +157,10 @@ final class ChatScreenStore {
         if let first = pendingFirstMessages.removeValue(forKey: chatID) {
             created.conversation.showOptimisticFirstMessage(first.content, modelConfigID: first.modelConfigID)
         }
-        created.start()
+        if !session.hasEndedChats {
+            session.keepChats(self)
+            created.start()
+        }
         return created
     }
 
@@ -180,6 +194,14 @@ final class ChatScreenStore {
             }
         }
     }
+
+    /// The session is over. What the shell still shows stays.
+    func end() {
+        for model in models.values { model.stopOnceSettled() }
+    }
+
+    /// A closed window takes its store with it, and so does the shell of a session that ended.
+    isolated deinit { end() }
 
     private func retainUntilSettled(_ chatID: String, _ model: ChatScreenModels) {
         guard settling[chatID] == nil else { return }
