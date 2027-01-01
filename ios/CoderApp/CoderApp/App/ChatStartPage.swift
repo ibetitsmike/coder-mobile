@@ -25,7 +25,7 @@ struct ChatStartPage: View {
         self.openChat = openChat
         self.openSearch = openSearch
         self.showFirstMessage = showFirstMessage
-        _model = State(initialValue: session.makeNewChat(project: session.agentsList.scopedProject))
+        _model = State(initialValue: session.makeNewChat())
     }
 
     var body: some View {

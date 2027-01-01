@@ -21,11 +21,10 @@ import WorkspacesFeature
 struct SignedInShell: View {
     enum TabID: String, Hashable {
         case agents
-        /// Only on compact; regular shows projects in Agents.
         case projects
-        /// Only on compact; regular shows automations in Settings.
         case automations
         case workspaces
+        /// Only on regular, without a tab in the bar. Compact shows Settings over the tab.
         case settings
     }
 
@@ -39,7 +38,6 @@ struct SignedInShell: View {
     @State private var showsTemplateUnavailable = false
     /// What the new chat page opens with.
     @State private var newChatPage = NewChatPage()
-    @State private var newProjectForm: ProjectFormModel?
     /// Bumped by each link so a link that arrives while the page shows
     /// builds a new one (the web remounts the form by key).
     @State private var newChatGeneration = 0
@@ -65,7 +63,6 @@ struct SignedInShell: View {
     @Environment(\.supportsMultipleWindows) private var supportsMultipleWindows
     @Environment(\.windowTarget) private var windowTarget
     @Environment(\.windowWidth) private var windowWidth
-    /// The inbox: the regular top bar's popover, a sheet on compact.
     @State private var showsInbox = false
     @SceneStorage(PanelPreference.openKey) private var prefersPanelOpen = false
     @Environment(\.scenePhase) private var scenePhase
@@ -100,7 +97,7 @@ struct SignedInShell: View {
         _showingSwitcher = State(initialValue: UserDefaults.standard.bool(forKey: "CoderOpenSwitcher"))
         _showsInbox = State(initialValue: UserDefaults.standard.bool(forKey: "CoderOpenInbox"))
         if UserDefaults.standard.bool(forKey: "CoderOpenNewProject") {
-            _newProjectForm = State(initialValue: session.projectsList.makeCreateForm())
+            session.projectsList.presentCreateForm()
         }
         #endif
     }
@@ -115,7 +112,6 @@ struct SignedInShell: View {
     enum AgentsRoute: Hashable {
         case chat(String)
         case automation(AutomationRef)
-        case projects
         case project(String)
 
         var chatID: String? { if case .chat(let id) = self { id } else { nil } }
@@ -130,10 +126,30 @@ struct SignedInShell: View {
     }
 
     var body: some View {
-        Group {
-            switch layout {
-            case .compact: compactTabs
-            case .regular: regularShell
+        ZStack {
+            Group {
+                switch layout {
+                case .compact: compactTabs
+                case .regular: regularShell
+                }
+            }
+            .accessibilityHidden(place.showsPanel)
+            accountPanel
+        }
+        .onAppear {
+            if session.canUseAgents != false { session.agentsList.start() }
+        }
+        .task(id: session.account.username) {
+            if !session.isDemo { await session.usageIndicator.observe(username: session.account.username) }
+        }
+        .onChange(of: session.offersAutomations) { _, offers in
+            if !offers, place.tab == .automations { place.tab = .agents }
+        }
+        .sheet(isPresented: $showsInbox) {
+            NavigationStack {
+                inboxView.toolbar {
+                    ToolbarItem(placement: .confirmationAction) { Button("Done") { showsInbox = false } }
+                }
             }
         }
         .background { WindowAnchorView(anchor: windowAnchor) }
@@ -230,12 +246,6 @@ struct SignedInShell: View {
                 )
             }
         }
-        .sheet(item: $newProjectForm) { form in
-            ProjectFormSheet(model: form) { project in
-                newProjectForm = nil
-                session.agentsList.selectScope(project.id, label: project.name)
-            }
-        }
         .agentsListPresentations(session.agentsList) { chat in
             openChat(chat.id)
         }
@@ -302,10 +312,7 @@ struct SignedInShell: View {
         }
         .onChange(of: layout, initial: true) { old, new in
             place.fold(into: new, settings: settingsNavigation)
-            if old != new {
-                showsInbox = false
-                barTucking.show()
-            }
+            if old != new { barTucking.show() }
             foldPanel(into: new)
         }
         .onChange(of: scenePhase) { old, new in
@@ -364,12 +371,8 @@ struct SignedInShell: View {
             }
         ))
         .environment(\.accountButton, accountButton {
-            switch layout {
-            case .compact:
-                endEditing()
-                place.showsPanel = true
-            case .regular: showingSwitcher = true
-            }
+            endEditing()
+            place.showsPanel = true
         })
         .environment(\.mcpConnectionsPage, MCPConnectionsPage { [settings = session.agentSettings] organizationID, isPushed in
             AnyView(MCPConnectionsSheet(settings: settings, organizationID: organizationID, isPushed: isPushed))
@@ -486,47 +489,34 @@ struct SignedInShell: View {
             .onChange(of: barPage, initial: true) { _, page in barTucking.page = page }
             // Back from a page, and after the keyboard.
             .onChange(of: showsBar) { barTucking.show() }
-            .accessibilityHidden(place.showsSettings || place.showsPanel)
-            .onAppear {
-                if session.canUseAgents != false { session.agentsList.start() }
-            }
-            .task(id: session.account.username) {
-                if !session.isDemo { await session.usageIndicator.observe(username: session.account.username) }
-            }
-            .onChange(of: session.offersAutomations) { _, offers in
-                if !offers, place.tab == .automations { place.tab = .agents }
-            }
+            .accessibilityHidden(place.showsSettings)
             SettingsLayer(isShown: place.showsSettings, canSwipe: settingsNavigation.compactPath.isEmpty, onClose: { place.closeSettings() }) {
                 NavigationStack(path: $settingsNavigation.compactPath) {
                     settingsView(selection: nil, onClose: { place.closeSettings() })
                 }
                 .environment(\.accountButton, accountButton { showingSwitcher = true })
             }
-            AccountPanel(
-                isShown: place.showsPanel,
-                name: accountName,
-                username: session.account.username,
-                host: session.account.deployment.displayHost,
-                picture: session.account.picture,
-                usage: session.usageIndicator,
-                unreadCount: session.inbox.unreadCount,
-                actions: AccountPanel.Actions(
-                    close: { place.showsPanel = false },
-                    switchDeployment: { place.showsPanel = false; showingSwitcher = true },
-                    openInbox: { place.showsPanel = false; showsInbox = true },
-                    openSettings: openSettings,
-                    signOut: { await app.signOut() },
-                    exitDemo: exitDemo
-                )
+        }
+    }
+
+    private var accountPanel: some View {
+        AccountPanel(
+            isShown: place.showsPanel,
+            name: accountName,
+            username: session.account.username,
+            host: session.account.deployment.displayHost,
+            picture: session.account.picture,
+            usage: session.usageIndicator,
+            unreadCount: session.inbox.unreadCount,
+            actions: AccountPanel.Actions(
+                close: { place.showsPanel = false },
+                switchDeployment: { place.showsPanel = false; showingSwitcher = true },
+                openInbox: { place.showsPanel = false; showsInbox = true },
+                openSettings: openSettings,
+                signOut: { await app.signOut() },
+                exitDemo: exitDemo
             )
-        }
-        .sheet(isPresented: $showsInbox) {
-            NavigationStack {
-                inboxView.toolbar {
-                    ToolbarItem(placement: .confirmationAction) { Button("Done") { showsInbox = false } }
-                }
-            }
-        }
+        )
     }
 
     private func stack(_ stack: ShellPlace.Stack, @ViewBuilder root: () -> some View) -> some View {
@@ -554,26 +544,32 @@ struct SignedInShell: View {
     // MARK: Regular
 
     private var regularShell: some View {
-        RegularShellFrame(selection: $place.tab, onReselect: reselectTab) {
+        RegularShellFrame(
+            tabs: barTabs, selection: barTabs.first { $0.id == place.tab },
+            needsYou: session.agentsList.needsYouCount, showsFigure: !showsKeyboard, onSelect: selectRegular
+        ) {
             SidebarControls(
                 collapsed: listCollapsed,
                 badge: sidebarBadge,
                 toggle: toggleSidebar,
-                showsNewChat: place.tab == .agents && !isProjectsContext && session.canUseAgents != false,
+                showsNewChat: place.tab == .agents && session.canUseAgents != false,
                 newChat: newChat
             )
         } trailing: {
-            regularTrailingControls
+            JumpButton { showsJump = true }
+            AccountButton(detail: .picture, drawsGlass: true)
         } content: {
             Group {
                 switch place.tab {
-                case .agents, .projects, .automations: regularAgents
+                case .agents: regularAgents
+                case .projects: regularProjects
+                case .automations: regularAutomations
                 case .workspaces: regularWorkspaces
                 case .settings: regularSettings
                 }
             }
             .modifier(PaneKeyboard(keys: keys, hasChat: visibleChatID != nil,
-                                   canCompose: place.tab == .agents && !isProjectsContext,
+                                   canCompose: place.tab == .agents || visibleChatID != nil,
                                    hasSidebar: !listCollapsed, hasInspector: prefersPanelOpen && visibleChatID != nil,
                                    closeInspector: { prefersPanelOpen = false }))
             .environment(\.selectedChatID, visibleChatID)
@@ -583,24 +579,14 @@ struct SignedInShell: View {
         }
     }
 
-    // Keep the rings on every tab so the tabs beside them do not move with each switch.
-    private var showsUsageRings: Bool {
-        !session.agentsList.isOffline
-            && !session.usageIndicator.sections.isEmpty
-    }
-
-    @ViewBuilder
-    private var regularTrailingControls: some View {
-        JumpButton { showsJump = true }
-        InboxBellButton(count: session.inbox.unreadCount) { showsInbox = true }
-            .popover(isPresented: $showsInbox, arrowEdge: .top) {
-                NavigationStack { inboxView }
-                    .frame(idealWidth: 420, idealHeight: 620)
-                    .presentationCompactAdaptation(.sheet)
-            }
-        if showsUsageRings { UsageIndicatorButton(model: session.usageIndicator) }
-        AccountMenu(usage: session.usageIndicator, showsRings: showsUsageRings)
-            .task(id: session.account.username) { await session.usageIndicator.observe(username: session.account.username) }
+    /// A second tap on Projects or Automate closes the open page.
+    private func selectRegular(_ tab: BottomBarTab) {
+        guard tab.id == place.tab else { return place.show(tab.id) }
+        switch tab {
+        case .projects: place.projects = []
+        case .automations: place.automations = []
+        case .chats, .workspaces: break
+        }
     }
 
     private var inboxView: InboxView {
@@ -657,35 +643,77 @@ struct SignedInShell: View {
     }
 
     private var regularAgents: some View {
-        TwoPane(inspector: prefersPanelOpen && visibleChatID != nil, showsLeading: !listCollapsed) {
-            NavigationStack(path: agentsLeadingPath) {
-                agentsList
-                    .navigationDestination(for: AgentsRoute.self) { _ in
-                        ProjectsListView(
-                            model: session.projectsList,
-                            selectedProjectID: selectedProjectID,
-                            onDeleted: { id in if selectedProjectID == id { place.agents = [.projects] } }
-                        ) { project in
-                            place.agents = [.projects, .project(project.id)]
-                        }
-                        .toolbar {
-                            Button("New project", systemImage: "plus", action: session.projectsList.presentCreateForm)
-                                .labelStyle(.titleAndIcon)
-                                .disabled(!session.projectsList.canCreate)
-                        }
-                        .onChange(of: session.projectsList.tab) { _, tab in
-                            // No row stays selected for a project the new tab does not list.
-                            if let id = selectedProjectID, let projectTab = session.projectsList.tab(of: id), projectTab != tab {
-                                place.agents = [.projects]
-                            }
-                        }
+        TwoPane(inspector: showsInspector, showsLeading: !listCollapsed) {
+            NavigationStack { agentsList }
+        } detail: {
+            detail(\.agents) {
+                ChatStartPage(session: session, sharesFrom: showsNewChat ? nil : shares, openChat: { id in
+                                  // One that came in while the page was sending gets a
+                                  // new page; the sent one takes nothing more.
+                                  if shares?.hasShares == true {
+                                      startPageGeneration += 1
+                                  } else {
+                                      place.agents = [.chat(id)]
+                                  }
+                              },
+                              openSearch: { showsJump = true }, showFirstMessage: chatScreens.showFirstMessage)
+                    .environment(\.openAPIKeysSettings, openAPIKeysSettings)
+                    .id(startPageGeneration)
+            }
+        }
+    }
+
+    private var regularProjects: some View {
+        TwoPane(inspector: showsInspector, showsLeading: !listCollapsed) {
+            NavigationStack {
+                ProjectsListView(
+                    model: session.projectsList,
+                    selectedProjectID: selectedProjectID,
+                    onDeleted: { id in if selectedProjectID == id { place.projects = [] } }
+                ) { place.projects = [.project($0.id)] }
+                .onChange(of: session.projectsList.tab) { _, tab in
+                    // No row stays selected for a project the new tab does not list.
+                    if let id = selectedProjectID, let projectTab = session.projectsList.tab(of: id), projectTab != tab {
+                        place.projects = []
                     }
+                }
             }
         } detail: {
-            NavigationStack(path: agentsDetailPath) {
-                agentsDetailRoot
-                    .navigationDestination(for: AgentsRoute.self) { agentsDestination($0, in: \.agents) }
+            detail(\.projects) {
+                DetailChooser(symbol: "folder", title: "Choose a project",
+                              description: "Open a project to see its chats and instructions.") { EmptyView() }
             }
+        }
+    }
+
+    private var regularAutomations: some View {
+        TwoPane(inspector: showsInspector, showsLeading: !listCollapsed) {
+            NavigationStack { automationsPage(in: \.automations)?() }
+        } detail: {
+            detail(\.automations) {
+                DetailChooser(symbol: "calendar.badge.clock", title: "Choose an automation",
+                              description: "Open an automation to see its schedule and its runs.") { EmptyView() }
+            }
+        }
+    }
+
+    private var showsInspector: Bool { prefersPanelOpen && visibleChatID != nil }
+
+    /// The first open page of a tab is the root beside the list, without a back button.
+    private func detail(_ stack: ShellPlace.Stack, @ViewBuilder empty: () -> some View) -> some View {
+        NavigationStack(path: Binding {
+            Array(place[keyPath: stack].dropFirst())
+        } set: { rest in
+            place[keyPath: stack] = Array(place[keyPath: stack].prefix(1)) + rest
+        }) {
+            Group {
+                if let root = place[keyPath: stack].first {
+                    agentsDestination(root, in: stack).id(root)
+                } else {
+                    empty()
+                }
+            }
+            .navigationDestination(for: AgentsRoute.self) { agentsDestination($0, in: stack) }
         }
     }
 
@@ -741,12 +769,7 @@ struct SignedInShell: View {
             model: session.agentsList,
             actions: session.chatActions,
             onNewChat: newChat,
-            onOpenChat: { chat in place.agents = [.chat(chat.id)] },
-            onOpenProject: { project in place.agents = [.project(project.id)] },
-            onNewProject: { newProjectForm = session.projectsList.makeCreateForm() },
-            onManageProjects: {
-                place.agents = [.projects]
-            }
+            onOpenChat: { chat in place.agents = [.chat(chat.id)] }
         )
     }
 
@@ -758,9 +781,7 @@ struct SignedInShell: View {
         case .automation(let ref):
             let page = automationPage(ref: ref, known: session.automations.rows.first { $0.ref == ref }, in: stack)
             // The bar stays on this page in its own tab only.
-            if stack == \.automations { page.bottomBarRoom(.automation) } else { page }
-        case .projects:
-            projectsRoot
+            if stack == \.automations, layout == .compact { page.bottomBarRoom(.automation) } else { page }
         case .project(let projectID):
             ProjectScreen(
                 session: session,
@@ -830,77 +851,17 @@ struct SignedInShell: View {
         .id(chatID)
     }
 
-    /// How many of the path's leading routes the regular layout shows as
-    /// the detail pane's root: a chat, an automation, or a project (after "See all").
-    private var agentsDetailRootCount: Int {
-        switch place.agents.first {
-        case .chat, .project, .automation: 1
-        case .projects: place.agents.count > 1 ? 2 : 1
-        case nil: 0
-        }
-    }
-
-    private var agentsDetailPath: Binding<[AgentsRoute]> {
-        let count = agentsDetailRootCount
-        return Binding {
-            Array(place.agents.dropFirst(count))
-        } set: { rest in
-            place.agents = Array(place.agents.prefix(count)) + rest
-        }
-    }
-
-    @ViewBuilder
-    private var agentsDetailRoot: some View {
-        let count = agentsDetailRootCount
-        if count > 0, let root = place.agents.prefix(count).last, root != .projects {
-            agentsDestination(root, in: \.agents).id(root)
-        } else {
-            ChatStartPage(session: session, sharesFrom: showsNewChat ? nil : shares, openChat: { id in
-                              // One that came in while the page was sending gets a
-                              // new page; the sent one takes nothing more.
-                              if shares?.hasShares == true {
-                                  startPageGeneration += 1
-                              } else {
-                                  place.agents = [.chat(id)]
-                              }
-                          },
-                          openSearch: { showsJump = true }, showFirstMessage: chatScreens.showFirstMessage)
-                .environment(\.openAPIKeysSettings, openAPIKeysSettings)
-                .id(session.agentsList.scopedProject?.id)
-                .id(startPageGeneration)
-        }
-    }
-
     private var visibleChatID: String? { place.visibleChatID }
 
+    private var selectedAutomation: AutomationRef? {
+        guard layout == .regular, case .automation(let ref) = place.automations.first else { return nil }
+        return ref
+    }
+
     private var selectedProjectID: String? {
-        place.agents.lazy.compactMap { route -> String? in
+        place.projects.lazy.compactMap { route -> String? in
             if case .project(let id) = route { id } else { nil }
         }.first
-    }
-
-    private var isProjectsContext: Bool {
-        switch place.agents.first {
-        case .projects, .project: true
-        default: false
-        }
-    }
-
-    /// The leading pane pushes the projects list over the chat list while a
-    /// project is open; popping it returns to the chats.
-    private var agentsLeadingPath: Binding<[AgentsRoute]> {
-        Binding {
-            isProjectsContext ? [.projects] : []
-        } set: { path in
-            if path.isEmpty { place.agents = [] }
-        }
-    }
-
-    /// Tapping the selected tab returns to its root, as a tab bar does:
-    /// for Agents, from the projects back to the chat list.
-    private func reselectTab(_ tab: TabID) {
-        guard tab == .agents, isProjectsContext else { return }
-        withAnimation { place.agents = [] }
     }
 
     private func toggleSidebar() {
@@ -969,7 +930,6 @@ struct SignedInShell: View {
     }
 
     private func settingsView(selection: Binding<SettingsView.Route?>?, onClose: (() -> Void)? = nil) -> SettingsView {
-        let opensAutomations: (() -> Void)? = layout == .compact ? { openAutomations() } : nil
         return SettingsView(
             account: session.account,
             accounts: app.accounts,
@@ -983,7 +943,7 @@ struct SignedInShell: View {
                 ? { AnyView(DefaultScheduleView(model: session.defaultSchedule)) }
                 : nil,
             automations: automationsPage(in: \.agents),
-            onOpenAutomations: opensAutomations,
+            onOpenAutomations: openAutomations,
             onOpenInboxLink: openInboxLink,
             onOpenNotificationSettings: openNotificationSettings,
             isConnected: session.agentsList.isWatchConnected,
@@ -1033,7 +993,10 @@ struct SignedInShell: View {
 
     private func automationsPage(in stack: ShellPlace.Stack) -> (() -> AnyView)? {
         guard session.offersAutomations else { return nil }
-        let open: ((AutomationRef) -> Void)? = stack == \.automations ? { place.automations.append(.automation($0)) } : nil
+        let open: ((AutomationRef) -> Void)? = stack == \.automations ? { ref in
+            if layout == .regular { place.automations = [] }
+            place.automations.append(.automation(ref))
+        } : nil
         return {
             AnyView(AutomationsListView(
                 feed: session.automations,
@@ -1042,7 +1005,8 @@ struct SignedInShell: View {
                 userID: session.account.userID,
                 isOffline: session.agentsList.isOffline,
                 onOpenChat: automationChatOpener(in: stack),
-                onOpen: open
+                onOpen: open,
+                selected: selectedAutomation
             ) { ref, known in
                 automationPage(ref: ref, known: known, in: stack)
             })
@@ -1159,9 +1123,8 @@ struct SignedInShell: View {
         case .inspector: keys.inspector += 1
         case .find:
             guard layout == .regular else { toggleSearch(); return }
-            if place.tab == .settings || isProjectsContext && place.tab == .agents {
+            if ![.agents, .workspaces].contains(place.tab) {
                 place.show(session.canUseAgents == false ? .workspaces : .agents)
-                place.agents = []
             }
             listCollapsed = false
             Task { @MainActor in
@@ -1169,7 +1132,7 @@ struct SignedInShell: View {
                 keys.find += 1
             }
         case .previousChat, .nextChat:
-            guard place.tab == .agents, !isProjectsContext else { return }
+            guard place.tab == .agents else { return }
             keys.cycle += action == .nextChat ? 1 : -1
         case .top, .latest:
             guard visibleChatID != nil, !(keys.responder is UITextInput) else { return }

@@ -108,7 +108,7 @@ open chat and the draft.
 
 ### O7 The Agents list leads with chats; projects sit in the filter control (2026-12-01)
 
-On Android, on phones and on the closed Duo O19 replaces this and O8.
+O19 replaces this and O8.
 
 Superseded by O8: the project choice moved from the filter sheet to the
 title. The chat tags below still hold.
@@ -148,8 +148,7 @@ design PNGs there.
 
 ### O8 The list's title picks the project scope (2026-12-01)
 
-On Android, on phones and on the closed Duo O19 replaces this: the list shows all
-chats, and Projects is a place of the bar.
+O19 replaces this: the list shows all chats, and Projects is a place of the bar.
 
 This replaces O7's Project section in the filter sheet, its project chip
 under the quick filters and its badge count. It still replaces docs/12 D7
@@ -300,8 +299,7 @@ limit the choices.
 
 ### O9 The account button is on every tab root; one top-bar control size (2026-12-10)
 
-On phones the picture opens a panel instead of the switcher (O19). With Android it
-is on the four pages of the bar.
+The picture opens a panel instead of the switcher (O19).
 
 The handoff puts the avatar on the Agents screens only (screens 15 and 29).
 The account and deployment switcher is now on the root of every tab,
@@ -631,8 +629,7 @@ rule 1 of `handoff/docs/01`. Browser sign-in stays the first choice.
 
 The product owner chose this after trying it on his phone, and then the same for
 wide windows on Android. "The bar" below is the one of a narrow window, below 600 dp.
-What differs in a wide window is at the end. iOS has all of it on the
-iPhone and the closed Duo.
+What differs in a wide window is at the end.
 
 **The bar** floats 16 dp from the sides above the system's bar and has Chats,
 Projects, Automate and Workspaces. It takes the place of the tabs. Every tab has
@@ -728,8 +725,10 @@ On iOS:
 - Search and filter stand together, and the search field opens below the header.
   Selecting workspaces is the button beside that field and in a row's menu.
 - In the demo the badge "Demo" stands in the place of the picture.
-- Send feedback is not in the panel. It is only on Android (P86, product owner,
-  2026-12-31).
+- Send feedback is in the panel only in a build from TestFlight, not in the demo. It
+  opens the app's page in TestFlight, which has the form, so the app has none of its
+  own as Android does (P86, product owner, 2027-01-01). Apple documents no link to
+  the form itself.
 - Settings lies over the tab where it was opened, with its own back button and the
   swipe from the edge.
 - Every tab keeps its own pages, as tabs do on iOS. A project or a chat that is open
@@ -738,13 +737,26 @@ On iOS:
   stays on the page of an automation, where a tap on Automate goes to the list.
 - The figure's number comes from the user's unfiltered chat list, which stays loaded
   under a filter. It takes no other request, so it knows the chats of the loaded pages.
-- When a Duo opens, the page on screen stays: a project in Agents, an automation in
-  Agents, and the list of automations in Settings. What was open in the other tabs is
-  given up, because wide windows have one path. Closing it leads back to the tab.
+- When a Duo opens or closes, every tab keeps its pages, and Settings and the panel
+  stay open.
 - Notifications opens the inbox as a sheet, so closing it returns to the page before.
-- iPad and the open Duo keep Settings in the top bar, and the picture opens the
-  switcher there. When the Duo opens or closes, Settings stays on its page. The panel
-  closes when the Duo opens.
+
+**iPad and the open Duo** have the same places in the top bar (product owner,
+2027-01-01).
+
+- The bar has the list's button, the places, the search and the picture, which opens
+  the same panel from the right. The usage rings, the bell, the quick filters and the
+  project menu are gone here too. A bar without room for the names shows the symbols
+  alone, and then one menu.
+- The figure stands at the bottom left on a small field of the color of the phone's
+  bar, with the same rules. It has a strip of its own below the list, so it covers no
+  row and takes no taps from one. It is not there while the list is hidden or the
+  keyboard is open, or in a window lower than 480 pt.
+- Projects and Automate have their list on the left and the chosen page on the right.
+  Without one the right side says to choose one. A second tap on the tab closes the
+  page. A chat opened from a page stands over it, with the arrow back.
+- Settings opens from the panel in place of the tab's panes, and then no tab is
+  selected. A tab leaves it. "Automations" there leads to Automate.
 
 **Wide windows on Android**, from 600 dp, have the same places in a bar at the left
 side (product owner, 2026-12-31).
@@ -793,8 +805,8 @@ else. They stand until the product owner changes them.
 
 ### P1 The usage rings show on the chat list on every layout; Settings has Usage everywhere (2026-11-21, compact 2026-12-30)
 
-On Android, on phones and on the closed Duo O19 replaces this: the rings are not
-there, the panel behind the profile picture has the numbers.
+O19 replaces this: the rings are not there, the panel behind the profile picture has
+the numbers.
 
 The web shows the usage rings (`UsageIndicator.tsx`: AI spend and workspace
 quota) only in the sidebar footer, which is hidden below the `sm` breakpoint

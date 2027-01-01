@@ -30,6 +30,33 @@ enum BottomBarTab: CaseIterable {
         case .workspaces: "display"
         }
     }
+
+    func label(needsYou: Int) -> String {
+        self == .chats && needsYou > 0 ? "\(title), \(needsYou) needs you" : title
+    }
+}
+
+/// The figure moves only while its bar shows and the app is in front.
+struct FigureLife: ViewModifier {
+    let motion: CoderFigureMotion
+    let needsYou: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.scenePhase) private var scenePhase
+
+    func body(content: Content) -> some View {
+        content
+            .onChange(of: reduceMotion, initial: true) { _, value in motion.reduceMotion = value }
+            .onChange(of: needsYou, initial: true) { _, value in motion.needsYou = value }
+            .onChange(of: scenePhase) { old, new in
+                if new == .background { motion.stop() }
+                if old == .background, new != .background { motion.standUp() }
+            }
+            .onAppear {
+                motion.reduceMotion = reduceMotion
+                motion.standUp()
+            }
+            .onDisappear { motion.stop() }
+    }
 }
 
 struct BottomBar: View {
@@ -48,8 +75,6 @@ struct BottomBar: View {
     static let tightHeight: CGFloat = 60
 
     @Environment(\.colorScheme) private var colorScheme
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         GeometryReader { proxy in
@@ -94,17 +119,7 @@ struct BottomBar: View {
         .padding(.horizontal, 16)
         .accessibilityElement(children: .contain)
         .accessibilityAddTraits(.isTabBar)
-        .onChange(of: reduceMotion, initial: true) { _, value in motion.reduceMotion = value }
-        .onChange(of: needsYou > 0, initial: true) { _, value in motion.needsYou = value }
-        .onChange(of: scenePhase) { old, new in
-            if new == .background { motion.stop() }
-            if old == .background, new != .background { motion.standUp() }
-        }
-        .onAppear {
-            motion.reduceMotion = reduceMotion
-            motion.standUp()
-        }
-        .onDisappear { motion.stop() }
+        .modifier(FigureLife(motion: motion, needsYou: needsYou > 0))
     }
 
     private static let tuckedOffset = CGSize(width: -14, height: 46)
@@ -141,7 +156,6 @@ struct BottomBar: View {
 
     private func tab(_ tab: BottomBarTab, index: Int, labelSize: CGFloat) -> some View {
         let selected = tab == selection
-        let label = tab == .chats && needsYou > 0 ? "\(tab.title), \(needsYou) needs you" : tab.title
         return Button {
             motion.look(Self.look(at: index, of: tabs.count))
             onSelect(tab)
@@ -159,7 +173,7 @@ struct BottomBar: View {
         }
         .buttonStyle(.plain)
         .dynamicTypeSize(.large)
-        .accessibilityLabel(Text(verbatim: label))
+        .accessibilityLabel(Text(verbatim: tab.label(needsYou: needsYou)))
         .accessibilityAddTraits(selected ? .isSelected : [])
         .accessibilityShowsLargeContentViewer {
             Label(tab.title, systemImage: tab.systemImage)

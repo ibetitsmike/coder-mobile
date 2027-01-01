@@ -13,6 +13,8 @@ public struct AutomationsListView<Page: View>: View {
     let onOpenChat: (String) -> Void
     /// Replaces the push of `page` where the caller keeps the path.
     let onOpen: ((AutomationRef) -> Void)?
+    /// The one open beside the list.
+    let selected: AutomationRef?
     let page: (AutomationRef, Automation?) -> Page
     @State private var query = ""
     @State private var showsSearch = false
@@ -31,6 +33,7 @@ public struct AutomationsListView<Page: View>: View {
         isOffline: Bool,
         onOpenChat: @escaping (String) -> Void,
         onOpen: ((AutomationRef) -> Void)? = nil,
+        selected: AutomationRef? = nil,
         @ViewBuilder page: @escaping (AutomationRef, Automation?) -> Page
     ) {
         self.feed = feed
@@ -40,6 +43,7 @@ public struct AutomationsListView<Page: View>: View {
         self.isOffline = isOffline
         self.onOpenChat = onOpenChat
         self.onOpen = onOpen
+        self.selected = selected
         self.page = page
     }
 
@@ -260,7 +264,8 @@ public struct AutomationsListView<Page: View>: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .surfaceListRow()
+        .accessibilityAddTraits(automation.ref == selected ? .isSelected : [])
+        .surfaceListRow(background: automation.ref == selected ? CoderColor.surfaceQuaternary.opacity(0.5) : CoderColor.surfaceSecondary)
         .contextMenu {
             AutomationActionButtons(
                 rows: rows, editReason: editReason, onEdit: { forms.edit(automation) }

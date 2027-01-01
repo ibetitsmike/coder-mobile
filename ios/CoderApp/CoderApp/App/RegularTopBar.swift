@@ -6,8 +6,10 @@ import UIKit
 import UsageKit
 
 private struct RegularTopBar<Leading: View, Trailing: View>: View {
-    @Binding var selection: SignedInShell.TabID
-    let onReselect: (SignedInShell.TabID) -> Void
+    let tabs: [BottomBarTab]
+    let selection: BottomBarTab?
+    let needsYou: Int
+    let onSelect: (BottomBarTab) -> Void
     var inlineStatusBar: InlineStatusBar?
     @ViewBuilder var leading: Leading
     @ViewBuilder var trailing: Trailing
@@ -20,7 +22,7 @@ private struct RegularTopBar<Leading: View, Trailing: View>: View {
                 HStack(spacing: CoderMetrics.space12) { leading }
             }
             .containerCornerOffset(.leading, sizeToFit: true)
-            RegularTabs(selection: $selection, onReselect: onReselect)
+            RegularTabs(tabs: tabs, selection: selection, needsYou: needsYou, onSelect: onSelect)
             GlassEffectContainer(spacing: CoderMetrics.space12) {
                 HStack(spacing: CoderMetrics.space12) { trailing }
             }
@@ -49,11 +51,16 @@ extension View {
 /// The regular layout's frame: the top bar over the tab's panes. Where the
 /// status bar sits inline (O5) the bar fills the top safe area beside it.
 struct RegularShellFrame<Leading: View, Trailing: View, Content: View>: View {
-    @Binding var selection: SignedInShell.TabID
-    let onReselect: (SignedInShell.TabID) -> Void
+    let tabs: [BottomBarTab]
+    /// Nil in Settings, which has no tab.
+    let selection: BottomBarTab?
+    var needsYou = 0
+    var showsFigure = true
+    let onSelect: (BottomBarTab) -> Void
     @ViewBuilder var leading: Leading
     @ViewBuilder var trailing: Trailing
     @ViewBuilder var content: Content
+    @State private var motion = CoderFigureMotion()
     @State private var inlineStatusBar: InlineStatusBar?
     @State private var composerHandlesBar = false
 
@@ -67,6 +74,12 @@ struct RegularShellFrame<Leading: View, Trailing: View, Content: View>: View {
         .ignoresSafeArea(.keyboard, edges: composerHandlesBar ? .bottom : [])
         .onPreferenceChange(ComposerBarInset.self) { composerHandlesBar = $0 != nil }
         .background(CoderColor.surfacePrimary.ignoresSafeArea())
+    }
+
+    private func select(_ tab: BottomBarTab) {
+        // The tabs are above the figure, to its right.
+        motion.look(1)
+        onSelect(tab)
     }
 
     private var statusBar: InlineStatusBar? {
@@ -84,7 +97,7 @@ struct RegularShellFrame<Leading: View, Trailing: View, Content: View>: View {
 
     private var shell: some View {
         VStack(spacing: 0) {
-            RegularTopBar(selection: $selection, onReselect: onReselect, inlineStatusBar: statusBar) {
+            RegularTopBar(tabs: tabs, selection: selection, needsYou: needsYou, onSelect: select, inlineStatusBar: statusBar) {
                 leading
             } trailing: {
                 trailing
@@ -93,8 +106,10 @@ struct RegularShellFrame<Leading: View, Trailing: View, Content: View>: View {
             // the bar draws above them when it fills that area.
             .zIndex(1)
             content
+                .environment(\.sidebarFigure, showsFigure ? motion : nil)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
+        .modifier(FigureLife(motion: motion, needsYou: needsYou > 0))
         .ignoresSafeArea(.container, edges: inlineStatusBar == nil ? [] : .top)
     }
 }
@@ -169,59 +184,43 @@ private struct InlineStatusBarReader: UIViewRepresentable {
 /// The tabs in the widest form the row has room for (`RegularBarLayout`):
 /// titled, icons only, or one menu.
 private struct RegularTabs: View {
-    @Binding var selection: SignedInShell.TabID
-    let onReselect: (SignedInShell.TabID) -> Void
+    let tabs: [BottomBarTab]
+    let selection: BottomBarTab?
+    let needsYou: Int
+    let onSelect: (BottomBarTab) -> Void
 
     var body: some View {
         ViewThatFits(in: .horizontal) {
-            RegularTabCapsule(selection: $selection, onReselect: onReselect, showsTitles: true)
+            RegularTabCapsule(tabs: tabs, selection: selection, needsYou: needsYou, onSelect: onSelect, showsTitles: true)
                 .fixedSize()
-            RegularTabCapsule(selection: $selection, onReselect: onReselect, showsTitles: false)
+            RegularTabCapsule(tabs: tabs, selection: selection, needsYou: needsYou, onSelect: onSelect, showsTitles: false)
                 .fixedSize()
-            RegularTabMenu(selection: $selection, onReselect: onReselect)
+            RegularTabMenu(tabs: tabs, selection: selection, needsYou: needsYou, onSelect: onSelect)
                 .fixedSize()
         }
     }
 }
 
-private extension SignedInShell.TabID {
-    static let regularTabs: [Self] = [.agents, .workspaces, .settings]
-
-    var regularTitle: LocalizedStringKey {
-        switch self {
-        case .agents, .projects, .automations: "Agents"
-        case .workspaces: "Workspaces"
-        case .settings: "Settings"
-        }
-    }
-
-    var regularLabel: Label<Text, Image> {
-        switch self {
-        case .agents, .projects, .automations: Label(regularTitle, image: "coder.agents")
-        case .workspaces: Label(regularTitle, systemImage: "display")
-        case .settings: Label(regularTitle, systemImage: "slider.horizontal.3")
-        }
-    }
-}
-
-/// Agents, Workspaces and Settings, with the selected tab in an inner pill.
+/// The places of the phone's bar, with the selected tab in an inner pill.
 private struct RegularTabCapsule: View {
-    @Binding var selection: SignedInShell.TabID
-    let onReselect: (SignedInShell.TabID) -> Void
+    let tabs: [BottomBarTab]
+    let selection: BottomBarTab?
+    let needsYou: Int
+    let onSelect: (BottomBarTab) -> Void
     let showsTitles: Bool
 
     var body: some View {
         HStack(spacing: 0) {
-            ForEach(SignedInShell.TabID.regularTabs, id: \.self, content: tab)
+            ForEach(tabs, id: \.self, content: tab)
         }
         .padding(CoderMetrics.topBarInset)
         .glassEffect(.regular, in: Capsule())
     }
 
-    private func tab(_ value: SignedInShell.TabID) -> some View {
+    private func tab(_ value: BottomBarTab) -> some View {
         let isSelected = selection == value
         return Button {
-            if isSelected { onReselect(value) } else { selection = value }
+            onSelect(value)
         } label: {
             label(value)
                 .coderTextStyle(.rowTitle, size: 15)
@@ -234,48 +233,47 @@ private struct RegularTabCapsule: View {
                 .contentShape(Capsule())
         }
         .buttonStyle(.plain)
-        .accessibilityShowsLargeContentViewer()
+        .accessibilityLabel(Text(verbatim: value.label(needsYou: needsYou)))
+        .accessibilityShowsLargeContentViewer { Label(value.title, systemImage: value.systemImage) }
         .contentShape(.hoverEffect, Capsule())
         .hoverEffect(.highlight)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 
     @ViewBuilder
-    private func label(_ value: SignedInShell.TabID) -> some View {
-        if showsTitles {
-            value.regularLabel
-        } else {
-            value.regularLabel.labelStyle(.iconOnly)
-        }
+    private func label(_ value: BottomBarTab) -> some View {
+        let label = Label(value.title, systemImage: value.systemImage)
+        if showsTitles { label } else { label.labelStyle(.iconOnly) }
     }
 }
 
 /// The last resort when even the icons do not fit: the selected tab's icon
 /// opens a menu of the tabs.
 private struct RegularTabMenu: View {
-    @Binding var selection: SignedInShell.TabID
-    let onReselect: (SignedInShell.TabID) -> Void
+    let tabs: [BottomBarTab]
+    let selection: BottomBarTab?
+    let needsYou: Int
+    let onSelect: (BottomBarTab) -> Void
 
     var body: some View {
         Menu {
-            ForEach(SignedInShell.TabID.regularTabs, id: \.self) { value in
+            ForEach(tabs, id: \.self) { value in
                 Toggle(isOn: Binding(
                     get: { selection == value },
-                    set: { _ in if selection == value { onReselect(value) } else { selection = value } }
+                    set: { _ in onSelect(value) }
                 )) {
-                    value.regularLabel
+                    Label(value.label(needsYou: needsYou), systemImage: value.systemImage)
                 }
             }
         } label: {
-            selection.regularLabel
-                .labelStyle(.iconOnly)
+            Image(systemName: selection?.systemImage ?? "square.grid.2x2")
                 .font(.system(size: 17, weight: .medium))
                 .foregroundStyle(CoderColor.contentPrimary)
                 .topBarGlass(in: Circle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel(Text("Tabs"))
-        .accessibilityValue(Text(selection.regularTitle))
+        .accessibilityValue(Text(verbatim: selection?.title ?? ""))
     }
 }
 
@@ -338,22 +336,6 @@ struct TopBarButton: View {
     }
 }
 
-/// The regular top bar's inbox button (`InboxButton.tsx`): a bell with the
-/// unread count over its corner. The control keeps the bar's one size.
-struct InboxBellButton: View {
-    let count: Int
-    let action: () -> Void
-
-    var body: some View {
-        TopBarButton(systemImage: "bell", label: Self.label(count), badge: InboxModel.badgeLabel(count), action: action)
-    }
-
-    /// `InboxButton.tsx:19-23`.
-    static func label(_ count: Int) -> LocalizedStringKey {
-        count > 0 ? "Notifications, \(count) unread" : "Notifications"
-    }
-}
-
 /// The regular layout's panes: an optional leading list, sized from the
 /// window width (`RegularSidebar`), beside the detail.
 ///
@@ -367,6 +349,8 @@ struct TwoPane<Leading: View, Detail: View>: View {
     @ViewBuilder var leading: Leading
     @ViewBuilder var detail: Detail
     @Environment(\.windowWidth) private var width
+    @Environment(\.windowHeight) private var height
+    @Environment(\.sidebarFigure) private var figure
 
     private var sidebarWidth: CGFloat {
         RegularSidebar.width(storedWidth, in: width, inspector: inspector)
@@ -376,7 +360,10 @@ struct TwoPane<Leading: View, Detail: View>: View {
 
     var body: some View {
         HStack(spacing: 0) {
-            leading
+            VStack(spacing: 0) {
+                leading
+                if let figure, height >= 480 { SidebarFigure(motion: figure) }
+            }
                 .environment(\.scrollTopFadeInset, CoderMetrics.space16)
                 .frame(width: sidebarWidth)
                 .frame(width: showsLeading ? sidebarWidth : 0, alignment: .trailing)
@@ -416,6 +403,38 @@ struct TwoPane<Leading: View, Detail: View>: View {
     }
 }
 
+extension EnvironmentValues {
+    /// The figure below the list of the regular layout.
+    @Entry var sidebarFigure: CoderFigureMotion?
+}
+
+/// The figure of the phone's bar on a field of its own. It has a strip below the list,
+/// so it never covers a row or takes its taps.
+private struct SidebarFigure: View {
+    let motion: CoderFigureMotion
+    @Environment(\.colorScheme) private var colorScheme
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
+        Button(action: { motion.tap() }) {
+            CoderFigure(pose: motion.pose, hasGlow: true)
+                .frame(width: 96, height: 72, alignment: .bottomLeading)
+                .clipShape(shape)
+                .background {
+                    shape.fill(CoderColor.surfaceSecondary).overlay {
+                        if colorScheme == .light { shape.strokeBorder(CoderColor.border, lineWidth: 1) }
+                    }
+                }
+                .contentShape(shape)
+        }
+        .buttonStyle(.plain)
+        .accessibilityHidden(true)
+        .padding(.leading, CoderMetrics.space12)
+        .padding(.vertical, CoderMetrics.space8)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
 struct JumpButton: View {
     let action: () -> Void
     @Environment(\.windowWidth) private var width
@@ -440,45 +459,6 @@ struct JumpButton: View {
             .hoverEffect(.highlight)
         } else {
             TopBarButton(systemImage: "magnifyingglass", label: "Search or jump to", action: action)
-        }
-    }
-}
-
-struct AccountMenu: View {
-    let usage: UsageIndicatorModel?
-    let showsRings: Bool
-    private var opensMenu: Bool { !showsRings && usage?.sections.isEmpty == false }
-    @State private var presented = false
-    @Environment(\.accountButton) private var account
-
-    var body: some View {
-        if let account {
-            AccountButton(drawsGlass: true)
-                .environment(\.accountButton, AccountButtonContext(name: account.name, host: account.host, picture: account.picture) {
-                    opensMenu ? presented = true : account.open()
-                })
-                .accessibilityHint(Text(opensMenu ? "Account and usage" : "Switch account"))
-                .popover(isPresented: $presented) {
-                    VStack(alignment: .leading, spacing: 12) {
-                        Button {
-                            presented = false
-                            account.open()
-                        } label: {
-                            Label("Switch account", systemImage: "person.crop.circle")
-                                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                                .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                        if let usage, !usage.sections.isEmpty {
-                            Divider()
-                            Text("Usage").font(.headline)
-                            UsageMenu(model: usage)
-                        }
-                    }
-                    .frame(width: 248)
-                    .padding()
-                    .presentationCompactAdaptation(.popover)
-                }
         }
     }
 }

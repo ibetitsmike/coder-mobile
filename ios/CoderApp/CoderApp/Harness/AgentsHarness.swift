@@ -320,7 +320,7 @@ struct HarnessAgents: View {
             if let actions {
                 AgentsListView(
                     model: model, actions: actions,
-                    onNewChat: {}, onOpenChat: { _ in }, onOpenProject: { _ in }
+                    onNewChat: {}, onOpenChat: { _ in }
                 )
                 .task { await usage?.observe(username: UsageHarness.username) }
                 .environment(\.accountButton, AccountButtonContext(

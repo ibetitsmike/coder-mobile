@@ -4,7 +4,7 @@ import SettingsFeature
 import SwiftUI
 import UsageKit
 
-/// Phones: the account picture opens this panel from the right (DECISIONS O19).
+/// The account picture opens this panel from the right (DECISIONS O19).
 struct AccountPanel: View {
     struct Actions {
         let close: () -> Void
@@ -27,6 +27,7 @@ struct AccountPanel: View {
     @State private var size = CGSize.zero
     @State private var confirmingSignOut = false
     @State private var signingOut = false
+    @State private var offersFeedback = false
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -62,6 +63,12 @@ struct AccountPanel: View {
                 card
                 inboxRow
                 row("Settings", systemImage: "slider.horizontal.3", action: actions.openSettings) { EmptyView() }
+                if offersFeedback, !isDemo {
+                    row("Send feedback", systemImage: "exclamationmark.bubble") {
+                        Task { await TestFlightFeedback.open() }
+                    } trailing: { EmptyView() }
+                    .accessibilityHint("Opens TestFlight")
+                }
                 Spacer(minLength: CoderMetrics.space16)
                 Rectangle().fill(CoderColor.border).frame(height: 1)
                 Button { confirmingSignOut = true } label: {
@@ -105,6 +112,7 @@ struct AccountPanel: View {
         )
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Account")
+        .task { offersFeedback = await TestFlightFeedback.isOffered() }
         .task(id: username) { await usage.observe(username: username) }
     }
 
@@ -172,6 +180,11 @@ struct AccountPanel: View {
         .accessibilityElement(children: .combine)
     }
 
+    /// `InboxButton.tsx:19-23`.
+    static func inboxLabel(_ count: Int) -> LocalizedStringKey {
+        count > 0 ? "Notifications, \(count) unread" : "Notifications"
+    }
+
     private var inboxRow: some View {
         row("Notifications", systemImage: "bell", action: actions.openInbox) {
             if let unread = InboxModel.badgeLabel(unreadCount) {
@@ -181,7 +194,7 @@ struct AccountPanel: View {
                 Circle().fill(CoderColor.contentLink).frame(width: 8, height: 8)
             }
         }
-        .accessibilityLabel(InboxBellButton.label(unreadCount))
+        .accessibilityLabel(Self.inboxLabel(unreadCount))
     }
 
     private func row(

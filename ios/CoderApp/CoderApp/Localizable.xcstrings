@@ -309,6 +309,17 @@
         }
       }
     },
+    "Opens TestFlight": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opens TestFlight"
+          }
+        }
+      }
+    },
     "Opens voice mode on a chat, or dictates a new chat and then opens voice mode.": {
       "extractionState": "manual",
       "localizations": {
@@ -360,6 +371,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Select workspaces"
+          }
+        }
+      }
+    },
+    "Send feedback": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Send feedback"
           }
         }
       }
@@ -760,13 +782,46 @@
         }
       }
     },
-    "Account and usage": {
+    "Choose a project": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Account and usage"
+            "value": "Choose a project"
+          }
+        }
+      }
+    },
+    "Open a project to see its chats and instructions.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open a project to see its chats and instructions."
+          }
+        }
+      }
+    },
+    "Choose an automation": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose an automation"
+          }
+        }
+      }
+    },
+    "Open an automation to see its schedule and its runs.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open an automation to see its schedule and its runs."
           }
         }
       }
@@ -800,17 +855,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Toggle sidebar"
-          }
-        }
-      }
-    },
-    "Usage": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Usage"
           }
         }
       }
