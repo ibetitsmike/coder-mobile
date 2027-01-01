@@ -27,9 +27,11 @@ globalThis.CoderShiki = {
     // grammar's regexes on their first use far slower than V8, so a first
     // block would come out cut short. The limit only guards against a
     // runaway pattern, which would stall this queue, not the app.
-    const result = highlighter.codeToTokens(code, { lang, theme, tokenizeTimeLimit: 5000 })
+    // The time for a line grows with the square of its length, so a line of
+    // more than 2,000 characters stays plain (shiki skips from the limit on).
+    const result = highlighter.codeToTokens(code, { lang, theme, tokenizeTimeLimit: 5000, tokenizeMaxLineLength: 2001 })
     return JSON.stringify({
-      lines: result.tokens.map((line) => line.map((token) => [token.content, token.color ?? null, token.fontStyle ?? 0])),
+      lines: result.tokens.map((line) => line.map((token) => [token.content, token.color || null, token.fontStyle ?? 0])),
     })
   },
 }
