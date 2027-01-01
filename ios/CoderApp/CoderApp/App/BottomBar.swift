@@ -85,6 +85,9 @@ struct BottomBar: View {
                 figure(hasGlow: false)
                     .frame(height: height, alignment: .bottomLeading)
                     .clipShape(OpenTop(cornerRadius: 16))
+                    // Without the bar the glow has no edge to end at. A black figure needs it on a dark page.
+                    .shadow(color: glow.opacity(isTucked ? (colorScheme == .dark ? 0.2 : 0.1) : 0), radius: 5, x: -3)
+                    .shadow(color: glow.opacity(isTucked ? (colorScheme == .dark ? 0.25 : 0.12) : 0), radius: 25, x: -14, y: -10)
                     .offset(isTucked ? Self.tuckedOffset : .zero)
             }
         }
@@ -106,6 +109,8 @@ struct BottomBar: View {
 
     private static let tuckedOffset = CGSize(width: -14, height: 46)
     private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: 16, style: .continuous) }
+
+    private var glow: Color { colorScheme == .dark ? .white : .black }
 
     private func figure(hasGlow: Bool) -> some View {
         CoderFigure(pose: motion.pose, hasGlow: hasGlow)
