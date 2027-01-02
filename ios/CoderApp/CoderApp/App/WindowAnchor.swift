@@ -5,6 +5,11 @@ import SwiftUI
 final class WindowAnchor {
     fileprivate weak var view: UIView?
     var window: UIWindow? { view?.window }
+
+    /// The navigation stack around the anchor: one pane of the wide layout.
+    var pane: UIView? {
+        sequence(first: view as UIResponder?) { $0?.next }.lazy.compactMap { $0 as? UINavigationController }.first?.view
+    }
 }
 
 struct WindowAnchorView: UIViewRepresentable {
@@ -29,13 +34,14 @@ extension UIWindow {
 }
 
 /// The list of the selected tab goes back to its top, as a second tap on a system tab does.
+/// In wide windows `root` is the pane of the list, since an open chat is a collection view too.
 @MainActor
-func scrollVisibleListToTop(in window: UIWindow?, animated: Bool) {
+func scrollVisibleListToTop(in root: UIView?, animated: Bool) {
     func list(in view: UIView) -> UICollectionView? {
         guard !view.isHidden else { return nil }
         if let list = view as? UICollectionView { return list }
         return view.subviews.lazy.compactMap(list(in:)).first
     }
-    guard let window, let list = list(in: window) else { return }
+    guard let root, let list = list(in: root) else { return }
     list.setContentOffset(CGPoint(x: 0, y: -list.adjustedContentInset.top), animated: animated)
 }
