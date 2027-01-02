@@ -3879,8 +3879,8 @@ screens 29 and 30). The layout still goes by size class and width, never by devi
   The rail is open at the first start, and the choice is kept on the device.
 - The rail slides in and out in 0.3 s, and the list and the page move with it. Its button stays
   in place and turns from the three lines into the X. The figure stands up when the user opens
-  the rail and goes down when the user closes it, but not when the panel gives the place back.
-  With Reduce Motion the rail is there at once.
+  the rail and goes down when the user closes it, but not when the panel gives the place back
+  or the window changes its size. With Reduce Motion the rail is there at once.
 - The labels keep their size with large text, as in the phone's bar. Holding one shows it
   large. In a low window the places move up, then they scroll.
 
