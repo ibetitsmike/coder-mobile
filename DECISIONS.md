@@ -4106,6 +4106,10 @@ Android has the same in P141.
 - **New project, Edit project and a skill** ask on Cancel and when the sheet is pulled down. A skill
   also asks when a pasted file is not imported yet.
 - **Personal instructions in Settings** ask on Back like those of a project.
+- **When a Duo folds or opens,** New project stays open. Edit project on a project's page, a skill and the
+  personal instructions close. Their input stays in memory in the same way and shows when the same form
+  opens again. That also holds when another section of Settings takes the place of the personal
+  instructions. Before, they stayed beside the newly selected section.
 
 ### P144 Android: number keys for the four places, and a way back (2027-01-02)
 

@@ -80,10 +80,16 @@ struct GeneralSettingsTests {
         editor.clear()
         #expect(editor.draft.isEmpty)
         #expect(editor.canSave)
+        #expect(model.makeInstructionsEditor() === editor)
         await editor.save()
         #expect(log.calls == [""])
         #expect(!editor.isDirty)
         #expect(editor.showsSaved)
         #expect(model.customPrompt == "")
+        let next = try #require(model.makeInstructionsEditor())
+        next.draft = "Typed"
+        #expect(model.makeInstructionsEditor() === next)
+        next.discard()
+        #expect(model.makeInstructionsEditor()?.draft == "")
     }
 }

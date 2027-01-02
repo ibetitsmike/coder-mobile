@@ -1,4 +1,5 @@
 import CoderModels
+import DesignKit
 import Foundation
 import Observation
 import QueryCache
@@ -25,7 +26,10 @@ public final class AgentSettingsModel {
 
     @ObservationIgnored private let queries: QueryObservations
 
-    public init(cache: QueryCache, service: AgentSettingsService, deploymentURL: URL) {
+    @ObservationIgnored let drafts: FormDrafts
+
+    public init(cache: QueryCache, service: AgentSettingsService, deploymentURL: URL, drafts: FormDrafts = FormDrafts()) {
+        self.drafts = drafts
         self.cache = cache
         queries = QueryObservations(cache: cache)
         self.service = service
