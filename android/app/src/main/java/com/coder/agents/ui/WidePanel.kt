@@ -12,6 +12,7 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -62,6 +63,11 @@ internal class PanelPlace {
         return true
     }
 
+    /** Brings the message field into reach. A phone's sheet has to close for that. */
+    fun showField(pane: Boolean, close: () -> Unit) {
+        if (pane) full = false else close()
+    }
+
     fun reset() {
         page = null
         full = false
@@ -107,8 +113,8 @@ internal fun PanelChips(modifier: Modifier, content: @Composable RowScope.() -> 
 internal fun PanelHead(title: String, icon: Int? = null, onBack: (() -> Unit)? = null, actions: List<RowAction> = emptyList(),
     buttons: @Composable RowScope.() -> Unit = {}) {
     val menu = remember { mutableStateOf(false) }
-    Row(Modifier.fillMaxWidth().padding(start = if (onBack == null) 16.dp else 8.dp, end = 12.dp, top = 4.dp, bottom = 4.dp),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    Row(Modifier.fillMaxWidth().padding(start = if (onBack == null) 16.dp else 8.dp, end = 8.dp, top = 4.dp, bottom = 4.dp),
+        verticalAlignment = Alignment.CenterVertically) {
         if (onBack != null) BackButton(onBack)
         Box(Modifier.weight(1f)) {
             Row(Modifier.heightIn(min = 48.dp).then(if (actions.isEmpty()) Modifier else Modifier.holdFor(actions, menu)),
@@ -125,12 +131,17 @@ internal fun PanelHead(title: String, icon: Int? = null, onBack: (() -> Unit)? =
 @Composable
 internal fun FullSizeButton(place: PanelPlace) {
     val focus = LocalFocusManager.current
-    RoundButton(if (place.full) R.drawable.ic_smaller else R.drawable.ic_full_size,
+    PanelButton(if (place.full) R.drawable.ic_smaller else R.drawable.ic_full_size,
         stringResource(if (place.full) R.string.panel_smaller else R.string.panel_full_size)) {
         // The message field it belongs to goes out of reach.
         if (!place.full) focus.clearFocus()
         place.full = !place.full
     }
+}
+
+@Composable
+internal fun PanelButton(icon: Int, label: String, onClick: () -> Unit) = IconButton(onClick = onClick, modifier = Modifier.size(48.dp)) {
+    Icon(painterResource(icon), label, Modifier.size(20.dp), tint = CoderTheme.colors.contentPrimary)
 }
 
 internal val LocalPanelPlace = compositionLocalOf<PanelPlace?> { null }

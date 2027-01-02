@@ -50,6 +50,16 @@ class PanelPlaceTest {
         }
     }
 
+    @Test fun `a commit keeps a panel open beside its field and closes a sheet over it`() {
+        var closed = 0
+        val place = PanelPlace().apply { full = true }
+        place.showField(pane = true) { closed++ }
+        assertFalse(place.full)
+        assertEquals(0, closed)
+        place.showField(pane = false) { closed++ }
+        assertEquals(1, closed)
+    }
+
     @Test fun `the place survives a rotation`() {
         val place = PanelPlace().apply { full = true; page = OverviewSection.Attachments }
         val saved = with(PanelPlace.saver) { SaverScope { true }.save(place) }

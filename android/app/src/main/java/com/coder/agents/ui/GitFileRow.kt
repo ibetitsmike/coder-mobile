@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -22,8 +23,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.coder.agents.R
 import com.coder.agents.files.fileNameText
 import com.coder.agents.ui.theme.CoderTheme
@@ -96,13 +99,17 @@ internal fun StatusBadge(status: String) {
         "D" -> Triple(colors.badgeRedContent, colors.badgeRedSurface, colors.badgeRedBorder)
         else -> Triple(colors.contentSecondary, colors.surfaceSecondary, colors.borderDefault)
     }
+    // As wide as the widest letter, so that the names beside the badges line up.
+    val width = 12.dp + with(LocalDensity.current) { 14.sp.toDp() }
     Text(
         status,
         style = CoderTheme.type.caption,
         color = content,
+        textAlign = TextAlign.Center,
         modifier = Modifier
             .clearAndSetSemantics { contentDescription = label }
             .heightIn(min = 24.dp)
+            .widthIn(min = width)
             .background(surface, shape)
             .border(1.dp, border, shape)
             .padding(horizontal = 6.dp, vertical = 4.dp),

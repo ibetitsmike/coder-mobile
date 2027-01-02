@@ -110,8 +110,10 @@ internal fun SettingsScreen(account: SignedIn, savedCount: Int, scroll: ScrollSt
         LaunchedEffect(Unit) {
             selection.feedback = false
             selection.automations = false
-            selection.automation = null
-            selection.automationChatId = null
+            if (!selection.wide) {
+                selection.automation = null
+                selection.automationChatId = null
+            }
             if (feedbackAddress.isNotEmpty()) {
                 feedbackFromPanel = selection.settingsFromPanel
                 route = SettingsRoute.Feedback
@@ -151,6 +153,7 @@ internal fun SettingsScreen(account: SignedIn, savedCount: Int, scroll: ScrollSt
                     if (!navigation.keepPage) {
                         selection.automations = true
                         selection.automation = if (navigation.openPage) navigation.ref else null
+                        if (navigation.openPage) selection.formMade()
                     }
                 }
             }

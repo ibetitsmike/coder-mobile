@@ -797,8 +797,25 @@ an unfolded phone and on a tablet in both directions.
 - Folding keeps what is open, and Back leads to the list that was beside it. Unfolding shows
   the list that the open page belongs to. Drafts, searches, filters and scroll positions stay
   for each place.
-- Until the design for the open panel follows, a chat and its panel stand side by side as
-  before, and a place closes the panel.
+- The open panel is a card beside the chat (2027-01-02). List, chat and panel stand together
+  where each gets 360 dp, from a window of 1248 dp, or 1160 with the bar closed. In a smaller
+  window, with a fold between the panes or with the list hidden, the panel takes the place of
+  the list and the bar. An arrow in the chat's head closes it, and both come back. A place
+  closes the panel only where it has to show its list.
+- Without a chosen width the chat gets 45 percent beside its panel, at most 380 dp. Both stay
+  above the keyboard. While the user types in the chat below 840 dp, a preview opens the panel
+  only beside a chat of at least 360 dp.
+- The panel's first tab is called Overview on every screen, also in the sheet of a phone.
+- The panel has its tabs as chips and a "+" for terminals, apps and ports. Each section of
+  the overview opens as a page in the card. Git has one button for what it shows. One terminal
+  or preview has its name, several have pills, and the chosen one has the menu to close it.
+- Git and the terminal have full size, which leaves only the column at the end and closes the
+  keyboard. Back leaves a file or a page first, then full size, then the panel.
+- Commit and a comment keep the panel open, leave full size and go to the message field. The
+  sheet of a phone closes for Commit as before.
+- The project in the overview leads to its page, and Back to the chat with its panel. Back
+  from a form, New chat or Settings leads to the page that it covered. A chat that is gone
+  by then is left out.
 
 ## Parity choices
 

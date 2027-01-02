@@ -99,13 +99,13 @@ internal fun gitPanelContent(feed: ConversationFeed, view: ConversationView, cha
                 },
                 onNavigate = ::navigate, onRefresh = ::refresh, onCommit = {
                     feed.edit { it.appendCommit(prompt) }
-                    navigate(null)
+                    place.showField(pane) { navigate(null) }
                     focus()
                 }, onAdd = { comment ->
                     feed.edit { it.addComment(comment) }
                     navigate(panel.copy(comment = null))
                     if (pane) {
-                        place.full = false
+                        place.showField(pane = true) {}
                         focus()
                     }
                 }, onReview = {

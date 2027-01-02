@@ -71,7 +71,7 @@ internal fun PanelTabBar(feed: ConversationFeed, view: ConversationView, pane: B
 @Composable
 internal fun PanelTabs(pane: Boolean, tab: PanelTab, tabs: List<PanelTab>, modifier: Modifier = Modifier, onSelect: (PanelTab) -> Unit) {
     fun label(value: PanelTab) = when (value) {
-        PanelTab.Summary -> if (pane) R.string.overview_title else R.string.overview_summary
+        PanelTab.Summary -> R.string.overview_title
         PanelTab.Git -> R.string.git_title
         PanelTab.Terminal -> R.string.panel_terminal
         PanelTab.Preview -> R.string.panel_preview

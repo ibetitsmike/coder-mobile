@@ -678,7 +678,7 @@ class ChatSelectionTest {
         val selection = wide { open(chat); switchTo(HomeTab.Workspaces); openProjectOfChat(project) }
         assertEquals(project, selection.projectPage)
         assertNull(selection.chatId)
-        assertEquals(chat, selection.chatBelow)
+        assertEquals(listOf(chat), selection.chatsBelow)
         assertTrue(selection.covers)
         assertEquals(HomeTab.Workspaces, selection.place)
         for (current in listOf(restored(selection).apply { fit(true) }, selection)) {
@@ -686,7 +686,7 @@ class ChatSelectionTest {
             current.closeProject()
             assertEquals(chat, current.chatId)
             assertEquals(chat, current.returned)
-            assertNull(current.chatBelow)
+            assertTrue(current.chatsBelow.isEmpty())
             assertNull(current.projectPage)
             assertEquals(HomeTab.Chats, current.tab)
             assertEquals(HomeTab.Workspaces, current.place)
@@ -721,12 +721,12 @@ class ChatSelectionTest {
     @Test fun `a row forgets the chat below a project`() {
         for (tab in HomeTab.entries) {
             val selection = wide { open(chat); openProjectOfChat(project); take(tab) }
-            assertNull(selection.chatBelow)
+            assertTrue(selection.chatsBelow.isEmpty())
             selection.closeProject()
             assertNull(selection.chatId)
         }
         val elsewhere = wide { open(chat); openProjectOfChat(project); open(other) }
-        assertNull(elsewhere.chatBelow)
+        assertTrue(elsewhere.chatsBelow.isEmpty())
     }
 
     @Test fun `Back goes on when the chat below is gone`() {

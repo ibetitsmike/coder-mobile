@@ -116,6 +116,8 @@ internal fun WorkspaceScreen(
     signedIn: SignedIn? = null,
     /** A row or its menu opens a page, which replaces what the right side shows. */
     onTake: (Workspace) -> Unit = {},
+    /** The form made a workspace, whose page shows now. */
+    onMade: () -> Unit = {},
     /** Whether Back from the page leads to something else that is open. */
     covers: Boolean = false,
 ) {
@@ -416,6 +418,7 @@ internal fun WorkspaceScreen(
                 form.close()
                 linked = row
                 selection.page = row.id
+                onMade()
             })
             SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
         } else if (shown == null) WorkspaceStartPage(if (offline) emptyList() else rows, controller.userId, now,

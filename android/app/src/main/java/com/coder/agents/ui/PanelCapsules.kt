@@ -48,7 +48,7 @@ internal fun PanelCapsules(group: String, items: List<PanelCapsule>, active: Str
 @Composable
 internal fun PanelPages(group: String, icon: Int, empty: String, items: List<PanelCapsule>, active: String?, onSelect: (String) -> Unit,
     onClose: (String) -> Unit, buttons: @Composable RowScope.() -> Unit = {}) {
-    if (items.size > 1) Row(Modifier.fillMaxWidth().padding(end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+    if (items.size > 1) Row(Modifier.fillMaxWidth().padding(end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         PanelCapsules(group, items, active, onSelect, onClose, Modifier.weight(1f), menuOnTap = true)
         buttons()
     } else {
