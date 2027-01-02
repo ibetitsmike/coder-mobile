@@ -137,7 +137,7 @@ public enum LinkQuestion {
     #if canImport(UIKit)
     private static let shown = NSHashTable<UIAlertController>.weakObjects()
 
-    static func ask(_ url: URL, in window: UIWindow?, open: @escaping @MainActor () -> Void) {
+    public static func ask(_ url: URL, in window: UIWindow?, open: @escaping @MainActor () -> Void) {
         guard var presenter = window?.rootViewController else { return }
         while let presented = presenter.presentedViewController { presenter = presented }
         if let alert = presenter as? UIAlertController, shown.contains(alert) { return }

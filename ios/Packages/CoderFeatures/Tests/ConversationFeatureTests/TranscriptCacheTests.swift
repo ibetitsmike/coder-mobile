@@ -180,7 +180,7 @@ struct TranscriptCacheTests {
         #expect(cached.askUserQuestions == fresh.askUserQuestions)
         #expect(cached.subagentTitles == fresh.subagentTitles)
         #expect(cached.evictedFileIDs == fresh.evictedFileIDs)
-        #expect(cached.chatImages == fresh.chatImages)
+        #expect(cached.chatFiles == fresh.chatFiles)
     }
 
     @Test func aStreamingFlushReusesTheDurableParse() async throws {

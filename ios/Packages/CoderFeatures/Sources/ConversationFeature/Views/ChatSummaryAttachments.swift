@@ -113,7 +113,7 @@ public struct ChatSummaryAttachments: View {
                             && !(attachment.file.fileID.map(evicted.contains) ?? false) {
                             loader?.load(attachment.file)
                         }
-                        presenter?.chatImages = all.map(\.file).filter { isRasterImageMediaType($0.mediaType) }.reversed()
+                        presenter?.files = all.filter { !($0.file.fileID.map(evicted.contains) ?? false) }.map { AttachmentViewerFile($0.file) }
                     }
             }
         }
@@ -151,17 +151,7 @@ public struct ChatSummaryAttachments: View {
         let imageLimit = 6, fileLimit = 3
         let hidden = max(images.count - imageLimit, 0) + max(files.count - fileLimit, 0)
         let shownImages = showAll ? images : Array(images.prefix(imageLimit))
-        if list.options.count > 2 {
-            Picker(L10n.format("attachment.overview.filter", list.active.label), selection: Binding(
-                get: { list.active }, set: { selected = $0 }
-            )) {
-                ForEach(list.options, id: \.self) { source in
-                    let count = model.isComplete ? " (\(list.counts[source] ?? 0))" : ""
-                    Text(verbatim: source.label + count).tag(source)
-                }
-            }
-            .pickerStyle(.menu)
-        }
+        if list.options.count > 2 { filter(list) }
         if !images.isEmpty {
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 3), spacing: 6) {
                 ForEach(shownImages) { item in
@@ -187,7 +177,6 @@ public struct ChatSummaryAttachments: View {
                         .accessibilityHint(sourceLabel(item, chat: chat, viewer: viewer))
                 }
             }
-            .onChange(of: shownImages, initial: true) { presenter?.chatImages = shownImages.map(\.file) }
         }
         ForEach(showAll ? files : Array(files.prefix(fileLimit))) { item in
             VStack(alignment: .leading, spacing: 2) {
@@ -211,6 +200,36 @@ public struct ChatSummaryAttachments: View {
                 .foregroundStyle(CoderColor.contentSecondary)
         }
         footer(isEmpty: false)
+            // Previous and next also reach the files behind "Show more".
+            .onChange(of: images + files, initial: true) { _, shown in
+                presenter?.files = shown.map {
+                    AttachmentViewerFile($0.file, sender: OverviewAttachmentList.source($0, ownerID: chat.ownerID, viewerID: viewer).label)
+                }
+            }
+    }
+
+    private func filter(_ list: OverviewAttachmentList) -> some View {
+        Menu {
+            Picker(L10n.format("attachment.overview.filter", list.active.label), selection: Binding(
+                get: { list.active }, set: { selected = $0 }
+            )) {
+                ForEach(list.options, id: \.self) { source in
+                    let count = model.isComplete ? " (\(list.counts[source] ?? 0))" : ""
+                    Text(verbatim: source.label + count).tag(source)
+                }
+            }
+        } label: {
+            HStack(spacing: 6) {
+                Image(systemName: "line.3.horizontal.decrease")
+                    .symbolVariant(list.active == .all ? .none : .circle.fill)
+                Text(verbatim: list.active.label)
+            }
+            .coderTextStyle(.callout)
+            .foregroundStyle(list.active == .all ? CoderColor.contentSecondary : CoderColor.contentPrimary)
+            .frame(minHeight: CoderMetrics.touchTarget)
+            .contentShape(Rectangle())
+        }
+        .accessibilityLabel(L10n.format("attachment.overview.filter", list.active.label))
     }
 
     private func sourceLabel(_ item: MessageAttachment, chat: Chat, viewer: String) -> String {

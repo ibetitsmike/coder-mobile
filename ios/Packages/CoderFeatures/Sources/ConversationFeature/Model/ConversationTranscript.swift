@@ -37,8 +37,8 @@ public struct ConversationTranscript: Sendable {
     var turnTimes: TurnTimes
     /// Files the chat record no longer lists (`deriveEvictedFileIds`).
     public var evictedFileIDs: Set<String>
-    /// The chat's raster images, oldest first, so the viewer swipes between them.
-    public var chatImages: [ChatFilePart]
+    /// The chat's files, oldest first, for the viewer's previous and next.
+    public var chatFiles: [ChatFilePart]
     /// The reader's display modes for thinking, shell and diff cards, applied
     /// to the presentation context; nil keeps its defaults.
     public var displayPreferences: UserPreferenceSettings?
@@ -133,7 +133,7 @@ public struct ConversationTranscript: Sendable {
             keptBlockKeys: keptBlockKeys
         ))
         evictedFileIDs = durable.evictedFileIDs
-        chatImages = durable.chatImages
+        chatFiles = durable.chatFiles
         resolveItems(liveBlockKeys: LiveBlockKeys(), expandedBlocks: [:])
     }
 
@@ -216,7 +216,7 @@ struct DurableTranscriptParse {
     var pendingQuestion: ToolPresentation?
     var askedForWorkspace: String?
     var evictedFileIDs: Set<String>
-    var chatImages: [ChatFilePart]
+    var chatFiles: [ChatFilePart]
     var durableCallIDs: Set<String>
 
     init(_ key: Key) {
@@ -234,9 +234,8 @@ struct DurableTranscriptParse {
         pendingQuestion = openQuestions(parsed, timeline: timeline)?.presentation
         askedForWorkspace = ConversationFeature.askedForWorkspace(parsed)
         evictedFileIDs = deriveEvictedFileIDs(entries: parsed, chatFiles: key.chatFiles)
-        chatImages = messageAttachments(messages).reversed()
+        chatFiles = messageAttachments(messages).reversed()
             .map(\.file)
-            .filter { isRasterImageMediaType($0.mediaType) }
         durableCallIDs = durableToolCallIDs(key.messagesByID.values)
     }
 }
