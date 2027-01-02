@@ -61,7 +61,6 @@ public struct ProjectsListView: View {
         }
         .safeAreaInset(edge: .top, spacing: 0) { wideTitle }
         .placeListStyle()
-        .scrollContentBackground(.hidden)
         .scrollTopFade()
         .background(CoderColor.surfacePrimary.ignoresSafeArea())
         .pageHeaderTitle(L10n.string("list.title"))
@@ -106,20 +105,20 @@ public struct ProjectsListView: View {
         let sections = shownGroups
         if let error = model.loadError {
             Section {
-                ProjectLoadErrorView(error: error, onRetry: model.retry).listRowBackground(Color.clear)
+                ProjectLoadErrorView(error: error, onRetry: model.retry).flatListItem()
             }
         } else if model.isLoading {
             Section {
-                ForEach(0..<3, id: \.self) { _ in TileRowPlaceholder().surfaceListRow() }
+                ForEach(0..<3, id: \.self) { _ in FlatRowPlaceholder(markSize: RowTile.size) }
             }
         } else if sections.isEmpty, !query.isEmpty {
-            ContentUnavailableView.search(text: query).listRowBackground(Color.clear)
+            ContentUnavailableView.search(text: query).flatListItem()
         } else if sections.isEmpty {
             Section {
                 emptyState
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, CoderMetrics.space24)
-                    .listRowBackground(Color.clear)
+                    .flatListItem()
             }
         } else {
             ForEach(sections) { section in
@@ -128,7 +127,7 @@ public struct ProjectsListView: View {
                         projectRow(row, index: index, of: section)
                     }
                 } header: {
-                    if !section.title.isEmpty { PlaceSectionLabel(section.title) }
+                    if !section.title.isEmpty { ListHeading(section.title) }
                 }
             }
         }
@@ -136,17 +135,11 @@ public struct ProjectsListView: View {
 
     private func projectRow(_ row: ProjectsListModel.Row, index: Int, of section: ProjectsListModel.Section) -> some View {
         Button { onOpenProject(row.project) } label: {
-            Group {
-                if layout == .regular {
-                    ProjectCountsRow(row: row, automations: automationCounts[row.id] ?? 0)
-                } else {
-                    ProjectRowView(row: row)
-                }
-            }
-            .contentShape(Rectangle())
+            ProjectRowView(row: row, automations: automationCounts[row.id] ?? 0)
+                .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
-        .listRow(CardPosition(index: index, count: section.rows.count), isSelected: row.project.id == selectedProjectID, in: layout)
+        .buttonStyle(FlatRowButtonStyle())
+        .flatRow(isSelected: row.project.id == selectedProjectID)
         // `ProjectActionsMenuItems`: pin, move, edit, then delete.
         .contextMenu {
             if model.canPin {
@@ -216,194 +209,74 @@ public struct ProjectsListView: View {
     }
 }
 
-/// One project in the regular layout: its name over its counts, and what is new at the end.
-struct ProjectCountsRow: View {
+/// One project: its tile, the name, then what is new and the counts. The
+/// description, the members and the last activity are on its page.
+struct ProjectRowView: View {
     let row: ProjectsListModel.Row
     let automations: Int
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.isStatusStale) private var isStatusStale
 
     var body: some View {
-        // At accessibility sizes the text has the row's width.
-        let isLarge = typeSize.isAccessibilitySize
-        let layout = isLarge
-            ? AnyLayout(VStackLayout(alignment: .leading, spacing: CoderMetrics.space8))
-            : AnyLayout(HStackLayout(spacing: CoderMetrics.space12))
-        return TimelineView(.periodic(from: .now, by: 30)) { context in
-            layout {
-                ProjectIcon(name: row.project.name, icon: row.project.icon)
+        TimelineView(.periodic(from: .now, by: 30)) { context in
+            HStack(alignment: typeSize.isAccessibilitySize ? .top : .center, spacing: CoderMetrics.space12) {
+                RowTile(letters: String(row.project.name.prefix(1)), icon: row.project.icon)
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(spacing: CoderMetrics.space4) {
                         Text(verbatim: row.project.name)
                             .coderTextStyle(.rowTitle)
                             .foregroundStyle(CoderColor.contentPrimary)
-                            .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
+                            .lineLimit(1, atAccessibilitySizes: nil)
                         if row.isPinned {
                             Image(systemName: "pin.fill")
                                 .font(.caption2)
                                 .foregroundStyle(CoderColor.contentSecondary)
                         }
                     }
-                    HStack(spacing: CoderMetrics.space4) {
-                        Text(verbatim: ProjectsListModel.counts(row, automations: automations))
-                            .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
-                        if row.project.memberCount > 0, !ProjectsListModel.isOwnerOnly(row.project) {
-                            Text(verbatim: "·")
-                            Image(systemName: "person.2").imageScale(.small)
-                        }
-                    }
-                    .coderTextStyle(.caption)
-                    .foregroundStyle(CoderColor.contentSecondary)
+                    details
                 }
-                if !isLarge { Spacer(minLength: 0) }
-                news
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(Text(verbatim: [row.project.name, row.project.description].filter { !$0.isEmpty }.joined(separator: ", ")))
-            .accessibilityValue(Text(verbatim: ProjectsListModel.counts(row, automations: automations) + ". " + ProjectsListModel.describe(row, now: context.date)))
+            .accessibilityValue(Text(verbatim: counts + ". " + ProjectsListModel.describe(row, now: context.date)))
             .accessibilityAddTraits(.isButton)
         }
     }
 
-    private var news: some View {
-        HStack(spacing: CoderMetrics.space8) {
+    private var counts: String { ProjectsListModel.counts(row, automations: automations) }
+
+    private var details: some View {
+        RowDetails {
             switch row.activity {
-            case .needsAttention: Image(systemName: "exclamationmark.circle").foregroundStyle(CoderColor.warning)
-            case .thinking where !isStatusStale: WorkingSpinner(size: 14)
+            case .needsAttention:
+                part(ProjectsListModel.label(row.activity)) { Image(systemName: "exclamationmark.circle").imageScale(.small) }
+                    .foregroundStyle(CoderColor.warning)
+                    .rowDetailRank(.text)
+            case .thinking where !isStatusStale:
+                part(ProjectsListModel.label(row.activity)) { WorkingSpinner(color: CoderColor.contentSecondary, size: 12) }
+                    .rowDetailRank(.text)
             default: EmptyView()
             }
             if row.unreadCount > 0 {
-                Text(row.unreadCount, format: .number)
-                    .coderTextStyle(.rowTitle)
-                    .foregroundStyle(CoderColor.contentPrimary)
-                Circle().fill(CoderColor.contentLink).frame(width: 8, height: 8)
-            }
-        }
-    }
-}
-
-/// One project (`ProjectCard.tsx`): tile, name, description, then its
-/// activity, who it is shared with and when it was last active.
-struct ProjectRowView: View {
-    let row: ProjectsListModel.Row
-    @Environment(\.dynamicTypeSize) private var typeSize
-
-    var body: some View {
-        // At accessibility sizes the tile sits above the text and the
-        // chevron goes, so the name keeps the row's width.
-        let isLarge = typeSize.isAccessibilitySize
-        let layout = isLarge
-            ? AnyLayout(VStackLayout(alignment: .leading, spacing: CoderMetrics.space8))
-            : AnyLayout(HStackLayout(spacing: CoderMetrics.space12))
-        TimelineView(.periodic(from: .now, by: 30)) { context in
-            layout {
-                ProjectIcon(name: row.project.name, icon: row.project.icon)
-                VStack(alignment: .leading, spacing: 2) {
-                    name
-                    if !row.project.description.isEmpty {
-                        Text(verbatim: row.project.description)
-                            .coderTextStyle(.caption)
-                            .foregroundStyle(CoderColor.contentSecondary)
-                            .lineLimit(2)
-                    }
-                    ProjectRowMetadata(row: row, now: context.date)
-                        .padding(.top, 2)
-                }
-                .layoutPriority(1)
-                if !isLarge {
-                    Spacer(minLength: 0)
-                    Image(systemName: "chevron.right")
-                        .font(.footnote.weight(.semibold))
-                        .foregroundStyle(CoderColor.contentSecondary)
+                part(ProjectsListModel.label(.unread(row.unreadCount))) {
+                    Circle().fill(CoderColor.contentLink).frame(width: 8, height: 8)
                 }
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.vertical, CoderMetrics.space4)
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(Text(verbatim: [row.project.name, row.project.description].filter { !$0.isEmpty }.joined(separator: ", ")))
-            .accessibilityValue(Text(verbatim: ProjectsListModel.describe(row, now: context.date)))
-            .accessibilityAddTraits(.isButton)
-        }
-    }
-
-    private var name: some View {
-        HStack(spacing: CoderMetrics.space4) {
-            Text(verbatim: row.project.name)
-                .coderTextStyle(.rowTitle)
-                .foregroundStyle(CoderColor.contentPrimary)
-                .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
-            if row.isPinned {
-                Image(systemName: "pin.fill")
-                    .font(.caption2)
-                    .foregroundStyle(CoderColor.contentSecondary)
+            HStack(spacing: 6) {
+                Text(verbatim: counts)
+                if row.project.memberCount > 0, !ProjectsListModel.isOwnerOnly(row.project) {
+                    Image(systemName: "person.2").imageScale(.small)
+                }
             }
-        }
-        // A letter tile is text too; the separator starts at the name
-        // whether the tile is a letter or an image.
-        .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
-    }
-}
-
-/// The row's metadata line. A part that does not fit moves to the next
-/// line rather than truncate (the web card's line truncates instead).
-struct ProjectRowMetadata: View {
-    let row: ProjectsListModel.Row
-    let now: Date
-    @Environment(\.dynamicTypeSize) private var typeSize
-    @Environment(\.isStatusStale) private var isStatusStale
-    @ScaledMetric(relativeTo: .caption) private var markSize: CGFloat = 12
-
-    var body: some View {
-        FlowRow(spacing: CoderMetrics.space12, lineSpacing: 2) {
-            activity
-            members
-            time
-        }
-        .coderTextStyle(.caption)
-        .foregroundStyle(CoderColor.contentSecondary)
-        .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
-    }
-
-    private var activity: some View {
-        HStack(spacing: CoderMetrics.space4) {
-            activityIcon
-            Text(verbatim: ProjectsListModel.label(row.activity))
+            .rowDetailRank(.name)
         }
     }
 
-    @ViewBuilder private var members: some View {
-        if let members = ProjectsListModel.members(row.project) {
-            HStack(spacing: CoderMetrics.space4) {
-                Image(systemName: ProjectsListModel.isOwnerOnly(row.project) ? "lock" : "person.2")
-                    .imageScale(.small)
-                Text(verbatim: members)
-            }
-        }
-    }
-
-    @ViewBuilder private var time: some View {
-        if let last = row.lastActivityAt {
-            Text(verbatim: shortRelativeTime(last, now: now))
-        }
-    }
-
-    @ViewBuilder private var activityIcon: some View {
-        switch row.activity {
-        case .needsAttention:
-            Image(systemName: "exclamationmark.circle")
-                .imageScale(.small)
-                .foregroundStyle(CoderColor.warning)
-        case .thinking:
-            if isStatusStale {
-                EmptyView()
-            } else {
-                WorkingSpinner(size: markSize)
-            }
-        case .unread:
-            Circle().fill(CoderColor.contentLink).frame(width: markSize / 2, height: markSize / 2)
-        case .read, .noChats:
-            EmptyView()
+    private func part(_ text: String, @ViewBuilder mark: () -> some View) -> some View {
+        HStack(spacing: 6) {
+            mark()
+            Text(verbatim: text)
         }
     }
 }

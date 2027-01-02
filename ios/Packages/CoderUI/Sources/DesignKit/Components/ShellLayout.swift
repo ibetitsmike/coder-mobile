@@ -117,21 +117,6 @@ extension View {
     }
 }
 
-private struct PlaceListStyle: ViewModifier {
-    @Environment(\.shellLayout) private var layout
-
-    func body(content: Content) -> some View {
-        if layout == .regular {
-            // The rows draw the outline of their card, which a grouped list would clip.
-            content.listStyle(.plain)
-                .contentMargins(.horizontal, CoderMetrics.space16, for: .scrollContent)
-                .contentMargins(.top, 0, for: .scrollContent)
-        } else {
-            content.listStyle(.insetGrouped)
-        }
-    }
-}
-
 private struct PaneListMargins: ViewModifier {
     @Environment(\.shellLayout) private var layout
 
@@ -147,11 +132,6 @@ private struct PaneListMargins: ViewModifier {
 }
 
 extension View {
-    /// The list of one of the four places.
-    public func placeListStyle() -> some View {
-        modifier(PlaceListStyle())
-    }
-
     /// The top margin of a list that leads a regular pane.
     public func paneListMargins() -> some View {
         modifier(PaneListMargins())

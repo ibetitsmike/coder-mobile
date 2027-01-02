@@ -22,7 +22,6 @@ public struct WorkspacesListView: View {
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.openURL) private var openURL
     @Environment(\.shellLayout) private var layout
-    @Environment(\.isShortCompact) private var isShortCompact
     @Environment(\.sharesBarRowWithStatusBar) private var sharesBarRowWithStatusBar
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.findInSidebar) private var findInSidebar
@@ -92,8 +91,6 @@ public struct WorkspacesListView: View {
             if focused { focusList() } else { listFocused = false; searchFocused = false }
         }
         .placeListStyle()
-        .scrollContentBackground(.hidden)
-        .environment(\.defaultMinListRowHeight, 0)
         .background(CoderColor.surfacePrimary.ignoresSafeArea())
         .pageHeaderTitle(isSelecting ? batch?.title ?? "" : L10n.string("list.title"), isInline: isSelecting)
         .toolbar { toolbar }
@@ -264,16 +261,14 @@ public struct WorkspacesListView: View {
                             .foregroundStyle(CoderColor.contentLink)
                             .disabled(batch.isRunning || batch.checkableIDs.isEmpty)
                     }
-                    .listRowInsets(EdgeInsets(top: 0, leading: 4, bottom: 0, trailing: 4))
-                    .listRowBackground(Color.clear)
+                    .flatListItem()
                     .selectionDisabled()
                 }
             }
             if let batch, isSelecting, let summary = batch.summary {
                 Section {
                     WorkspaceBatchSummaryBanner(batch: batch, summary: summary)
-                        .listRowInsets(EdgeInsets())
-                        .listRowBackground(Color.clear)
+                        .flatListItem()
                         .selectionDisabled()
                 }
             }
@@ -281,39 +276,34 @@ public struct WorkspacesListView: View {
                 Section {
                     if showsSearch {
                         searchField
-                            .listRowInsets(EdgeInsets())
-                            .listRowBackground(Color.clear)
+                            .flatListItem()
                             .selectionDisabled()
                     }
                     if !isGrouped {
                         WorkspaceSegmentBar(model: model)
-                            .listRowInsets(EdgeInsets())
-                            .listRowBackground(Color.clear)
+                            .flatListItem()
                             .selectionDisabled()
                     }
                     if let message = model.queryValidationMessage {
                         Text(verbatim: message)
                             .coderTextStyle(.caption)
                             .foregroundStyle(CoderColor.destructive)
-                            .listRowInsets(EdgeInsets())
-                            .listRowBackground(Color.clear)
+                            .flatListItem()
                             .selectionDisabled()
                     }
                 }
-                .listSectionSpacing(CoderMetrics.space8)
-                .listSectionMargins(.top, 0)
             }
 
             let state = model.listState
             if let workspaces = model.workspaces {
                 if workspaces.isEmpty {
-                    Section { emptyView.listRowBackground(Color.clear).selectionDisabled() }
+                    Section { emptyView.flatListItem().selectionDisabled() }
                 } else if isGrouped {
                     ForEach(WorkspacesListModel.groups(workspaces), id: \.segment) { group in
                         Section {
                             rows(group.workspaces, now: now)
                         } header: {
-                            PlaceSectionLabel(WorkspaceSegmentBar.label(group.segment))
+                            ListHeading(WorkspaceSegmentBar.label(group.segment))
                         }
                     }
                 } else {
@@ -327,7 +317,7 @@ public struct WorkspacesListView: View {
                             lastFetchFailed: state.status == .error,
                             onLoadMore: model.loadMore
                         )
-                        .listRowBackground(Color.clear)
+                        .flatListItem()
                         .selectionDisabled()
                     }
                 }
@@ -338,26 +328,26 @@ public struct WorkspacesListView: View {
                             .foregroundStyle(CoderColor.contentSecondary)
                             .multilineTextAlignment(.center)
                             .frame(maxWidth: .infinity)
-                            .listRowBackground(Color.clear)
+                            .flatListItem()
                             .selectionDisabled()
                     }
                 }
             } else if model.isOffline {
                 Section {
                     WorkspacesNeedConnectionView(onRetry: model.retry)
-                        .listRowBackground(Color.clear)
+                        .flatListItem()
                         .selectionDisabled()
                 }
             } else if state.status == .error, model.queryValidationMessage == nil {
                 Section {
                     WorkspaceLoadErrorView(error: state.error, onRetry: model.retry)
-                        .listRowBackground(Color.clear)
+                        .flatListItem()
                         .selectionDisabled()
                 }
             } else if state.status != .error {
                 Section {
                     ForEach(0..<6, id: \.self) { _ in
-                        TileRowPlaceholder().surfaceListRow().selectionDisabled()
+                        FlatRowPlaceholder(markSize: RowTile.size).selectionDisabled()
                     }
                 }
             }
@@ -371,13 +361,11 @@ public struct WorkspacesListView: View {
     private var showsSearch: Bool { model.isSearchVisible || !model.filter.freeText.isEmpty }
 
     private func rows(_ workspaces: [Workspace], now: Date) -> some View {
-        let cards = CardPosition.positions(of: workspaces.map(\.id))
-        return ForEach(workspaces) { workspace in
-            let card = cards[workspace.id] ?? .only
+        ForEach(workspaces) { workspace in
             if let batch, isSelecting {
-                selectableRow(workspace, card: card, batch: batch, now: now)
+                selectableRow(workspace, batch: batch, now: now)
             } else {
-                row(workspace, card: card, now: now)
+                row(workspace, now: now)
             }
         }
     }
@@ -462,56 +450,51 @@ public struct WorkspacesListView: View {
     }
 
     @ViewBuilder
-    private func row(_ workspace: Workspace, card: CardPosition, now: Date) -> some View {
+    private func row(_ workspace: Workspace, now: Date) -> some View {
         if workspace.isTemplateAvailable {
-            rowWithActions(workspace, card: card, now: now)
+            rowWithActions(workspace, now: now)
         } else {
-            plainRow(workspace, card: card, now: now)
+            plainRow(workspace, now: now)
         }
     }
 
-    private func plainRow(_ workspace: Workspace, card: CardPosition, now: Date) -> some View {
+    private func plainRow(_ workspace: Workspace, now: Date) -> some View {
         let chatID = model.chatsByWorkspace[workspace.id]
         // The web's "Agent" badge is a link of its own to the chat
         // (`WorkspacesTable.tsx:243-254`).
         let openChat: (() -> Void)? = if let chatID, let onOpenChat { { onOpenChat(chatID) } } else { nil }
         let selected = layout == .regular && workspace.id == selectedWorkspaceID
-        return HStack(spacing: CoderMetrics.space12) {
-            Button {
-                if layout == .regular {
-                    listFocused = true
-                    focusedID = workspace.id
-                }
-                onOpenWorkspace(workspace)
-            } label: {
-                WorkspaceRowView(
-                    workspace: workspace,
-                    hasChat: chatID != nil,
-                    isBusy: !model.isOffline && (actions.sequences[workspace.id] != nil || actions.inFlight[workspace.id] != nil),
-                    now: now,
-                    onOpenChat: openChat
-                )
-                .contentShape(Rectangle())
+        return Button {
+            if layout == .regular {
+                listFocused = true
+                focusedID = workspace.id
             }
-            .buttonStyle(.plain)
-            .accessibilityActions {
-                if let openChat {
-                    Button(L10n.format("row.viewAgentChat", workspace.name), action: openChat)
-                }
-            }
-            // docs/11: the Duo closed row has room for the primary action.
-            if isShortCompact, workspace.isTemplateAvailable, let item = actions.inlineAction(for: workspace), let command = item.command {
-                Button { actions.perform(command, on: workspace, surface: .list) } label: {
-                    Image(systemName: command == .cancel ? "xmark" : command.systemImage)
-                        .font(.system(size: 15, weight: .medium))
-                        .foregroundStyle(CoderColor.contentPrimary)
+            onOpenWorkspace(workspace)
+        } label: {
+            WorkspaceRowView(
+                workspace: workspace,
+                isBusy: !model.isOffline && (actions.sequences[workspace.id] != nil || actions.inFlight[workspace.id] != nil),
+                now: now
+            )
+            .padding(.trailing, openChat == nil ? 0 : 48)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(FlatRowButtonStyle())
+        .overlay(alignment: .trailing) {
+            if let openChat {
+                // 36 with its border at the edge of the row, and 44 to touch.
+                Button(action: openChat) {
+                    Image(systemName: "bubble.left.and.bubble.right")
+                        .font(.system(size: 14))
+                        .foregroundStyle(CoderColor.contentSecondary)
                         .frame(width: 36, height: 36)
-                        .overlay(Circle().strokeBorder(CoderColor.border))
-                        .frame(width: 44, height: 44)
-                        .contentShape(Circle())
+                        .overlay(RoundedRectangle(cornerRadius: CoderMetrics.tileRadius, style: .continuous).strokeBorder(CoderColor.border))
+                        .frame(width: CoderMetrics.touchTarget, height: CoderMetrics.touchTarget)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel(Text(verbatim: item.label))
+                .accessibilityLabel(Text(verbatim: L10n.format("row.openChat", workspace.name)))
+                .offset(x: 4)
             }
         }
         .hoverEffect(.highlight)
@@ -524,11 +507,11 @@ public struct WorkspacesListView: View {
             }
         }
         .accessibilityAddTraits(selected ? .isSelected : [])
-        .listRow(card, isSelected: selected, in: layout)
+        .flatRow(isSelected: selected)
     }
 
-    private func rowWithActions(_ workspace: Workspace, card: CardPosition, now: Date) -> some View {
-        plainRow(workspace, card: card, now: now)
+    private func rowWithActions(_ workspace: Workspace, now: Date) -> some View {
+        plainRow(workspace, now: now)
             .accessibilityActions {
                 if let batch, !model.isOffline {
                     Button(L10n.string("batch.select")) { batch.begin(selecting: workspace.id) }
@@ -553,7 +536,7 @@ public struct WorkspacesListView: View {
                     onAttachToChat: onAttachToChat.map { attach in { attach(workspace) } }
                 )
             } preview: {
-                WorkspaceRowView(workspace: workspace, hasChat: model.chatsByWorkspace[workspace.id] != nil, isBusy: false, now: now)
+                WorkspaceRowView(workspace: workspace, isBusy: false, now: now)
                     .padding(.horizontal, CoderMetrics.listMargin)
                     .padding(.vertical, CoderMetrics.space12)
                     .frame(width: 360)
@@ -570,11 +553,10 @@ public struct WorkspacesListView: View {
 
     /// A row in Select mode: a tap checks it, so it has no button, inline
     /// action, swipe or menu; the last run's result shows under it.
-    private func selectableRow(_ workspace: Workspace, card: CardPosition, batch: WorkspaceBatchModel, now: Date) -> some View {
+    private func selectableRow(_ workspace: Workspace, batch: WorkspaceBatchModel, now: Date) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             WorkspaceRowView(
                 workspace: workspace,
-                hasChat: model.chatsByWorkspace[workspace.id] != nil,
                 isBusy: actions.sequences[workspace.id] != nil || actions.inFlight[workspace.id] != nil,
                 now: now
             )
@@ -583,7 +565,7 @@ public struct WorkspacesListView: View {
             }
         }
         .hoverEffect(.highlight)
-        .listRow(card, isSelected: false, in: layout)
+        .flatRow()
         .selectionDisabled(!WorkspaceBatchEligibility.canCheck(workspace))
         .accessibilityElement(children: .combine)
     }
@@ -667,161 +649,121 @@ struct WorkspaceSegmentBar: View {
     }
 }
 
-/// One workspace row (docs/10 screen 19 row anatomy).
+/// One workspace (DECISIONS O19): its template's tile, the name, and a line
+/// with the status, the last use and what to know about it.
 struct WorkspaceRowView: View {
     let workspace: Workspace
-    let hasChat: Bool
     let isBusy: Bool
     let now: Date
-    /// Set when the agent chat line opens the chat.
-    var onOpenChat: (() -> Void)? = nil
-    @Environment(\.shellLayout) private var layout
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.isStatusStale) private var isStatusStale
 
     var body: some View {
         let status = WorkspaceStatusDisplay(workspace)
-        if dynamicTypeSize.isAccessibilitySize {
-            stacked(status)
-        } else {
-            columns(status)
-        }
-    }
-
-    /// At accessibility sizes the pill took the row and the name shrank to
-    /// one letter: the name wraps on its own line, the status under it.
-    private func stacked(_ status: WorkspaceStatusDisplay) -> some View {
-        VStack(alignment: .leading, spacing: CoderMetrics.space8) {
-            HStack(alignment: .top, spacing: CoderMetrics.space12) {
-                LetterTile(templateDisplayName(workspace))
-                Text(verbatim: workspace.name)
-                    .coderTextStyle(.rowTitle)
-                    .foregroundStyle(CoderColor.contentPrimary)
-                    .fixedSize(horizontal: false, vertical: true)
-                templateWarning
+        let template = templateDisplayName(workspace)
+        HStack(alignment: dynamicTypeSize.isAccessibilitySize ? .top : .center, spacing: CoderMetrics.space12) {
+            RowTile(letters: String((template.isEmpty ? workspace.name : template).prefix(2)), icon: workspace.templateIcon)
+            VStack(alignment: .leading, spacing: 2) {
+                name
+                line(status)
             }
-            SeparatedText(subtitle)
-                .coderTextStyle(.caption)
-                .foregroundStyle(CoderColor.contentSecondary)
-                .fixedSize(horizontal: false, vertical: true)
-            statusLine(status)
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.vertical, CoderMetrics.space4)
-        .accessibilityElement(children: .combine)
-    }
-
-    private func columns(_ status: WorkspaceStatusDisplay) -> some View {
-        HStack(alignment: layout == .regular ? .top : .center, spacing: CoderMetrics.space12) {
-            LetterTile(templateDisplayName(workspace))
-            if layout == .regular {
-                lines(status)
-            } else {
-                VStack(alignment: .leading, spacing: 2) {
-                    name
-                    subtitleText
-                }
-                .layoutPriority(1)
-                Spacer(minLength: 0)
-                VStack(alignment: .trailing, spacing: CoderMetrics.space4) {
-                    badge(status)
-                    secondaryText
-                }
-            }
-        }
-        .padding(.vertical, CoderMetrics.space4)
-        .accessibilityElement(children: .combine)
-    }
-
-    private func lines(_ status: WorkspaceStatusDisplay) -> some View {
-        VStack(alignment: .leading, spacing: CoderMetrics.space4) {
-            name.fixedSize(horizontal: false, vertical: true)
-            subtitleText.fixedSize(horizontal: false, vertical: true)
-            statusLine(status)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
-    private func statusLine(_ status: WorkspaceStatusDisplay) -> some View {
-        ViewThatFits(in: .horizontal) {
-            HStack(spacing: CoderMetrics.space8) {
-                badge(status)
-                secondaryText.fixedSize()
-            }
-            VStack(alignment: .leading, spacing: CoderMetrics.space4) {
-                badge(status)
-                secondaryText
-            }
-        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(verbatim: spoken(status)))
     }
 
     private var name: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 6) {
+        HStack(alignment: .firstTextBaseline, spacing: CoderMetrics.space4) {
             Text(verbatim: workspace.name)
                 .coderTextStyle(.rowTitle)
                 .foregroundStyle(CoderColor.contentPrimary)
-                .lineLimit(layout == .regular ? nil : 1)
-            templateWarning
-        }
-    }
-
-    @ViewBuilder
-    private var templateWarning: some View {
-        if !workspace.isTemplateAvailable {
-            Image(systemName: "exclamationmark.triangle")
-                .font(.caption)
-                .foregroundStyle(CoderColor.warning)
-                .accessibilityLabel(L10n.string("templateUnavailable.title"))
-        }
-    }
-
-    private var subtitleText: some View {
-        Text(verbatim: subtitle)
-            .coderTextStyle(.caption)
-            .foregroundStyle(CoderColor.contentSecondary)
-            .lineLimit(layout == .regular ? nil : 1)
-    }
-
-    private func badge(_ status: WorkspaceStatusDisplay) -> some View {
-        HStack(spacing: 6) {
-            if isBusy { ProgressView().controlSize(.mini) }
-            WorkspaceStatusBadge(label: status.label, variant: status.variant, mark: status.mark)
-        }
-        .fixedSize()
-    }
-
-    @ViewBuilder private var secondaryText: some View {
-        if let secondary {
-            if secondary.isAgentChat, let onOpenChat {
-                Button(action: onOpenChat) {
-                    Text(verbatim: secondary.text)
-                        .coderTextStyle(.caption)
-                        .foregroundStyle(CoderColor.contentLink)
-                        .lineLimit(layout == .regular ? nil : 1)
-                }
-                .buttonStyle(.plain)
-                .hoverEffect(.highlight)
-            } else {
-                Text(verbatim: secondary.text)
-                    .coderTextStyle(.caption)
-                    .foregroundStyle(secondary.color)
-                    .lineLimit(layout == .regular ? nil : 1)
+                .lineLimit(1, atAccessibilitySizes: nil)
+            if workspace.favorite {
+                Image(systemName: "star").font(.caption).foregroundStyle(CoderColor.contentSecondary)
+            }
+            if !workspace.isTemplateAvailable {
+                Image(systemName: "exclamationmark.triangle").font(.caption).foregroundStyle(CoderColor.warning)
             }
         }
     }
 
-    private var subtitle: String {
-        let template = templateDisplayName(workspace)
-        let used = lastUsedText(workspace.lastUsedAt.date, now: now)
-        if used == L10n.string("lastUsed.never") { return L10n.format("row.subtitle.never", template) }
-        return L10n.format("row.subtitle", template, used.lowercased(with: .current))
+    /// Each part ends with its dot, so no line starts with one.
+    private func line(_ status: WorkspaceStatusDisplay) -> some View {
+        let age = workspaceRowAge(workspace, now: now)
+        let note = WorkspaceRowNote(workspace)
+        return RowDetails(spacing: CoderMetrics.space4) {
+            HStack(spacing: 6) {
+                mark(status)
+                HStack(spacing: CoderMetrics.space4) {
+                    Text(verbatim: status.label).fontWeight(.medium).foregroundStyle(status.variant.textColor)
+                    if age != nil || note != nil { Text(verbatim: "·") }
+                }
+            }
+            if let age { Text(verbatim: note == nil ? age : age + " ·") }
+            switch note {
+            case .dormancy(let badge): Text(verbatim: badge.label).rowDetailRank(.text)
+            case .outdated:
+                // The word leaves before it is cut, and its sign stays.
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: CoderMetrics.space4) {
+                        Text(verbatim: L10n.string("row.outdated"))
+                        outdatedSign
+                    }
+                    outdatedSign
+                }
+                .rowDetailRank(.text)
+            case nil: EmptyView()
+            }
+        }
     }
 
-    /// "Outdated", the dormancy badge or the agent chat line.
-    private var secondary: (text: String, color: Color, isAgentChat: Bool)? {
-        if let dormancy = DormancyBadge(workspace) { return (dormancy.label, CoderColor.warning, false) }
-        if workspace.outdated { return (L10n.string("row.outdated"), CoderColor.contentLink, false) }
-        if hasChat { return (L10n.string("row.agentChat"), CoderColor.contentSecondary, true) }
-        return nil
+    private var outdatedSign: some View {
+        Image(systemName: "exclamationmark.circle").imageScale(.small)
+    }
+
+    private func mark(_ status: WorkspaceStatusDisplay) -> some View {
+        ZStack {
+            Circle().fill(status.variant.fillColor)
+            if showsSpinner {
+                WorkingSpinner(color: status.variant.textColor, size: 11)
+            } else {
+                Circle().fill(status.variant.dotColor).frame(width: 8, height: 8)
+            }
+        }
+        .frame(width: 16, height: 16)
+    }
+
+    /// Starting has a dot without motion.
+    private var showsSpinner: Bool {
+        guard !isStatusStale else { return false }
+        return switch workspace.latestBuild.status {
+        case .stopping, .deleting, .canceling: true
+        case .starting, .pending: false
+        default: isBusy
+        }
+    }
+
+    /// Also what the row does not show: the template and a build's error.
+    private func spoken(_ status: WorkspaceStatusDisplay) -> String {
+        let template = templateDisplayName(workspace)
+        let used = lastUsedText(workspace.lastUsedAt.date, now: now)
+        var parts = [workspace.name]
+        if workspace.favorite { parts.append(L10n.string("row.favorite")) }
+        parts.append(status.label)
+        if used == L10n.string("lastUsed.never") {
+            parts.append(L10n.format("row.subtitle.never", template))
+        } else {
+            parts.append(L10n.format("row.subtitle", template, used.lowercased(with: .current)))
+        }
+        if workspace.latestBuild.status == .failed, let error = workspace.latestBuild.job.error, !error.isEmpty { parts.append(error) }
+        switch WorkspaceRowNote(workspace) {
+        case .dormancy(let badge): parts.append(badge.label)
+        case .outdated: parts.append(L10n.string("row.outdated"))
+        case nil: break
+        }
+        if !workspace.isTemplateAvailable { parts.append(L10n.string("templateUnavailable.title")) }
+        return parts.joined(separator: ", ")
     }
 }
 

@@ -14,3 +14,14 @@ public func shortRelativeTime(_ date: Date, now: Date, calendar: Calendar = .cur
     if months < 12 { return DK.format("time.short.months", months) }
     return DK.format("time.short.years", months / 12)
 }
+
+/// How long ago, for the rows of the lists: "59m", "5hr", days up to "30d", then the date.
+public func rowAge(_ date: Date, now: Date, calendar: Calendar = .current, locale: Locale = .current) -> String {
+    let seconds = Int(now.timeIntervalSince(date))
+    if seconds < 3_600 { return shortRelativeTime(date, now: now) }
+    if seconds < 86_400 { return DK.format("time.row.hours", seconds / 3_600) }
+    if seconds < 31 * 86_400 { return DK.format("time.short.days", seconds / 86_400) }
+    var style = Date.FormatStyle(date: .abbreviated, time: .omitted, locale: locale, calendar: calendar, timeZone: calendar.timeZone)
+    if calendar.isDate(date, equalTo: now, toGranularity: .year) { style = style.year(.omitted) }
+    return date.formatted(style)
+}

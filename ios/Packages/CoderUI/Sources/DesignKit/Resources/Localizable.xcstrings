@@ -507,6 +507,17 @@
         }
       }
     },
+    "time.row.hours": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lldhr"
+          }
+        }
+      }
+    },
     "time.short.days": {
       "extractionState": "manual",
       "localizations": {

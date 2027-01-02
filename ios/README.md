@@ -26,6 +26,15 @@ Offline, the app says how old the saved content is. A chat that was running says
 actions that need the server. Search, filters, archived chats and older messages
 need a connection. Nothing is queued to run later.
 
+## The lists
+
+In Agents, a blue dot is a chat with something new and a check mark one that is done. The
+line below the title has the project, the pull request with its changed lines, and the last
+message. **Needs you** in orange is a chat that waits for your answer.
+
+In Workspaces, the button with two bubbles opens the agent chat of a workspace. Swipe a row
+or hold it to start or stop the workspace.
+
 ## Large windows and external keyboards
 
 In a wide window, drag the handles between panes to resize them. Double-click

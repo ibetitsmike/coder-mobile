@@ -46,6 +46,7 @@ struct AutomationReportRow: View {
     let report: AutomationReport
     let automation: Automation?
     let showsName: Bool
+    var isFlat = false
     let onOpenChat: (String) -> Void
     let onDismiss: () -> Void
     private let texts = AutomationTexts()
@@ -88,7 +89,7 @@ struct AutomationReportRow: View {
             .buttonStyle(.plain)
             .accessibilityLabel(L10n.string("report.dismiss"))
         }
-        .surfaceListRow()
+        .noticeRow(isFlat: isFlat)
         .onAppear { AccessibilityNotification.Announcement(reportText(report)).post() }
         .onChange(of: report) { _, report in
             AccessibilityNotification.Announcement(reportText(report)).post()

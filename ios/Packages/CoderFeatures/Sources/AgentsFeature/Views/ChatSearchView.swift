@@ -136,8 +136,6 @@ struct ChatSearchView: View {
                     isActive: false,
                     modelName: nil,
                     now: now,
-                    isExpanded: nil,
-                    onToggleExpanded: {},
                     fixedSubtitle: ChatSearchModel.subtitle(for: chat),
                     isStale: model.isStale,
                     isMissing: model.isMissing(chat)
@@ -147,5 +145,41 @@ struct ChatSearchView: View {
             .buttonStyle(.plain)
             .surfaceListRow()
         }
+    }
+}
+
+/// The section label's place above the placeholder rows
+/// (`AgentsSkeletons.tsx`), so they start where the first loaded section's
+/// rows do.
+struct SectionLabelPlaceholder: View {
+    var body: some View {
+        SectionLabel(" ")
+            .hidden()
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .overlay(alignment: .leading) {
+                Capsule().fill(CoderColor.surfaceTertiary).frame(width: 64, height: 12)
+            }
+            .padding(.horizontal, -16)
+            .accessibilityHidden(true)
+    }
+}
+
+/// A redacted placeholder row for the first load (`ChatsPanel.tsx:647-667`).
+struct ChatRowPlaceholder: View {
+    let index: Int
+
+    var body: some View {
+        HStack(spacing: CoderMetrics.space12) {
+            RoundedRectangle(cornerRadius: 6).fill(CoderColor.surfaceTertiary).frame(width: 20, height: 20)
+            VStack(alignment: .leading, spacing: 6) {
+                GeometryReader { proxy in
+                    Capsule().fill(CoderColor.surfaceTertiary)
+                        .frame(width: proxy.size.width * CGFloat(55 + (index * 17) % 35) / 100, height: 12)
+                }
+                .frame(height: 12)
+                Capsule().fill(CoderColor.surfaceTertiary).frame(width: 80, height: 10)
+            }
+        }
+        .accessibilityHidden(true)
     }
 }

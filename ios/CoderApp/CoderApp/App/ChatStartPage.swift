@@ -45,12 +45,10 @@ struct ChatStartPage: View {
             }
             if !choices.isEmpty {
                 VStack(alignment: .leading, spacing: 10) {
-                    Text(waiting.isEmpty ? "Recent chats" : "Waiting for you")
-                        .coderTextStyle(.label)
-                        .foregroundStyle(CoderColor.contentSecondary)
-                        .accessibilityAddTraits(.isHeader)
+                    ListHeadingText(waiting.isEmpty ? String(localized: "Recent chats") : String(localized: "Waiting for you"))
+                    let names = session.agentsList.modelNames
                     ForEach(choices) { chat in
-                        chatChoice(chat)
+                        chatChoice(chat, names: names)
                     }
                 }
             }
@@ -59,28 +57,14 @@ struct ChatStartPage: View {
         .takesShares(from: sharesFrom, into: model)
     }
 
-    private func chatChoice(_ chat: Chat) -> some View {
-        let summary = chat.lastTurnSummary?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        let isStale = session.agentsList.isStale
-        let row = ChatRowContent(
-            chat: chat, isActive: false, displayedTurnSummary: summary.isEmpty ? nil : summary,
-            modelName: nil, isStale: isStale
-        )
-        let subtitle = row.subtitle ?? ChatStatusAppearance(row.status).label
-        let age = shortRelativeTime(chat.updatedAt.date, now: session.agentsList.clock())
+    private func chatChoice(_ chat: Chat, names: ChatModelNames) -> some View {
+        let list = session.agentsList
         return DetailChoice(action: { openChat(chat.id) }) {
-            ChatStatusGlyph(chat.shownStatus)
-            VStack(alignment: .leading, spacing: 4) {
-                Text(verbatim: chat.title).coderTextStyle(.rowTitle)
-                Text(verbatim: "\(subtitle) · \(age)")
-                    .coderTextStyle(.callout)
-                    .foregroundStyle(CoderColor.contentSecondary)
-            }
-            .lineLimit(2)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            if let stat = row.diffStat {
-                DiffStatText(additions: stat.additions, deletions: stat.deletions)
-            }
+            ChatRowView(
+                chat: chat, isActive: false, modelName: names.name(for: chat.lastModelConfigID), now: list.clock(),
+                projectName: list.projects?.first { $0.id == chat.projectID }?.name,
+                isStale: list.isStale, isMissing: list.isMissing(chat)
+            )
         }
         .contextMenu {
             ChatActionsMenuContent(
