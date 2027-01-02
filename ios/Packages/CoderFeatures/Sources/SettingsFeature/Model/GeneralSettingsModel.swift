@@ -24,8 +24,11 @@ public final class GeneralSettingsModel {
 
     @ObservationIgnored private let queries: QueryObservations
 
-    public init(cache: QueryCache, service: AgentSettingsService) {
+    @ObservationIgnored private let drafts: SettingsDrafts
+
+    public init(cache: QueryCache, service: AgentSettingsService, drafts: SettingsDrafts = SettingsDrafts()) {
         self.cache = cache
+        self.drafts = drafts
         queries = QueryObservations(cache: cache)
         self.service = service
     }
@@ -116,8 +119,11 @@ public final class GeneralSettingsModel {
     public func retryCustomPrompt() { cache.invalidate(.key(.chatUserCustomPrompt)) }
 
     public func makeInstructionsEditor() -> PersonalInstructionsModel? {
+        if let kept = drafts.instructions, kept.isSaving || kept.isDirty { return kept }
         guard let customPrompt else { return nil }
-        return PersonalInstructionsModel(saved: customPrompt, cache: cache, service: service)
+        let editor = PersonalInstructionsModel(saved: customPrompt, cache: cache, service: service)
+        drafts.instructions = editor
+        return editor
     }
 }
 
@@ -150,6 +156,7 @@ public final class PersonalInstructionsModel: Identifiable, Hashable {
     public var invisibleCharacterCount: Int { PromptText.countInvisibleCharacters(draft) }
 
     public func clear() { draft = "" }
+    public func discard() { draft = saved }
 
     public func save() async {
         guard canSave else { return }

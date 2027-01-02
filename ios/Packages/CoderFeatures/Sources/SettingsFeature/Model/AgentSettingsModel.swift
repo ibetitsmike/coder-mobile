@@ -17,6 +17,7 @@ public final class AgentSettingsModel {
     public let cache: QueryCache
     public let deploymentURL: URL
     @ObservationIgnored let service: AgentSettingsService
+    @ObservationIgnored let drafts = SettingsDrafts()
     public private(set) var permissions: AgentSettingsPermissions?
     @ObservationIgnored private var isStarted = false
     /// O4: the personal skill count, nil while loading or after a failure.
@@ -176,4 +177,14 @@ public final class AgentSettingsModel {
         let collides = organizations.contains { $0.id != organization.id && displayName($0) == label }
         return collides && organization.name != label ? "\(label) (\(organization.name))" : label
     }
+}
+
+/// What is typed in Settings and not saved when another page takes its place, such as by a number key.
+/// In memory, as long as the account is signed in.
+@MainActor
+public final class SettingsDrafts {
+    var instructions: PersonalInstructionsModel?
+    var thresholds: [String: String] = [:]
+
+    public init() {}
 }

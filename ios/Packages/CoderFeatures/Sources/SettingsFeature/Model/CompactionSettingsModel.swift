@@ -23,7 +23,8 @@ public final class CompactionSettingsModel {
     @ObservationIgnored let service: AgentSettingsService
     /// Typed drafts by model config ID; absent means the field shows the
     /// saved override, else the model default.
-    public private(set) var drafts: [String: String] = [:]
+    public private(set) var drafts: [String: String] { didSet { kept.thresholds = drafts } }
+    @ObservationIgnored private let kept: SettingsDrafts
     /// Per-row failure text, shown under the model name
     /// (`UserCompactionThresholdSettings.tsx:594-641`).
     public private(set) var rowErrors: [String: String] = [:]
@@ -36,8 +37,10 @@ public final class CompactionSettingsModel {
 
     @ObservationIgnored private let queries: QueryObservations
 
-    public init(cache: QueryCache, service: AgentSettingsService) {
+    public init(cache: QueryCache, service: AgentSettingsService, drafts kept: SettingsDrafts = SettingsDrafts()) {
         self.cache = cache
+        self.kept = kept
+        drafts = kept.thresholds
         queries = QueryObservations(cache: cache)
         self.service = service
     }
@@ -350,6 +353,8 @@ public final class CompactionSettingsModel {
         drafts[modelID] = nil
         rowErrors[modelID] = nil
     }
+
+    public func discardDrafts() { drafts = [:] }
 
     /// `PUT /api/v2/chats/config/user-compaction-thresholds/{modelConfigId}`,
     /// then refetch the thresholds (`AgentSettingsCompactionPage.tsx:38-41`).

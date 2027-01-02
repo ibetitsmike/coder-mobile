@@ -86,4 +86,20 @@ struct GeneralSettingsTests {
         #expect(editor.showsSaved)
         #expect(model.customPrompt == "")
     }
+
+    @Test("Personal instructions that are not saved open again until they are discarded")
+    func keepsUnsavedInstructions() async throws {
+        let drafts = SettingsDrafts(), cache = QueryCache(sleep: { _ in })
+        let service = makeService { $0.customPrompt = { UserChatCustomPrompt(customPrompt: "Be terse.") } }
+        func page() -> GeneralSettingsModel { GeneralSettingsModel(cache: cache, service: service, drafts: drafts) }
+        let first = page()
+        first.start()
+        await until { first.customPrompt != nil }
+
+        let editor = try #require(first.makeInstructionsEditor())
+        editor.draft = "Be kind."
+        #expect(page().makeInstructionsEditor() == editor)
+        editor.discard()
+        #expect(try #require(page().makeInstructionsEditor()).draft == "Be terse.")
+    }
 }

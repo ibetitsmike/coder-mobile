@@ -28,7 +28,7 @@ private struct GeneralSettingsScreen: View {
     @State private var model: GeneralSettingsModel
 
     init(settings: AgentSettingsModel) {
-        _model = State(initialValue: GeneralSettingsModel(cache: settings.cache, service: settings.service))
+        _model = State(initialValue: GeneralSettingsModel(cache: settings.cache, service: settings.service, drafts: settings.drafts))
     }
 
     var body: some View { GeneralSettingsView(model: model) }

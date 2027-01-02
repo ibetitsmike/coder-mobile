@@ -1238,28 +1238,30 @@ struct SignedInShell: View {
     private var shellActions: ShellActions {
         // Over a covered page the command does nothing, but it has to take the key: the system's navigation bar
         // would go back with it and lose what the user typed.
-        ShellActions(canGoBack: layout == .regular && !place.showsPanel && (hidesChat || place.canGoBack || place.isCovered), perform: perform)
+        ShellActions(canGoBack: layout == .regular && !place.showsPanel && (hidesChat || place.canGoBack || place.isCovered),
+                     offersAutomations: session.offersAutomations, perform: perform)
     }
+
+    /// A command also comes while a sheet, such as a form of the page, is open over the page.
+    private var isUnderSheet: Bool { windowAnchor.window?.rootViewController?.presentedViewController != nil }
 
     private func perform(_ action: ShellActions.Action) {
         switch action {
         case .back:
-            // The menu's command also comes while a sheet, such as a form of the page, is open over it.
-            guard windowAnchor.window?.rootViewController?.presentedViewController == nil else { return }
+            guard !isUnderSheet else { return }
             if hidesChat { isPanelExpanded = false } else { place.goBack() }
         case .newChat: newChat()
         case .jump:
             place.showsPanel = false
             if layout == .regular { showsJump.toggle() } else { toggleSearch() }
-        case .settings: openSettings()
-        case .agents: if session.canUseAgents != false { showPlace(.agents) }
-        case .workspaces: showPlace(.workspaces)
+        case .settings: if !isUnderSheet { openSettings() }
+        case .place(let tab): pressPlace(tab)
         case .sidebar: if layout == .regular { toggleSidebar() }
         case .inspector: keys.inspector += 1
         case .find:
             guard layout == .regular else { toggleSearch(); return }
             if ![.agents, .workspaces].contains(place.tab) {
-                showPlace(session.canUseAgents == false ? .workspaces : .agents)
+                place.showList(session.canUseAgents == false ? .workspaces : .agents)
             }
             showList()
             Task { @MainActor in
@@ -1275,11 +1277,15 @@ struct SignedInShell: View {
         }
     }
 
-    private func showPlace(_ tab: TabID) {
-        guard layout == .regular else { return place.show(tab) }
+    /// A number key does what a tap on the place does.
+    private func pressPlace(_ tab: BottomBarTab) {
+        guard !isUnderSheet, !place.showsPanel else { return }
+        guard layout == .regular else {
+            return showsBar && !place.showsSettings ? select(tab) : place.show(tab.id)
+        }
         endFullPreview()
         if panelReplacesList { prefersPanelOpen = false }
-        place.showList(tab)
+        selectRegular(tab)
     }
 
     /// docs/07 section 10: Mod+K toggles chat search.

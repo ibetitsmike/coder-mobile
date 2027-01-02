@@ -133,6 +133,19 @@ struct CompactionSettingsTests {
 
     // MARK: Validation
 
+    @Test("A threshold that is not saved shows again until it is discarded")
+    func keepsUnsavedThresholds() throws {
+        let drafts = SettingsDrafts()
+        func page() -> CompactionSettingsModel {
+            CompactionSettingsModel(cache: QueryCache(sleep: { _ in }), service: makeService { _ in }, drafts: drafts)
+        }
+        page().setDraft("m1", "60")
+        let again = page()
+        #expect(again.drafts == ["m1": "60"])
+        again.discardDrafts()
+        #expect(page().drafts.isEmpty)
+    }
+
     @Test("A threshold draft accepts whole numbers from 0 to 100 and holds 3 characters")
     func validation() async throws {
         let model = makeCompactionModel(orgModels: [try chatModel(id: "m1", organizationID: orgA)])

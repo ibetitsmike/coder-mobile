@@ -8,7 +8,7 @@ public struct CompactionSettingsScreen: View {
     @State private var model: CompactionSettingsModel
 
     public init(settings: AgentSettingsModel) {
-        _model = State(initialValue: CompactionSettingsModel(cache: settings.cache, service: settings.service))
+        _model = State(initialValue: CompactionSettingsModel(cache: settings.cache, service: settings.service, drafts: settings.drafts))
     }
 
     public var body: some View {
@@ -54,7 +54,10 @@ struct CompactionSettingsView: View {
             isPresented: $showsLeaveDialog,
             titleVisibility: .visible
         ) {
-            Button(L10n.string("compaction.unsaved.leave"), role: .destructive) { dismiss() }
+            Button(L10n.string("compaction.unsaved.leave"), role: .destructive) {
+                model.discardDrafts()
+                dismiss()
+            }
             Button(L10n.string("compaction.unsaved.stay"), role: .cancel) {}
         } message: {
             Text(L10n.string("compaction.unsaved.message"))

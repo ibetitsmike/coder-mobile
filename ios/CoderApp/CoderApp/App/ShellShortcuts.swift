@@ -15,12 +15,15 @@ extension EnvironmentValues {
 }
 
 struct ShellActions {
-    enum Action {
-        case newChat, jump, find, agents, workspaces, settings, sidebar, inspector
+    enum Action: Equatable {
+        case newChat, jump, find, place(BottomBarTab), settings, sidebar, inspector
         case previousChat, nextChat, top, latest, back
     }
     var canGoBack = false
+    var offersAutomations = false
     let perform: @MainActor (Action) -> Void
+
+    func offers(_ action: Action) -> Bool { action != .place(.automations) || offersAutomations }
 }
 
 extension FocusedValues {
@@ -38,16 +41,24 @@ struct ShellShortcuts: Commands {
 struct ShellCommandButtons: View {
     let shell: ShellActions?
 
+    /// The numbers follow the order of the bar and stay fixed where a deployment has no automations.
+    static let places: [(title: LocalizedStringKey, action: ShellActions.Action, key: KeyEquivalent)] = [
+        ("Agents", .place(.chats), "1"),
+        ("Projects", .place(.projects), "2"),
+        ("Automations", .place(.automations), "3"),
+        ("Workspaces", .place(.workspaces), "4"),
+        ("Settings", .settings, ","),
+    ]
+
     var body: some View {
         Group {
             command("New chat", .newChat, "n")
             command("Search or jump to", .jump, "k")
             command("Find in sidebar", .find, "f")
             Divider()
-            command("Agents", .agents, "1")
-            command("Workspaces", .workspaces, "2")
-            command("Settings", .settings, "3")
-            command("Open settings", .settings, ",")
+            ForEach(Self.places, id: \.key.character) { place in
+                command(place.title, place.action, place.key).disabled(shell?.offers(place.action) != true)
+            }
             command("Toggle sidebar", .sidebar, "s", [.control, .command])
             command("Toggle inspector", .inspector, "i", [.option, .command])
             Divider()
