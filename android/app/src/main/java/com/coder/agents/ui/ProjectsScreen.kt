@@ -224,7 +224,7 @@ private fun ProjectItem(
                     customActions = listOf(CustomAccessibilityAction(toggleLabel) { onToggle(); true })
                 }
             }) {
-            ProjectRowContent(row)
+            ProjectRowContent(row, hasDisclosure = expanded != null)
             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                 for (action in actions) {
                     val message = snackbarMessage(action)
@@ -249,11 +249,12 @@ private fun ProjectItem(
 
 /** The description, the members and the last activity are on the project's page, and screen readers say them here. */
 @Composable
-private fun ProjectRowContent(row: ProjectRow) {
+private fun ProjectRowContent(row: ProjectRow, hasDisclosure: Boolean) {
     val colors = CoderTheme.colors
     val type = CoderTheme.type
     val largeText = LocalDensity.current.fontScale > largeTextScale
-    Row(Modifier.fillMaxWidth().heightIn(min = 61.dp).padding(horizontal = rowInset, vertical = 8.dp),
+    Row(Modifier.fillMaxWidth().heightIn(min = 61.dp)
+        .padding(start = rowInset, end = if (hasDisclosure) 0.dp else rowInset, top = 8.dp, bottom = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
         IconTile(row.project.name, row.project.icon, size = 40.dp)
         Column(Modifier.weight(1f)) {
@@ -306,8 +307,9 @@ private fun ProjectDetails(row: ProjectRow, wraps: Boolean) {
         }
         if (chats != null) part(chats, last = true)
     }
-    if (wraps) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) { parts() }
-    else Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) { parts() }
+    // In a narrow list a part that does not fit goes away as a whole.
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically,
+        maxLines = if (wraps) Int.MAX_VALUE else 1) { parts() }
 }
 
 private enum class ProjectMenuAction(val icon: Int) {
