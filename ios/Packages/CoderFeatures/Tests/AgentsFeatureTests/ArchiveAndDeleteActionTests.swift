@@ -106,11 +106,11 @@ struct ArchiveAndDeleteActionTests {
         ]
     }
 
-    private func makeBuilds(_ builds: [(number: Int, initiatorID: String, createdAt: String)]) -> [WorkspaceBuild] {
+    func makeBuilds(_ builds: [(number: Int, initiatorID: String, createdAt: String)]) -> [WorkspaceBuild] {
         builds.map { decodeFixture(WorkspaceBuild.self, buildObject(number: $0.number, initiatorID: $0.initiatorID, createdAt: $0.createdAt)) }
     }
 
-    private func makeWorkspace(createdAt: String, builds: [(number: Int, initiatorID: String, createdAt: String)]) -> Workspace {
+    func makeWorkspace(createdAt: String, builds: [(number: Int, initiatorID: String, createdAt: String)]) -> Workspace {
         let objects = builds.map { buildObject(number: $0.number, initiatorID: $0.initiatorID, createdAt: $0.createdAt) }
         return decodeFixture(Workspace.self, workspaceObject(createdAt: createdAt, builds: objects))
     }
