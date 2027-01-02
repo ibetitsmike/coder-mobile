@@ -1,8 +1,12 @@
 package com.coder.agents.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -11,10 +15,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -26,6 +32,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -43,6 +51,13 @@ internal class PageSearch(
 
 internal class PageFilter(val label: Int, val active: Boolean, val onOpen: () -> Unit)
 
+/** The head of a list in a wide window. [onRail] brings back the closed rail, and [onJump] searches everywhere. */
+internal class WideHeader(val onRail: (() -> Unit)?, val onJump: ((String) -> Unit)?)
+
+private val titleStart = 12.dp
+
+internal val LocalWideHeader = compositionLocalOf<WideHeader?> { null }
+
 @Composable
 internal fun compactWindow(): Boolean = with(LocalDensity.current) {
     LocalWindowInfo.current.containerSize.width.toDp() < railThreshold
@@ -56,6 +71,7 @@ internal fun PageHeader(
     preview: Boolean = false,
 ) {
     val field = remember { FocusRequester() }
+    val wide = LocalWideHeader.current
     if (search != null && !preview) KeyShortcuts {
         if (it != KeyShortcut.Find) return@KeyShortcuts false
         if (search.open) field.requestFocus() else search.onOpen(true)
@@ -81,6 +97,13 @@ internal fun PageHeader(
                 autofocus = !preview,
                 requester = field,
             ) {
+                wide?.onJump?.let { jump ->
+                    IconButton(onClick = {
+                        val text = search.text
+                        closeSearch()
+                        jump(text)
+                    }) { Icon(painterResource(R.drawable.ic_jump), stringResource(R.string.jump_title)) }
+                }
                 search.trailing()
                 IconButton(onClick = ::closeSearch) {
                     Icon(
@@ -94,6 +117,27 @@ internal fun PageHeader(
     }
     val style = CoderTheme.type.heading.copy(fontSize = 24.sp, lineHeight = 30.sp)
     val exitDemo = LocalExitDemo.current
+    val buttons: @Composable () -> Unit = {
+        search?.let {
+            IconButton(onClick = { it.onOpen(true) }, modifier = Modifier.size(48.dp)) {
+                Icon(painterResource(R.drawable.ic_search), stringResource(it.placeholder))
+            }
+        }
+        filter?.let {
+            val filterState = stringResource(R.string.page_filter_on)
+            IconButton(onClick = it.onOpen, modifier = Modifier.size(48.dp)) {
+                Icon(
+                    painterResource(R.drawable.ic_filter),
+                    stringResource(it.label),
+                    Modifier.semantics {
+                        if (it.active) stateDescription = filterState
+                    },
+                    tint = if (it.active) CoderTheme.colors.contentLink else CoderTheme.colors.contentPrimary,
+                )
+            }
+        }
+    }
+    if (wide != null) return WideHead(stringResource(title), style, wide, listOfNotNull(search, filter).size, buttons)
     Row(
         Modifier.fillMaxWidth().heightIn(min = 74.dp).padding(end = 15.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -107,25 +151,36 @@ internal fun PageHeader(
             overflow = TextOverflow.Ellipsis,
         )
         Row(horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
-            search?.let {
-                IconButton(onClick = { it.onOpen(true) }, modifier = Modifier.size(48.dp)) {
-                    Icon(painterResource(R.drawable.ic_search), stringResource(it.placeholder))
-                }
-            }
-            filter?.let {
-                val filterState = stringResource(R.string.page_filter_on)
-                IconButton(onClick = it.onOpen, modifier = Modifier.size(48.dp)) {
-                    Icon(
-                        painterResource(R.drawable.ic_filter),
-                        stringResource(it.label),
-                        Modifier.semantics {
-                            if (it.active) stateDescription = filterState
-                        },
-                        tint = if (it.active) CoderTheme.colors.contentLink else CoderTheme.colors.contentPrimary,
-                    )
-                }
-            }
+            buttons()
             LocalPageAccount.current()
+        }
+    }
+}
+
+/** A title that has no room beside the [count] buttons goes below them, and gets smaller before it is cut. */
+@Composable
+private fun WideHead(title: String, style: TextStyle, wide: WideHeader, count: Int, buttons: @Composable () -> Unit) {
+    val exitDemo = LocalExitDemo.current
+    val measurer = rememberTextMeasurer()
+    BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 13.dp)) {
+        val text = with(LocalDensity.current) { measurer.measure(title, style, softWrap = false, maxLines = 1).size.width.toDp() }
+        val room = maxWidth - titleStart
+        val below = text > room - 48.dp * count - if (wide.onRail != null) 48.dp else 0.dp
+        // A little less, or rounding could still cut the title.
+        val scale = if (text > room) room / text * 0.99f else 1f
+        val name: @Composable (Modifier) -> Unit = { modifier ->
+            val place = modifier.padding(start = titleStart)
+            if (exitDemo != null) DemoTitle(title, style, exitDemo, place)
+            else Text(title, place.semantics { heading() }, maxLines = 1,
+                style = style.scaled(scale, LocalDensity.current))
+        }
+        Column {
+            Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+                wide.onRail?.let { RoundButton(R.drawable.ic_menu, stringResource(R.string.rail_open), onClick = it) }
+                if (below) Spacer(Modifier.weight(1f)) else name(Modifier.weight(1f))
+                if (count > 0) Row(Modifier.border(1.dp, CoderTheme.colors.borderDefault, CircleShape)) { buttons() }
+            }
+            if (below) name(Modifier)
         }
     }
 }

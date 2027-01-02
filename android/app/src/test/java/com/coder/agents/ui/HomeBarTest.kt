@@ -3,7 +3,6 @@ package com.coder.agents.ui
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -73,13 +72,5 @@ class HomeBarTest {
             assertTrue(automations * font * result.scale + 4.dp <= result.tab + 0.01.dp)
         }
         assertTrue(layout(328, label = automations, start = 96.dp, leastStart = 76.dp).scale > 0.84f)
-    }
-
-    @Test fun `the figure leaves a rail that is too low for everything`() {
-        assertTrue(railShowsFigure(526.dp, places = 4, labelHeight = 16.dp, search = true))
-        assertFalse(railShowsFigure(525.dp, places = 4, labelHeight = 16.dp, search = true))
-        assertTrue(railShowsFigure(464.dp, places = 4, labelHeight = 16.dp, search = false))
-        assertTrue(railShowsFigure(460.dp, places = 3, labelHeight = 16.dp, search = true))
-        assertFalse(railShowsFigure(526.dp, places = 4, labelHeight = 20.dp, search = true))
     }
 }

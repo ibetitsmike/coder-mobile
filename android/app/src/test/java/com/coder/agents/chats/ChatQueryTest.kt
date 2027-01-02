@@ -108,8 +108,8 @@ class ChatQueryTest {
 
     @Test fun `search and lists keep the selected project scope`() {
         assertEquals(
-            "https://coder.example.com/api/v2/chats?limit=50&q=search%3A%22bug%22&project_id=p1",
-            url(ChatQuery(search = "bug", projectId = "p1")).toString(),
+            "https://coder.example.com/api/v2/chats?limit=50&q=archived%3Afalse%20search%3A%22bug%22&project_id=p1",
+            url(ChatQuery(ChatFilters(sources = emptyList()), "bug", "p1")).toString(),
         )
         assertEquals(
             "https://coder.example.com/api/v2/chats" +

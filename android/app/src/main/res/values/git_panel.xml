@@ -61,4 +61,11 @@
         <item quantity="one">%1$d working change is not pushed yet</item>
         <item quantity="other">%1$d working changes are not pushed yet</item>
     </plurals>
+    <string name="panel_full_size">Full size</string>
+    <string name="panel_smaller">Smaller</string>
+    <string name="panel_choose_view">Choose what to show</string>
+    <plurals name="git_files_changed">
+        <item quantity="one">%1$d file changed</item>
+        <item quantity="other">%1$d files changed</item>
+    </plurals>
 </resources>

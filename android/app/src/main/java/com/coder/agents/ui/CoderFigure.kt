@@ -20,11 +20,13 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.withTranslation
 import androidx.lifecycle.Lifecycle
@@ -79,6 +81,14 @@ private val rightEyeShape = FigureShape(listOf(
     FigureCorner(Offset(138.49f, 75.14f), Offset(324.4f, 170.4f)),
     FigureCorner(Offset(119.42f, 75.14f), Offset(275.12f, 177f)),
 ))
+
+internal val figureFrame = DpSize(96.dp, 72.dp)
+
+/** The standing figure inside [figureFrame], in dp. Its feet are below the frame. */
+internal fun figureBody(risen: Boolean): Rect {
+    val points = listOf(sideShape, frontShape).flatMap { it.points(pose = 1f, press = 0f, rise = if (risen) 1f else 0f, density = 1f) }
+    return Rect(points.minOf { it.x }, points.minOf { it.y }, points.maxOf { it.x }, points.maxOf { it.y })
+}
 
 internal sealed interface FigureTap {
     data object Figure : FigureTap
@@ -215,20 +225,21 @@ private suspend fun answer(motion: FigureMotionState, tap: FigureTap, restLook: 
     }
 }
 
+internal fun Modifier.figureTaps(motion: FigureMotionState) = pointerInput(motion) {
+    detectTapGestures(onTap = { motion.taps.trySend(FigureTap.Figure) })
+}
+
 @Composable
 internal fun CoderFigure(
     motion: FigureMotionState,
     modifier: Modifier = Modifier,
+    takesTaps: Boolean = true,
 ) {
     val colors = CoderTheme.colors
     Canvas(
         modifier = modifier
             .clearAndSetSemantics {}
-            .pointerInput(motion) {
-                detectTapGestures(
-                    onTap = { motion.taps.trySend(FigureTap.Figure) },
-                )
-            }
+            .then(if (takesTaps) Modifier.figureTaps(motion) else Modifier)
             .drawWithCache {
                 val density = density
                 val dark = colors == CoderDarkPalette

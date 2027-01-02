@@ -16,6 +16,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.Measurable
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
@@ -68,7 +69,7 @@ internal fun ComposerToolbar(
                         model()
                         plan()
                     } else model()
-                }, { if (!stacked) plan() }, { McpChip(mcp, it) }) { if (context != null) ContextMeter(context) }
+                }, { if (!stacked) plan() }, { McpChip(mcp, it) }, short = mcp.active > 0) { if (context != null) ContextMeter(context) }
             } else Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 if (stacked) {
                     Column(Modifier.weight(1f)) {
@@ -107,21 +108,50 @@ internal fun ComposerToolbar(
 // A wide composer keeps inactive servers in the plus menu (DECISIONS P14).
 private val wideComposer = 560.dp
 
-// The MCP chip always stays. In a short row the model's name shortens first, down to this
-// width, and then the chip shows fewer icons (DECISIONS P48).
+// In a short row the model's name shortens first, down to this width, and then the chip shows
+// fewer icons (DECISIONS P48). Without active servers the chip loses its text before that.
 private val shortModel = 104.dp
+// The effort and the arrow, when the name has no room.
+private val bareModel = 56.dp
+// About four letters and the dots.
+private val readableName = 40.dp
+
+/** The chosen one of the chips, and whether the context meter has room. */
+internal data class ToolbarFit(val chip: Int, val meter: Boolean)
+
+/**
+ * [chips] are the widths of the MCP chip from wide to narrow, and [model] is the width the model should have.
+ * The model and the chip always stay (P48), so the [meter] leaves a row where they would lie on each other.
+ */
+internal fun toolbarFit(room: Int, meter: Int, model: Int, bare: Int, chips: List<Int>): ToolbarFit {
+    val shows = chips.last() + bare <= room - meter
+    val free = room - model - if (shows) meter else 0
+    return ToolbarFit(chips.indices.firstOrNull { chips[it] <= free } ?: chips.lastIndex, shows)
+}
+
+internal fun showsModelName(room: Int, name: Int, readable: Int): Boolean = room >= minOf(name, readable)
+
+/** A name that would be little more than dots is left out. The button around it has the name for TalkBack. */
+internal fun Modifier.readableName() = layout { measurable, constraints ->
+    val shown = !constraints.hasBoundedWidth || showsModelName(constraints.maxWidth,
+        measurable.maxIntrinsicWidth(constraints.maxHeight), (readableName * fontScale).roundToPx())
+    val name = measurable.measure(constraints)
+    layout(if (shown) name.width else 0, name.height) { if (shown) name.placeRelative(0, 0) }
+}
 
 @Composable
 private fun McpToolbarRow(model: @Composable () -> Unit, plan: @Composable () -> Unit, chip: @Composable (icons: Int) -> Unit,
-    meter: @Composable () -> Unit) {
+    short: Boolean, meter: @Composable () -> Unit) {
     Layout(listOf(model, plan, meter, { chip(3) }, { chip(2) }, { chip(1) }), Modifier.fillMaxWidth()) { slots, constraints ->
         val (models, plans, meters) = slots
         fun List<Measurable>.width() = sumOf { it.maxIntrinsicWidth(Constraints.Infinity) }
-        val model = minOf(models.width(), (shortModel * fontScale).roundToPx())
-        val free = constraints.maxWidth - model - plans.width() - meters.width()
-        val chips = slots.drop(3).firstOrNull { it.width() <= free } ?: slots.last()
+        val full = models.width()
+        val model = if (short) minOf(full, (shortModel * fontScale).roundToPx()) else full
+        val choices = slots.drop(3)
+        val fit = toolbarFit(constraints.maxWidth - plans.width(), meters.width(), model, bareModel.roundToPx(), choices.map { it.width() })
+        val chips = choices[fit.chip]
         val loose = Constraints(maxWidth = constraints.maxWidth)
-        val end = meters.map { it.measure(loose) }
+        val end = if (fit.meter) meters.map { it.measure(loose) } else emptyList()
         val middle = (plans + chips).map { it.measure(loose) }
         val left = (constraints.maxWidth - (end + middle).sumOf { it.width }).coerceAtLeast(0)
         val start = models.map { it.measure(Constraints(maxWidth = left)) }
@@ -147,14 +177,14 @@ private fun McpChip(mcp: McpPicker, icons: Int) {
     val colors = CoderTheme.colors
     val label = if (mcp.active == 0) stringResource(R.string.composer_mcp_add)
         else pluralStringResource(R.plurals.composer_mcp_count, mcp.active, mcp.active)
-    Box(Modifier.heightIn(min = 48.dp).clickable(role = Role.Button, onClick = mcp.open)
+    Box(Modifier.heightIn(min = 48.dp).widthIn(min = 48.dp).clickable(role = Role.Button, onClick = mcp.open)
         .clearAndSetSemantics { contentDescription = label }.padding(horizontal = 6.dp), contentAlignment = Alignment.Center) {
         Row(Modifier.background(colors.surfaceTertiary, CircleShape).heightIn(min = 28.dp).padding(horizontal = 10.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
             if (mcp.active > 0) McpIcons(mcp.servers, icons)
             else {
                 Icon(painterResource(R.drawable.ic_plug), null, Modifier.size(14.dp), tint = colors.contentSecondary)
-                Text(label, style = CoderTheme.type.label, color = colors.contentSecondary, maxLines = 1, softWrap = false)
+                if (icons > 1) Text(label, style = CoderTheme.type.label, color = colors.contentSecondary, maxLines = 1, softWrap = false)
             }
         }
     }

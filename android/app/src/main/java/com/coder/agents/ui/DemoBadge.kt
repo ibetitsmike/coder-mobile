@@ -27,6 +27,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.coder.agents.R
@@ -53,6 +54,11 @@ internal fun demoTitleLayout(room: Dp, badge: Dp, title: Dp): DemoTitleLayout {
     else DemoTitleLayout(false, (room / title).coerceIn(leastScaleBelow, 1f))
 }
 
+/** The style at [scale] of its size on the screen. Android enlarges small text more, so a part of the sp would be too wide. */
+internal fun TextStyle.scaled(scale: Float, density: Density): TextStyle = if (scale >= 1f) this else with(density) {
+    copy(fontSize = (fontSize.toPx() * scale).toSp(), lineHeight = (lineHeight.toPx() * scale).toSp())
+}
+
 @Composable
 internal fun DemoTitle(title: String, style: TextStyle, onExit: () -> Unit, modifier: Modifier = Modifier) {
     val label = stringResource(R.string.demo_label)
@@ -68,7 +74,7 @@ internal fun DemoTitle(title: String, style: TextStyle, onExit: () -> Unit, modi
         val content: @Composable () -> Unit = {
             DemoBadge(label, badgeStyle, onExit)
             Text(title, Modifier.semantics { heading() }, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                style = style.copy(fontSize = style.fontSize * scale, lineHeight = style.lineHeight * scale))
+                style = style.scaled(scale, LocalDensity.current))
         }
         if (layout.beside) Row(horizontalArrangement = Arrangement.spacedBy(titleGap), verticalAlignment = Alignment.CenterVertically) { content() }
         else Column { content() }

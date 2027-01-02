@@ -20,6 +20,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -111,12 +112,13 @@ internal fun ProjectSetupCard(setup: ProjectSetupModels, onOpen: (SetupScreen) -
 }
 
 @Composable
-private fun SetupRow(
+internal fun SetupRow(
     icon: Int,
     title: String,
     subtitle: String? = null,
     subtitleLines: Int = 1,
     value: String? = null,
+    valueColor: Color = CoderTheme.colors.contentSecondary,
     loading: Boolean = false,
     enabled: Boolean = true,
     onClick: () -> Unit,
@@ -132,7 +134,7 @@ private fun SetupRow(
             FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
                 itemVerticalAlignment = Alignment.CenterVertically) {
                 Text(title, Modifier.padding(end = 12.dp), style = type.listTitle)
-                if (value != null) Text(value, style = type.bodySmall, color = colors.contentSecondary)
+                if (value != null) Text(value, style = type.bodySmall, color = valueColor)
             }
             if (subtitle != null) Text(subtitle, style = type.bodySmall, color = colors.contentSecondary,
                 maxLines = subtitleLines, overflow = TextOverflow.Ellipsis)

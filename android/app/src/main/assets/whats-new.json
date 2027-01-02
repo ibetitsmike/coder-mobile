@@ -1,5 +1,23 @@
 [
   {
+    "number": 58,
+    "date": "2027-01-02",
+    "text": "A project's page lists its automations and searches its chats.",
+    "try": "Open a project and tap the magnifier."
+  },
+  {
+    "number": 57,
+    "date": "2027-01-02",
+    "text": "In a wide window a chat's panel is a card with pages, full size for Git and the terminal, and room for the list.",
+    "try": "Unfold the phone or use a tablet, open a chat and tap the panel button."
+  },
+  {
+    "number": 56,
+    "date": "2027-01-02",
+    "text": "A new wide layout: close the menu at the left, and the chat on the right stays while you look through the other places.",
+    "try": "Unfold the phone or use a tablet, open a chat and tap Projects."
+  },
+  {
     "number": 55,
     "date": "2027-01-02",
     "text": "The address of your deployment is a sheet over the start page. It says what it found while you type.",

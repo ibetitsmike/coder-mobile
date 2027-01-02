@@ -20,7 +20,7 @@ import kotlinx.coroutines.CancellationException
 
 @Composable
 internal fun gitPanelContent(feed: ConversationFeed, view: ConversationView, chat: ChatSummary, panel: GitPanel,
-    onOpenWorkspace: (String) -> Unit, focus: () -> Unit): @Composable (Boolean) -> Unit {
+    onOpenWorkspace: (String) -> Unit, place: PanelPlace, focus: () -> Unit): @Composable (Boolean) -> Unit {
     val git = feed.git
     // A tab this chat cannot show right now stays saved.
     val tab = if (panel.tab in feed.panelTabs(view)) panel.tab else PanelTab.Summary
@@ -78,37 +78,45 @@ internal fun gitPanelContent(feed: ConversationFeed, view: ConversationView, cha
     }
     LaunchedEffect(panel.tab) { feed.panelTab = panel.tab }
     return { pane ->
-        GitPanelView(views, selected, panel, result?.map { it.files }, waiting, editable, pane, view.composer.draft.comments, feed.diffStyle,
-            tab = tab,
-            tabs = { PanelTabBar(feed, view, pane, tab) {
-                if (it == PanelTab.Preview) feed.previews?.run { active?.let { shown -> select(shown.id) } }
-                navigate(panel.copy(tab = it))
-            } },
-            content = when (tab) {
-                PanelTab.Git -> null
-                PanelTab.Summary -> ({
-                    ChatOverviewTab(feed, view, chat, tree.takeIf { it.workspace == view.record?.workspaceId } ?: WorkingTree(), onOpenWorkspace) {
-                        navigate(GitPanel(it))
+        CompositionLocalProvider(LocalPanelPlace provides place.takeIf { pane }) {
+            GitPanelView(views, selected, panel, result?.map { it.files }, waiting, editable, pane, view.composer.draft.comments, feed.diffStyle,
+                tab = tab,
+                tabs = { PanelTabBar(feed, view, pane, tab) {
+                    place.select(it)
+                    if (it == PanelTab.Preview) feed.previews?.run { active?.let { shown -> select(shown.id) } }
+                    navigate(panel.copy(tab = it))
+                } },
+                content = when (tab) {
+                    PanelTab.Git -> null
+                    PanelTab.Summary -> ({
+                        ChatOverviewTab(feed, view, chat, tree.takeIf { it.workspace == view.record?.workspaceId } ?: WorkingTree(), onOpenWorkspace,
+                            place.takeIf { pane }) {
+                            navigate(GitPanel(it))
+                        }
+                    })
+                    PanelTab.Terminal -> ({ TerminalPanel(feed, view, pane) })
+                    PanelTab.Preview -> ({ feed.previews?.let { PreviewPanel(it, view, pane) } })
+                },
+                onNavigate = ::navigate, onRefresh = ::refresh, onCommit = {
+                    feed.edit { it.appendCommit(prompt) }
+                    place.showField(pane) { navigate(null) }
+                    focus()
+                }, onAdd = { comment ->
+                    feed.edit { it.addComment(comment) }
+                    navigate(panel.copy(comment = null))
+                    if (pane) {
+                        place.showField(pane = true) {}
+                        focus()
                     }
-                })
-                PanelTab.Terminal -> ({ TerminalPanel(feed, view, pane) })
-                PanelTab.Preview -> ({ feed.previews?.let { PreviewPanel(it, view) } })
-            },
-            onNavigate = ::navigate, onRefresh = ::refresh, onCommit = {
-                feed.edit { it.appendCommit(prompt) }
-                navigate(null)
-                focus()
-            }, onAdd = { comment ->
-                feed.edit { it.addComment(comment) }
-                navigate(panel.copy(comment = null))
-                if (pane) focus()
-            }, onReview = {
-                navigate(null)
-                focus()
-            }, onViewPr = { link ->
-                context.openWebLink(link.pullRequest)
-            }, signIn = signIn?.let { auth -> { GitSignInCard(auth, view.record?.owned == true) { revision++ } } },
-            readFile = if (local != null && readsFiles) ({ path -> git.workspaceText(local.root, path) }) else null)
+                }, onReview = {
+                    navigate(null)
+                    focus()
+                }, onViewPr = { link ->
+                    context.openWebLink(link.pullRequest)
+                }, signIn = signIn?.let { auth -> { GitSignInCard(auth, view.record?.owned == true) { revision++ } } },
+                readFile = if (local != null && readsFiles) ({ path -> git.workspaceText(local.root, path) }) else null,
+                onBack = { if (!pane) navigate(panel.back()) else if (!place.back(panel.copy(tab = tab), ::navigate)) navigate(null) })
+        }
     }
 }
 

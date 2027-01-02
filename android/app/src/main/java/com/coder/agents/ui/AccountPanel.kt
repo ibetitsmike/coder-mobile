@@ -133,10 +133,9 @@ internal fun AccountPanel(
                 )
                 val shape = if (beside) RoundedCornerShape(16.dp) else RoundedCornerShape(topStart = 16.dp)
                 val place = if (beside) {
-                    val label = with(density) { CoderTheme.type.label.fontSize.toDp() }
-                    Modifier.align(Alignment.TopStart)
-                        .windowInsetsPadding(WindowInsets.safeDrawing.union(WindowInsets(top = 28.dp, bottom = 16.dp)))
-                        .padding(start = railLayout(maxWidth, label).width)
+                    Modifier.align(Alignment.TopEnd)
+                        .windowInsetsPadding(WindowInsets.safeDrawing.union(WindowInsets(top = 8.dp, bottom = 8.dp)))
+                        .padding(end = sideColumnWidth)
                         .width(320.dp).alpha(progress.value)
                         .clip(shape).border(1.dp, CoderTheme.colors.borderDefault, shape)
                 } else {

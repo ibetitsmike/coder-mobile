@@ -96,7 +96,7 @@ internal fun ModelPicker(
         if (open || favorites.ids == null) favorites.load()
     }
     PickerTrigger(description = label, enabled = enabled, onClick = { open = true }) {
-        Text(selected.label, Modifier.weight(1f, fill = false), style = CoderTheme.type.listSupporting,
+        Text(selected.label, Modifier.weight(1f, fill = false).readableName(), style = CoderTheme.type.listSupporting,
             fontWeight = FontWeight.Medium, color = colors.contentPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
         if (level != null) EffortBars(effortBars(level, selected.efforts))
         Icon(painterResource(R.drawable.ic_conversation_chevron), null, Modifier.size(16.dp).disclosure(expanded = true),

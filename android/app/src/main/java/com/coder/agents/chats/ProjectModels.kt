@@ -157,6 +157,9 @@ internal data class ProjectRow(
     val activity: ProjectActivity,
     val lastActivityAt: Instant? = null,
     val pinned: Boolean = false,
+    /** The user's own chats, or null from a server that does not count them. */
+    val chats: Int? = null,
+    val unread: Int = 0,
 )
 
 internal data class ProjectSection(val pinned: Boolean, val rows: List<ProjectRow>)
@@ -185,7 +188,7 @@ internal fun projectSections(
             ProjectRow(project, loaded[project.id] ?: ProjectActivity(ProjectActivityKind.NoChats))
         } else {
             ProjectRow(project, summary?.let(::activityOf) ?: ProjectActivity(ProjectActivityKind.NoChats),
-                summary?.lastActivityAt, summary?.pinned == true)
+                summary?.lastActivityAt, summary?.pinned == true, summary?.ownChatCount ?: 0, summary?.ownUnreadCount ?: 0)
         }
         if (row.pinned) pinned.add(row to (summary?.pinOrder ?: 0)) else others.add(row)
     }
