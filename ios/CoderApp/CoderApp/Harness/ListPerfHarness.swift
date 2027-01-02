@@ -309,7 +309,7 @@ struct HarnessListPerf: View {
                     if settings.detail == "workspace" {
                         HarnessWorkspaceDetail(name: "coder-dev-jordan", actions: workspaceActions, service: workspacesService)
                     } else {
-                        ProjectsListView(model: projects, selectedProjectID: nil) { _ in }
+                        ProjectsListView(model: projects) { _ in }
                     }
                 }
             }
