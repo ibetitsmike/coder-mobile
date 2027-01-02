@@ -75,11 +75,7 @@ struct SignedInShell: View {
     @Environment(\.openURL) private var openURL
     @Environment(\.shellLayout) private var layout
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    /// Follows `layout` once its views have appeared. Nil before the window is measured.
-    @State private var settledLayout: ShellLayout?
-    @State private var showsKeyboard = false
     @State private var windowAnchor = WindowAnchor()
-    @State private var barTucking = BarTucking()
     @Environment(\.usesTightShell) private var usesTightShell
 
     init(app: AppModel, session: SignedInSession) {
@@ -161,9 +157,6 @@ struct SignedInShell: View {
             }
         }
         .background { WindowAnchorView(anchor: windowAnchor) }
-        // Here and not on the tabs, because a keyboard can close after the layout changed.
-        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in showsKeyboard = windowAnchor.isEditing }
-        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in showsKeyboard = false }
         .focusedSceneValue(\.shellCommands, shellActions)
         // iPadOS routes view shortcuts even when a UIKit editor has focus
         // and the scene menu has no focused SwiftUI value.
@@ -172,10 +165,6 @@ struct SignedInShell: View {
                 .opacity(0)
                 .accessibilityHidden(true)
                 .allowsHitTesting(false)
-        }
-        .environment(\.isChangingLayout, settledLayout != nil && settledLayout != layout)
-        .onChange(of: windowWidth > 0 ? layout : nil, initial: true) { _, layout in
-            DispatchQueue.main.async { settledLayout = layout }
         }
         .onChange(of: windowWidth > 0, initial: true) { _, measured in
             if measured { restoreWindow() }
@@ -328,11 +317,9 @@ struct SignedInShell: View {
         // Leaving the tab leaves Select mode (a run keeps going).
         .onChange(of: place) { _, place in
             if place.tab != .workspaces || place.showsSettings { session.workspaceBatch.end() }
-            barTucking.show()
         }
-        .onChange(of: layout, initial: true) { old, new in
+        .onChange(of: layout, initial: true) { _, new in
             place.fold(into: new, settings: settingsNavigation)
-            if old != new { barTucking.show() }
             foldPanel(into: new)
         }
         .onChange(of: scenePhase) { old, new in
@@ -413,48 +400,31 @@ struct SignedInShell: View {
         BottomBarTab.allCases.filter { $0 != .automations || session.offersAutomations }
     }
 
-    private var showsBar: Bool {
-        guard !showsKeyboard else { return false }
-        return switch place.tab {
-        case .agents, .projects: place.path.isEmpty
-        case .automations: place.automations.last?.isAutomation != false
-        case .workspaces: workspacesPath.isEmpty && !session.workspaceBatch.isSelecting
-        case .settings: false
+    /// A tap on the open place goes to its start.
+    private var barSelection: Binding<BarItem> {
+        Binding { .place(place.tab) } set: { item in
+            if case .place(let id) = item { select(id) }
         }
     }
 
-    private var barPage: BarPage {
-        if place.tab == .automations, !place.automations.isEmpty { return .automation }
-        return .list(barTab)
-    }
-
-    private var barTab: BottomBarTab { BottomBarTab.allCases.first { $0.id == place.tab } ?? .chats }
-
-    private var barTransition: AnyTransition {
-        if reduceMotion { return .identity }
-        // The bar of the closed Duo fills the window for the layout.
-        let leaves: AnyTransition = usesTightShell ? .offset(y: ShellBottomBar.tightRoom(withButton: true)) : .move(edge: .bottom)
-        return leaves.combined(with: .opacity)
-    }
-
-    /// The button above the bar, for those who may create one.
+    /// The button at the end of the bar, for those who may create one.
     private var create: ShellCreate? {
         switch place.tab {
         case .agents where session.canUseAgents != false:
-            .init(title: "New chat", systemImage: "square.and.pencil", action: newChat)
+            .init(title: "New chat", icon: .newChat, action: newChat)
         case .projects where session.projectsList.canCreate:
-            .init(title: "New project", systemImage: "folder.badge.plus") { session.projectsList.presentCreateForm() }
+            .init(title: "New project", icon: .newProject) { session.projectsList.presentCreateForm() }
         case .automations where (layout == .regular || place.automations.isEmpty) && automationForms.canCreate:
-            .init(title: "New automation", systemImage: "calendar.badge.plus", isEnabled: !session.agentsList.isOffline) { automationForms.create() }
+            .init(title: "New automation", icon: .newAutomation, isEnabled: !session.agentsList.isOffline) { automationForms.create() }
         case .workspaces where session.workspaceTemplates.canCreate:
-            .init(title: "New workspace", systemImage: "plus") { showsNewWorkspace = true }
+            .init(title: "New workspace", icon: .newWorkspace) { showsNewWorkspace = true }
         default: nil
         }
     }
 
-    private func select(_ tab: BottomBarTab) {
-        if tab.id != place.tab {
-            place.show(tab.id)
+    private func select(_ tab: TabID) {
+        if tab != place.tab {
+            place.show(tab)
         } else if tab == .automations, !place.automations.isEmpty {
             place.automations = []
         } else {
@@ -464,51 +434,36 @@ struct SignedInShell: View {
 
     private var compactTabs: some View {
         ZStack {
-            ZStack(alignment: .bottom) {
-                TabView(selection: $place.tab) {
-                    Tab(value: TabID.agents) {
-                        stack(\.agents) { agentsList.bottomBarRoom(.list(.chats)) }
+            TabView(selection: barSelection) {
+                PlaceTab(tab: .chats, needsYou: session.agentsList.needsYouCount) {
+                    stack(\.agents) { agentsList }.createsFromBar(create)
+                }
+                PlaceTab(tab: .projects) {
+                    stack(\.projects) { projectsRoot }.createsFromBar(create)
+                }
+                if let automationsPage = automationsPage(in: \.automations) {
+                    PlaceTab(tab: .automations) {
+                        stack(\.automations) { automationsPage() }.createsFromBar(create)
                     }
-                    Tab(value: TabID.projects) {
-                        stack(\.projects) {
-                            projectsRoot.bottomBarRoom(.list(.projects))
-                        }
-                    }
-                    if let automationsPage = automationsPage(in: \.automations) {
-                        Tab(value: TabID.automations) {
-                            stack(\.automations) {
-                                automationsPage().bottomBarRoom(.list(.automations))
+                }
+                PlaceTab(tab: .workspaces) {
+                    NavigationStack(path: $workspacesPath) {
+                        workspacesList
+                            .toolbarVisibility(session.workspaceBatch.isSelecting ? .hidden : .automatic, for: .tabBar)
+                            .navigationDestination(for: WorkspaceRoute.self) { route in
+                                // A link replacing the open workspace keeps the
+                                // destination's place in the stack, and with it the
+                                // old screen's state, unless the identity changes.
+                                workspaceScreen(route).id(route)
+                                    .toolbarVisibility(.hidden, for: .tabBar)
                             }
-                        }
                     }
-                    Tab(value: TabID.workspaces) {
-                        NavigationStack(path: $workspacesPath) {
-                            workspacesList
-                                .bottomBarRoom(.list(.workspaces))
-                                .navigationDestination(for: WorkspaceRoute.self) { route in
-                                    // A link replacing the open workspace keeps the
-                                    // destination's place in the stack, and with it the
-                                    // old screen's state, unless the identity changes.
-                                    workspaceScreen(route).id(route)
-                                }
-                        }
-                    }
+                    .createsFromBar(create)
                 }
-                .workspaceActionsPresentations(session.workspaceActions)
-                if showsBar {
-                    ShellBottomBar(
-                        tabs: barTabs, selection: barTab,
-                        needsYou: session.agentsList.needsYouCount, create: create, tucking: barTucking, onSelect: select
-                    )
-                    .ignoresSafeArea(.keyboard)
-                    .transition(barTransition)
-                }
+                if let create { CreateTab(create: create) }
             }
-            .animation(reduceMotion ? nil : .snappy(duration: 0.3), value: showsBar)
-            .environment(\.barTucking, barTucking)
-            .onChange(of: barPage, initial: true) { _, page in barTucking.page = page }
-            // Back from a page, and after the keyboard.
-            .onChange(of: showsBar) { barTucking.show() }
+            .tabBarMinimizeBehavior(usesTightShell ? .onScrollDown : .never)
+            .workspaceActionsPresentations(session.workspaceActions)
             .accessibilityHidden(place.showsSettings)
             SettingsLayer(isShown: place.showsSettings, canSwipe: settingsNavigation.compactPath.isEmpty, onClose: { place.closeSettings() }) {
                 NavigationStack(path: $settingsNavigation.compactPath) {
@@ -543,7 +498,11 @@ struct SignedInShell: View {
 
     private func stack(_ stack: ShellPlace.Stack, @ViewBuilder root: () -> some View) -> some View {
         NavigationStack(path: Binding { place[keyPath: stack] } set: { place[keyPath: stack] = $0 }) {
-            root().navigationDestination(for: AgentsRoute.self) { agentsDestination($0, in: stack) }
+            root().navigationDestination(for: AgentsRoute.self) { route in
+                agentsDestination(route, in: stack)
+                    // An automation keeps the bar in its own tab.
+                    .toolbarVisibility(stack == \.automations && route.isAutomation ? .automatic : .hidden, for: .tabBar)
+            }
         }
     }
 
@@ -568,7 +527,7 @@ struct SignedInShell: View {
     private var regularShell: some View {
         RegularShellFrame(
             tabs: barTabs, selection: barTabs.first { $0.id == place.tab },
-            needsYou: session.agentsList.needsYouCount, showsFigure: !showsKeyboard, isRailOpen: $isRailOpen, isReplacedByPanel: panelCoversList,
+            needsYou: session.agentsList.needsYouCount, isRailOpen: $isRailOpen, isReplacedByPanel: panelCoversList,
             showList: listCollapsed ? { toggleSidebar() } : nil, listBadge: sidebarBadge, create: create,
             isFullPreview: isFullPreview, onSelect: selectRegular
         ) {
@@ -836,9 +795,7 @@ struct SignedInShell: View {
         case .chat(let chatID):
             chatScreen(chatID, in: stack)
         case .automation(let ref):
-            let page = automationPage(ref: ref, known: session.automations.rows.first { $0.ref == ref }, in: stack)
-            // The bar stays on this page in its own tab only.
-            if stack == \.automations, layout == .compact { page.bottomBarRoom(.automation) } else { page }
+            automationPage(ref: ref, known: session.automations.rows.first { $0.ref == ref }, in: stack)
         case .workspace(let workspace):
             workspaceScreen(workspace, in: stack).id(workspace)
         case .project(let projectID):
@@ -1282,7 +1239,9 @@ struct SignedInShell: View {
     private func pressPlace(_ tab: BottomBarTab) {
         guard !isUnderSheet, !place.showsPanel else { return }
         guard layout == .regular else {
-            return showsBar && !place.showsSettings ? select(tab) : place.show(tab.id)
+            let hidesBar = place.hidesBar
+                || place.tab == .workspaces && (!workspacesPath.isEmpty || session.workspaceBatch.isSelecting)
+            return hidesBar ? place.show(tab.id) : select(tab.id)
         }
         endFullPreview()
         if panelReplacesList { prefersPanelOpen = false }

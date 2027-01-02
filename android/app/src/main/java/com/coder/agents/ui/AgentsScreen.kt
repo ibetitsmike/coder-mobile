@@ -6,10 +6,11 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
@@ -36,7 +37,6 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
@@ -1083,6 +1083,8 @@ internal fun AgentsScreen(
         true
     }
     val panelOpen = visible != null && visible.git.panel.collectAsState().value != null && visible.view.collectAsState().value.record != null
+    val projectName = remember(loadedProjects) { loadedProjects.orEmpty().associate { it.id to it.name }::get }
+    CompositionLocalProvider(LocalProjectName provides projectName) {
     HomeSections(selection, listState, workspaceList, settingsScroll, workspaces, settings,
         onSearch = onSearch,
         onDetailBack = if (form != null || conversation != null || selection.projectPage != null || selection.managingProjects) ::back else null,
@@ -1172,6 +1174,7 @@ internal fun AgentsScreen(
             snackbarHost()
         }
     }
+    }
     val editing = loadedProjects?.firstOrNull { it.id == projectForm }
     val organizations = projectOrgs
     projectForm?.takeIf { editing != null || it == FORM_CREATE && organizations != null }?.let { target ->
@@ -1260,7 +1263,7 @@ private fun ChatList(
     fun missing(row: ChatSummary) = offline && feed.kept?.let { row.id !in it } == true
     val filtersAndStatus: @Composable () -> Unit = {
         if (feed.failed || projectError || offline) {
-            Row(Modifier.padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.padding(horizontal = rowMargin() + rowInset), verticalAlignment = Alignment.CenterVertically) {
                 if (offline && feed.rows != null) OfflineLine(feed.confirmedAt, Modifier.weight(1f))
                 else {
                     val message = when {
@@ -1277,7 +1280,7 @@ private fun ChatList(
                 }) { Text(stringResource(R.string.chat_retry)) }
             }
         }
-        if (offline) signedIn?.let { LockedCopies(it, Modifier.padding(horizontal = 20.dp)) }
+        if (offline) signedIn?.let { LockedCopies(it, Modifier.padding(horizontal = rowMargin() + rowInset)) }
     }
     Column(Modifier.fillMaxSize().pageInsets()) {
         PageHeader(
@@ -1292,32 +1295,21 @@ private fun ChatList(
             feed.refresh()
             refreshProjects()
         }, modifier = Modifier.fillMaxSize()) {
-            val margin = if (pane) 8.dp else 16.dp
-            val itemMargin = if (pane) 0.dp else margin
+            val margin = rowMargin()
             LazyColumn(Modifier.fillMaxSize(), state = scroll,
-                contentPadding = PaddingValues(start = if (pane) margin else 0.dp,
-                    end = if (pane) margin else 0.dp, bottom = if (pane) 12.dp else 84.dp)) {
+                contentPadding = PaddingValues(bottom = if (pane) 12.dp else 84.dp)) {
                 if (!pane) {
                     stickyHeader(key = "chat-filters") {
                         Column(Modifier.fillMaxWidth().background(colors.surfacePrimary)) { filtersAndStatus() }
                     }
                 }
                 if (chats == null && !feed.failed) {
-                    items(6) {
-                        Box(Modifier.padding(horizontal = itemMargin, vertical = 4.dp).fillMaxWidth().height(56.dp)
-                            .background(colors.surfaceSecondary, RoundedCornerShape(8.dp)))
-                    }
+                    items(6) { RowPlaceholder(20.dp) }
                 }
                 fun section(heading: Int, rows: List<ChatSummary>) {
-                    item(key = heading) {
-                        val wide = LocalWideHeader.current != null
-                        Text(stringResource(heading).let { if (wide) it else it.uppercase() }, style = if (wide) type.label else type.mono, color = colors.contentSecondary,
-                            modifier = Modifier.padding(horizontal = itemMargin).padding(start = 12.dp, top = 18.dp, bottom = 8.dp)
-                                .semantics { heading() })
-                    }
-                    itemsIndexed(rows, key = { _, row -> row.id }) { index, row ->
-                        ChatCardRow(index, rows.size, pane,
-                            modifier = Modifier.padding(horizontal = itemMargin).alpha(if (missing(row)) 0.6f else 1f)) {
+                    item(key = heading) { ListHeading(heading) }
+                    items(rows, key = { it.id }) { row ->
+                        Column(Modifier.padding(horizontal = margin).alpha(if (missing(row)) 0.6f else 1f)) {
                             val moves = if (heading == R.string.chat_pinned) {
                                 actions.pinMoves(rows, row.id, query)
                             } else {
@@ -1332,7 +1324,7 @@ private fun ChatList(
                 groups[R.string.chat_pinned]?.let { section(R.string.chat_pinned, it) }
                 if (chats != null && groups.isEmpty() && !feed.failed) {
                     item {
-                        Column(Modifier.fillParentMaxWidth().padding(horizontal = itemMargin).padding(vertical = 48.dp),
+                        Column(Modifier.fillParentMaxWidth().padding(horizontal = margin + rowInset).padding(vertical = 48.dp),
                             horizontalAlignment = Alignment.CenterHorizontally) {
                             val filtered = query != ChatQuery()
                             Text(stringResource(if (filtered) R.string.chat_no_matches else R.string.chat_none), style = type.body)
@@ -1356,83 +1348,61 @@ private fun ChatList(
                 if (!preview && feed.nextOffset != null && !feed.failed && !feed.refreshing) {
                     item(key = "more") {
                         LaunchedEffect(feed, feed.nextOffset) { feed.more() }
-                        Box(Modifier.fillMaxWidth().padding(horizontal = itemMargin).padding(16.dp),
+                        Box(Modifier.fillMaxWidth().padding(horizontal = margin + rowInset).padding(16.dp),
                             contentAlignment = Alignment.Center) { CoderSpinner() }
                     }
                 }
                 if (feed.complete) item(key = "archived") {
                     val archived = query.filters.archived
-                    Box(Modifier.fillMaxWidth().padding(horizontal = itemMargin).padding(top = 8.dp), contentAlignment = Alignment.Center) {
+                    Box(Modifier.fillMaxWidth().padding(horizontal = margin + rowInset).padding(top = 8.dp), contentAlignment = Alignment.Center) {
                         TextButton(onClick = { selection.filters = selection.filters.selectArchived(active = archived) }) {
                             Text(stringResource(if (archived) R.string.chat_view_active else R.string.chat_view_archived))
                         }
                     }
                 }
             }
-            if (!pane) CreateButton(R.string.new_chat, Modifier.align(Alignment.BottomEnd).padding(16.dp), onCreate)
+            if (!pane) CreateButton(HomeTab.Chats, Modifier.align(Alignment.BottomEnd).padding(16.dp), onCreate)
         }
     }
 }
 
 @Composable
-internal fun CreateButton(label: Int, modifier: Modifier, onClick: () -> Unit) {
+internal fun CreateButton(place: HomeTab, modifier: Modifier, onClick: () -> Unit) {
     // The column at the end of a wide window has it.
     if (LocalWideHeader.current != null) return
-    ExtendedFloatingActionButton(
-        onClick = onClick,
-        modifier = modifier,
-        containerColor = CoderTheme.colors.surfaceInvert, contentColor = CoderTheme.colors.contentInvert,
-        shape = RoundedCornerShape(12.dp),
-        icon = { Icon(painterResource(R.drawable.ic_plus), stringResource(label)) },
-        text = { Text(stringResource(label), style = CoderTheme.type.button) },
-    )
+    val (icon, label) = place.createButton()
+    FloatingActionButton(onClick, modifier, shape = CircleShape,
+        containerColor = CoderTheme.colors.surfaceInvert, contentColor = CoderTheme.colors.contentInvert) {
+        Icon(painterResource(icon), stringResource(label))
+    }
 }
 
-/** A row of a group, which is filled, or has a line around all its rows in a wide window. */
+/** A row of a group that has a line around all its rows. */
 @Composable
-internal fun Modifier.listCard(first: Boolean, last: Boolean, radius: Dp, filled: Boolean = true): Modifier {
-    val colors = CoderTheme.colors
+internal fun Modifier.listCard(first: Boolean, last: Boolean, radius: Dp): Modifier {
+    val color = CoderTheme.colors.borderDefault
     val top = if (first) radius else 0.dp
     val bottom = if (last) radius else 0.dp
-    val card = clip(RoundedCornerShape(top, top, bottom, bottom))
-    if (LocalWideHeader.current == null) return card.background(colors.surfaceSecondary)
-    return (if (filled) card.background(colors.surfacePrimary) else card).drawWithContent {
+    return clip(RoundedCornerShape(top, top, bottom, bottom)).drawWithContent {
         drawContent()
         val line = 1.dp.toPx()
         val corner = radius.toPx()
         // The ends that other rows continue are outside the clip.
         val from = if (first) line / 2 else -2 * corner
         val to = if (last) size.height - line / 2 else size.height + 2 * corner
-        drawRoundRect(colors.borderDefault, Offset(line / 2, from), Size(size.width - line, to - from),
+        drawRoundRect(color, Offset(line / 2, from), Size(size.width - line, to - from),
             CornerRadius(corner - line / 2), Stroke(line))
     }
 }
 
-/** The line between two rows of a group. In a wide window it goes from side to side. */
-@Composable
-internal fun ListDivider(start: Dp) {
-    val wide = LocalWideHeader.current != null
-    HorizontalDivider(if (wide) Modifier else Modifier.padding(start = start, end = 16.dp),
-        thickness = if (wide) 1.dp else Dp.Hairline, color = CoderTheme.colors.borderDefault)
-}
-
-// One chat row of a grouped card: rounded ends at the card edges and a
-// hairline rule between rows.
-@Composable
-internal fun ChatCardRow(index: Int, count: Int, pane: Boolean, modifier: Modifier = Modifier,
-    content: @Composable () -> Unit) {
-    val radius = if (pane) 14.dp else 22.dp
-    Column(modifier.listCard(index == 0, index == count - 1, radius)) {
-        if (index > 0) ListDivider(if (pane) 48.dp else 54.dp)
-        content()
-    }
-}
+/** The name of a project for the rows of chats. */
+internal val LocalProjectName = compositionLocalOf<(String) -> String?> { { null } }
 
 @Composable
 internal fun ChatItem(row: ChatSummary, now: Instant, onChat: (String) -> Unit, actions: ChatActionState,
     expansion: SubagentExpansion?, pane: Boolean, selectedId: String?, moves: PinMoves = PinMoves.none,
     cost: String? = null, costNote: String? = null, listRow: Boolean = true,
-    stale: Boolean = false, kept: Set<String>? = null) {
+    stale: Boolean = false, kept: Set<String>? = null, showsProject: Boolean = true) {
     val current = row.id == selectedId
     val available = row.id !in actions.pending
     val online by actions.source.online.collectAsState()
@@ -1455,9 +1425,6 @@ internal fun ChatItem(row: ChatSummary, now: Instant, onChat: (String) -> Unit, 
             })
         }
     }
-    // Opaque, so the swipe actions stay hidden behind it.
-    val background = Modifier.background(if (LocalWideHeader.current != null) CoderTheme.colors.surfacePrimary else CoderTheme.colors.surfaceSecondary)
-        .then(if (current) Modifier.background(CoderTheme.colors.surfaceSelected) else Modifier)
     val wasWorking = stale && row.status.working
     val missing = kept != null && row.id !in kept
     val status = if (wasWorking) ChatStatus.Waiting else row.shownStatus
@@ -1468,8 +1435,8 @@ internal fun ChatItem(row: ChatSummary, now: Instant, onChat: (String) -> Unit, 
         else -> row.summary?.takeIf { it.isNotBlank() }
     }
     val content = ChatRowData(row.title, status, label, activity, relativeTime(row.updatedAt, now), row.unread,
-        if (!row.unread && (row.additions > 0 || row.deletions > 0)) lineCountsText(row.additions, row.deletions) else null,
-        row.openPr, cost = cost, costNote = costNote, shared = row.shared,
+        if (row.additions > 0 || row.deletions > 0) lineCountsText(row.additions, row.deletions, bright = true) else null,
+        row.openPr, row.mergedPr, row.projectId?.takeIf { showsProject && row.parentId == null }?.let { LocalProjectName.current(it) }, cost = cost, costNote = costNote, shared = row.shared,
         hasOpenQuestion = row.hasOpenQuestion && !wasWorking)
     val description = content.description()
     val modifier = Modifier.combinedClickable(
@@ -1485,8 +1452,8 @@ internal fun ChatItem(row: ChatSummary, now: Instant, onChat: (String) -> Unit, 
     val trailing = if (listRow) listOf(ChatAction.Archive, ChatAction.Pin, ChatAction.Unpin).filter { it in options } else emptyList()
     SwipeActions(actions.swiped == row.id, { actions.swiped = row.id.takeIf { _ -> it } }, leading, trailing,
         enabled = { available && row.enabled(it, online) }, onAction = { actions.show(row.id, it, fromList = true) }) {
-        Row(background, verticalAlignment = Alignment.CenterVertically) {
-            LiveRow(content, Modifier.weight(1f).then(modifier)) { ChatRow(it, pane, hasDisclosure = expanded != null) }
+        Row(Modifier.flatRow(current), verticalAlignment = Alignment.CenterVertically) {
+            LiveRow(content, Modifier.weight(1f).then(modifier)) { ChatRow(it, hasDisclosure = expanded != null) }
             if (expansion != null && expanded != null) {
                 val action = if (expanded) ChatAction.HideSubagents else ChatAction.ShowSubagents
                 IconButton(onClick = { expansion.toggle(row.id) }) {

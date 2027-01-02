@@ -143,10 +143,10 @@ internal fun automationScheduleText(automation: Automation): String {
 }
 
 @Composable
-internal fun automationScheduleLine(automation: Automation): String = when (automation.kind) {
+internal fun automationScheduleLine(automation: Automation, ownZone: Boolean = true): String = when (automation.kind) {
     AutomationKind.Schedule -> {
         val schedule = automationScheduleText(automation)
-        automation.zone?.takeIf { it.isNotBlank() }?.let {
+        automation.zone?.takeIf { it.isNotBlank() && (ownZone || it != ZoneId.systemDefault().id) }?.let {
             stringResource(R.string.automations_schedule_with_zone, schedule, it)
         } ?: schedule
     }

@@ -59,6 +59,27 @@ struct ShellPlaceTests {
         #expect(place.visibleChatID == "c")
     }
 
+    /// A number key on the open place then must not scroll or close what a tap could not reach.
+    @Test func aPageOrSettingsHidesThePhonesBarButNotAnAutomationInItsTab() {
+        var place = ShellPlace()
+        #expect(!place.hidesBar)
+        place.openSettings(in: .compact)
+        #expect(place.hidesBar)
+        place.closeSettings()
+        for page in [SignedInShell.AgentsRoute.chat("c"), .project("p"), .workspace(workspace), .automation(automation)] {
+            place.show(.agents)
+            place.agents = [page]
+            #expect(place.hidesBar)
+            place.show(.automations)
+            place.automations = [page]
+            #expect(place.hidesBar == !page.isAutomation)
+        }
+        place.automations = [.automation(automation), .chat("c")]
+        #expect(place.hidesBar)
+        place.show(.workspaces)
+        #expect(!place.hidesBar)
+    }
+
     @Test func escapeLeavesAPageOverAnotherButNeverAChat() {
         var place = ShellPlace()
         place.show(.projects)

@@ -2,16 +2,13 @@ package com.coder.agents.ui
 
 import android.content.ActivityNotFoundException
 import android.widget.Toast
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.*
@@ -293,30 +290,21 @@ internal fun WorkspaceScreen(
         }
     }
     @Composable
-    fun workspaceListRow(row: Workspace, index: Int, count: Int, narrow: Boolean) {
-        val top = if (index == 0) 8.dp else 0.dp
-        val bottom = if (index == count - 1) 8.dp else 0.dp
-        val caption = when {
-            row.dormant -> R.string.ws_dormant
-            row.outdated -> R.string.ws_filter_outdated
-            row.chatId != null -> R.string.ws_agent
-            else -> null
-        }
-        val shape = RoundedCornerShape(top, top, bottom, bottom)
+    fun workspaceListRow(row: Workspace, opensChat: Boolean) {
         val current = shown?.id == row.id && !batch.selecting
         val marked = current || selection.actions == row.id || batch.selecting && row in batch
-        val modifier = Modifier.padding(horizontal = 16.dp).alpha(if (error == null || offline) 1f else 0.6f)
-            .border(1.dp, colors.borderDefault, shape)
-            .background(if (marked) colors.surfaceSelected else colors.surfacePrimary, shape)
-        val content = row.rowData(controller.userId, icons?.image(row.templateIcon),
-            caption?.let { stringResource(it) }, caption == R.string.ws_filter_outdated, stale = offline || feed.stale)
-        if (batch.selecting) BatchRow(batch, row, content, now, enabled = error == null, narrow, modifier)
+        val modifier = Modifier.padding(horizontal = rowMargin()).alpha(if (error == null || offline) 1f else 0.6f).flatRow(marked)
+        val content = row.rowData(controller.userId, icons?.image(row.templateIcon), stale = offline || feed.stale)
+        if (batch.selecting) BatchRow(batch, row, content, now, enabled = error == null, modifier)
         else LiveRow(content, modifier.semantics { if (current) selected = true }.combinedClickable(enabled = error == null || offline, onClick = { onTake(row); selection.page = row.id },
-            onLongClick = if (error == null && row.templateLoaded) ({ selection.actions = row.id }) else null, onLongClickLabel = title)) { WorkspaceRow(it, now, narrow = narrow) }
+            onLongClick = if (error == null && row.templateLoaded) ({ selection.actions = row.id }) else null, onLongClickLabel = title)) {
+            WorkspaceRow(it, now, onChat = row.chatId?.takeIf { opensChat }?.let { chat -> { onChat(chat) } })
+        }
     }
     AgentPanes(width, wholePage != null || shown != null, whole = whole, list = {
         BoxWithConstraints(Modifier.fillMaxSize().pageInsets()) {
-            val narrow = maxWidth < narrowWorkspaceRow
+            // The button would take the room of the status. The workspace's page opens the chat too.
+            val opensChat = maxWidth >= 280.dp
             Column(Modifier.fillMaxSize()) {
                 if (batch.selecting) BatchHeader(batch)
                 else {
@@ -338,27 +326,23 @@ internal fun WorkspaceScreen(
                     )
                 }
                 if (offline && page != null) {
-                    Row(Modifier.padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.padding(horizontal = rowMargin() + rowInset), verticalAlignment = Alignment.CenterVertically) {
                         OfflineLine(feed.confirmedAt, Modifier.weight(1f))
                         TextButton(onClick = feed::refresh) { Text(stringResource(R.string.chat_retry)) }
                     }
                 } else if (error != null) WorkspaceError(error, if (offlineList) null else host,
                     if (offlineList) stringResource(R.string.offline_list) else queryValidationMessage(error), feed::refresh)
-                if (offline) signedIn?.let { LockedCopies(it, Modifier.padding(horizontal = 20.dp)) }
+                if (offline) signedIn?.let { LockedCopies(it, Modifier.padding(horizontal = rowMargin() + rowInset)) }
                 PullToRefreshBox(feed.refreshing, onRefresh = feed::pull, modifier = Modifier.fillMaxWidth().weight(1f)) {
                     LazyColumn(Modifier.fillMaxSize(), state = list,
-                        contentPadding = PaddingValues(bottom = if (creates && !batch.selecting && !empty) 88.dp else 16.dp),
-                        verticalArrangement = Arrangement.spacedBy((-1).dp)) {
+                        contentPadding = PaddingValues(bottom = if (creates && !batch.selecting && !empty) 88.dp else 16.dp)) {
                         if (!grouped) item {
                             if (batch.selecting) BatchSummaryCard(batch)
                             else WorkspaceChips(controller) { chip ->
                                 apply(controller.query.copy(status = chip.status))
                             }
                         }
-                        if (page == null && error == null) items(4) {
-                            Box(Modifier.padding(horizontal = 16.dp, vertical = 4.dp).fillMaxWidth().height(64.dp)
-                                .background(colors.surfaceSecondary, RoundedCornerShape(8.dp)))
-                        }
+                        if (page == null && error == null) items(4) { RowPlaceholder(40.dp) }
                         if (none) item {
                             Column(Modifier.fillParentMaxWidth().padding(vertical = 48.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                                 if (filtered) {
@@ -381,27 +365,16 @@ internal fun WorkspaceScreen(
                         if (grouped) {
                             for ((group, groupRows) in workspaceGroups) {
                                 if (groupRows.isEmpty()) continue
-                                item(key = "heading-${group.name}") {
-                                    Text(stringResource(group.heading),
-                                        Modifier.padding(horizontal = 16.dp).padding(start = 12.dp, top = 18.dp, bottom = 8.dp)
-                                            .semantics { heading() },
-                                        style = CoderTheme.type.label, color = colors.contentSecondary)
-                                }
-                                itemsIndexed(groupRows, key = { _, row -> row.id }) { index, row ->
-                                    workspaceListRow(row, index, groupRows.size, narrow)
-                                }
+                                item(key = "heading-${group.name}") { ListHeading(group.heading) }
+                                items(groupRows, key = { it.id }) { workspaceListRow(it, opensChat) }
                             }
-                        } else {
-                            itemsIndexed(rows, key = { _, row -> row.id }) { index, row ->
-                                workspaceListRow(row, index, rows.size, narrow)
-                            }
-                        }
+                        } else items(rows, key = { it.id }) { workspaceListRow(it, opensChat) }
                         if (feed.nextOffset != null && error == null && !feed.loading) item {
                             LaunchedEffect(feed, feed.nextOffset) { feed.more() }
                             Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) { CoderSpinner() }
                         }
                     }
-                    if (creates && !batch.selecting && !empty) CreateButton(R.string.create_title,
+                    if (creates && !batch.selecting && !empty) CreateButton(HomeTab.Workspaces,
                         Modifier.align(Alignment.BottomEnd).padding(16.dp), onClick = onCreate)
                     if (shown == null) SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
                 }
@@ -479,7 +452,7 @@ internal fun workspaceGroup(row: Workspace): WorkspaceGroupKind = when (row.buil
 @Composable
 private fun WorkspaceChips(controller: WorkspaceController, onSelect: (WorkspaceFilter) -> Unit) {
     val selected = WorkspaceFilter.entries.firstOrNull { it.status == controller.query.status }
-    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 8.dp).horizontalScroll(rememberScrollState()),
+    Row(Modifier.fillMaxWidth().padding(horizontal = rowMargin() + rowInset).padding(bottom = 8.dp).horizontalScroll(rememberScrollState()),
         horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         WorkspaceFilter.entries.forEach { filter ->
             val name = stringResource(when (filter) {

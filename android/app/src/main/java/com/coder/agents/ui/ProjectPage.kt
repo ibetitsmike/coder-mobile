@@ -6,7 +6,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -31,7 +31,6 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.coder.agents.R
@@ -330,7 +329,7 @@ private fun Page(
     }
 }
 
-// One lazy item per chat, the list's grouped card rows (AgentsScreen).
+// One lazy item per chat, the rows of Agents.
 private fun LazyListScope.chatItems(
     rows: List<ChatSummary>,
     now: Instant,
@@ -339,12 +338,10 @@ private fun LazyListScope.chatItems(
     actions: ChatActionState,
     onChat: (String) -> Unit,
 ) {
-    itemsIndexed(rows, key = { _, row -> row.id }) { index, row ->
-        ChatCardRow(index, rows.size, pane = false) {
-            val badge = if (showsCost) rowCost(costs, row) else null
-            ChatItem(row, now, onChat, actions, expansion = null, pane = false, selectedId = null,
-                cost = badge?.first, costNote = badge?.second, listRow = false)
-        }
+    items(rows, key = { it.id }) { row ->
+        val badge = if (showsCost) rowCost(costs, row) else null
+        ChatItem(row, now, onChat, actions, expansion = null, pane = false, selectedId = null,
+            cost = badge?.first, costNote = badge?.second, listRow = false, showsProject = false)
     }
 }
 
@@ -393,14 +390,5 @@ private fun CardLabel(text: String) {
 
 @Composable
 private fun ChatPlaceholders() {
-    val colors = CoderTheme.colors
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
-        .background(colors.surfaceSecondary).border(1.dp, colors.borderDefault, RoundedCornerShape(14.dp))) {
-        repeat(3) { index ->
-            if (index > 0) HorizontalDivider(Modifier.padding(start = 54.dp, end = 16.dp),
-                thickness = Dp.Hairline, color = colors.borderDefault)
-            Box(Modifier.padding(vertical = 4.dp).fillMaxWidth().heightIn(min = 64.dp)
-                .background(colors.surfaceSecondary, RoundedCornerShape(0.dp)))
-        }
-    }
+    Column { repeat(3) { RowPlaceholder(20.dp, margin = 0.dp) } }
 }

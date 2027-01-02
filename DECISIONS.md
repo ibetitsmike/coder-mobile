@@ -633,37 +633,32 @@ The product owner chose this after trying it on his phone, and then the same for
 wide windows on Android. "The bar" below is the one of a narrow window, below 600 dp.
 What differs in a wide window is at the end.
 
-**The bar** floats 16 dp from the sides above the system's bar and has Chats,
-Projects, Automate and Workspaces. It takes the place of the tabs. Every tab has
-the same width, with three tabs too, and all labels have one size (product owner,
-2026-12-31). The tabs and their pages are called Agents, Projects, Automations and
-Workspaces, as in the product owner's demo (2027-01-02). Below, "Chats" and "Automate"
-are the first and the third. All four labels shrink together until the longest fits.
+**The bar** is the platform's own since 2027-01-02 (product owner): the glass bar of
+iOS and the navigation bar of Material 3 on Android. Before, it floated and had a
+figure at its left end. It has Agents, Projects, Automations and Workspaces.
 
-- Automate is there only when the deployment has automations. What it said last
+- Automations is there only when the deployment has automations. What it said last
   time counts until it has answered, so the bar does not change at every start.
-- Settings has no tab. The panel opens it, and then no tab is selected. Its row
-  "Automations" leads to the tab Automate.
-- A second tap on a tab goes to the top of its list. Back from any other tab goes
-  to Chats.
+- Settings has no tab. The panel opens it. Its row "Automations" leads to that tab.
+- A second tap on a tab goes to the top of its list. On Android, Back from any other
+  tab goes to Agents.
 - A tab opens its page, also when a chat is still open below it. A link to the chats
-  opens the tab Chats.
-- The bar is gone in an open chat, a new chat and a project's page, and while the
-  keyboard is open.
-- New chat, New project, New automation and New workspace are the button above the
-  bar, for those who may create one.
+  opens the tab Agents.
+- The bar is gone in an open chat, a new chat and a project's page.
+- The icon of Agents is the figure of the old bar, lying, as an outline.
+  The others are Lucide's folder, calendar-clock and monitor, also in the rail.
+- **The button that creates** has an icon for its page and no text, for those who may
+  create one. On iOS it is a filled circle at the end of the bar. iOS has a place for
+  it there (`TabRole.prominent` from iOS 27, the search tab's before), so a tap runs
+  the action and never selects it. Material has none, so on Android it stands above
+  the bar at the right. Screen readers say "New chat", "New project", "New automation"
+  or "New workspace".
 
-**The figure** stands at the left end of the bar, as in the demo of the product
-owner.
+**Needs you** is the red number on Agents, in the bar and in the rail of wide windows.
+It stands beside the figure's eyes.
 
-- It rises with a small dip when the app comes to the front and when the bar
-  returns, and then blinks from time to time. It looks to a tab that was tapped. A
-  tap on the figure makes it dip and blink, and does nothing else, except on the
-  closed Duo of iOS when the bar stepped aside.
-- When a chat needs the user it stands 8 dp higher, blinks once and looks to Chats,
-  until the chat was opened. A chat needs the user when it is unread and waits for an
-  answer or an approval, or ended with an error. Agents that work or have finished
-  change nothing.
+- A chat needs the user when it is unread and waits for an answer or an approval, or
+  ended with an error. Agents that work or have finished change nothing.
 - The number does not depend on the search and the filters of the list. It comes from
   what the widget and the launcher have loaded and from the rows of the list. They
   load once more only when a subagent starts or stops to wait for the user. With the
@@ -671,11 +666,7 @@ owner.
 - Only the user's own chats count, as in the widget. A subagent that needs the user
   counts for its chat, once. Opening a chat, "Mark as read" and "Mark as unread"
   change the number at once, also for a chat that the list does not show.
-- Screen readers skip the figure. The tab Chats says the number, as in "Chats, 1 needs
-  you".
-- With the system's setting for less motion it stands still with open eyes, and stands
-  higher without a movement. It draws no frames between two movements and none in the
-  background.
+- Screen readers say it with the tab, as in "Agents, 1 needs you".
 
 **The header** is the same on the four pages: the title, then search, filter and
 the profile picture. A page has search and filter only where the app can do it, so
@@ -728,17 +719,8 @@ On iOS:
 
 - On the closed Duo the header has no room for the title, so it is the large title
   below the header there.
-- On the closed Duo the bar is lower and smaller, so that more of the list shows
-  (product owner, 2027-01-01). It is 60 pt tall and 20 pt from the screen's edge.
-  The button above it is a 48 pt "+" without text. Screen readers still say "New
-  chat", "New project", "New automation" or "New workspace".
-- On the closed Duo the bar also steps aside while the user scrolls down, and comes
-  back when the user scrolls up. Only the figure in the corner and the "+" stay,
-  lower than before, and the rows behind the bar can be tapped. Near the top and the
-  end of a list the bar always shows. It also comes back with a tap on the figure,
-  with another tab, after a page or the keyboard closes, and when the Duo opens. What
-  the app scrolls by itself does not move it. With less motion, VoiceOver or Switch
-  Control it stays. The room at the end of a list never changes with it.
+- On the closed Duo the system's bar shrinks while the user scrolls down, to the open tab and
+  the button that creates. On other phones it stays whole.
 - Search and filter stand together, and the search field opens below the header.
   Selecting workspaces is the button beside that field and in a row's menu.
 - In the demo the badge "Demo" stands left of the page's title, and in wide windows
@@ -753,25 +735,23 @@ On iOS:
   in a tab is still there after another tab.
 - The bar is also gone in an open workspace and while workspaces are selected. It
   stays on the page of an automation, where a tap on Automations goes to the list.
-- The figure's number comes from the user's unfiltered chat list, which stays loaded
+- The number of needs you comes from the user's unfiltered chat list, which stays loaded
   under a filter. It takes no other request, so it knows the chats of the loaded pages.
 - When a Duo opens or closes, every tab keeps its pages, and Settings and the panel
   stay open.
 - Notifications opens the inbox as a sheet, so closing it returns to the page before.
 
 **iPad and the open Duo** have the same places in a rail at the left side since
-2027-01-02 (P134), with the same figure, header parts and panel.
+2027-01-02 (P134), with the same number, header parts and panel.
 
 **Wide windows on Android**, from 600 dp, follow the product owner's design of 2027-01-02, on
 an unfolded phone and on a tablet in both directions.
 
-- A rail at the left has a button that closes it, the places and at its foot the figure. When
+- A rail at the left has a button that closes it and the places. When
   it is closed, a button with three lines stands left of the list's title. It is open at
   first, and the device remembers the choice. Where no list shows, such as beside a
   terminal that has the whole room and in Settings, that button is in the column at the right.
-- The figure stands in the corner, and the window cuts it. It is higher while a chat needs
-  you. Only its body takes taps, and it stands on the system's buttons where there are any. It
-  is gone with the keyboard. In a window that is too low it goes first, then the places scroll.
+- In a window that is too low the places scroll.
 - The place and the right side are apart. A place changes only the list. A row of a list
   replaces what the right side shows: a chat, a new chat, the page of a project, an automation
   or a workspace. A link inside the right side changes only the right side.
@@ -3888,14 +3868,12 @@ screens 29 and 30). The layout still goes by size class and width, never by devi
 **The rail** is a column at the left edge over the full height.
 
 - On top a round button closes it. Then come the places with an icon over the label: Agents,
-  Projects, Automations and Workspaces. At the foot stands the figure, larger than on the
-  phone, with the same movements and rules. It is gone while the keyboard is open.
+  Projects, Automations and Workspaces. Agents has the number of needs you (O19). The figure
+  that stood at the foot is gone with the one of the phone's bar (2027-01-02).
 - While the rail is closed, a round button with three lines stands left of the list's title.
   The rail is open at the first start, and the choice is kept on the device.
 - The rail slides in and out in 0.3 s, and the list and the page move with it. Its button stays
-  in place and turns from the three lines into the X. The figure stands up when the user opens
-  the rail and goes down when the user closes it, but not when the panel gives the place back
-  or the window changes its size. With Reduce Motion the rail is there at once.
+  in place and turns from the three lines into the X. With Reduce Motion the rail is there at once.
   Android does the same, but there the button with the three lines fades. With animations turned
   off, or in a half-folded window, the rail is there at once.
 - The labels keep their size with large text, as in the phone's bar. Holding one shows it
@@ -4120,7 +4098,7 @@ Android has the same with Control in P144.
   Settings has only the comma.
 - **A number does what a tap on the place does.** In wide windows it also shows the list where the
   panel or a preview at full size has its place. On the phone it also works on a page without the bar,
-  and it closes Settings.
+  where the number of the open place leaves that page as it is, and it closes Settings.
 - **Under a sheet or a dialog** the numbers and the comma do nothing, and the numbers also do nothing
   under the account panel. Before, the comma closed a project's form and lost what was typed.
 - **Compaction in Settings** now keeps thresholds that are not saved like the personal instructions
