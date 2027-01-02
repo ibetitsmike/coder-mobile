@@ -1,5 +1,6 @@
 @testable import AgentsFeature
 import CoderModels
+import DesignKit
 import Foundation
 import Testing
 
@@ -37,10 +38,10 @@ struct ChatListContentTests {
         ])
         let rows = result.visibleRows(collapsed: [.sharedWithYou], expanded: ["first"])
         #expect(rows.map(\.id) == ["first", "child", "end"])
-        #expect(AgentsListView.adjacentChat(in: rows, from: "first", forward: true, wrap: false)?.id == "child")
-        #expect(AgentsListView.adjacentChat(in: rows, from: "first", forward: false, wrap: false)?.id == "first")
-        #expect(AgentsListView.adjacentChat(in: rows, from: "first", forward: false, wrap: true)?.id == "end")
-        #expect(AgentsListView.adjacentChat(in: rows, from: "end", forward: true, wrap: true)?.id == "first")
+        #expect(rows.neighbor(of: "first", forward: true, wrap: false)?.id == "child")
+        #expect(rows.neighbor(of: "first", forward: false, wrap: false)?.id == "first")
+        #expect(rows.neighbor(of: "first", forward: false, wrap: true)?.id == "end")
+        #expect(rows.neighbor(of: "end", forward: true, wrap: true)?.id == "first")
     }
 
     @Test("Pinned holds owned roots with pin_order above zero, sorted ascending")

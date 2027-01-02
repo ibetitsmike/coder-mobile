@@ -96,7 +96,10 @@ public struct ChatRowView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(alignment: .bottomTrailing) { spokenOnly }
             }
-            if let isExpanded { disclosure(isExpanded) }
+            if let isExpanded {
+                RowDisclosure(isExpanded: isExpanded, toggle: onToggleExpanded)
+                    .accessibilityLabel(L10n.string(isExpanded ? "row.collapse" : "row.expand"))
+            }
         }
         .opacity(isMissing ? 0.6 : 1)
         .onChange(of: isStreaming) { summaryGate.update(isStreaming: isStreaming, summary: chat.lastTurnSummary) }
@@ -106,21 +109,6 @@ public struct ChatRowView: View {
             try? await Task.sleep(for: TurnSummaryGate.releaseInterval)
             if !Task.isCancelled { summaryGate.expire() }
         }
-    }
-
-    private func disclosure(_ isExpanded: Bool) -> some View {
-        Button(action: onToggleExpanded) {
-            Image(systemName: "chevron.right")
-                .font(.system(size: 13, weight: .semibold))
-                .rotationEffect(.degrees(isExpanded ? 90 : 0))
-                .foregroundStyle(CoderColor.contentSecondary)
-                .frame(width: CoderMetrics.touchTarget, height: CoderMetrics.touchTarget)
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.borderless)
-        .hoverEffect(.highlight)
-        .padding(.horizontal, -10)
-        .accessibilityLabel(L10n.string(isExpanded ? "row.collapse" : "row.expand"))
     }
 
     private func title(_ content: ChatRowContent) -> some View {

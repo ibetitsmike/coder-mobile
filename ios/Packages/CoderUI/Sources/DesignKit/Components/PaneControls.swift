@@ -33,6 +33,17 @@ public struct OpenPaneWindow {
     @MainActor public func callAsFunction(_ id: String) { open(id) }
 }
 
+extension Array where Element: Identifiable {
+    /// The row before or after the one with `id`, for the keys that go through a list.
+    public func neighbor(of id: Element.ID?, forward: Bool, wrap: Bool) -> Element? {
+        guard let index = firstIndex(where: { $0.id == id }) else { return forward ? first : last }
+        let next = index + (forward ? 1 : -1)
+        if indices.contains(next) { return self[next] }
+        if !wrap { return self[index] }
+        return forward ? first : last
+    }
+}
+
 extension EnvironmentValues {
     @Entry public var traversePane: TraversePane?
     @Entry public var windowWidth: CGFloat = 0

@@ -184,7 +184,6 @@ struct NewChatScreen: View {
 struct ProjectScreen: View {
     @State private var model: ProjectPageModel
     private let session: SignedInSession
-    private let actions: ChatActionsModel
     let onOpenChat: (Chat) -> Void
     let onOpenAutomation: (Automation) -> Void
     let onNewChat: (ChatProject) -> Void
@@ -209,7 +208,6 @@ struct ProjectScreen: View {
             drafts: session.formDrafts
         ))
         self.session = session
-        actions = session.chatActions
         self.onOpenChat = onOpenChat
         self.onOpenAutomation = onOpenAutomation
         self.onNewChat = onNewChat
@@ -218,24 +216,35 @@ struct ProjectScreen: View {
     }
 
     var body: some View {
-        let list = session.agentsList
-        let names = list.modelNames
+        let names = session.agentsList.modelNames
         ProjectPageView(
             model: model,
             onOpenChat: onOpenChat,
             onNewChat: onNewChat,
-            chatRow: { chat, spoken in
-                AnyView(ChatRowView(
-                    chat: chat, isActive: false, modelName: names.name(for: chat.lastModelConfigID), now: .now,
-                    isStale: list.isStale, isMissing: list.isMissing(chat), spokenDetails: spoken
-                ))
-            },
-            chatMenu: { [actions] chat in AnyView(ChatActionsMenuContent(chat: chat, surface: .projectRow, actions: actions)) },
+            chatRow: { [session] chat, spoken in AnyView(session.projectChatRow(chat, names: names, isActive: false, spoken: spoken)) },
+            chatMenu: { [session] chat in AnyView(session.projectChatMenu(chat)) },
             onOpenAutomation: session.offersAutomations ? onOpenAutomation : nil,
             isOffline: session.agentsList.isOffline,
             onCovered: onCovered,
             onDeleted: onDeleted
         )
+    }
+}
+
+extension SignedInSession {
+    /// A chat on its project's page and below the project in the column.
+    func projectChatRow(
+        _ chat: Chat, names: ChatModelNames, isActive: Bool, spoken: [String],
+        isExpanded: Bool? = nil, onToggleExpanded: @escaping () -> Void = {}
+    ) -> ChatRowView {
+        ChatRowView(
+            chat: chat, isActive: isActive, modelName: names.name(for: chat.lastModelConfigID), now: .now,
+            isExpanded: isExpanded, onToggleExpanded: onToggleExpanded, isStale: agentsList.isStale, isMissing: agentsList.isMissing(chat), spokenDetails: spoken
+        )
+    }
+
+    func projectChatMenu(_ chat: Chat) -> ChatActionsMenuContent {
+        ChatActionsMenuContent(chat: chat, surface: .projectRow, actions: chatActions)
     }
 }
 

@@ -144,7 +144,7 @@ public struct AgentsListView: View {
                 .focusEffectDisabled()
                 .onKeyPress(keys: [.upArrow, .downArrow]) { key in
                     guard key.modifiers.isEmpty else { return .ignored }
-                    cursor = Self.adjacentChat(in: rows, from: cursor, forward: key.key == .downArrow, wrap: false)?.id
+                    cursor = rows.neighbor(of: cursor, forward: key.key == .downArrow, wrap: false)?.id
                     return .handled
                 }
                 .onKeyPress(.return) {
@@ -179,20 +179,12 @@ public struct AgentsListView: View {
         }
         .onChange(of: cursor) { if let cursor { proxy.scrollTo(cursor) } }
         .onChange(of: cycleChat) { old, new in
-            if let chat = Self.adjacentChat(in: rows, from: activeChatID, forward: new > old, wrap: true) {
+            if let chat = rows.neighbor(of: activeChatID, forward: new > old, wrap: true) {
                 if listFocused { cursor = chat.id }
                 proxy.scrollTo(chat.id)
                 onOpenChat(chat)
             }
         }
-    }
-
-    nonisolated static func adjacentChat(in rows: [Chat], from id: String?, forward: Bool, wrap: Bool) -> Chat? {
-        guard let index = rows.firstIndex(where: { $0.id == id }) else { return forward ? rows.first : rows.last }
-        let next = index + (forward ? 1 : -1)
-        if rows.indices.contains(next) { return rows[next] }
-        if !wrap { return rows[index] }
-        return forward ? rows.first : rows.last
     }
 
     private func chatList(now: Date, content: ChatListContent?) -> some View {

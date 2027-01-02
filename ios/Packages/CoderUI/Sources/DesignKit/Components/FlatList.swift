@@ -163,6 +163,31 @@ public struct FlatRowPlaceholder: View {
     }
 }
 
+/// Opens and closes what lies below a row.
+public struct RowDisclosure: View {
+    let isExpanded: Bool
+    let toggle: () -> Void
+
+    public init(isExpanded: Bool, toggle: @escaping () -> Void) {
+        self.isExpanded = isExpanded
+        self.toggle = toggle
+    }
+
+    public var body: some View {
+        Button(action: toggle) {
+            Image(systemName: "chevron.right")
+                .font(.system(size: 13, weight: .semibold))
+                .rotationEffect(.degrees(isExpanded ? 90 : 0))
+                .foregroundStyle(CoderColor.contentSecondary)
+                .frame(width: CoderMetrics.touchTarget, height: CoderMetrics.touchTarget)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.borderless)
+        .hoverEffect(.highlight)
+        .padding(.horizontal, -10)
+    }
+}
+
 /// The picture of a workspace or project in its row: its icon, or letters.
 public struct RowTile: View {
     public static let size: CGFloat = 40

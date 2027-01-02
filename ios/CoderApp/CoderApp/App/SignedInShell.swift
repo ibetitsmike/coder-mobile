@@ -43,6 +43,7 @@ struct SignedInShell: View {
     @State private var newChatGeneration = 0
     /// Bumped to replace the regular layout's inline new chat page.
     @State private var startPageGeneration = 0
+    @State private var projectColumnState = ProjectColumnState()
     /// A debug link waiting for the experiments.
     @State private var pendingLink: NewChatLink?
     /// Open conversations, kept above the layout (docs/11).
@@ -76,6 +77,8 @@ struct SignedInShell: View {
     @Environment(\.shellLayout) private var layout
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var windowAnchor = WindowAnchor()
+    /// In the list of the regular layout.
+    @State private var listAnchor = WindowAnchor()
 
     init(app: AppModel, session: SignedInSession) {
         self.app = app
@@ -537,7 +540,9 @@ struct SignedInShell: View {
                 inspector: showsInspector, isReplacedByPanel: panelCoversList, badge: unreadBadge,
                 showsLeading: !listCollapsed, hideLeading: { if !listCollapsed { toggleSidebar() } }
             ) {
-                NavigationStack { regularList }
+                NavigationStack {
+                    regularList.background { WindowAnchorView(anchor: listAnchor) }
+                }
             } detail: {
                 regularDetail
             }
@@ -555,6 +560,7 @@ struct SignedInShell: View {
             .environment(\.openWorkspaceWindow, supportsMultipleWindows ? OpenPaneWindow { openInWindow(.workspace($0)) } : nil)
             .environment(\.jumpSearch, JumpSearch(label: String(localized: "Search or jump to")) { showsJump = true })
         }
+        .onChange(of: openProjectItem, initial: true) { _, item in projectColumnState.follow(item) }
         .onChange(of: place.detail) {
             place.closeHiddenPages()
             if ![.workspaces, .settings].contains(place.detail) { workspacesPath = [] }
@@ -592,7 +598,7 @@ struct SignedInShell: View {
         if listCollapsed {
             toggleSidebar()
         } else if tab.id == place.tab {
-            scrollVisibleListToTop(in: windowAnchor.window, animated: !reduceMotion)
+            scrollVisibleListToTop(in: listAnchor.pane, animated: !reduceMotion)
         }
         if tab.id != place.tab { place.showList(tab.id) }
     }
@@ -604,7 +610,7 @@ struct SignedInShell: View {
         case .projects:
             ProjectsListView(
                 model: session.projectsList,
-                selectedProjectID: selectedProjectID,
+                column: projectColumn,
                 automationCounts: session.offersAutomations ? session.automations.projectCounts : [:],
                 onDeleted: { place.leaveProject($0) }
             ) { project in
@@ -879,11 +885,35 @@ struct SignedInShell: View {
         return ref
     }
 
-    private var selectedProjectID: String? {
-        guard place.detail == .projects else { return nil }
-        return place.projects.lazy.compactMap { route -> String? in
-            if case .project(let id) = route { id } else { nil }
-        }.first
+    /// The last project or chat of the open pages. A workspace or an automation can lie over it.
+    private var openProjectItem: OpenProjectItem? {
+        for route in place.path.reversed() {
+            switch route {
+            case .project(let id): return OpenProjectItem(projectID: id)
+            case .chat(let id): return session.cache.openProjectItem(ofChat: id)
+            case .automation, .workspace: continue
+            }
+        }
+        return nil
+    }
+
+    private var projectColumn: ProjectColumn {
+        let names = session.agentsList.modelNames
+        return ProjectColumn(
+            state: projectColumnState,
+            openItem: openProjectItem,
+            isOffline: session.agentsList.isOffline,
+            chatRow: { [session, visibleChatID] chat, spoken, isExpanded, toggle in
+                AnyView(session.projectChatRow(
+                    chat, names: names, isActive: chat.id == visibleChatID, spoken: spoken, isExpanded: isExpanded, onToggleExpanded: toggle
+                ))
+            },
+            chatMenu: { [session] chat in AnyView(session.projectChatMenu(chat)) }
+        ) { chat in
+            guard chat.id != visibleChatID else { return }
+            place.show(.projects)
+            place.projects = [.chat(chat.id)]
+        }
     }
 
     private func toggleSidebar() {
@@ -1227,7 +1257,8 @@ struct SignedInShell: View {
                 keys.find += 1
             }
         case .previousChat, .nextChat:
-            guard place.tab == .agents else { return }
+            // Projects has its chats only in the list beside the page.
+            guard place.tab == .agents || place.tab == .projects && layout == .regular && !listCollapsed && !panelCoversList else { return }
             keys.cycle += action == .nextChat ? 1 : -1
         case .top, .latest:
             guard visibleChatID != nil, !(keys.responder is UITextInput) else { return }
