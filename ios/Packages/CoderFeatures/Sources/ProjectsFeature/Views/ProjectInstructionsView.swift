@@ -7,6 +7,7 @@ struct ProjectInstructionsView: View {
     @Bindable var model: ProjectInstructionsModel
     let onDone: () -> Void
     @State private var confirmsDelete = false
+    @State private var showsDiscard = false
     @FocusState private var focused: Bool
 
     var body: some View {
@@ -77,8 +78,15 @@ struct ProjectInstructionsView: View {
         .background(CoderColor.surfacePrimary.ignoresSafeArea())
         .navigationTitle(model.title)
         .navigationBarTitleDisplayMode(.inline)
-        .navigationBarBackButtonHidden(model.isBusy)
+        .navigationBarBackButtonHidden(model.isBusy || model.asksBeforeLeaving)
         .toolbar {
+            if model.asksBeforeLeaving {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button(action: leave) {
+                        Label(L10n.string("instructions.back"), systemImage: "chevron.backward")
+                    }
+                }
+            }
             ToolbarItem(placement: .confirmationAction) {
                 Button {
                     Task { if await model.save() { onDone() } }
@@ -96,11 +104,22 @@ struct ProjectInstructionsView: View {
         } message: {
             Text(L10n.string("instructions.delete.message"))
         }
+        .confirmationDialog(L10n.string("instructions.discard.title"), isPresented: $showsDiscard, titleVisibility: .visible) {
+            Button(L10n.string("instructions.discard"), role: .destructive, action: onDone)
+            Button(L10n.string("instructions.keep"), role: .cancel) {}
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityAction(.escape, leave)
         .onChange(of: model.hasConflict) { _, conflict in
             // The confirmation would hide the conflict warning.
             if conflict { confirmsDelete = false }
         }
         .onAppear { focused = true }
+    }
+
+    private func leave() {
+        guard !model.isBusy else { return }
+        if model.asksBeforeLeaving { showsDiscard = true } else { onDone() }
     }
 
     /// `InvisibleCharactersAlert.tsx`.

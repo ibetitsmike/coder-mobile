@@ -689,6 +689,41 @@ struct ProjectInstructionsTests {
         #expect(model.baseInstructions == "Newer text")
         #expect(!model.canSave)
     }
+
+    @Test("Leaving asks only while there is unsaved text")
+    func asksBeforeLeaving() async {
+        let (cache, page, _) = editor(instructions: "Saved text")
+        var service = makeService()
+        service.updateInstructions = { project, text in ChatProjectInstructions(projectID: project.id, instructions: text) }
+        let model = ProjectInstructionsModel(project: page.project!, service: service, cache: cache)
+        #expect(!model.asksBeforeLeaving)
+        model.draft = "Saved text  "
+        #expect(!model.asksBeforeLeaving)
+        model.draft = ""
+        #expect(model.asksBeforeLeaving)
+        model.draft = "New text"
+        #expect(model.asksBeforeLeaving)
+        model.draft = "Saved text"
+        #expect(!model.asksBeforeLeaving)
+
+        model.draft = "New text"
+        #expect(await model.save())
+        #expect(!model.asksBeforeLeaving)
+    }
+
+    @Test("A failed save still asks, a deleted text does not")
+    func asksAfterAFailure() async {
+        let (cache, page, _) = editor(instructions: "Saved text")
+        var service = makeService()
+        service.updateInstructions = { _, _ in throw APIError.http(status: 500, response: nil, body: nil) }
+        service.deleteInstructions = { _ in }
+        let failing = ProjectInstructionsModel(project: page.project!, service: service, cache: cache)
+        failing.draft = "New text"
+        #expect(await !failing.save())
+        #expect(failing.asksBeforeLeaving)
+        #expect(await failing.delete())
+        #expect(!failing.asksBeforeLeaving)
+    }
 }
 
 // MARK: - ProjectPageModel
