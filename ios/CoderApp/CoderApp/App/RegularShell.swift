@@ -53,6 +53,7 @@ struct RegularShellFrame<Column: View, Content: View>: View {
     @State private var motion = CoderFigureMotion()
     @State private var statusColumn = StatusColumn()
     @State private var composerHandlesBar = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.windowWidth) private var width
 
     private var showsRail: Bool { isRailOpen || showList != nil }
@@ -96,7 +97,7 @@ struct RegularShellFrame<Column: View, Content: View>: View {
             sideColumn
                 .frame(width: columnWidth)
         }
-        .animation(.default, value: isReplacedByPanel)
+        .animation(reduceMotion ? nil : .default, value: isReplacedByPanel)
         .modifier(FigureLife(motion: motion, needsYou: needsYou > 0))
         // The rail and the column lie in the safe area of a vertical status bar.
         .ignoresSafeArea(.container, edges: statusColumn.edges(isRailOpen: isRailVisible))
@@ -487,7 +488,8 @@ struct TwoPane<Leading: View, Detail: View>: View {
                 .transaction(value: isReplacedByPanel) { $0.animation = nil }
                 .offset(x: detailOffset)
         }
-        .animation(.default, value: isListVisible)
+        .animation(.default, value: showsLeading)
+        .animation(reduceMotion ? nil : .default, value: isReplacedByPanel)
         .onChange(of: showsLeading) { _, shows in
             guard !reduceMotion else { return }
             // Half the list's width: a centred column starts where it was.
