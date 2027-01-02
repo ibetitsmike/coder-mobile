@@ -176,7 +176,7 @@ public final class ProjectFormModel: Identifiable {
         )
     }
 
-    private var isDirty: Bool {
+    public var isDirty: Bool {
         name != initial.name || description != initial.description || icon != initial.icon
             || organizationID != initial.organizationID
     }

@@ -160,7 +160,9 @@ struct SkillsModelTests {
 
         let edit = list.makeEditor(for: list.skills[0])
         await edit.load()
+        #expect(!edit.isUnsaved)
         edit.importText = "---\nname: other\ndescription: New\n---\nNew body"
+        #expect(!edit.isDirty && edit.isUnsaved)
         edit.importMarkdown()
         #expect(edit.values.name == "deploy")
         #expect(edit.values.description == "New")

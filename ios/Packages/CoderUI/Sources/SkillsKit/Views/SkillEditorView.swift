@@ -26,7 +26,7 @@ public struct SkillEditorView: View {
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar { toolbar }
         }
-        .interactiveDismissDisabled(model.isDirty || model.isSubmitting)
+        .interactiveDismissDisabled(model.isUnsaved || model.isSubmitting) { if !model.isSubmitting { confirmsDiscard = true } }
         .task { await model.load() }
         .fileImporter(isPresented: $importsFile, allowedContentTypes: [.plainText, UTType(filenameExtension: "md") ?? .plainText]) { result in
             model.importFile(Self.read(result))
@@ -230,7 +230,7 @@ public struct SkillEditorView: View {
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
         ToolbarItem(placement: .cancellationAction) {
             Button(L10n.string(model.isReadOnly ? "editor.close" : "editor.cancel")) {
-                if model.isDirty { confirmsDiscard = true } else { dismiss() }
+                if model.isUnsaved { confirmsDiscard = true } else { dismiss() }
             }
             .disabled(model.isSubmitting)
         }

@@ -129,6 +129,10 @@ public final class SkillEditorModel: Identifiable {
     }
 
     public var isDirty: Bool { opened.map { $0 != values } ?? false }
+    /// Closing loses something, also a pasted file that is not imported yet.
+    public var isUnsaved: Bool {
+        !isReadOnly && (isDirty || !importText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+    }
     public var canSubmit: Bool { !isReadOnly && !isSubmitting && opened != nil && errors.isEmpty && isDirty }
 
     public func touch(_ field: Field) { touched.insert(field) }
