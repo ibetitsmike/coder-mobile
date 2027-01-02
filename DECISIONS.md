@@ -4109,3 +4109,4 @@ has only the comma.
 - **A terminal** keeps every key without Shift, and Escape and Space also with it. Ctrl Shift [ is the app's.
 - **Personal instructions** that are not saved stay in memory when a key, a tap or Back leaves Settings, and
   show when the page opens again. They are gone once they are saved or cleared, on sign out and when the app is stopped.
+  A save that runs goes on after Settings is left.
