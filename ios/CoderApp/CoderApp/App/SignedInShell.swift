@@ -1239,6 +1239,12 @@ struct SignedInShell: View {
     private func pressPlace(_ tab: BottomBarTab) {
         guard !isUnderSheet, !place.showsPanel else { return }
         guard layout == .regular else {
+            if place.tab == .workspaces, tab != .workspaces, session.workspaceBatch.isSelecting {
+                // Ends before the place changes, or the system's bar comes back over a page that is open there.
+                session.workspaceBatch.end()
+                Task { @MainActor in place.show(tab.id) }
+                return
+            }
             let hidesBar = place.hidesBar
                 || place.tab == .workspaces && (!workspacesPath.isEmpty || session.workspaceBatch.isSelecting)
             return hidesBar ? place.show(tab.id) : select(tab.id)
