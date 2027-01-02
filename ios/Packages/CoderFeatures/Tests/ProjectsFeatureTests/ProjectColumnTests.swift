@@ -184,6 +184,14 @@ struct ProjectColumnTests {
         #expect(projects.ids == ["p-1", "p-2"])
     }
 
+    @Test("Screen readers hear whether a project is open")
+    func labels() {
+        #expect(ProjectRowView.stateLabel(true) == "Expanded")
+        #expect(ProjectRowView.stateLabel(false) == "Collapsed")
+        #expect(ProjectRowView.toggleLabel(true) == "Hide chats")
+        #expect(ProjectRowView.toggleLabel(false) == "Show chats")
+    }
+
     @Test("A tap on a project opens it and never closes it")
     func tap() {
         let projects = ProjectColumnState()

@@ -329,7 +329,7 @@ struct ProjectRowView: View {
                 if let isExpanded {
                     // The row keeps its height.
                     RowDisclosure(isExpanded: isExpanded, toggle: toggle)
-                        .accessibilityLabel(toggleLabel(isExpanded))
+                        .accessibilityLabel(Self.toggleLabel(isExpanded))
                         .padding(.vertical, -2)
                 }
             }
@@ -339,18 +339,20 @@ struct ProjectRowView: View {
             .accessibilityValue(Text(verbatim: expansion + counts + ". " + ProjectsListModel.describe(row, now: context.date)))
             .accessibilityAddTraits(.isButton)
             .accessibilityActions {
-                if let isExpanded { Button(toggleLabel(isExpanded), action: toggle) }
+                if let isExpanded { Button(Self.toggleLabel(isExpanded), action: toggle) }
             }
         }
     }
 
-    private func toggleLabel(_ isExpanded: Bool) -> String {
+    static func toggleLabel(_ isExpanded: Bool) -> String {
         L10n.string(isExpanded ? "column.hideChats" : "column.showChats")
     }
 
-    private var expansion: String {
-        isExpanded.map { L10n.string($0 ? "column.state" : "column.collapsed") + ". " } ?? ""
+    static func stateLabel(_ isExpanded: Bool) -> String {
+        L10n.string(isExpanded ? "column.expanded" : "column.collapsed")
     }
+
+    private var expansion: String { isExpanded.map { Self.stateLabel($0) + ". " } ?? "" }
 
     private var counts: String { ProjectsListModel.counts(row, automations: automations) }
 
