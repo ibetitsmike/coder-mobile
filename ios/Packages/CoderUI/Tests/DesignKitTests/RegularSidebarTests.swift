@@ -38,4 +38,17 @@ struct RegularSidebarTests {
         let closed = RegularSidebar.detailEdge(360, in: window, trailing: column)
         #expect(RegularSidebar.detailEdge(88 + 360, in: window, trailing: column) - closed == travel)
     }
+
+    /// "Show list" with a closed rail: the rail goes as the list comes. The edges are those of a window of 1210 pt.
+    @Test func theDetailStartsWhereItWasWhenRailAndListChangeTogether() {
+        func edge(_ leading: CGFloat) -> CGFloat { RegularSidebar.detailEdge(leading, in: 1210, trailing: 72) }
+        let edges = DetailEdges(alone: edge(0), besideRail: edge(88), besideList: edge(360), besideBoth: edge(448))
+        #expect(edges == DetailEdges(alone: 193, besideRail: 237, besideList: 373, besideBoth: 448))
+        #expect(edges.edge(rail: 1, list: 0) == 237)
+        #expect(edges.edge(rail: 0, list: 1) == 373)
+        // One alone moves in a straight line.
+        #expect(edges.edge(rail: 0.5, list: 1) == 410.5)
+        let way = stride(from: CGFloat(0), through: 1, by: 0.1).map { edges.edge(rail: 1 - $0, list: $0) }
+        #expect(way == way.sorted())
+    }
 }
