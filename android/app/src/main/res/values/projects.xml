@@ -29,6 +29,8 @@
     <string name="projects_page_new_chat">New Chat in Project</string>
     <string name="projects_chats_title">Chats</string>
     <string name="projects_chats_empty">No chats yet. Every chat will leverage the same settings and history.</string>
+    <string name="projects_chats_show">Show chats</string>
+    <string name="projects_chats_hide">Hide chats</string>
     <string name="projects_cost_unpriced_one">1 request used a model without configured pricing, so cost may be underreported.</string>
     <string name="projects_cost_unpriced_many" tools:ignore="PluralsCandidate">%1$d requests used a model without configured pricing, so cost may be underreported.</string>
 

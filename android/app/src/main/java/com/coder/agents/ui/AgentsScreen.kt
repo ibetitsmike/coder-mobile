@@ -78,6 +78,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 @Composable
@@ -215,6 +217,12 @@ internal fun AgentsHome(signedIn: SignedIn, home: Home, savedCount: Int, selecti
         if (!compact && (id != selection.chatId || !selection.showsChat)) take(HomeTab.Chats)
         open(id)
     }
+    fun openProjectRow(id: String) {
+        // A chat of the project's page keeps its way back to that page.
+        if (!validResourceId(id) || id == selection.chatId && selection.showsChat) return
+        take(HomeTab.Projects)
+        open(id)
+    }
     if (!selection.isSettled(rightPage())) SideEffect { selection.settle(rightPage()) }
     if (!compact && workspace.page != null && selection.section == HomeSection.Agents && !selection.returnsToWorkspaces) {
         SideEffect { workspace.page = null }
@@ -263,7 +271,7 @@ internal fun AgentsHome(signedIn: SignedIn, home: Home, savedCount: Int, selecti
                 )
             },
             conversation = conversation, newChat = home.newChat, creator = home.chatWorkspace,
-            onBackToChat = backToChat, onChat = ::open, onRow = ::openRow, onTake = ::take, onProjectChat = { open(it, ofProject = true) }, onCreate = create, onSearch = ::search,
+            onBackToChat = backToChat, onChat = ::open, onRow = ::openRow, onProjectRow = ::openProjectRow, onTake = ::take, onProjectChat = { open(it, ofProject = true) }, onCreate = create, onSearch = ::search,
             onCreateAutomation = signedIn.automations?.let { feed ->
                 forms?.takeIf { automationCreateAllowed(it.createOrganizations) }?.let { { createAutomation(feed, it, selection) } }
             },
@@ -835,6 +843,8 @@ internal fun AgentsScreen(
     onProjectChat: (String) -> Unit = onChat,
     /** A row of the list was chosen. */
     onRow: (String) -> Unit = onChat,
+    /** A chat below a project of the list was chosen. */
+    onProjectRow: (String) -> Unit = onRow,
     onTake: (HomeTab) -> Unit = {},
     /** Leaves the workspace that lies over its chat in a wide window. */
     onBackToChat: (() -> Unit)? = null,
@@ -929,11 +939,25 @@ internal fun AgentsScreen(
     // project_id, like the web's project chats list (queries/chats.ts:1398-1423):
     // no source term, so it shows other members' chats too.
     // Hoisted so watch events and opens reach it while the page shows.
-    val pageFeed = selection.projectPage?.let { id ->
-        val pageQuery = ChatQuery(ChatFilters(sources = emptyList()), pageSearched, id)
-        retain(pageQuery, source) { ChatFeed(pageQuery) { offset -> source.page(pageQuery, offset) } }
+    @Composable
+    fun projectFeed(id: String, search: String = ""): ChatFeed {
+        val pageQuery = ChatQuery(ChatFilters(sources = emptyList()), search, id)
+        return retain(pageQuery, source) { ChatFeed(pageQuery) { offset -> source.page(pageQuery, offset) } }
     }
-    val currentPageFeed by rememberUpdatedState(pageFeed)
+    val projectExpansion = retain(source) { ProjectExpansion() }
+    // The list of a wide window shows the same chats below the project.
+    val projectFeeds = (projectExpansion.known + setOfNotNull(selection.projectPage)).associateWith { key(it) { projectFeed(it) } }
+    val pageFeed = selection.projectPage?.let { if (pageSearched.isBlank()) projectFeeds[it] else projectFeed(it, pageSearched) }
+    val openFeeds = (projectFeeds.values + listOfNotNull(pageFeed)).distinct()
+    val currentProjectFeeds by rememberUpdatedState(openFeeds)
+    var showsProjectChats by remember { mutableStateOf(false) }
+    // The list looks for the open chat again each time it comes back.
+    if (compactList || selection.place != HomeTab.Projects) SideEffect { projectExpansion.found(null) }
+    DisposableEffect(projectExpansion) {
+        // A turn or an unfolded phone makes the screen again, with this list at its start.
+        projectExpansion.found(null)
+        onDispose {}
+    }
     LaunchedEffect(lifecycle, source) {
         lifecycle.repeatOnStart {
             launch {
@@ -944,28 +968,38 @@ internal fun AgentsScreen(
             }
             source.watch(onOpen = {
                 currentFeed.refresh()
-                currentPageFeed?.refresh()
+                currentProjectFeeds.forEach { it.refresh() }
                 pins?.invalidate()
                 active?.refresh()
             }, onUpdate = { event ->
                 currentFeed.update(event)
-                currentPageFeed?.update(event)
+                currentProjectFeeds.forEach { it.update(event) }
                 if (event.changesProjectSummaries) pins?.invalidate()
                 active?.update(event)
             })
         }
     }
     LaunchedEffect(lifecycle, feed) { lifecycle.repeatOnStart { feed.run() } }
-    LaunchedEffect(lifecycle, currentPageFeed) {
-        val page = currentPageFeed ?: return@LaunchedEffect
-        lifecycle.repeatOnStart { page.run() }
+    for (open in openFeeds) key(open) {
+        val id = open.query.projectId
+        val shows = open === pageFeed || showsProjectChats && open.query.search.isBlank() &&
+            projects.any { it.id == id && projectExpansion.isExpanded(it.id) }
+        if (shows) LaunchedEffect(lifecycle) { lifecycle.repeatOnStart { open.run() } }
+        LaunchedEffect(readId) { open.viewing(readId) }
+    }
+    val openSummary by remember(conversation) { conversation?.view?.map { it.record?.summary } ?: flowOf(null) }.collectAsState(null)
+    val openProject = selection.chatId.let { chat ->
+        if (chat == null) selection.projectPage
+        else (openFeeds + feed).firstNotNullOfOrNull { it.rows?.chat(chat)?.projectId } ?: openSummary?.takeIf { it.id == chat }?.projectId
+    }
+    if (!compactList) LaunchedEffect(selection.projectPage, selection.chatId, openProject) {
+        projectExpansion.follow(selection.projectPage, selection.chatId, openProject)
     }
     val showsProjects = selection.managingProjects || selection.projectPage != null || selection.place == HomeTab.Projects
     // The title menu marks the projects too, at a calmer pace.
     LaunchedEffect(lifecycle, pins, showsProjects, projects.isEmpty()) {
         if (showsProjects || projects.isNotEmpty()) lifecycle.repeatOnStart { pins?.run(if (showsProjects) 1_000 else 5_000) }
     }
-    LaunchedEffect(currentPageFeed, readId) { currentPageFeed?.viewing(readId) }
     // Opening and leaving a chat reads it, which no watch event reports.
     LaunchedEffect(selection.chatId) { pins?.invalidate() }
     LaunchedEffect(lifecycle, source, revision) {
@@ -1003,7 +1037,7 @@ internal fun AgentsScreen(
         selection.workspaceId = id
         selection.section = HomeSection.Workspaces
     }
-    ChatActionHost(actions, feed, pageFeed, pins, expansion, conversation, loadedProjects, projectError, { revision++ },
+    ChatActionHost(actions, feed, openFeeds, pins, expansion, conversation, loadedProjects, projectError, { revision++ },
         onOpenWorkspace = ::openWorkspace, onLeave = {
             if (visible != null) {
                 visible.endVisit()
@@ -1048,9 +1082,14 @@ internal fun AgentsScreen(
         conversation?.endVisit()
         onTake(HomeTab.Projects)
         selection.openProject(id)
+        if (!compactList) projectExpansion.expand(id)
     }
     @Composable
     fun projectsList() {
+        if (!compactList) DisposableEffect(Unit) {
+            showsProjectChats = true
+            onDispose { showsProjectChats = false }
+        }
         ProjectsScreen(source, pins, loadedProjects, projectError,
             feed, selection.projectsList, { revision++ }, onOpen = { openProject(it.id) },
             canCreate = canCreateProject, onCreate = { projectForm = FORM_CREATE },
@@ -1059,7 +1098,10 @@ internal fun AgentsScreen(
             onBack = ::back,
             search = PageSearch(selection.projectSearch, { selection.projectSearch = it }, R.string.projects_search,
                 selection.searchesProjects, { selection.searchesProjects = it }),
-            selected = selection.projectPage, beside = selection.projectPage != null || selection.chatId != null)
+            selected = (openProject ?: selection.projectPage).takeUnless { selection.creating },
+            beside = selection.projectPage != null || selection.chatId != null,
+            chats = if (compactList) null else ProjectChats(host, projectExpansion, projectFeeds, openProject,
+                selection.chatId.takeUnless { selection.creating }, actions, onProjectRow))
     }
     @Composable
     fun BoxScope.snackbarHost() {
@@ -1408,7 +1450,9 @@ internal val LocalProjectName = compositionLocalOf<(String) -> String?> { { null
 internal fun ChatItem(row: ChatSummary, now: Instant, onChat: (String) -> Unit, actions: ChatActionState,
     expansion: SubagentExpansion?, pane: Boolean, selectedId: String?, moves: PinMoves = PinMoves.none,
     cost: String? = null, costNote: String? = null, listRow: Boolean = true,
-    stale: Boolean = false, kept: Set<String>? = null, showsProject: Boolean = true) {
+    stale: Boolean = false, kept: Set<String>? = null, showsProject: Boolean = true,
+    /** How much further in the content starts. The fill stays as wide as that of other rows. */
+    indent: Dp = 0.dp) {
     val current = row.id == selectedId
     val available = row.id !in actions.pending
     val online by actions.source.online.collectAsState()
@@ -1459,7 +1503,7 @@ internal fun ChatItem(row: ChatSummary, now: Instant, onChat: (String) -> Unit, 
     SwipeActions(actions.swiped == row.id, { actions.swiped = row.id.takeIf { _ -> it } }, leading, trailing,
         enabled = { available && row.enabled(it, online) }, onAction = { actions.show(row.id, it, fromList = true) }) {
         Row(Modifier.flatRow(current), verticalAlignment = Alignment.CenterVertically) {
-            LiveRow(content, Modifier.weight(1f).then(modifier)) { ChatRow(it, hasDisclosure = expanded != null) }
+            LiveRow(content, Modifier.weight(1f).then(modifier).padding(start = indent)) { ChatRow(it, hasDisclosure = expanded != null) }
             if (expansion != null && expanded != null) {
                 val action = if (expanded) ChatAction.HideSubagents else ChatAction.ShowSubagents
                 IconButton(onClick = { expansion.toggle(row.id) }) {
@@ -1470,7 +1514,8 @@ internal fun ChatItem(row: ChatSummary, now: Instant, onChat: (String) -> Unit, 
         }
     }
     if (expanded == true) Column(Modifier.padding(start = 26.dp)) {
-        row.children.forEach { child -> key(child.id) { ChatItem(child, now, onChat, actions, null, pane, selectedId, stale = stale, kept = kept) } }
+        row.children.forEach { child -> key(child.id) { ChatItem(child, now, onChat, actions, null, pane, selectedId, listRow = listRow,
+            stale = stale, kept = kept, indent = indent) } }
     }
 }
 
