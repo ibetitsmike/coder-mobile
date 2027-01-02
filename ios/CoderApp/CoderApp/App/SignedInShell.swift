@@ -803,6 +803,7 @@ struct SignedInShell: View {
                 session: session,
                 projectID: projectID,
                 onOpenChat: { chat in place[keyPath: stack].append(.chat(chat.id)) },
+                onOpenAutomation: { place[keyPath: stack].append(.automation($0.ref)) },
                 onNewChat: { project in
                     newChatPage.project = project
                     showsNewChat = true

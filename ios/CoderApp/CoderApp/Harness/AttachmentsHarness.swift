@@ -3,6 +3,7 @@ import CoderAPI
 import CoderModels
 import ConversationFeature
 import CoderRealtime
+import DesignKit
 import Foundation
 import QueryCache
 import SwiftUI
@@ -488,6 +489,47 @@ struct HarnessAttachmentsBrowser: View {
         }
         .task { await conversation.run() }
         .attachmentPresentation(presenter)
+    }
+}
+
+/// The viewer over pictures, a PDF, text and a table, with one file that
+/// fails and one that has expired.
+struct HarnessAttachmentViewer: View {
+    static let screenIDs = ["Attachments-Viewer", "Attachments-Viewer-Text", "Attachments-Viewer-Failed"]
+
+    let id: String
+    @State private var presenter = AttachmentPresenter(loader: AttachmentsHarness.loader(
+        expired: [AttachmentsHarness.fileID(11)], failed: [AttachmentsHarness.fileID(12)]
+    ))
+
+    private static let files: [(ChatFilePart, String)] = [
+        (1, "dashboard.png", "image/png", "You"),
+        (32, "phone.png", "image/png", "You"),
+        (3, "run-2.png", "image/png", "Agent"),
+        (4, "run-3.jpg", "image/jpeg", "Agent"),
+        (20, "run-report.pdf", "application/pdf", "Agent"),
+        (7, "notes.txt", "text/plain", "You"),
+        (8, "results.csv", "text/csv", "Agent"),
+        (12, "broken.png", "image/png", "Agent"),
+        (11, "old-log.txt", "text/plain", "You"),
+        (5, "run-4.jpg", "image/jpeg", "Agent"),
+        (30, "run-5.png", "image/png", "Agent"),
+        (31, "run-6.png", "image/png", "Agent"),
+    ].map { (ChatFilePart(mediaType: $0.2, name: $0.1, fileID: AttachmentsHarness.fileID($0.0)), $0.3) }
+
+    var body: some View {
+        CoderColor.surfacePrimary
+            .ignoresSafeArea()
+            .attachmentPresentation(presenter)
+            .onAppear {
+                presenter.files = Self.files.map { AttachmentViewerFile($0.0, sender: $0.1) }
+                let index = switch id {
+                case "Attachments-Viewer-Text": 5
+                case "Attachments-Viewer-Failed": 7
+                default: 1
+                }
+                presenter.open(Self.files[index].0)
+            }
     }
 }
 #endif

@@ -768,6 +768,21 @@ enum ScreenHarness {
         Route(ids: ["Agents-Project"]) { _ in
             AnyView(HarnessProjects(variant: .page))
         },
+        Route(ids: ["Debug-Project-Automations"]) { _ in
+            AnyView(HarnessProjects(variant: .page, offersAutomations: true))
+        },
+        Route(ids: ["Debug-ProjectWide-Automations"]) { _ in
+            AnyView(HarnessRegular(variant: .project, offersAutomations: true))
+        },
+        // One for each `ProjectsHarness.Search`, as in Debug-Project-Search-results.
+        Route(ids: ProjectsHarness.Search.allCases.map { "Debug-Project-Search-\($0.rawValue)" }) { id in
+            let search = ProjectsHarness.Search(rawValue: String(id.dropFirst("Debug-Project-Search-".count)))
+            return AnyView(HarnessProjects(variant: .page, offersAutomations: true, search: search))
+        },
+        Route(ids: ProjectsHarness.Search.allCases.map { "Debug-ProjectWide-Search-\($0.rawValue)" }) { id in
+            let search = ProjectsHarness.Search(rawValue: String(id.dropFirst("Debug-ProjectWide-Search-".count)))
+            return AnyView(HarnessRegular(variant: .project, offersAutomations: true, projectSearch: search))
+        },
         Route(ids: ["Agents-Settings"]) { _ in
             AnyView(HarnessSettings())
         },
@@ -1116,6 +1131,12 @@ enum ScreenHarness {
         },
         Route(ids: ["Attachments-BrowserPhotos"]) { _ in
             AnyView(HarnessAttachmentsBrowser(segment: .photos))
+        },
+        Route(ids: ["Attachments-Panel"]) { _ in
+            AnyView(HarnessPanelConversation(variant: .overviewAttachments))
+        },
+        Route(ids: HarnessAttachmentViewer.screenIDs) { id in
+            AnyView(HarnessAttachmentViewer(id: id))
         },
         Route(ids: ["Attachments-BrowserFiles"]) { _ in
             AnyView(HarnessAttachmentsBrowser(segment: .files))

@@ -5,7 +5,7 @@ import UIKit
 
 /// One file part as the web's `AttachmentBlock` shows it
 /// (`AttachmentBlocks.tsx:622-719`): raster images inline, text types and
-/// other files (SVG included) as cards. Every form opens in Quick Look and
+/// other files (SVG included) as cards. Every form opens in the viewer and
 /// carries the same context menu.
 struct MessageAttachmentView: View {
     let file: ChatFilePart
@@ -80,7 +80,7 @@ struct ImageAttachmentView: View {
 
     private func imageButton(_ thumbnail: UIImage?) -> some View {
         Button {
-            Task { await presenter?.open(file) }
+            presenter?.open(file)
         } label: {
             if fillsTile {
                 tileImage(thumbnail)
@@ -220,7 +220,7 @@ struct FileAttachmentCard: View {
 
     private func card(_ state: AttachmentLoader.State) -> some View {
         Button {
-            Task { await presenter?.open(file) }
+            presenter?.open(file)
         } label: {
             HStack(spacing: 12) {
                 tile(state)
@@ -453,7 +453,7 @@ struct AttachmentFailureTile: View {
 
 extension View {
     /// The attachment's context menu and the same actions for assistive
-    /// technologies: Quick Look, Share, Save to Files, and Copy for images
+    /// technologies: View, Share, Save to Files, and Copy for images
     /// and text.
     func attachmentActions(file: ChatFilePart, showInChat: (() -> Void)? = nil) -> some View {
         modifier(AttachmentActionsModifier(file: file, showInChat: showInChat))
@@ -469,7 +469,7 @@ private struct AttachmentActionsModifier: ViewModifier {
         if let presenter {
             content
                 .contextMenu {
-                    Button(L10n.string("attachment.quickLook"), systemImage: "eye") { Task { await presenter.open(file) } }
+                    Button(L10n.string("attachment.quickLook"), systemImage: "eye") { presenter.open(file) }
                     Button(L10n.string("attachment.share"), systemImage: "square.and.arrow.up") { Task { await presenter.share(file) } }
                     Button(L10n.string("attachment.saveToFiles"), systemImage: "folder") { Task { await presenter.save(file) } }
                     if isCopyableAttachment(file.mediaType) {
@@ -483,7 +483,7 @@ private struct AttachmentActionsModifier: ViewModifier {
                 .accessibilityAction(named: L10n.string("attachment.saveToFiles")) { Task { await presenter.save(file) } }
                 .accessibilityAction(named: L10n.string(isCopyableAttachment(file.mediaType) ? "attachment.copy" : "attachment.quickLook")) {
                     Task {
-                        if isCopyableAttachment(file.mediaType) { await presenter.copy(file) } else { await presenter.open(file) }
+                        if isCopyableAttachment(file.mediaType) { await presenter.copy(file) } else { presenter.open(file) }
                     }
                 }
         } else {

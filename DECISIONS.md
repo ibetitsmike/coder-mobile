@@ -3909,3 +3909,42 @@ menu, the three dots and the button of the inspector.
 
 On the open Duo the system draws the clock and the signs at the top of this column
 (`toolbarVerticalBehavior`), which O5 had turned off.
+
+### P135 iOS: automations and search on a project's page (2027-01-02)
+
+- The page lists the automations that start their chats in the project (`project_id`), as
+  P85 has them for a chat: only when there are some, or when they could not be read. An
+  automation that sends to one existing chat of the project is not listed, because its
+  answer does not name the project.
+- The server lists automations for an organization and cannot filter by project, so the app
+  reads that list and keeps those of the project. It is read when the page opens, comes
+  back or is pulled down, not every 30 seconds.
+- A row opens the automation over the project, as in a chat, and the way back leads to the
+  project. In wide windows the list beside it stays (P134).
+- Search asks the server as the search of the chat list does, limited to the project and
+  to chats that are not archived. It has no filters. On phones the magnifier in the bar
+  opens the field, and the results take the place of the page. In wide windows the field is
+  above the chats.
+
+### P136 iOS: one viewer for a chat's attachments (2027-01-02)
+
+- Attachments open in one full screen viewer with previous and next, a swipe and a strip
+  of small pictures. It goes through the list it was opened from, in that order: the
+  transcript, a turn's files, the browser, or the panel with its filter. Expired files are
+  left out. A file from the composer opens alone.
+- The app draws pictures, PDFs and text up to 2 MB. CSV, video, SVG and office files stay
+  with the system's preview, which keeps every swipe over it. There a swipe works only
+  from the 24 pt at the sides. The buttons and the strip always work.
+- Only the shown file and its two neighbours are loaded, and the pictures visible in the
+  strip, because the server has no small versions. A download ends when its file is none
+  of them any more, unless the chat also shows the file.
+- A link in a document always asks first, with the question of P100, because the text on
+  the page need not be the address. Only web links open. This also goes for the system's
+  preview.
+- An animation of more than 8 megapixels shows as a still picture, because the system
+  decodes its frames in full size.
+- The panel's filter stays All, You, Team and Agent. The product owner's demo has no Team,
+  but a shared chat can have files of others. It shows only when the files have more than
+  one sender.
+- The demo's Delete is left out: the API has no request that deletes a chat's file.
+- "Quick Look" in a file's menu is now "View".
