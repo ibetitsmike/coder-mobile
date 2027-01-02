@@ -4055,7 +4055,8 @@ A workspace, a project, an automation or a chat can lie over another page on the
 
 - **Command [ and VoiceOver's escape** lead back one page. The page below keeps its draft, its
   place and its panel. Command [ leaves full size first and does not close the panel. It also works
-  while a preview's page has the focus, so the page does not get it.
+  while a preview's page has the focus, so the page does not get it. It does nothing while a
+  sheet is open.
 - **Escape** leads back from a workspace, a project and an automation, never from a chat: people
   press it there to end typing or to close a menu.
 - **Order of Escape,** one step for each press: a dialog or a menu, what the message field does with

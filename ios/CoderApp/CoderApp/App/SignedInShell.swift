@@ -1239,7 +1239,10 @@ struct SignedInShell: View {
 
     private func perform(_ action: ShellActions.Action) {
         switch action {
-        case .back: if hidesChat { isPanelExpanded = false } else { place.goBack() }
+        case .back:
+            // The menu's command also comes while a sheet, such as a form of the page, is open over it.
+            guard windowAnchor.window?.rootViewController?.presentedViewController == nil else { return }
+            if hidesChat { isPanelExpanded = false } else { place.goBack() }
         case .newChat: newChat()
         case .jump:
             place.showsPanel = false
