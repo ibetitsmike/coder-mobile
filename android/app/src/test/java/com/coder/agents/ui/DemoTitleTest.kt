@@ -27,9 +27,9 @@ class DemoTitleTest {
     }
 
     @Test fun `large text puts the title below the badge`() {
-        val layout = demoTitleLayout(narrow, 98.dp, 240.dp)
+        val layout = demoTitleLayout(narrow, 98.dp, 284.dp)
         assertFalse(layout.beside)
-        assertTrue(layout.width(98.dp, 240.dp) <= narrow + 0.01.dp)
+        assertTrue(layout.width(98.dp, 284.dp) <= narrow + 0.01.dp)
     }
 
     @Test fun `a title below the badge never gets larger than its size`() {

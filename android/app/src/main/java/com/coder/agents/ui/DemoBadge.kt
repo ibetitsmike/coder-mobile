@@ -38,6 +38,8 @@ private val badgeGap = 4.dp
 private val badgeIcon = 14.dp
 private val titleGap = 8.dp
 private const val leastTitleScale = 0.7f
+// Only large text comes here, and half of 200 % is still the normal size.
+private const val leastScaleBelow = 0.5f
 
 /** Leaves the demo at once. Null outside the demo. */
 internal val LocalExitDemo = staticCompositionLocalOf<(() -> Unit)?> { null }
@@ -48,7 +50,7 @@ internal data class DemoTitleLayout(val beside: Boolean, val scale: Float)
 internal fun demoTitleLayout(room: Dp, badge: Dp, title: Dp): DemoTitleLayout {
     val beside = (room - badge - titleGap) / title
     return if (beside >= leastTitleScale) DemoTitleLayout(true, beside.coerceAtMost(1f))
-    else DemoTitleLayout(false, (room / title).coerceIn(leastTitleScale, 1f))
+    else DemoTitleLayout(false, (room / title).coerceIn(leastScaleBelow, 1f))
 }
 
 @Composable
