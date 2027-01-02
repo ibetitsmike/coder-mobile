@@ -372,11 +372,11 @@ internal fun unpricedNote(cost: ChatCost): String? = when {
 }
 
 @Composable
-private fun ChatsError(feed: ChatFeed, host: String) = ChatsError(
+internal fun ChatsError(feed: ChatFeed, host: String) = ChatsError(
     if (feed.failure?.deploymentUnreachable == true) stringResource(R.string.unreachable, host) else stringResource(R.string.chat_load_failed), feed)
 
 @Composable
-private fun ChatsError(message: String, feed: ChatFeed) {
+internal fun ChatsError(message: String, feed: ChatFeed) {
     val colors = CoderTheme.colors
     val type = CoderTheme.type
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),

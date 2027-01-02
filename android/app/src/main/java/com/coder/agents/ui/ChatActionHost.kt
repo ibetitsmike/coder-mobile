@@ -124,7 +124,8 @@ internal fun rememberShares(source: ChatSource, chat: ChatSummary?, id: String? 
 internal fun ChatActionHost(
     state: ChatActionState,
     feed: ChatFeed,
-    pageFeed: ChatFeed?,
+    // The chats of the projects that are open.
+    projectFeeds: List<ChatFeed>,
     pins: ProjectPins?,
     expansion: SubagentExpansion,
     conversation: ConversationFeed?,
@@ -139,7 +140,7 @@ internal fun ChatActionHost(
     val context = LocalContext.current
     val resources = LocalResources.current
     val currentFeed by rememberUpdatedState(feed)
-    val page by rememberUpdatedState(pageFeed)
+    val pages by rememberUpdatedState(projectFeeds)
     val active by rememberUpdatedState(conversation)
     val source = state.source
     val online by source.online.collectAsState()
@@ -155,7 +156,7 @@ internal fun ChatActionHost(
             when (failure) {
                 null -> {
                     currentFeed.committed(id, write.edit)
-                    page?.committed(id, write.edit)
+                    pages.forEach { it.committed(id, write.edit) }
                     if (write.edit is ChatEdit.Read) pins?.invalidate()
                     active?.takeIf { it.id == id }?.refresh()
                     if (rename != null) state.dismiss()
@@ -181,7 +182,7 @@ internal fun ChatActionHost(
                 is SessionExpired -> {}
                 is WorkspaceDeleteFailure -> {
                     currentFeed.committed(id, write.edit)
-                    page?.committed(id, write.edit)
+                    pages.forEach { it.committed(id, write.edit) }
                     active?.takeIf { it.id == id }?.refresh()
                     val workspace = (write.edit as ChatEdit.ArchiveAndDelete).workspace
                     if (workspace != null && write.window === state.window) scope.launch {
@@ -193,7 +194,7 @@ internal fun ChatActionHost(
                 }
                 else -> {
                     currentFeed.refresh()
-                    page?.refresh()
+                    pages.forEach { it.refresh() }
                     val detail = (failure as? HttpFailure)?.apiMessage
                     val workspace = (write.edit as? ChatEdit.ArchiveAndDelete)?.workspace
                     val message = if (workspace == null) detail ?: resources.getString(write.edit.failure())
@@ -207,7 +208,7 @@ internal fun ChatActionHost(
     val target = state.target ?: return
     val id = target.id
     // A page row can be a chat the main list has not loaded.
-    val row = feed.rows?.chat(id) ?: page?.rows?.chat(id)
+    val row = feed.rows?.chat(id) ?: pages.firstNotNullOfOrNull { it.rows?.chat(id) }
     val current = conversation?.takeIf { it.id == id }
     val view = current?.view?.collectAsState()?.value
     val action = target.action
@@ -306,7 +307,7 @@ internal fun ChatActionHost(
                 scope.launch { state.snackbar.showSnackbar(resources.getString(message)) }
             }, onChanged = {
                 currentFeed.refresh()
-                page?.refresh()
+                pages.forEach { it.refresh() }
             })
         }
         ChatAction.Pin, ChatAction.Unpin -> LaunchedEffect(target) { write(ChatEdit.Pin(action == ChatAction.Pin)) }

@@ -11,12 +11,14 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -29,10 +31,13 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.coder.agents.R
@@ -76,14 +81,18 @@ internal fun ProjectsScreen(
     // The project whose page or chat shows beside the list. Back belongs to that page.
     selected: String? = null,
     beside: Boolean = false,
+    /** Null where the list stands alone, and a project opens only its page. */
+    chats: ProjectChats? = null,
 ) {
     val colors = CoderTheme.colors
     val type = CoderTheme.type
     val scope = rememberCoroutineScope()
     val now = rememberNow(30_000)
     val snackbar = remember { SnackbarHostState() }
+    val online by source.online.collectAsState()
     fun reload() {
         refreshProjects()
+        chats?.run { feeds.values.forEach { it.refresh() } }
         scope.loadPins(pins)
     }
     BackHandler(enabled = !beside && !LocalListAlone.current, onBack = onBack)
@@ -125,8 +134,15 @@ internal fun ProjectsScreen(
                                 ListHeading(if (group == ProjectTab.Yours) R.string.projects_tab_yours else R.string.projects_tab_shared)
                             }
                             val pinnedRows = rows.filter { it.pinned }
-                            items(rows, key = { "${group.name}-${it.project.id}" }) { row ->
-                                ProjectItem(row, pinnedRows, now, row.project.id == selected, pins, snackbar, onOpen, onEdit, onDelete)
+                            for (row in rows) {
+                                val id = row.project.id
+                                val expanded = chats?.expansion?.isExpanded(id)
+                                val shown = if (expanded == true) chats.feeds[id]?.projectRows(source.userId, chats.openChat) else null
+                                item(key = "${group.name}-$id") {
+                                    ProjectItem(row, pinnedRows, now, id == selected && shown?.chosen == null, pins, snackbar, onOpen, onEdit, onDelete,
+                                        expanded) { chats?.expansion?.toggle(id) }
+                                }
+                                if (expanded == true) projectChats(id, chats, shown, online, now) { onOpen(row.project) }
                             }
                         }
                     }
@@ -154,6 +170,9 @@ private fun ProjectItem(
     onOpen: (ChatProject) -> Unit,
     onEdit: (ChatProject) -> Unit,
     onDelete: (ChatProject) -> Unit,
+    /** Null without chats below the project. */
+    expanded: Boolean?,
+    onToggle: () -> Unit,
 ) {
     val colors = CoderTheme.colors
     val type = CoderTheme.type
@@ -192,26 +211,38 @@ private fun ProjectItem(
         }
     }
     val description = value.ifBlank { row.project.name }
-    Column(Modifier.padding(horizontal = rowMargin()).fillMaxWidth().flatRow(current).combinedClickable(onClick = { onOpen(row.project) },
-        onLongClickLabel = menuLabel, onLongClick = { if (actions.isNotEmpty()) menu = true })
-        .clearAndSetSemantics {
-            contentDescription = "${summary.trimEnd('.')}. $description"
-            if (current) selected = true
-        }) {
-        ProjectRowContent(row)
-        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-            for (action in actions) {
-                val message = snackbarMessage(action)
-                DropdownMenuItem(
-                    text = { Text(action.label(), style = type.body) },
-                    leadingIcon = { Icon(painterResource(action.icon), null, Modifier.size(20.dp)) },
-                    onClick = {
-                        menu = false
-                        if (action == ProjectMenuAction.Edit) onEdit(row.project)
-                        else if (action == ProjectMenuAction.Delete) onDelete(row.project)
-                        else scope.launch { action.run(pins, row, rows.map { it.project.id }, message, snackbar) }
-                    })
+    val state = expanded?.let { stringResource(if (it) R.string.receipt_expanded else R.string.receipt_collapsed) }
+    val toggleLabel = stringResource(if (expanded == true) R.string.projects_chats_hide else R.string.projects_chats_show)
+    Row(Modifier.padding(horizontal = rowMargin()).fillMaxWidth().flatRow(current), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f).combinedClickable(onClick = { onOpen(row.project) },
+            onLongClickLabel = menuLabel, onLongClick = { if (actions.isNotEmpty()) menu = true })
+            .clearAndSetSemantics {
+                contentDescription = "${summary.trimEnd('.')}. $description"
+                if (current) selected = true
+                if (state != null) {
+                    stateDescription = state
+                    customActions = listOf(CustomAccessibilityAction(toggleLabel) { onToggle(); true })
+                }
+            }) {
+            ProjectRowContent(row)
+            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                for (action in actions) {
+                    val message = snackbarMessage(action)
+                    DropdownMenuItem(
+                        text = { Text(action.label(), style = type.body) },
+                        leadingIcon = { Icon(painterResource(action.icon), null, Modifier.size(20.dp)) },
+                        onClick = {
+                            menu = false
+                            if (action == ProjectMenuAction.Edit) onEdit(row.project)
+                            else if (action == ProjectMenuAction.Delete) onDelete(row.project)
+                            else scope.launch { action.run(pins, row, rows.map { it.project.id }, message, snackbar) }
+                        })
+                }
             }
+        }
+        if (expanded != null) IconButton(onClick = onToggle) {
+            Icon(painterResource(R.drawable.ic_conversation_chevron), toggleLabel,
+                Modifier.size(20.dp).disclosure(expanded), tint = colors.contentSecondary)
         }
     }
 }
