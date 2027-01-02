@@ -88,40 +88,28 @@ public struct ConnectView: View {
     }
 
     private var scaffold: some View {
-        OnboardingListScaffold {
-            Section {
-                Text(L10n.string("url.title"))
-                    .coderTextStyle(.title, size: 26)
+        OnboardingListScaffold(outlinesCards: true) {
+            Text(L10n.string("url.title"))
+                .coderTextStyle(.title, size: 26)
+                .foregroundStyle(CoderColor.contentPrimary)
+                .accessibilityAddTraits(.isHeader)
+                .plainListRow(top: CoderMetrics.space24)
+            if failure == nil {
+                Text(L10n.string("url.body"))
+                    .coderTextStyle(.body)
                     .foregroundStyle(CoderColor.contentPrimary)
-                    .accessibilityAddTraits(.isHeader)
-                    .plainListRow(top: CoderMetrics.space24)
-                if failure == nil {
-                    Text(L10n.string("url.body"))
-                        .coderTextStyle(.body)
-                        .foregroundStyle(CoderColor.contentPrimary)
-                        .plainListRow(top: CoderMetrics.space16)
-                }
-                fieldLabel
-                    .plainListRow(top: CoderMetrics.space24, bottom: CoderMetrics.space12)
-                    .id(Self.fieldRowID)
-                field.plainListRow()
-            } footer: {
-                fieldFooter
-                    .padding(.top, CoderMetrics.space4)
-                    .onboardingSectionText()
+                    .plainListRow(top: CoderMetrics.space16)
             }
+            fieldLabel
+                .plainListRow(top: CoderMetrics.space24, bottom: CoderMetrics.space12)
+                .id(Self.fieldRowID)
+            field.plainListRow()
+            fieldFooter
 
             if let failure {
-                Section {
-                    ForEach(failure.failure.advice, id: \.title) { advice in
-                        AdviceRow(advice: advice).surfaceListRow()
-                    }
-                } header: {
-                    SectionLabel(L10n.string("connect.what_to_check")).onboardingSectionText()
-                }
-                Section {
-                    diagnosticsLine(failure).plainListRow()
-                }
+                cardLabel(L10n.string("connect.what_to_check"))
+                adviceCard(failure.failure.advice)
+                diagnosticsLine(failure).plainListRow(top: CoderMetrics.space24)
             } else {
                 if model.phase == .checking || found != nil { result }
                 note
@@ -166,40 +154,47 @@ public struct ConnectView: View {
         .accessibilityHidden(true)
     }
 
+    /// The label over a card.
+    private func cardLabel(_ text: String) -> some View {
+        SectionLabel(text)
+            .accessibilityAddTraits(.isHeader)
+            .plainListRow(top: CoderMetrics.space24, bottom: CoderMetrics.space8)
+    }
+
+    private func adviceCard(_ advice: [ConnectFailure.Advice]) -> some View {
+        let positions = CardPosition.positions(of: advice.map(\.title))
+        return ForEach(advice, id: \.title) { advice in
+            AdviceRow(advice: advice).outlinedCardRow(positions[advice.title] ?? .only)
+        }
+    }
+
+    @ViewBuilder
     private var result: some View {
-        Section {
+        CardIconStack(alignment: .top) {
+            if found == nil {
+                ProgressView()
+                    .controlSize(.small)
+                    .modifier(CardIconFrame())
+                    .accessibilityHidden(true)
+            } else {
+                CardIcon(systemImage: "checkmark.circle", color: CoderColor.success)
+            }
+        } content: {
+            resultText(L10n.string(found == nil ? "found.checking" : "found.title"), detail: resultDetail)
+        }
+        .accessibilityElement(children: .combine)
+        .outlinedCardRow(found == nil ? .only : .first, top: CoderMetrics.space24)
+        if found != nil {
             CardIconStack(alignment: .top) {
-                Group {
-                    if found == nil {
-                        ProgressView()
-                    } else {
-                        Image(systemName: "checkmark.circle").foregroundStyle(CoderColor.success)
-                    }
-                }
-                .frame(minWidth: 20)
-                .accessibilityHidden(true)
+                CardIcon(systemImage: "lock")
             } content: {
-                resultText(L10n.string(found == nil ? "found.checking" : "found.title"), detail: resultDetail)
+                resultText(L10n.string("found.browser"), detail: L10n.string("found.browser.detail"))
             }
             .accessibilityElement(children: .combine)
-            .surfaceListRow()
-            if found != nil {
-                CardIconStack(alignment: .top) {
-                    Image(systemName: "lock")
-                        .foregroundStyle(CoderColor.contentSecondary)
-                        .frame(minWidth: 20)
-                        .accessibilityHidden(true)
-                } content: {
-                    resultText(L10n.string("found.browser"), detail: L10n.string("found.browser.detail"))
-                }
-                .accessibilityElement(children: .combine)
-                .surfaceListRow()
-            }
-        } footer: {
-            if let signInError, found != nil {
+            .outlinedCardRow(.last)
+            if let signInError {
                 fieldNotice(signInError, systemImage: "exclamationmark.triangle", color: CoderColor.destructive)
-                    .padding(.top, CoderMetrics.space8)
-                    .onboardingSectionText()
+                    .plainListRow(top: CoderMetrics.space16)
             }
         }
     }
@@ -223,40 +218,37 @@ public struct ConnectView: View {
     }
 
     private var note: some View {
-        Section {} footer: {
-            VStack(alignment: .leading, spacing: 0) {
-                Text(L10n.string("found.explanation"))
-                    .coderTextStyle(.callout)
-                    .foregroundStyle(CoderColor.contentSecondary)
-                Button(L10n.string("url.help")) { showsHelp = true }
-                    .buttonStyle(.borderless)
-                    .coderTextStyle(.callout)
-                    .foregroundStyle(CoderColor.contentLink)
-                    .frame(minHeight: CoderMetrics.touchTarget)
-            }
-            .onboardingSectionText()
+        VStack(alignment: .leading, spacing: 0) {
+            Text(L10n.string("found.explanation"))
+                .coderTextStyle(.callout)
+                .foregroundStyle(CoderColor.contentSecondary)
+            Button(L10n.string("url.help")) { showsHelp = true }
+                .buttonStyle(.borderless)
+                .coderTextStyle(.callout)
+                .foregroundStyle(CoderColor.contentLink)
+                .frame(minHeight: CoderMetrics.touchTarget)
         }
+        .plainListRow(top: CoderMetrics.space24)
     }
 
+    @ViewBuilder
     private var recents: some View {
-        Section {
-            ForEach(model.recents) { recent in
-                Button {
-                    Task { await model.choose(recent) }
-                } label: {
-                    RecentRow(recent: recent)
-                }
-                .surfaceListRow()
-                .swipeActions {
-                    Button(L10n.string("url.recent.remove"), systemImage: "trash", role: .destructive) {
-                        model.remove(recent)
-                    }
-                    // The app tint is white, which the role does not override.
-                    .tint(CoderColor.destructive)
-                }
+        let positions = CardPosition.positions(of: model.recents.map(\.id))
+        cardLabel(L10n.string("url.recent"))
+        ForEach(model.recents) { recent in
+            Button {
+                Task { await model.choose(recent) }
+            } label: {
+                RecentRow(recent: recent)
             }
-        } header: {
-            SectionLabel(L10n.string("url.recent")).onboardingSectionText()
+            .outlinedCardRow(positions[recent.id] ?? .only)
+            .swipeActions {
+                Button(L10n.string("url.recent.remove"), systemImage: "trash", role: .destructive) {
+                    model.remove(recent)
+                }
+                // The app tint is white, which the role does not override.
+                .tint(CoderColor.destructive)
+            }
         }
     }
 
@@ -334,10 +326,13 @@ public struct ConnectView: View {
     private var fieldFooter: some View {
         if let failure {
             fieldNotice(failure.failure.message, systemImage: "exclamationmark.triangle", color: CoderColor.destructive)
+                .plainListRow(top: CoderMetrics.space12)
         } else if model.showsInvalidInput {
             fieldNotice(L10n.string("url.invalid"), systemImage: "exclamationmark.triangle", color: CoderColor.destructive)
+                .plainListRow(top: CoderMetrics.space12)
         } else if model.address?.isInsecure == true {
             fieldNotice(L10n.string("url.insecure"), systemImage: "lock.open", color: CoderColor.warning)
+                .plainListRow(top: CoderMetrics.space12)
         }
     }
 
@@ -358,30 +353,29 @@ public struct ConnectView: View {
     }
 
     private func diagnosticsLine(_ failure: ConnectFailureReport) -> some View {
-        let request = BreakingText(failure.lastRequest, at: .url)
-            .coderTextStyle(.meta)
-            .foregroundStyle(CoderColor.contentSecondary)
-            .fixedSize(horizontal: false, vertical: true)
-        let copy = Button(copied ? L10n.string("connect.copied") : L10n.string("connect.copy")) {
-            UIPasteboard.general.string = failure.diagnostics
-            copied = true
-        }
-        .buttonStyle(.borderless)
-        .coderTextStyle(.callout)
-        .foregroundStyle(CoderColor.contentLink)
-        return ViewThatFits(in: .horizontal) {
-            if !dynamicTypeSize.isAccessibilitySize {
-                HStack(spacing: CoderMetrics.space12) {
-                    request
-                    Spacer(minLength: 0)
-                    copy
-                }
+        let stacks = dynamicTypeSize.isAccessibilitySize
+        let layout = stacks
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: CoderMetrics.space8))
+            : AnyLayout(HStackLayout(spacing: CoderMetrics.space12))
+        return layout {
+            BreakingText(failure.lastRequest, at: .url)
+                .coderTextStyle(.meta)
+                .foregroundStyle(CoderColor.contentSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            Button {
+                UIPasteboard.general.string = failure.diagnostics
+                copied = true
+            } label: {
+                Image(systemName: copied ? "checkmark" : "doc.on.doc")
+                    .modifier(CardIconFrame())
+                    .foregroundStyle(CoderColor.contentSecondary)
+                    // In line with the edge of the text and the card.
+                    .frame(minWidth: CoderMetrics.touchTarget, minHeight: CoderMetrics.touchTarget, alignment: stacks ? .leading : .trailing)
+                    .contentShape(Rectangle())
             }
-            VStack(alignment: .leading, spacing: CoderMetrics.space8) {
-                request
-                copy
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .buttonStyle(.borderless)
+            .accessibilityLabel(L10n.string(copied ? "connect.copied" : "connect.copy"))
         }
     }
 }
@@ -391,14 +385,16 @@ private struct RecentRow: View {
 
     var body: some View {
         HStack(spacing: CoderMetrics.space12) {
-            IconTile(systemImage: "clock")
-            VStack(alignment: .leading, spacing: 2) {
-                DotBreakingText(recent.address.displayHost)
-                    .coderTextStyle(.codeTitle, size: 15)
-                    .foregroundStyle(CoderColor.contentPrimary)
-                Text(subtitle)
-                    .coderTextStyle(.caption)
-                    .foregroundStyle(CoderColor.contentSecondary)
+            HStack(alignment: .top, spacing: CoderMetrics.space8) {
+                CardIcon(systemImage: "clock")
+                VStack(alignment: .leading, spacing: 2) {
+                    DotBreakingText(recent.address.displayHost)
+                        .coderTextStyle(.rowTitle, size: 15)
+                        .foregroundStyle(CoderColor.contentPrimary)
+                    Text(subtitle)
+                        .coderTextStyle(.caption)
+                        .foregroundStyle(CoderColor.contentSecondary)
+                }
             }
             Spacer(minLength: 0)
             Image(systemName: "chevron.right")
@@ -415,18 +411,15 @@ private struct RecentRow: View {
     }
 }
 
-/// At accessibility sizes the tile goes above the text: beside it, a title
+/// At accessibility sizes the icon goes above the text: beside it, a title
 /// word such as "administrator" is wider than the line and breaks inside.
 private struct AdviceRow: View {
     let advice: ConnectFailure.Advice
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
-        let layout = dynamicTypeSize.isAccessibilitySize
-            ? AnyLayout(VStackLayout(alignment: .leading, spacing: CoderMetrics.space8))
-            : AnyLayout(HStackLayout(alignment: .top, spacing: CoderMetrics.space12))
-        layout {
-            IconTile(systemImage: advice.systemImage)
+        CardIconStack(alignment: .top) {
+            CardIcon(systemImage: advice.systemImage)
+        } content: {
             VStack(alignment: .leading, spacing: 2) {
                 Text(advice.title)
                     .coderTextStyle(.rowTitle)
@@ -440,20 +433,28 @@ private struct AdviceRow: View {
     }
 }
 
-/// A 36 pt rounded tile holding an SF Symbol (`k-tile`).
-struct IconTile: View {
+/// The symbol before the title of a card's row.
+private struct CardIcon: View {
     let systemImage: String
-    var tint: Color = CoderColor.contentSecondary
-    var fill: Color = CoderColor.surfaceTertiary
-    var size: CGFloat = CoderMetrics.tileSize
+    var color: Color = CoderColor.contentSecondary
 
     var body: some View {
         Image(systemName: systemImage)
-            .font(.system(size: size > CoderMetrics.tileSize ? 20 : 17))
-            .foregroundStyle(tint)
-            .frame(width: size, height: size)
-            .background(RoundedRectangle(cornerRadius: CoderMetrics.tileRadius, style: .continuous).fill(fill))
+            .modifier(CardIconFrame())
+            .foregroundStyle(color)
             .accessibilityHidden(true)
+    }
+}
+
+/// 18 pt, which grows with the text. The point above centers it on the title's line.
+private struct CardIconFrame: ViewModifier {
+    @ScaledMetric(relativeTo: .subheadline) private var side: CGFloat = 18
+
+    func body(content: Content) -> some View {
+        content
+            .font(.subheadline)
+            .frame(width: side, height: side)
+            .padding(.top, 1)
     }
 }
 
