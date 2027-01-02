@@ -74,7 +74,7 @@ public struct PageHeader: ToolbarContent {
                 // The bar gives a flexible title no width, and moves its
                 // buttons into a menu for one that is too wide.
                 .frame(width: min(room, titleWidth + (isDemo ? row.badgeWidth : showsLogo ? HeaderRow.logoWidth : 0)), alignment: .leading)
-                .padding(.leading, !isDemo ? CoderMetrics.space8 : 0)
+                .padding(.leading, isDemo ? 0 : row.leadingPadding)
             }
             .sharedBackgroundVisibility(.hidden)
         }
@@ -164,6 +164,9 @@ struct HeaderRow: DynamicProperty {
             windowWidth: windowWidth, buttons: buttons, windowControls: UIDevice.current.userInterfaceIdiom == .pad ? 56 : 0
         )
     }
+
+    /// Brings the title in line with the rows. A bar that shares its row has a margin of 20, others 16.
+    var leadingPadding: CGFloat { sharesBarRowWithStatusBar ? CoderMetrics.space4 : CoderMetrics.space8 }
 
     /// The badge with its icon and the gap after it.
     var badgeWidth: CGFloat {
