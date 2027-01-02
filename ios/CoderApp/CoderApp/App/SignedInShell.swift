@@ -164,11 +164,11 @@ struct SignedInShell: View {
         // Here and not on the tabs, because a keyboard can close after the layout changed.
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in showsKeyboard = windowAnchor.isEditing }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in showsKeyboard = false }
-        .focusedSceneValue(\.shellCommands, ShellActions(perform: perform))
+        .focusedSceneValue(\.shellCommands, shellActions)
         // iPadOS routes view shortcuts even when a UIKit editor has focus
         // and the scene menu has no focused SwiftUI value.
         .background {
-            ZStack { ShellCommandButtons(shell: ShellActions(perform: perform)) }
+            ZStack { ShellCommandButtons(shell: shellActions) }
                 .opacity(0)
                 .accessibilityHidden(true)
                 .allowsHitTesting(false)
@@ -585,9 +585,10 @@ struct SignedInShell: View {
             .workspaceActionsPresentations(session.workspaceActions)
             .modifier(PaneKeyboard(keys: keys, hasChat: visibleChatID != nil,
                                    canCompose: place.showsMessageField,
-                                   hidesContent: hidesChat, isFullPreview: isFullPreview,
+                                   hidesContent: hidesChat,
                                    hasSidebar: !listCollapsed && !panelCoversList, hasInspector: showsInspector,
-                                   closeInspector: { if isFullPreview { endFullPreview() } else { prefersPanelOpen = false } }))
+                                   closeInspector: { if hidesChat { isPanelExpanded = false } else { prefersPanelOpen = false } },
+                                   goBack: place.escapeGoesBack ? { place.goBack() } : nil))
             .environment(\.hasBackInColumn, place.hasWorkspaceOverChat)
             .environment(\.selectedChatID, visibleChatID)
             .environment(\.selectedWorkspaceID, workspaceID(shownWorkspace))
@@ -848,6 +849,7 @@ struct SignedInShell: View {
                     newChatPage.project = project
                     showsNewChat = true
                 },
+                onCovered: { place.setCovered(route, $0) },
                 onDeleted: {
                     place.leaveProject(projectID)
                     session.chatActions.toast = ProjectPageModel.deletedToast
@@ -1232,8 +1234,18 @@ struct SignedInShell: View {
         }
     }
 
+    private var shellActions: ShellActions {
+        // Over a covered page the command does nothing, but it has to take the key: the system's navigation bar
+        // would go back with it and lose what the user typed.
+        ShellActions(canGoBack: layout == .regular && !place.showsPanel && (hidesChat || place.canGoBack || place.isCovered), perform: perform)
+    }
+
     private func perform(_ action: ShellActions.Action) {
         switch action {
+        case .back:
+            // The menu's command also comes while a sheet, such as a form of the page, is open over it.
+            guard windowAnchor.window?.rootViewController?.presentedViewController == nil else { return }
+            if hidesChat { isPanelExpanded = false } else { place.goBack() }
         case .newChat: newChat()
         case .jump:
             place.showsPanel = false

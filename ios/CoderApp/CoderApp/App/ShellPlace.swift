@@ -23,9 +23,24 @@ struct ShellPlace: Equatable {
     var showsPanel = false
     private var tabBeforeSettings: SignedInShell.TabID = .agents
 
-    var agents: [SignedInShell.AgentsRoute] = []
-    var projects: [SignedInShell.AgentsRoute] = []
-    var automations: [SignedInShell.AgentsRoute] = []
+    var agents: [SignedInShell.AgentsRoute] = [] { didSet { dropCovered() } }
+    var projects: [SignedInShell.AgentsRoute] = [] { didSet { dropCovered() } }
+    var automations: [SignedInShell.AgentsRoute] = [] { didSet { dropCovered() } }
+
+    /// A page that has opened one of its own over itself, such as a project's instructions. The stacks
+    /// do not know that one. It has the system's Back, which also knows when it may not go.
+    private var covered: SignedInShell.AgentsRoute?
+
+    mutating func setCovered(_ route: SignedInShell.AgentsRoute, _ isCovered: Bool) {
+        if isCovered { covered = route } else if covered == route { covered = nil }
+    }
+
+    /// The page on screen is one that the stacks do not know.
+    var isCovered: Bool { covered != nil && path.last == covered }
+
+    private mutating func dropCovered() {
+        if let covered, !(agents + projects + automations).contains(covered) { self.covered = nil }
+    }
 
     typealias Stack = WritableKeyPath<ShellPlace, [SignedInShell.AgentsRoute]>
 
@@ -64,6 +79,17 @@ struct ShellPlace: Equatable {
     /// Back from the workspace, as its page's own button goes.
     mutating func leaveWorkspaceOverChat() {
         guard let stack, hasWorkspaceOverChat else { return }
+        self[keyPath: stack].removeLast()
+    }
+
+    /// A page lies over another one on the right side.
+    var canGoBack: Bool { path.count > 1 && !isCovered }
+
+    /// Escape never leaves a chat: people press it there to end typing or to close a menu.
+    var escapeGoesBack: Bool { canGoBack && path.last?.chatID == nil }
+
+    mutating func goBack() {
+        guard let stack, canGoBack else { return }
         self[keyPath: stack].removeLast()
     }
 
