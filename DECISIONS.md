@@ -3941,7 +3941,8 @@ The product owner drew the chat with its panel anew (P134 has the rest of the wi
 - **Width:** the user can drag the edge while chat and panel keep 360 pt each. In a smaller
   window each has half. Nothing lies dimmed under the panel any more.
 - **Full size** covers the chat, ends typing in the message field and takes the chat out of
-  the Tab key. A terminal keeps its keyboard.
+  the Tab key. A terminal keeps its keyboard. The button that makes the panel smaller then
+  has the unread count of the hidden list.
 - **Tabs** are chips: Overview, Git, Terminal, Preview. The round + has more terminals, apps,
   ports and full size. The first tab is called Overview on the phone too. One terminal shows
   its name, from two on there are capsules.
