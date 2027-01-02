@@ -5,6 +5,7 @@ import Testing
 import UIKit
 @testable import CoderApp
 
+extension DemoShellTests {
 /// What VoiceOver reads on a phone while the account panel or Settings covers the tabs.
 @MainActor
 @Suite("Account panel and Settings over the tabs", .serialized)
@@ -39,11 +40,10 @@ struct AccountPanelTests {
             #expect(badge.map { $0.accessibilityFrame.height >= 44 } == true)
             #expect(badge?.accessibilityActivate() == true)
             var left = false
-            // The start page shows its buttons after its animation.
-            for _ in 0..<120 where !left {
+            for _ in 0..<40 where !left {
                 try? await Task.sleep(for: .milliseconds(100))
                 seen = []
-                left = find("Try a demo", in: window, seen: &seen) != nil
+                left = find("Skip the animation", in: window, seen: &seen) != nil
             }
             #expect(left)
         }
@@ -141,4 +141,5 @@ struct AccountPanelTests {
         if children.isEmpty, let view = object as? UIView { return view.subviews.filter { !$0.isHidden } }
         return children
     }
+}
 }
