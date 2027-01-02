@@ -222,6 +222,7 @@ struct BlockList: View {
                 if let presentation = presentReadFileGroup(members), let first = ids.first {
                     ToolCardSlot(presentation: presentation)
                         .rowStateScope(toolCallID: "group:\(first)")
+                        .containerValue(\.stepToolIDs, ids)
                 }
             }
         }
@@ -282,6 +283,7 @@ struct BlockList: View {
                     ToolCardSlot(presentation: presentation)
                         .rowStateScope(toolCallID: id)
                         .environment(\.toolPresentationContext, context)
+                        .containerValue(\.stepToolIDs, [id])
                 }
             } else if isLive {
                 // A streaming placeholder for a call that has not resolved yet

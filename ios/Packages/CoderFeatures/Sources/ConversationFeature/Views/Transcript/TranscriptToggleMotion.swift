@@ -5,8 +5,10 @@ import UIKit
 /// their old places and unfolds the toggled row.
 @MainActor
 final class TranscriptToggleMotion {
-    private static let motionDuration = 0.3
-    private static let motionTimingFunction = CAMediaTimingFunction(controlPoints: 0.2, 0.8, 0.2, 1)
+    private var motionDuration = 0.3
+    private var motionTimingFunction = CAMediaTimingFunction(controlPoints: 0.2, 0.8, 0.2, 1)
+    /// The footer of a steps card that opens. It rides on the card's lower edge.
+    private var footer: UIView?
     private static let motionKey = "toggleMotion"
     private let id: String
     private let started = Date()
@@ -16,8 +18,20 @@ final class TranscriptToggleMotion {
     private var mask: CALayer?
     private var hasRun = false
 
-    init(id: String, in view: UICollectionView, itemID: (IndexPath) -> String?) {
+    init(id: String, opensCard: Bool, in view: UICollectionView, itemID: (IndexPath) -> String?) {
         self.id = id
+        if opensCard, let cell = view.visibleCells.first(where: { view.indexPath(for: $0).flatMap(itemID) == id }) {
+            motionDuration = StepsMotion.opening
+            let (a, b, c, d) = StepsMotion.curve
+            motionTimingFunction = CAMediaTimingFunction(controlPoints: Float(a), Float(b), Float(c), Float(d))
+            let height = StepRowMetrics.footerHeight
+            footer = cell.resizableSnapshotView(
+                from: CGRect(x: 0, y: cell.bounds.height - height, width: cell.bounds.width, height: height),
+                afterScreenUpdates: false, withCapInsets: .zero
+            )
+            footer?.isUserInteractionEnabled = false
+            footer?.accessibilityElementsHidden = true
+        }
         for cell in view.visibleCells {
             guard let indexPath = view.indexPath(for: cell), let item = itemID(indexPath),
                   let snapshot = cell.snapshotView(afterScreenUpdates: false) else { continue }
@@ -72,10 +86,17 @@ final class TranscriptToggleMotion {
         let height = CABasicAnimation(keyPath: "bounds.size.height")
         height.fromValue = oldToggle.frame.height
         height.toValue = toggled.frame.height
-        height.duration = Self.motionDuration
-        height.timingFunction = Self.motionTimingFunction
+        height.duration = motionDuration
+        height.timingFunction = motionTimingFunction
         mask.add(height, forKey: Self.motionKey)
         animatedLayers.append(mask)
+
+        if let footer {
+            footer.frame.origin = CGPoint(x: 0, y: toggled.frame.height - footer.bounds.height)
+            toggled.cell.addSubview(footer)
+            animate(footer.layer, from: oldToggle.frame.height - toggled.frame.height)
+            return finishLater()
+        }
 
         let snapshot = oldToggle.snapshot
         snapshot.frame = CGRect(x: 0, y: 0, width: toggled.cell.bounds.width, height: oldToggle.frame.height)
@@ -89,9 +110,12 @@ final class TranscriptToggleMotion {
         opacity.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
         snapshot.layer.add(opacity, forKey: Self.motionKey)
         animatedLayers.append(snapshot.layer)
+        finishLater()
+    }
 
-        Task { @MainActor [weak self] in
-            try? await Task.sleep(for: .seconds(Self.motionDuration))
+    private func finishLater() {
+        Task { @MainActor [weak self, motionDuration] in
+            try? await Task.sleep(for: .seconds(motionDuration))
             self?.finish()
         }
     }
@@ -102,8 +126,8 @@ final class TranscriptToggleMotion {
         animation.fromValue = shift
         animation.toValue = 0
         animation.isAdditive = true
-        animation.duration = Self.motionDuration
-        animation.timingFunction = Self.motionTimingFunction
+        animation.duration = motionDuration
+        animation.timingFunction = motionTimingFunction
         layer.add(animation, forKey: Self.motionKey)
         animatedLayers.append(layer)
     }
@@ -115,5 +139,7 @@ final class TranscriptToggleMotion {
         if let cell = toggledCell, let mask, cell.layer.mask === mask { cell.layer.mask = nil }
         mask = nil
         oldItems.removeAll()
+        footer?.removeFromSuperview()
+        footer = nil
     }
 }

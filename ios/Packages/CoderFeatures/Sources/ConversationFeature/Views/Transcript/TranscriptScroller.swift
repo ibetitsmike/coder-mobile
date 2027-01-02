@@ -318,7 +318,8 @@ final class TranscriptScroller {
         guard frame.maxY > top + geometry.visibleHeight, frame.minY > top else { return }
         let distance = frame.height <= geometry.visibleHeight ? geometry.visibleHeight - frame.height : 0
         mode = .reading(anchorID: anchorID, distanceFromTop: distance)
-        viewport.setOffset(frame.minY - distance - geometry.insetTop, animated: true)
+        // At once: the motion of the toggle moves the rows, on one clock with the card.
+        viewport.setOffset(frame.minY - distance - geometry.insetTop, animated: false)
     }
 
     /// The first row whose top is in the visible area, so a row cut off at

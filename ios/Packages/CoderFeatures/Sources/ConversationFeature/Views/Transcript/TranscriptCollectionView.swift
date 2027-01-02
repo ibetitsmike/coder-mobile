@@ -769,7 +769,7 @@ final class TranscriptViewController: UIViewController, UICollectionViewDelegate
         }
         toggleMotion?.finish()
         toggleMotion = UIAccessibility.isReduceMotionEnabled || isInSizeTransition ? nil : TranscriptToggleMotion(
-            id: id, in: collectionView, itemID: { indexPath in
+            id: id, opensCard: revealEnd, in: collectionView, itemID: { indexPath in
                 self.dataSource.itemIdentifier(for: indexPath)
             }
         )
