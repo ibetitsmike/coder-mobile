@@ -16,9 +16,13 @@ struct TurnAttachmentsPill: View {
     var evictedFileIDs: Set<String> = []
     @Environment(AttachmentPresenter.self) private var presenter: AttachmentPresenter?
     @State private var showsList = false
+    /// The sheet presents its own viewer over the turn's files.
+    @State private var listPresenter: AttachmentPresenter?
 
     var body: some View {
         Button {
+            listPresenter = presenter.map { AttachmentPresenter(loader: $0.loader) }
+            listPresenter?.files = attachments.map { AttachmentViewerFile($0.file) }
             showsList = true
         } label: {
             HStack(spacing: 6) {
@@ -67,19 +71,12 @@ struct TurnAttachmentsPill: View {
                 }
             }
             .presentationDetents([.medium, .large])
-            .attachmentPresentation(presenter.map(sheetPresenter))
+            .attachmentPresentation(listPresenter)
         }
     }
 
     private func isEvicted(_ attachment: MessageAttachment) -> Bool {
         attachment.file.fileID.map(evictedFileIDs.contains) ?? false
-    }
-
-    /// The sheet presents its own Quick Look over the turn's images.
-    private func sheetPresenter(_ presenter: AttachmentPresenter) -> AttachmentPresenter {
-        let sheet = AttachmentPresenter(loader: presenter.loader)
-        sheet.chatImages = attachments.map(\.file).filter { isRasterImageMediaType($0.mediaType) }.reversed()
-        return sheet
     }
 }
 
@@ -255,6 +252,7 @@ public struct AttachmentsBrowserView: View {
         let all = model.attachments
         let photos = all.filter { isRasterImageMediaType($0.file.mediaType) }
         let files = all.filter { !isRasterImageMediaType($0.file.mediaType) }
+        let viewerFiles = (segment == .photos ? photos : files).filter { !isEvicted($0) }.map { AttachmentViewerFile($0.file) }
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 Picker(L10n.string("attachment.browser.title"), selection: $segment) {
@@ -279,11 +277,14 @@ public struct AttachmentsBrowserView: View {
         .onAppear {
             guard browserPresenter == nil, let presenter else { return }
             browserPresenter = AttachmentPresenter(loader: presenter.loader)
+            browserPresenter?.files = viewerFiles
         }
-        .onChange(of: photos.map(\.id), initial: true) {
-            browserPresenter?.chatImages = photos.map(\.file).reversed()
-        }
+        .onChange(of: viewerFiles) { _, files in browserPresenter?.files = files }
         .attachmentPresentation(browserPresenter)
+    }
+
+    private func isEvicted(_ attachment: MessageAttachment) -> Bool {
+        attachment.file.fileID.map(model.evictedFileIDs.contains) ?? false
     }
 
     private var showInChatAction: (MessageAttachment) -> Void {
@@ -298,7 +299,7 @@ public struct AttachmentsBrowserView: View {
             ForEach(photos) { photo in
                 PhotoCell(
                     file: photo.file,
-                    isEvicted: photo.file.fileID.map(model.evictedFileIDs.contains) ?? false,
+                    isEvicted: isEvicted(photo),
                     showInChat: { showInChatAction(photo) }
                 )
             }
@@ -367,7 +368,7 @@ private struct PhotoCell: View {
             }
             .clipShape(Rectangle())
             .contentShape(Rectangle())
-            .onTapGesture { Task { await presenter?.open(file) } }
+            .onTapGesture { presenter?.open(file) }
             .accessibilityElement()
             .accessibilityAddTraits(.isButton)
             .accessibilityLabel(L10n.format("attachment.a11y.image", attachmentDisplayName(mediaType: file.mediaType, name: file.name)))

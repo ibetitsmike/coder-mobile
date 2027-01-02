@@ -7,8 +7,8 @@ import UIKit
 
 /// `ToolResultImage`: the image at its own size, at most `max-h-96` tall
 /// and never wider than the card, drawn from a thumbnail decoded off the
-/// main thread at the size it shows. A tap opens the original in Quick
-/// Look, the app's counterpart of the web's lightbox.
+/// main thread at the size it shows. A tap opens the original in the
+/// viewer, the app's counterpart of the web's lightbox.
 private struct ToolImageView: View {
     let image: ToolImage
     @Environment(AttachmentPresenter.self) private var presenter: AttachmentPresenter?
@@ -38,7 +38,7 @@ private struct ToolImageView: View {
             ToolImageFrame(pixelSize: pixelSize) {
                 Button {
                     guard let presenter else { return }
-                    Task { await presenter.open(image.file) }
+                    presenter.open(image.file)
                 } label: {
                     thumbnail(key)
                         .onGeometryChange(for: CGSize.self, of: \.size) { drawnSize = $0 }

@@ -1132,6 +1132,12 @@ enum ScreenHarness {
         Route(ids: ["Attachments-BrowserPhotos"]) { _ in
             AnyView(HarnessAttachmentsBrowser(segment: .photos))
         },
+        Route(ids: ["Attachments-Panel"]) { _ in
+            AnyView(HarnessPanelConversation(variant: .overviewAttachments))
+        },
+        Route(ids: HarnessAttachmentViewer.screenIDs) { id in
+            AnyView(HarnessAttachmentViewer(id: id))
+        },
         Route(ids: ["Attachments-BrowserFiles"]) { _ in
             AnyView(HarnessAttachmentsBrowser(segment: .files))
         },

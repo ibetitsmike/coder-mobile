@@ -3,7 +3,7 @@ import Foundation
 
 /// Downloaded attachment bytes for one account, under
 /// `Caches/Attachments/<account>/<key>/<file name>`. Each file keeps its
-/// clean download name so Quick Look and the share sheet show it, and the
+/// clean download name so the share sheet shows it, and the
 /// least recently used files go first once the cache passes its cap.
 public actor AttachmentCache {
     public nonisolated let root: URL
