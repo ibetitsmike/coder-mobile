@@ -195,8 +195,7 @@ enum EscapeStep {
     init(focus: Focus, hasPane: Bool, hasInspector: Bool, canGoBack: Bool) {
         self = switch focus {
         case .ownsKeys: .passesOn
-        // Only then, since it would leave the page while the user types in it.
-        case .textField where canGoBack: .endsEditing
+        case .textField: .endsEditing
         default: hasPane ? .leavesPane : hasInspector ? .closesInspector : canGoBack ? .goesBack : .nothing
         }
     }

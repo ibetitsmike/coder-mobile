@@ -79,6 +79,44 @@ struct ShellPlaceTests {
         #expect(!place.canGoBack)
     }
 
+    @Test func aProjectUnderItsOwnPageIsNotLeft() {
+        func opened() -> ShellPlace {
+            var place = ShellPlace()
+            place.show(.agents)
+            place.agents = [.chat("c")]
+            place.open(.project("p"), over: "c")
+            place.setCovered(.project("p"), true)
+            return place
+        }
+        var place = opened()
+        #expect(place.isCovered && !place.canGoBack && !place.escapeGoesBack)
+        place.goBack()
+        #expect(place.path == [.chat("c"), .project("p")])
+        place.setCovered(.project("p"), false)
+        #expect(place.escapeGoesBack)
+        place.goBack()
+        #expect(place.path == [.chat("c")])
+
+        // Left through a link, the list, a deleted chat or a deleted project. The next visit starts clean.
+        let ways: [(inout ShellPlace) -> Void] = [
+            { $0.agents = [.chat("d")] },
+            { $0.show(.workspaces); $0.closeHiddenPages() },
+            { $0.leaveChats { $0 == "c" }; $0.agents = [] },
+            { $0.leaveProject("p") },
+        ]
+        for leave in ways {
+            var place = opened()
+            leave(&place)
+            place.show(.agents)
+            place.agents = [.chat("c"), .project("p")]
+            #expect(!place.isCovered && place.escapeGoesBack)
+        }
+        // Another page over the covered one goes back as usual.
+        place = opened()
+        place.agents.append(.chat("d"))
+        #expect(place.canGoBack)
+    }
+
     @Test func otherPagesKeepTheirOwnWayBack() {
         var place = ShellPlace()
         for page in [SignedInShell.AgentsRoute.project("p"), .automation(automation), .chat("d")] {

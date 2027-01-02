@@ -8,8 +8,7 @@ struct PaneKeysTests {
     @Test(arguments: [
         (.ownsKeys, true, true, true, .passesOn),
         (.textField, true, true, true, .endsEditing),
-        // In a chat the message field ends typing itself.
-        (.textField, true, true, false, .leavesPane),
+        (.textField, false, false, false, .endsEditing),
         (.other, true, true, true, .leavesPane),
         (.other, false, true, true, .closesInspector),
         (.other, false, false, true, .goesBack),

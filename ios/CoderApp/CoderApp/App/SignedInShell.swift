@@ -849,6 +849,7 @@ struct SignedInShell: View {
                     newChatPage.project = project
                     showsNewChat = true
                 },
+                onCovered: { place.setCovered(route, $0) },
                 onDeleted: {
                     place.leaveProject(projectID)
                     session.chatActions.toast = ProjectPageModel.deletedToast
@@ -1234,7 +1235,9 @@ struct SignedInShell: View {
     }
 
     private var shellActions: ShellActions {
-        ShellActions(canGoBack: layout == .regular && !place.showsPanel && (hidesChat || place.canGoBack), perform: perform)
+        // Over a covered page the command does nothing, but it has to take the key: the system's navigation bar
+        // would go back with it and lose what the user typed.
+        ShellActions(canGoBack: layout == .regular && !place.showsPanel && (hidesChat || place.canGoBack || place.isCovered), perform: perform)
     }
 
     private func perform(_ action: ShellActions.Action) {

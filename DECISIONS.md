@@ -4059,6 +4059,9 @@ A workspace, a project, an automation or a chat can lie over another page on the
   sheet is open.
 - **Escape** leads back from a workspace, a project and an automation, never from a chat: people
   press it there to end typing or to close a menu.
+- **A page that the project opens itself,** such as its instructions, skills or access, has the
+  system's Back. While it is open, Command [ does nothing and Escape only ends typing, so that text
+  that is not saved stays. Without that the system's navigation bar would take Command [.
 - **Order of Escape,** one step for each press: a dialog or a menu, what the message field does with
   it, typing in a field, the pane chosen with Tab, full size, the panel, then the page. Git at full
   size also leaves full size first. The terminal and a preview's page keep the key, also at full size.

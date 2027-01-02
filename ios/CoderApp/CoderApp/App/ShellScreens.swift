@@ -187,6 +187,7 @@ struct ProjectScreen: View {
     let onOpenChat: (Chat) -> Void
     let onOpenAutomation: (Automation) -> Void
     let onNewChat: (ChatProject) -> Void
+    let onCovered: (Bool) -> Void
     let onDeleted: () -> Void
 
     init(
@@ -195,6 +196,7 @@ struct ProjectScreen: View {
         onOpenChat: @escaping (Chat) -> Void,
         onOpenAutomation: @escaping (Automation) -> Void,
         onNewChat: @escaping (ChatProject) -> Void,
+        onCovered: @escaping (Bool) -> Void,
         onDeleted: @escaping () -> Void
     ) {
         _model = State(initialValue: ProjectPageModel(
@@ -209,6 +211,7 @@ struct ProjectScreen: View {
         self.onOpenChat = onOpenChat
         self.onOpenAutomation = onOpenAutomation
         self.onNewChat = onNewChat
+        self.onCovered = onCovered
         self.onDeleted = onDeleted
     }
 
@@ -220,6 +223,7 @@ struct ProjectScreen: View {
             chatMenu: { [actions] chat in AnyView(ChatActionsMenuContent(chat: chat, surface: .projectRow, actions: actions)) },
             onOpenAutomation: session.offersAutomations ? onOpenAutomation : nil,
             isOffline: session.agentsList.isOffline,
+            onCovered: onCovered,
             onDeleted: onDeleted
         )
     }
