@@ -36,6 +36,8 @@ internal fun SideColumn(
     onRail: (() -> Unit)?,
     running: Boolean,
     onWorkspace: (() -> Unit)?,
+    /** Takes the place of [onWorkspace] while the workspace lies over its chat. */
+    onBackToChat: (() -> Unit)?,
     onShare: (() -> Unit)?,
     onCreate: (() -> Unit)?,
     /** Takes the place of everything else. */
@@ -65,7 +67,8 @@ internal fun SideColumn(
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
             account()
             if (onRail != null) RoundButton(R.drawable.ic_menu, stringResource(R.string.rail_open), onClick = onRail)
-            if (onWorkspace != null || onShare != null) Column(Modifier.border(1.dp, colors.borderDefault, CircleShape)) {
+            if (onBackToChat != null) RoundButton(R.drawable.ic_back, stringResource(R.string.column_back_to_chat), onClick = onBackToChat)
+            else if (onWorkspace != null || onShare != null) Column(Modifier.border(1.dp, colors.borderDefault, CircleShape)) {
                 if (onWorkspace != null) {
                     val state = stringResource(R.string.column_workspace_running)
                     IconButton(onClick = onWorkspace, modifier = Modifier.size(48.dp)) {

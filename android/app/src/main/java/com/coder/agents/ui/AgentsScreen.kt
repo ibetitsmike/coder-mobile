@@ -175,6 +175,13 @@ internal fun AgentsHome(signedIn: SignedIn, home: Home, savedCount: Int, selecti
     LaunchedEffect(selection.opens) { if (selection.opens != opensBefore) widths.fullPreview?.place?.full = false }
     val focus = LocalFocusManager.current
     val forms = signedIn.automationForms
+    val backToChat = if (compact || !selection.workspaceOverChat || workspace.page == null || home.newWorkspace.shown ||
+        home.workspaces.terminal != null || home.workspaces.files != null ||
+        conversation?.view?.collectAsState()?.value?.failure == LoadFailure.Missing) null else ({
+        // As system Back, which ends the selection in the list first.
+        val batch = home.workspaces.batch
+        if (selection.place == HomeTab.Workspaces && batch.selecting) batch.end() else workspace.page = null
+    })
     fun rightPage() = when (selection.section) {
         HomeSection.Agents -> false
         HomeSection.Workspaces -> home.newWorkspace.shown || !selection.formOpen &&
@@ -250,7 +257,7 @@ internal fun AgentsHome(signedIn: SignedIn, home: Home, savedCount: Int, selecti
                 )
             },
             conversation = conversation, newChat = home.newChat, creator = home.chatWorkspace,
-            onChat = ::open, onRow = ::openRow, onTake = ::take, onProjectChat = { open(it, ofProject = true) }, onCreate = create, onSearch = ::search,
+            onBackToChat = backToChat, onChat = ::open, onRow = ::openRow, onTake = ::take, onProjectChat = { open(it, ofProject = true) }, onCreate = create, onSearch = ::search,
             onCreateAutomation = signedIn.automations?.let { feed ->
                 forms?.takeIf { automationCreateAllowed(it.createOrganizations) }?.let { { createAutomation(feed, it, selection) } }
             },
@@ -259,7 +266,7 @@ internal fun AgentsHome(signedIn: SignedIn, home: Home, savedCount: Int, selecti
                 WorkspaceScreen(home.workspaces, home.workspaceDetail, list, host, width, onChat = ::open, openDashboard = {
                     context.openWebLink(it)
                 }, creator = home.newWorkspace, onCreate = ::createWorkspace, selection = workspace, linkedRow = linkedWorkspace, signedIn = signedIn, requested = selection.workspaceId, onRequested = { selection.workspaceId = null },
-                    covers = !compact && selection.covers, onMade = selection::formMade, onTake = { row ->
+                    covers = !compact && selection.covers, columnBack = backToChat != null, onMade = selection::formMade, onTake = { row ->
                         take(HomeTab.Workspaces)
                         if (!compact) {
                             // What is open of this workspace shows again. Anything else gives way to its page.
@@ -481,6 +488,10 @@ internal class ChatSelection {
 
     /** Whether Back from what the right side shows leads to something else that is open. */
     val covers get() = section != HomeSection.Agents && agentsOpen || coveredByForms.isNotEmpty() || from != null || projectPage != null && (chatId != null || below != null)
+
+    /** Whether the page of a workspace lies over the open chat, which Back leads to. */
+    val workspaceOverChat get() = section == HomeSection.Workspaces && chatId != null && !creating && !formOpen &&
+        (coveredByForms.lastOrNull()?.section ?: HomeSection.Agents) == HomeSection.Agents
 
     /** After a page of the right side closed, the one below it shows, or else the start page of the list's place. */
     fun settle(page: Boolean) {
@@ -819,6 +830,8 @@ internal fun AgentsScreen(
     /** A row of the list was chosen. */
     onRow: (String) -> Unit = onChat,
     onTake: (HomeTab) -> Unit = {},
+    /** Leaves the workspace that lies over its chat in a wide window. */
+    onBackToChat: (() -> Unit)? = null,
     onCreate: () -> Unit,
     onCreateAutomation: (() -> Unit)? = null,
     onCreateWorkspace: (() -> Unit)? = null,
@@ -1095,6 +1108,7 @@ internal fun AgentsScreen(
                 onRail = widths::toggleRail.takeIf { !widths.railOpen && selection.withoutList },
                 running = view?.workspace?.status == BuildStatus.Running,
                 onWorkspace = view?.record?.workspaceId?.let { id -> { openWorkspace(id) } },
+                onBackToChat = onBackToChat,
                 onShare = if (shares) ({ actions.show(chat.id, ChatAction.Share) }) else null,
                 onCreate = when (place) {
                     HomeTab.Chats -> onCreate

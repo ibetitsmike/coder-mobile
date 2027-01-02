@@ -1198,4 +1198,27 @@ class ChatSelectionTest {
         const val other = "22222222-2222-4222-8222-222222222222"
         const val project = "33333333-3333-4333-8333-333333333333"
     }
+
+    @Test fun `a workspace lies over the chat that Back leads to`() {
+        val selection = ChatSelection().apply { fit(wide = true) }
+        selection.section = HomeSection.Workspaces
+        assertFalse(selection.workspaceOverChat)
+        selection.show(HomeTab.Chats)
+        selection.open("chat")
+        assertFalse(selection.workspaceOverChat)
+        selection.section = HomeSection.Workspaces
+        assertTrue(selection.workspaceOverChat)
+        selection.settle(page = false)
+        assertTrue(selection.showsChat)
+        // The form of a new workspace leaves by its own Back, its page leads to the chat again.
+        selection.openForm(HomeSection.Workspaces)
+        assertFalse(selection.workspaceOverChat)
+        selection.formMade()
+        assertTrue(selection.workspaceOverChat)
+        // New chat lies over the chat.
+        selection.settle(page = false)
+        selection.create()
+        selection.section = HomeSection.Workspaces
+        assertFalse(selection.workspaceOverChat)
+    }
 }
