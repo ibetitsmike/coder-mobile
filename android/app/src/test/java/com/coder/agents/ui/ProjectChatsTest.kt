@@ -66,7 +66,8 @@ class ProjectChatsTest {
     }
 
     @Test fun `the list moves once for a chat that opened elsewhere, and never for a tap`() = runTest {
-        val feed = ChatFeed(ChatQuery()) { ChatPage(listOf(chat(1), chat(2)), 2) }
+        var loaded = 0
+        val feed = ChatFeed(ChatQuery()) { loaded++; ChatPage(listOf(chat(1), chat(2)), 2) }
         val run = launch { feed.run() }
         val expansion = ProjectExpansion()
         val shown = mutableListOf<Pair<String, Boolean>>()
@@ -85,6 +86,11 @@ class ProjectChatsTest {
         assertEquals(id(2) to false, shown.last())
         find(3)
         assertEquals(2, shown.size)
+        // It was not there, and the list does not look again when it comes back.
+        val loads = loaded
+        expansion.found(null)
+        find(3)
+        assertEquals(loads, loaded)
         run.cancelAndJoin()
     }
 

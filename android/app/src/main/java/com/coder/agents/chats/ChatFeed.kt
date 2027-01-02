@@ -164,7 +164,7 @@ internal class ChatFeed(
     fun update(event: ChatWatch) {
         val active = activeChat
         // Several projects can be open at once, and a chat of another one is no reason to load this one again.
-        val elsewhere = query.projectId != null && event.chat.projectId != query.projectId && rows?.chat(event.chat.id) == null
+        val elsewhere = query.projectId != null && event.parentId == null && event.chat.projectId != query.projectId && rows?.chat(event.chat.id) == null
         apply { patch(it, event, active) }
         val invalidate = when (event.kind) {
             "created", "deleted", "project_change", "status_change" -> event.parentId == null || query.search.isNotBlank()

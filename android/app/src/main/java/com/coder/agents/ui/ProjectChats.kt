@@ -29,6 +29,7 @@ import com.coder.agents.ui.theme.CoderTheme
 import java.time.Instant
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** The title of a chat starts where the name of its project starts: the tile is 20 dp wider than the symbol. */
 private val chatIndent = 20.dp
@@ -40,6 +41,7 @@ internal class ProjectExpansion {
     private val projects = mutableStateMapOf<String, Boolean>()
     private var followed: Pair<String?, String?>? = null
     private var found: String? = null
+    private var missing: String? = null
     /** Of the chats in this list. Agents has its own. */
     val subagents = SubagentExpansion()
 
@@ -71,12 +73,12 @@ internal class ProjectExpansion {
     /** Looks for a chat that was opened elsewhere, once. [show] gets whether its row had to load. */
     suspend fun find(chat: String, feed: ChatFeed, show: suspend (Boolean) -> Unit) {
         if (chat == found) return
-        try {
-            val loaded = feed.rows?.chat(chat) == null
-            if (feed.seek(chat)) show(loaded)
-        } finally {
-            found = chat
-        }
+        // Here, so that a tap during the search counts.
+        found = chat
+        val loaded = feed.rows?.chat(chat) == null
+        // An archived chat is in no list, and each return would load further pages for it.
+        if (loaded && chat == missing) return
+        if (feed.seek(chat)) show(loaded) else missing = chat
     }
 }
 
@@ -181,12 +183,12 @@ internal fun ShowOpenChat(chats: ProjectChats, places: () -> ProjectPlaces, list
         var moved = false
         val hand = launch { snapshotFlow { listState.isScrollInProgress }.first { it }.also { moved = true } }
         chats.expansion.find(chat, feed) { loaded ->
-            // New rows need a place in the list first.
+            // New rows need a place in the list first. A search of the projects can hide them.
+            val index = withTimeoutOrNull(1_000) { snapshotFlow { currentPlaces().of(chat) }.first { it >= 0 } } ?: return@find
             if (loaded || listState.layoutInfo.visibleItemsInfo.isEmpty()) withFrameNanos { }
-            if (moved) return@find
-            val list = currentPlaces()
-            val index = list.of(chat)
-            if (index >= 0 && !listState.shows(list, index)) listState.requestScrollToItem(index, -listState.layoutInfo.viewportSize.height / 3)
+            if (!moved && !listState.shows(currentPlaces(), index)) {
+                listState.requestScrollToItem(index, -listState.layoutInfo.viewportSize.height / 3)
+            }
         }
         hand.cancel()
     }

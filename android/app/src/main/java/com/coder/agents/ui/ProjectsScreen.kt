@@ -120,7 +120,7 @@ internal fun ProjectsScreen(
         chats.step(next, places(), listState)
         true
     }
-    if (chats != null && !loading) ShowOpenChat(chats, ::places, listState)
+    if (chats != null && !loading) ShowOpenChat(chats, { places() }, listState)
     Column(Modifier.fillMaxSize().pageInsets()) {
         PageHeader(R.string.projects_title, search.takeIf { wide })
         PullToRefreshBox(isRefreshing = false, onRefresh = ::reload, modifier = Modifier.weight(1f)) {
