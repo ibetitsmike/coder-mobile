@@ -16,6 +16,7 @@
     <string name="chat_yesterday">Yesterday</string>
     <string name="chat_week">Past 7 days</string>
     <string name="chat_older">Older</string>
+    <string name="chat_row_project">Project %1$s</string>
     <string name="chat_now">now</string>
     <string name="chat_minutes">%1$dm</string>
     <string name="chat_hours">%1$dh</string>

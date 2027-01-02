@@ -39,6 +39,7 @@ object CoderType {
     val title = display.copy(fontSize = 24.sp, lineHeight = 30.sp, letterSpacing = (-0.01).em)
     val heading = body.copy(fontSize = 20.sp, lineHeight = 25.sp, fontWeight = FontWeight.SemiBold)
     val barTitle = body.copy(lineHeight = 22.sp, fontWeight = FontWeight.SemiBold)
+    val rowTitle = body.copy(lineHeight = 22.sp, fontWeight = FontWeight.Medium)
     val listTitle = body.copy(fontSize = 15.sp, lineHeight = 21.sp, fontWeight = FontWeight.Medium)
     val button = listTitle.copy(fontWeight = FontWeight.SemiBold)
     val bodySmall = body.copy(fontSize = 14.sp, lineHeight = 20.sp)

@@ -8,6 +8,7 @@
     <string name="working">Working</string>
     <string name="error">Error</string>
     <string name="pull_request_open">Pull request open</string>
+    <string name="pull_request_merged">Pull request merged</string>
     <string name="connect">Connect to a deployment</string>
     <string name="about_coder">About Coder</string>
 </resources>

@@ -93,10 +93,12 @@ class ChatSummaryTest {
         )
         val one = chats.first { it.id == "p1" }
         assertTrue(one.openPr)
+        assertFalse(one.mergedPr)
         assertEquals(74, one.additions)
         assertEquals(3, one.deletions)
         val merged = chats.first { it.id == "p2" }
         assertFalse(merged.openPr)
+        assertTrue(merged.mergedPr)
         assertEquals(0, merged.additions)
         assertEquals(0, merged.deletions)
         val branchOnly = chats.first { it.id == "p3" }

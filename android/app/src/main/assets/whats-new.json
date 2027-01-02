@@ -1,5 +1,11 @@
 [
   {
+    "number": 61,
+    "date": "2027-01-02",
+    "text": "New look: lists without cards, the logo at the top, a new bar at the bottom and a round button that creates.",
+    "try": "Open Workspaces and tap the button with two bubbles to go to a workspace's agent chat."
+  },
+  {
     "number": 60,
     "date": "2027-01-02",
     "text": "In a wide window the side menu slides in and out, and the way from a workspace back to its chat is at the right edge.",
