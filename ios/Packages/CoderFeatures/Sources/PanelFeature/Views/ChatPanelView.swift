@@ -83,10 +83,7 @@ public struct ChatPanelView: View {
             switch model.effectiveTab {
             case .summary:
                 if isInline {
-                    OverviewCards(
-                        panel: model, conversation: overview, automations: automations, project: project,
-                        onOpenChat: onOpenChat, onViewWorkspace: onViewWorkspace, attachmentBrowser: summaryAttachments
-                    )
+                    overviewCards
                 } else {
                     sheetOverview
                 }
@@ -102,6 +99,24 @@ public struct ChatPanelView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .background(isInline ? CoderColor.surfaceSecondary : CoderColor.surfacePrimary)
         .task(id: model.portsAgentID) { await model.runPorts() }
+    }
+
+    private var overviewCards: OverviewCards {
+        OverviewCards(
+            panel: model, conversation: overview, automations: automations, project: project,
+            onOpenChat: onOpenChat, onViewWorkspace: onViewWorkspace, attachmentBrowser: summaryAttachments
+        )
+    }
+
+    /// The card in parts, each short enough for one turn, for laying it out
+    /// before it opens. Not Terminal and Preview: their bodies make the
+    /// session and the page.
+    public var warmUpParts: [AnyView] {
+        let parts = [AnyView(PanelTabChips(model: model)), AnyView(overviewCards)]
+        switch model.effectiveTab {
+        case .summary, .git: return parts + [AnyView(self)]
+        case .terminal, .preview: return parts
+        }
     }
 
     private var sheetOverview: some View {
