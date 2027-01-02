@@ -3962,7 +3962,7 @@ The product owner drew the chat with its panel anew (P134 has the rest of the wi
   the keyboard over it. A page of Overview is its open section there.
 - **A project's page** has two columns only where each has 280 pt, more with larger text.
 
-### P138 iPad and the open Duo: the preview has its address at the bottom and a real full size (2027-01-02)
+### P139 iPad and the open Duo: the preview has its address at the bottom and a real full size (2027-01-02)
 
 - **Address bar:** round, below the page, with the address, full size and Reload. The page ends
   above it, so the bar never covers it. The lock shows only for https.
