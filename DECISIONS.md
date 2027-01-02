@@ -4023,3 +4023,29 @@ path kept its stream.
 - The panel beside or over the chat counts as on screen, also at full size.
 - The draft, the scroll position, the panel with its terminals and a message that is being
   sent stay as they are. None of them needs the stream.
+
+### P139 iPad and the open Duo: the preview has its address at the bottom and a real full size (2027-01-02)
+
+- **Address bar:** round, below the page, with the address, full size and Reload. The page ends
+  above it, so the bar never covers it. The lock shows only for https.
+- **Menu of the address:** the preview's name, Auto-refresh and Close. The capsules show from two
+  previews on.
+- **Auto-refresh** that is reconnecting or partial has a line above the bar, in the words of the
+  phone. At full size the Reload button has a dot, and VoiceOver reads the words.
+- **Keyboard:** while it is open the bar is gone and the page reaches the keyboard.
+- **Full size** of a preview is the page and a column with only two buttons, smaller and Reload.
+  List, rail, tabs, account and New chat are gone, also in a window with three panes. Smaller has the unread
+  count of the hidden list. Git and the terminal keep their full size from P137.
+- **Sign-in:** a preview that asks for a sign-in, whose sign-in failed, or that the user has not
+  opened yet leaves full size and cannot enter it. The address is always there to read then.
+- **Another chat** ends full size in every tab, because who opens one, such as a subagent, wants to
+  read it. Also when a project page comes in between. Back from a workspace or a project finds the
+  same chat as it was, at full size too. So does a restored window.
+- **Leaving:** smaller, Escape, a notification, a link and the list end a preview's full size.
+  While the focus is in the page, Escape belongs to the page alone: WKWebView does not tell
+  whether the page used the key, and no script is added to the page for it.
+- **Edge swipe:** it first only leaves full size, also of Git and the terminal. This is the swipe of
+  the navigation stack itself, which then works as before. The swipe that starts anywhere on the
+  page waits meanwhile. In wide windows a chat has no swipe back to its project, with or without
+  full size, as before this change.
+- **Folding** keeps the page, its state and the full size. The phone keeps its sheet.

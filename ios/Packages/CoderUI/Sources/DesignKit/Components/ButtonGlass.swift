@@ -10,5 +10,7 @@ extension View {
     /// Draws the glass of neighbouring buttons together. They never flow into each other.
     public func glassNeighbours() -> some View {
         GlassEffectContainer(spacing: 0) { self }
+            // Else the first button takes the frame of the whole row after the row was hidden from VoiceOver.
+            .accessibilityElement(children: .contain)
     }
 }

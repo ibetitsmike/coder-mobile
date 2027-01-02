@@ -108,6 +108,8 @@ struct PaneKeyboard: ViewModifier {
     let canCompose: Bool
     /// The panel at full size covers the chat, which then takes no keys.
     let hidesContent: Bool
+    /// Escape then leaves full size, unless the page has the keyboard.
+    var isFullPreview = false
     let hasSidebar: Bool
     let hasInspector: Bool
     let closeInspector: () -> Void
@@ -124,7 +126,7 @@ struct PaneKeyboard: ViewModifier {
             .environment(\.cycleChat, keys.cycle)
             .environment(\.toggleInspector, keys.inspector)
             .background {
-                IdleKeyboard(keys: keys, canCompose: canCompose && !hidesContent, hasChat: hasChat && !hidesContent, closeInspector: hasInspector ? closeInspector : nil)
+                IdleKeyboard(keys: keys, canCompose: canCompose && !hidesContent, hasChat: hasChat && !hidesContent, isFullPreview: isFullPreview, closeInspector: hasInspector ? closeInspector : nil)
                 if hasSidebar || hasInspector {
                     ZStack {
                         Button("Next pane") { movePane(step: 1) }.keyboardShortcut(.tab, modifiers: [])
@@ -166,13 +168,16 @@ private struct IdleKeyboard: UIViewRepresentable {
     let keys: PaneKeys
     let canCompose: Bool
     let hasChat: Bool
+    let isFullPreview: Bool
     let closeInspector: (() -> Void)?
+
+    private var takesKeys: Bool { canCompose || isFullPreview }
 
     func makeUIView(context: Context) -> Receiver { Receiver() }
 
     func updateUIView(_ view: Receiver, context: Context) {
         view.owner = self
-        let idle = keys.pane == nil && canCompose
+        let idle = keys.pane == nil && takesKeys
         if idle && !view.isFirstResponder { view.focusIfIdle() }
     }
 
@@ -205,21 +210,23 @@ private struct IdleKeyboard: UIViewRepresentable {
 
         func focusIfIdle() {
             DispatchQueue.main.async { [weak self] in
-                guard let self, let owner, owner.canCompose, owner.keys.pane == nil,
+                guard let self, let owner, owner.takesKeys, owner.keys.pane == nil,
                       window?.isKeyWindow == true, window?.rootViewController?.presentedViewController == nil,
-                      !(owner.keys.responder is UIKeyInput) else { return }
+                      owner.canCompose ? !(owner.keys.responder is UIKeyInput) : owner.keys.responder == nil else { return }
                 becomeFirstResponder()
             }
         }
 
         override func pressesBegan(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
-            guard let owner, owner.keys.pane == nil, owner.canCompose,
+            guard let owner, owner.keys.pane == nil, owner.takesKeys,
                   let key = presses.first?.key, key.modifierFlags.isDisjoint(with: [.command, .alternate, .control]) else {
                 super.pressesBegan(presses, with: event)
                 return
             }
             if key.keyCode == .keyboardEscape, let close = owner.closeInspector {
                 close()
+            } else if !owner.canCompose {
+                super.pressesBegan(presses, with: event)
             } else if key.keyCode == .keyboardSpacebar && owner.hasChat {
                 owner.keys.scroll = TranscriptScrollRequest(key.modifierFlags.contains(.shift) ? .up : .down)
             } else if key.characters.count == 1, key.characters.unicodeScalars.allSatisfy({

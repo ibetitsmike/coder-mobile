@@ -41,6 +41,9 @@ public final class PreviewAutoRefresh {
         return isPartial ? L10n.string("preview.autoRefresh.partial.help") : nil
     }
 
+    /// Changes on disk may not reload the preview now.
+    var isLimited: Bool { isOn && help != nil }
+
     /// Watches while the task runs, which is while the preview is on screen.
     func run() async {
         for await event in events() {
