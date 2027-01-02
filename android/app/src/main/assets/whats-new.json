@@ -1,5 +1,17 @@
 [
   {
+    "number": 53,
+    "date": "2027-01-02",
+    "text": "A new start page: the figure comes out of its corner, and the ways in are below it.",
+    "try": "Sign out, or leave the demo, and tap the figure to see it again."
+  },
+  {
+    "number": 52,
+    "date": "2027-01-01",
+    "text": "TalkBack reads the lines of a terminal and says new output.",
+    "try": "Turn on TalkBack, open a terminal and swipe through its lines."
+  },
+  {
     "number": 51,
     "date": "2027-01-01",
     "text": "Change the text size of the terminal with two fingers. Every terminal keeps it.",

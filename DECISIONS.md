@@ -89,6 +89,8 @@ it failed.
 
 ### O5 Duo opened: the status bar is inline at the top, like Safari (2026-11-20)
 
+P133 replaces this for the signed-in wide layout. The start page and the closed Duo keep it.
+
 Do not give the status bar its own trailing column, which is the system
 default (Apple's Settings app does it). As Safari does on the opened Duo, the
 regular layout's top bar (screen 29: sidebar toggle, avatar, centered Agents,
@@ -739,7 +741,8 @@ On iOS:
   Control it stays. The room at the end of a list never changes with it.
 - Search and filter stand together, and the search field opens below the header.
   Selecting workspaces is the button beside that field and in a row's menu.
-- In the demo the badge "Demo" stands in the place of the picture.
+- In the demo the badge "Demo" stands left of the page's title, and in wide windows
+  under the picture. A tap leaves the demo (P18).
 - Send feedback is in the panel only in a build from TestFlight, not in the demo. It
   opens the app's page in TestFlight, which has the form, so the app has none of its
   own as Android does (P86, product owner, 2027-01-01). Apple documents no link to
@@ -749,29 +752,15 @@ On iOS:
 - Every tab keeps its own pages, as tabs do on iOS. A project or a chat that is open
   in a tab is still there after another tab.
 - The bar is also gone in an open workspace and while workspaces are selected. It
-  stays on the page of an automation, where a tap on Automate goes to the list.
+  stays on the page of an automation, where a tap on Automations goes to the list.
 - The figure's number comes from the user's unfiltered chat list, which stays loaded
   under a filter. It takes no other request, so it knows the chats of the loaded pages.
 - When a Duo opens or closes, every tab keeps its pages, and Settings and the panel
   stay open.
 - Notifications opens the inbox as a sheet, so closing it returns to the page before.
 
-**iPad and the open Duo** have the same places in the top bar (product owner,
-2027-01-01).
-
-- The bar has the list's button, the places, the search and the picture, which opens
-  the same panel from the right. The usage rings, the bell, the quick filters and the
-  project menu are gone here too. A bar without room for the names shows the symbols
-  alone, and then one menu.
-- The figure stands at the bottom left on a small field of the color of the phone's
-  bar, with the same rules. It has a strip of its own below the list, so it covers no
-  row and takes no taps from one. It is not there while the list is hidden or the
-  keyboard is open, or in a window lower than 480 pt.
-- Projects and Automate have their list on the left and the chosen page on the right.
-  Without one the right side says to choose one. A second tap on the tab closes the
-  page. A chat opened from a page stands over it, with the arrow back.
-- Settings opens from the panel in place of the tab's panes, and then no tab is
-  selected. A tab leaves it. "Automations" there leads to Automate.
+**iPad and the open Duo** have the same places in a rail at the left side since
+2027-01-02 (P133), with the same figure, header parts and panel.
 
 **Wide windows on Android**, from 600 dp, have the same places in a bar at the left
 side (product owner, 2026-12-31).
@@ -1131,9 +1120,9 @@ handoff's voice for device-only screens. Approved copy:
 
 | Where | Copy |
 |---|---|
-| Start page | "Try a demo" (P131; Android until it follows: "Try the Demo") |
+| Start page | "Try a demo" (P131) |
 | The account badge (replaces the avatar on narrow Android phones) | "Demo" |
-| iOS: a badge left of each page's title, which leaves the demo at once | "Demo" (spoken "Exit demo") |
+| iOS: a badge left of each page's title, in wide windows under the account picture, which leaves the demo at once | "Demo" (spoken "Exit demo") |
 | iOS: the account panel's head, with a picture of a duck | "Demo user", "Signed into Coder demo" |
 | The Settings row that stands in for "Sign Out" | "Exit Demo" |
 | Where a deployment's host shows (the deployment pill, the Settings account row) | "Coder Demo" |
@@ -1697,15 +1686,17 @@ the newest call interactive (`handoff/docs/07-behavior-conversation.md` section
 ### P38 The Android terminal uses ConnectBot's termlib (2026-12-22)
 
 iOS uses SwiftTerm, which has no Android version. Android uses
-`org.connectbot:termlib` 0.2.0, a Compose terminal around libvterm.
+`org.connectbot:termlib` (0.6.0 since 2027-01-01), a Compose terminal around libvterm.
 
 | Option | License | Size | Upkeep and fit |
 |---|---|---|---|
-| termlib | Apache-2.0, libvterm MIT | About 3 MB of native code per ABI | Active, made for ConnectBot's SSH client. Has selection, IME input and TalkBack support |
+| termlib | Apache-2.0, libvterm MIT | About 3.7 MB of native code per ABI | Active, made for ConnectBot's SSH client. Has selection, IME input and TalkBack support |
 | xterm.js in a WebView | MIT | Small, uses the system WebView | The web's own emulator, but typing and touch selection go through the WebView |
 | Termux terminal-view | Apache-2.0 modules in a GPLv3 repository | Small | Not on Maven Central, tied to a local process |
 
-- Versions after 0.2.0 need a newer Kotlin. It raises Compose from 1.10 to 1.11.
+- An emulator that is closed throws on input, and the keyboard can deliver some late. So
+  the app closes it one second after its connection ended and nothing shows it.
+- Inline images are off, which is the library's default.
 - Its `appcompat` and `material` dependencies are left out, as its code uses
   neither.
 - The socket stays in app code with the bearer token, so no cookie is needed.
@@ -3772,13 +3763,18 @@ for any other code.
 The product owner's demo of 2027-01-01 replaces the page of `Onboarding-Welcome`. It has
 the logo, the figure as thin lines, "Start building your autonomous agent workflows",
 "Connect to a deployment", "Try a demo" and "About Coder". The sample rows, the long text
-and the badge are gone. Colors follow O1. iOS has it, and Android gets the same.
+and the badge are gone. Colors follow O1. Both apps have it.
 
 - The lines are the demo's. Both apps test their port against
   `shared/fixtures/contracts/onboarding-figure.json`.
-- It plays on a fresh start of an app without accounts, for 5.6 seconds. The final picture
-  is there at once after a link, a share, a sign-out, an ended session, the demo, and back
-  from a later page. A rotation or a fold does not start it again.
+- It plays for 5.6 seconds each time the page newly comes up, also beside the address form
+  and for someone who has accounts: at a start of the app, after a sign-out, an ended
+  session or the demo, and when the user switches the deployment (product owner,
+  2027-01-02). The final picture is there at once after a link, with a share, and back from
+  a later page on a phone. A rotation, a fold or a return to the app goes on where it was.
+- Beside the address form it goes on while the user types or takes the next step.
+- On a phone someone who has accounts gets the address form without this page, and so does
+  Add Deployment everywhere.
 - A tap ends it, and a tap at the end plays it again. The buttons can be used as soon as
   they show.
 - With less motion it is the final picture, without blinks and swing. With VoiceOver or
@@ -3790,6 +3786,18 @@ and the badge are gone. Colors follow O1. iOS has it, and Android gets the same.
   scrolls, so every button stays in reach.
 - On the iPad and the open Duo the page stands left of the address form, without
   "Connect to a deployment", because the form is the way in.
+
+On Android (2027-01-02):
+
+- It plays each time the page newly comes up: a cold start, a sign-out, an ended session and
+  the end of the demo. The final picture is there at once after a link or a share, after back
+  from the address, and with the animations of the system off. A rotation, a fold or the
+  background does not start it again.
+- With TalkBack the headline and the buttons are there from the start, and the figure plays.
+- From 752 dp the logo and the figure stand left of the headline and the buttons, also in
+  landscape on a phone. Where there is no room for the eyes the figure goes and the page
+  scrolls.
+- "Switch deployment" stays, below "Connect to a deployment", while other accounts exist.
 
 ### P132 iOS: the address form is a sheet, and the address is checked while it is typed (2027-01-01)
 
@@ -3810,7 +3818,55 @@ into the sheet and back with everything in it.
 - The check after a pause never opens a session that is signed in. Return, a recent
   deployment, "Try Again" and "Continue in browser" do (P127).
   Return and a recent deployment do so also while a check runs.
+- Typing the address of a deployment that is signed in does not check its client again. The
+  client belongs to the tokens of the session. Only Coder's own "invalid_token" makes the app
+  register a new client. Any other answer is an error and changes nothing.
 - The demo says "Signs in with your identity provider" and "No client secret is stored". The
   app does not know how the deployment signs people in, so it says that the browser does it.
 - The sheet can be closed at any time. It keeps the address, and a sign-in that runs ends as
   in P127. After the sign-in it closes, and the page with the choices comes.
+
+### P133 iPad and the open Duo: a rail, one right side and a column (2027-01-02)
+
+The product owner drew the wide layout anew. It replaces the top bar with the places (O19,
+screens 29 and 30). The layout still goes by size class and width, never by device.
+
+**The rail** is a column at the left edge over the full height.
+
+- On top a round button closes it. Then come the places with an icon over the label: Agents,
+  Projects, Automations and Workspaces. At the foot stands the figure, larger than on the
+  phone, with the same movements and rules. It is gone while the keyboard is open.
+- While the rail is closed, a round button with three lines stands left of the list's title.
+  The rail is open at the first start, and the choice is kept on the device.
+- The labels keep their size with large text, as in the phone's bar. Holding one shows it
+  large. In a low window the places move up, then they scroll.
+
+**The list** has a large title, and search and filter in a pill beside it. The groups are
+outlined cards.
+
+- The search field opens below the title. It ends with the button for "Search or jump to",
+  which had its place in the top bar. Cmd K stays.
+- The lists have the phone's groups, so the tabs of Projects, the states of Workspaces and
+  the filter for paused automations are gone. A status from the filter sheet of Workspaces
+  brings its chips back, as on the phone.
+- Projects can be searched by name here. A row has the name and below it the number of the
+  user's own chats, the automations and a sign for a shared project. The server tells only
+  the own chats. Automations are counted only when the whole list was read without a filter.
+  What is unread, works or needs the user stands at the end of the row.
+- Dragging the divider to the left edge, or the shortcut, hides the list. Then the rail shows
+  in any case. Its top button, with the unread count, and a tap on a place bring the list back.
+
+**One right side for all places.** A place changes only the list. A row of the list replaces
+the page on the right, and a link in a page changes only the right side. So a chat stays
+open while the user looks through the projects. A second tap on a place scrolls its list
+to the top. When the Duo closes, the page on the right is shown in its tab, and when it
+opens, the list is the one of that tab. Settings takes both sides, and the page is there
+again after it.
+
+**The column** at the right edge has the picture, which opens the panel, then for an open
+chat its workspace and "Share", and at the bottom a button that creates what the list holds,
+for those who may. The chat's header keeps the title, the status, the workspace with its
+menu, the three dots and the button of the inspector.
+
+On the open Duo the system draws the clock and the signs at the top of this column
+(`toolbarVerticalBehavior`), which O5 had turned off.

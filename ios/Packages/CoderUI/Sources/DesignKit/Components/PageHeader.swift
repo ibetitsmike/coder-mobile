@@ -128,6 +128,21 @@ private struct PageHeaderTitle: ViewModifier {
     }
 }
 
+/// The search over everything, which the regular layout offers in a list's open search field.
+public struct JumpSearch {
+    let label: String
+    let action: @MainActor () -> Void
+
+    public init(label: String, action: @escaping @MainActor () -> Void) {
+        self.label = label
+        self.action = action
+    }
+}
+
+extension EnvironmentValues {
+    @Entry public var jumpSearch: JumpSearch?
+}
+
 /// The search field a page shows under its header.
 public struct PageSearchField: View {
     let placeholder: String
@@ -136,6 +151,7 @@ public struct PageSearchField: View {
     let isFocused: FocusState<Bool>.Binding
     let onSubmit: () -> Void
     let onClear: () -> Void
+    @Environment(\.jumpSearch) private var jumpSearch
 
     public init(
         _ placeholder: String, clearLabel: String, text: Binding<String>, isFocused: FocusState<Bool>.Binding,
@@ -166,6 +182,19 @@ public struct PageSearchField: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(clearLabel)
+            }
+            if let jumpSearch {
+                Button(action: jumpSearch.action) {
+                    Image(systemName: "text.magnifyingglass")
+                        .foregroundStyle(CoderColor.contentPrimary)
+                        .frame(width: CoderMetrics.touchTarget, height: CoderMetrics.touchTarget)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .hoverEffect(.highlight)
+                .help(jumpSearch.label)
+                .accessibilityLabel(jumpSearch.label)
+                .padding(.trailing, -CoderMetrics.space8)
             }
         }
         .padding(.horizontal, CoderMetrics.space12)

@@ -120,7 +120,7 @@ struct DemoModeTests {
         if case .onboarding = app.phase { true } else { false }
     }
 
-    @Test func theStartPagePlaysOnlyOnAFreshStart() throws {
+    @Test func theStartPagePlaysEachTimeItComesUp() throws {
         let suite = "demo-mode-tests-\(UUID().uuidString)"
         let defaults = try #require(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
@@ -136,7 +136,22 @@ struct DemoModeTests {
         #expect(isAtRest(other) == false)
         other.enterDemo()
         other.exitDemo()
-        #expect(isAtRest(other) == true)
+        #expect(isAtRest(other) == false)
+
+        // Someone with an account finds it beside the address form.
+        let address = try #require(URL(string: "https://coder.example.com"))
+        let saved = SavedAccount(
+            deployment: try #require(DeploymentID(baseURL: address)), userID: "u", username: "ada", name: "Ada",
+            avatarURL: nil, lastUsedAt: .now, signedOut: true
+        )
+        let accounts = AccountDirectory(defaults: defaults)
+        accounts.upsert(saved)
+        let known = AppModel(auth: AuthService(store: MemoryStore(), accounts: accounts, transport: Offline()), defaults: defaults)
+        #expect(isAtRest(known) == false)
+        known.signInAgain(saved)
+        #expect(isAtRest(known) == false)
+        known.switchDeployment()
+        #expect(isAtRest(known) == false)
     }
 
     @Test func theDemoKnowsAtTheStartThatItCreatesWorkspaces() async throws {

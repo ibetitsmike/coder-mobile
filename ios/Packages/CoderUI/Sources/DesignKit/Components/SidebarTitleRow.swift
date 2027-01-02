@@ -1,42 +1,133 @@
 import SwiftUI
 
-/// The title over a list of the regular layout, with the button that creates one of its items.
+/// Opens the rail of places, from the title of the list while the rail is closed.
+public struct OpenRail {
+    let label: String
+    let action: @MainActor () -> Void
+
+    public init(label: String, action: @escaping @MainActor () -> Void) {
+        self.label = label
+        self.action = action
+    }
+}
+
+extension EnvironmentValues {
+    @Entry public var openRail: OpenRail?
+}
+
+/// The title over a list of the regular layout, with the page's search and filter.
 public struct SidebarTitleRow: View {
     let title: String
-    let createLabel: String
-    let systemImage: String
-    let onCreate: (() -> Void)?
+    let search: PageHeader.Search?
+    let filter: PageHeader.Filter?
+    @Environment(\.openRail) private var openRail
+    @Environment(\.dynamicTypeSize) private var typeSize
 
-    public init(_ title: String, createLabel: String, systemImage: String, onCreate: (() -> Void)?) {
+    public init(_ title: String, search: PageHeader.Search? = nil, filter: PageHeader.Filter? = nil) {
         self.title = title
-        self.createLabel = createLabel
-        self.systemImage = systemImage
-        self.onCreate = onCreate
+        self.search = search
+        self.filter = filter
     }
 
     public var body: some View {
-        HStack {
-            ExitDemoBadge()
-            Text(verbatim: title)
-                .coderTextStyle(.title, size: 20)
-                .foregroundStyle(CoderColor.contentPrimary)
-                .accessibilityAddTraits(.isHeader)
-            Spacer(minLength: 0)
-            if let onCreate {
-                Button(action: onCreate) {
-                    Label(createLabel, systemImage: systemImage)
-                        .labelStyle(.iconOnly)
-                        .font(.system(size: 18, weight: .medium))
-                        .foregroundStyle(CoderColor.contentPrimary)
-                        .frame(width: CoderMetrics.touchTarget, height: CoderMetrics.touchTarget)
-                        .contentShape(Circle())
-                }
-                .buttonStyle(.plain)
-                .hoverEffect(.highlight)
-                .help(createLabel)
-                .accessibilityShowsLargeContentViewer()
-            }
+        // Largest text has no room for both in one row.
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: CoderMetrics.space4))
+            : AnyLayout(HStackLayout(spacing: CoderMetrics.space12))
+        layout {
+            leading
+            if !typeSize.isAccessibilitySize { Spacer(minLength: 0) }
+            pill
         }
-        .frame(minHeight: CoderMetrics.touchTarget)
+        .frame(maxWidth: .infinity, minHeight: CoderMetrics.touchTarget, alignment: .leading)
+        .padding(.horizontal, CoderMetrics.space16)
+        .padding(.vertical, CoderMetrics.space8)
+        // Beside the controls of an iPad window.
+        .containerCornerOffset(.leading, sizeToFit: true)
+        .background(CoderColor.surfacePrimary)
+    }
+
+    private var leading: some View {
+        HStack(spacing: CoderMetrics.space12) {
+            if let openRail {
+                RoundIconButton(openRail.label, systemImage: "line.3.horizontal", action: openRail.action)
+            }
+            Text(verbatim: title)
+                .coderTextStyle(.rowTitle, size: 26)
+                .foregroundStyle(CoderColor.contentPrimary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.5)
+                .accessibilityAddTraits(.isHeader)
+        }
+    }
+
+    @ViewBuilder
+    private var pill: some View {
+        if search != nil || filter != nil {
+            HStack(spacing: 0) {
+                if let search {
+                    button(search.label, systemImage: "magnifyingglass", action: search.open)
+                }
+                if let filter {
+                    button(
+                        filter.spokenLabel,
+                        systemImage: filter.isActive ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease",
+                        action: filter.open
+                    )
+                }
+            }
+            .overlay { Capsule().strokeBorder(CoderColor.border, lineWidth: 1) }
+        }
+    }
+
+    private func button(_ label: String, systemImage: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: systemImage)
+                .font(.system(size: 17, weight: .medium))
+                .foregroundStyle(CoderColor.contentPrimary)
+                .frame(width: CoderMetrics.touchTarget, height: CoderMetrics.touchTarget)
+                .contentShape([.interaction, .hoverEffect], Circle())
+        }
+        .buttonStyle(.plain)
+        .hoverEffect(.highlight)
+        .help(label)
+        .accessibilityLabel(label)
+        .accessibilityShowsLargeContentViewer { Label(label, systemImage: systemImage) }
+    }
+}
+
+/// A round outlined button of the regular layout's rail, lists and column.
+public struct RoundIconButton: View {
+    let label: String
+    let systemImage: String
+    let badge: String?
+    let action: () -> Void
+
+    public init(_ label: String, systemImage: String, badge: String? = nil, action: @escaping () -> Void) {
+        self.label = label
+        self.systemImage = systemImage
+        self.badge = badge
+        self.action = action
+    }
+
+    public var body: some View {
+        Button(action: action) {
+            Image(systemName: systemImage)
+                .font(.system(size: 16, weight: .medium))
+                .foregroundStyle(CoderColor.contentPrimary)
+                .frame(width: CoderMetrics.touchTarget, height: CoderMetrics.touchTarget)
+                .overlay { Circle().strokeBorder(CoderColor.border, lineWidth: 1) }
+                .contentShape([.interaction, .hoverEffect], Circle())
+                .overlay(alignment: .topTrailing) {
+                    if let badge {
+                        UnreadBadge(label: badge).dynamicTypeSize(.large).offset(x: 4, y: -4).accessibilityHidden(true)
+                    }
+                }
+        }
+        .buttonStyle(.plain)
+        .hoverEffect(.highlight)
+        .help(label)
+        .accessibilityLabel(label)
+        .accessibilityShowsLargeContentViewer { Label(label, systemImage: systemImage) }
     }
 }

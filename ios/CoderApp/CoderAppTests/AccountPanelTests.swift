@@ -26,19 +26,21 @@ struct AccountPanelTests {
     @Test func tabsAreReadWithoutThem() async throws {
         let labels = try await labels(argument: "CoderInitialTab", value: "agents", until: "Search chats")
         #expect(!labels.contains("Exit Demo"))
-        let read = labels.filter { ["Agents", "Chats", "Projects", "Workspaces", "New chat"].contains($0) }
+        let read = labels.filter { ["Agents", "Projects", "Workspaces", "New chat"].contains($0) }
         // The first is the page's title.
-        #expect(read == ["Chats", "New chat", "Agents", "Projects", "Workspaces"], "\(read)")
+        #expect(read == ["Agents", "New chat", "Agents", "Projects", "Workspaces"], "\(read)")
     }
 
-    @Test func theBadgeLeavesTheDemoAtOnce() async throws {
-        _ = try await labels(argument: "CoderInitialTab", value: "agents", until: "Exit demo") { window in
+    @Test(arguments: [(ShellLayout.compact, CGSize(width: 393, height: 852)), (.regular, CGSize(width: 1000, height: 700))])
+    func theBadgeLeavesTheDemoAtOnce(layout: ShellLayout, size: CGSize) async throws {
+        _ = try await labels(argument: "CoderInitialTab", value: "agents", until: "Exit demo", layout: layout, size: size) { window in
             var seen: Set<ObjectIdentifier> = []
             let badge = find("Exit demo", in: window, seen: &seen)
             #expect(badge.map { $0.accessibilityFrame.height >= 44 } == true)
             #expect(badge?.accessibilityActivate() == true)
             var left = false
-            for _ in 0..<40 where !left {
+            // The start page shows its buttons after its animation.
+            for _ in 0..<120 where !left {
                 try? await Task.sleep(for: .milliseconds(100))
                 seen = []
                 left = find("Try a demo", in: window, seen: &seen) != nil
@@ -49,20 +51,36 @@ struct AccountPanelTests {
 
     @Test func theBarKeepsTouchesFromTheRowsBehindIt() async throws {
         _ = try await labels(argument: "CoderInitialTab", value: "agents", until: "Search chats") { window in
-            @MainActor func reachesTheList(_ x: CGFloat, _ y: CGFloat) -> Bool {
-                var view = window.hitTest(CGPoint(x: x, y: y), with: nil)
-                while let current = view, !(current is UICollectionView) { view = current.superview }
-                return view != nil
-            }
-            #expect(reachesTheList(196, 400))
+            #expect(reachesTheList(196, 400, in: window))
             let bottom = window.bounds.maxY - window.safeAreaInsets.bottom
-            #expect(!reachesTheList(196, window.bounds.maxY - 4))
-            #expect(!reachesTheList(8, bottom - 44))
-            #expect(!reachesTheList(385, bottom - 44))
+            #expect(!reachesTheList(196, window.bounds.maxY - 4, in: window))
+            #expect(!reachesTheList(8, bottom - 44, in: window))
+            #expect(!reachesTheList(385, bottom - 44, in: window))
         }
     }
 
-    private func labels(argument: String, value: Any, until expected: String, check: (UIWindow) async -> Void = { _ in }) async throws -> [String] {
+    /// The list beside the rail keeps its touches down to the edge of the window.
+    @Test func theFigureLeavesTheRowsBesideItTheirTouches() async throws {
+        let labels = try await labels(
+            argument: "CoderInitialTab", value: "agents", until: "Close menu",
+            layout: .regular, size: CGSize(width: 1000, height: 420)
+        ) { window in
+            let bottom = window.bounds.maxY
+            #expect(!reachesTheList(45, bottom - 20, in: window))
+            for x in [110, 140, 260] { #expect(reachesTheList(CGFloat(x), bottom - 20, in: window), "\(x)") }
+        }
+        #expect(labels.contains { $0.hasPrefix("Agents") })
+        #expect(labels.contains("New chat"))
+    }
+
+    private func reachesTheList(_ x: CGFloat, _ y: CGFloat, in window: UIWindow) -> Bool {
+        var view = window.hitTest(CGPoint(x: x, y: y), with: nil)
+        while let current = view, !(current is UICollectionView) { view = current.superview }
+        return view != nil
+    }
+
+    private func labels(argument: String, value: Any, until expected: String,
+                        layout: ShellLayout = .compact, size: CGSize = CGSize(width: 393, height: 852), check: (UIWindow) async -> Void = { _ in }) async throws -> [String] {
         // SwiftUI builds its accessibility tree only for an assistive
         // client; this is the switch XCUITest flips.
         if let lib = dlopen("/usr/lib/libAccessibility.dylib", RTLD_NOW), let sym = dlsym(lib, "_AXSSetAutomationEnabled") {
@@ -73,11 +91,11 @@ struct AccountPanelTests {
         defer { UserDefaults.standard.removeObject(forKey: argument) }
         let scene = try #require(UIApplication.shared.connectedScenes.lazy.compactMap { $0 as? UIWindowScene }.first)
         let window = UIWindow(windowScene: scene)
-        window.frame = CGRect(x: 0, y: 0, width: 393, height: 852)
+        window.frame = CGRect(origin: .zero, size: size)
         window.rootViewController = UIHostingController(rootView: HarnessDemo()
-            .environment(\.shellLayout, .compact)
-            .environment(\.windowWidth, 393)
-            .environment(\.windowHeight, 852))
+            .environment(\.shellLayout, layout)
+            .environment(\.windowWidth, size.width)
+            .environment(\.windowHeight, size.height))
         window.makeKeyAndVisible()
         defer { window.isHidden = true }
         var found: [String] = []

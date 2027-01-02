@@ -3,12 +3,6 @@ import SwiftUI
 
 /// The bar of the phones with the button above it. The page fades out behind both.
 struct ShellBottomBar: View {
-    struct Create {
-        let title: LocalizedStringKey
-        var isEnabled = true
-        let action: () -> Void
-    }
-
     /// What the end of a page needs to scroll free of the bar, without and with the button.
     static func room(withButton: Bool) -> CGFloat {
         barHeight + bottomGap + (withButton ? buttonGap + buttonHeight + 16 : 16)
@@ -19,7 +13,7 @@ struct ShellBottomBar: View {
         tightBottom + BottomBar.tightHeight + (withButton ? tightGap + tightButton + 16 : 16)
     }
 
-    private static let tightBottom: CGFloat = 20
+    private static let tightBottom = TuckingFigure.bottom
     private static let tightGap: CGFloat = 12
     private static let tightButton: CGFloat = 48
     private static let barHeight: CGFloat = 72
@@ -30,7 +24,7 @@ struct ShellBottomBar: View {
     let tabs: [BottomBarTab]
     let selection: BottomBarTab
     let needsYou: Int
-    let create: Create?
+    let create: ShellCreate?
     let tucking: BarTucking
     let onSelect: (BottomBarTab) -> Void
     @State private var motion = CoderFigureMotion()
@@ -112,7 +106,7 @@ struct ShellBottomBar: View {
         .ignoresSafeArea(.container, edges: .bottom)
     }
 
-    private func tightButton(_ create: Create) -> some View {
+    private func tightButton(_ create: ShellCreate) -> some View {
         let shape = RoundedRectangle(cornerRadius: 12, style: .continuous)
         return Button(action: create.action) {
             Label(create.title, systemImage: "plus")

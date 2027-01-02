@@ -162,4 +162,70 @@ struct ShellPlaceTests {
         #expect(place.projects == [.project("p")])
         #expect(place.automations == [.automation(automation)])
     }
+
+    @Test func anotherListLeavesTheOpenPageAlone() {
+        var place = ShellPlace()
+        place.agents = [.chat("a")]
+        place.showList(.projects)
+        #expect(place.tab == .projects)
+        #expect(place.detail == .agents)
+        #expect(place.visibleChatID == "a")
+        place.showList(.workspaces)
+        #expect(place.visibleChatID == "a")
+        place.showList(.agents)
+        #expect(place.detail == .agents)
+    }
+
+    @Test func aRowOfTheListReplacesTheOpenPage() {
+        var place = ShellPlace()
+        place.agents = [.chat("a")]
+        place.showList(.projects)
+        place.show(.projects)
+        place.projects = [.project("p")]
+        place.closeHiddenPages()
+        #expect(place.detail == .projects)
+        #expect(place.openChatIDs.isEmpty)
+        #expect(place.projects == [.project("p")])
+    }
+
+    @Test func aLinkInThePageLeavesTheListAlone() {
+        var place = ShellPlace()
+        place.agents = [.chat("a")]
+        place.showPage(of: .workspaces, in: .regular)
+        #expect(place.tab == .agents)
+        #expect(place.detail == .workspaces)
+        #expect(place.visibleChatID == nil)
+        place.showPage(of: .agents, in: .regular)
+        #expect(place.detail == .agents)
+        place.showPage(of: .workspaces, in: .compact)
+        #expect(place.tab == .workspaces)
+    }
+
+    @Test func foldingShowsTheOpenPageInItsTab() {
+        var place = ShellPlace()
+        place.agents = [.chat("a")]
+        place.showList(.projects)
+        place.fold(into: .compact, settings: settings)
+        #expect(place.tab == .agents)
+        #expect(place.visibleChatID == "a")
+        place.fold(into: .regular, settings: settings)
+        #expect(place.tab == .agents)
+        #expect(place.detail == .agents)
+    }
+
+    @Test func thePageComesBackAfterSettings() {
+        var place = ShellPlace()
+        place.agents = [.chat("a")]
+        place.showList(.projects)
+        place.openSettings(in: .regular)
+        #expect(place.detail == .settings)
+        #expect(place.visibleChatID == nil)
+        place.closeHiddenPages()
+        place.showList(.workspaces)
+        #expect(place.visibleChatID == "a")
+        place.openSettings(in: .regular)
+        place.fold(into: .compact, settings: settings)
+        #expect(place.tab == .agents)
+        #expect(place.showsSettings)
+    }
 }

@@ -81,7 +81,7 @@ struct BottomBar: View {
             let layout = Self.layout(width: proxy.size.width, titles: tabs.map(\.title))
             HStack(spacing: 0) {
                 Button(action: { motion.tap() }) {
-                    figure(hasGlow: true).frame(width: layout.strip, height: height, alignment: .bottomLeading)
+                    figure.frame(width: layout.strip, height: height, alignment: .bottomLeading)
                 }
                 .buttonStyle(.plain)
                 .contentShape(Rectangle())
@@ -103,34 +103,23 @@ struct BottomBar: View {
         .allowsHitTesting(!isTucked)
         .opacity(isTucked ? 0 : 1)
         .animation(.easeInOut(duration: 0.2), value: isTucked)
-        .offset(y: isTucked ? Self.tuckedOffset.height : 0)
+        .offset(y: isTucked ? TuckingFigure.tuckedOffset.height : 0)
         .overlay(alignment: .bottomLeading) {
             // The glow has to end at the bar, and the figure may pass its top edge.
-            if isTight {
-                figure(hasGlow: false)
-                    .frame(height: height, alignment: .bottomLeading)
-                    .clipShape(OpenTop(cornerRadius: 16))
-                    // Without the bar the glow has no edge to end at. A black figure needs it on a dark page.
-                    .shadow(color: glow.opacity(isTucked ? (colorScheme == .dark ? 0.2 : 0.1) : 0), radius: 5, x: -3)
-                    .shadow(color: glow.opacity(isTucked ? (colorScheme == .dark ? 0.25 : 0.12) : 0), radius: 25, x: -14, y: -10)
-                    .offset(isTucked ? Self.tuckedOffset : .zero)
-            }
+            if isTight { TuckingFigure(motion: motion, isTucked: isTucked) }
         }
-        .padding(.horizontal, 16)
+        .padding(.horizontal, TuckingFigure.leading)
         .accessibilityElement(children: .contain)
         .accessibilityAddTraits(.isTabBar)
         .modifier(FigureLife(motion: motion, needsYou: needsYou > 0))
     }
 
-    private static let tuckedOffset = CGSize(width: -14, height: 46)
     private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: 16, style: .continuous) }
 
-    private var glow: Color { colorScheme == .dark ? .white : .black }
-
-    private func figure(hasGlow: Bool) -> some View {
-        CoderFigure(pose: motion.pose, hasGlow: hasGlow)
+    private var figure: some View {
+        CoderFigure(pose: motion.pose)
             .frame(width: 96, height: 72)
-            .scaleEffect(isTight ? 1.05 : 1, anchor: .bottomLeading)
+            .scaleEffect(isTight ? TuckingFigure.scale : 1, anchor: .bottomLeading)
     }
 
     private static func titleWidth(_ titles: [String], size: CGFloat) -> CGFloat {
@@ -178,6 +167,34 @@ struct BottomBar: View {
         .accessibilityShowsLargeContentViewer {
             Label(tab.title, systemImage: tab.systemImage)
         }
+    }
+}
+
+/// The figure of the low bar, which can look over the lower edge of the screen without the bar.
+struct TuckingFigure: View {
+    static let scale: CGFloat = 1.05
+    /// The bar's place on the screen, from which the figure moves.
+    static let leading: CGFloat = 16
+    static let bottom: CGFloat = 20
+    static let tuckedOffset = CGSize(width: -14, height: 46)
+    /// What shows above the screen's edge, also while a chat needs the user.
+    static let tuckedHeight: CGFloat = 60
+
+    let motion: CoderFigureMotion
+    var isTucked = true
+    @Environment(\.colorScheme) private var colorScheme
+
+    var body: some View {
+        let glow: Color = colorScheme == .dark ? .white : .black
+        CoderFigure(pose: motion.pose, hasGlow: false)
+            .frame(width: 96, height: 72)
+            .scaleEffect(Self.scale, anchor: .bottomLeading)
+            .frame(height: BottomBar.tightHeight, alignment: .bottomLeading)
+            .clipShape(OpenTop(cornerRadius: 16))
+            // Without the bar the glow has no edge to end at. A black figure needs it on a dark page.
+            .shadow(color: glow.opacity(isTucked ? (colorScheme == .dark ? 0.2 : 0.1) : 0), radius: 5, x: -3)
+            .shadow(color: glow.opacity(isTucked ? (colorScheme == .dark ? 0.25 : 0.12) : 0), radius: 25, x: -14, y: -10)
+            .offset(isTucked ? Self.tuckedOffset : .zero)
     }
 }
 

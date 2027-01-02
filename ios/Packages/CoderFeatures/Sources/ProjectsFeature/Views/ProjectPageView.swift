@@ -242,7 +242,7 @@ public struct ProjectPageView: View {
                     .foregroundStyle(CoderColor.contentSecondary)
             }
         }
-        // Regular: the pane starts under the shell's top bar, not a
+        // Regular: the pane starts at the window's top, not under a
         // navigation bar, so the header keeps the design's gap below it.
         .padding(.top, layout == .regular ? CoderMetrics.space20 : CoderMetrics.space8)
     }

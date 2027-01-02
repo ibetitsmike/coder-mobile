@@ -146,14 +146,17 @@ public struct DeploymentProbe: Sendable {
             var stored = saved
             stored.registrationClientURI = clientURI(saved.registrationClientURI)
             stored.endpoints = endpoints
-            let (_, response) = try await http.send(OAuth2Requests.clientConfiguration(stored))
+            let (data, response) = try await http.send(OAuth2Requests.clientConfiguration(stored))
             if (200..<300).contains(response.statusCode) {
                 if stored != saved { try save(stored, deployment) }
                 return stored
             }
-            if response.statusCode == 429 { throw .rateLimited }
-            // 401 `Client not found` or `Invalid registration access token`:
-            // the client was deleted on the server. Register again.
+            // Only the server itself can say that it does not know the client any more
+            // (`Client not found`, `registration.go:539-608`). The error page of a proxy
+            // must not cost a session its client.
+            guard [401, 403].contains(response.statusCode),
+                  OAuth2HTTP.oauthError(data)?.error == .unknown("invalid_token")
+            else { throw OAuth2HTTP.failure(status: response.statusCode, data: data) }
             try save(nil, deployment)
         }
 

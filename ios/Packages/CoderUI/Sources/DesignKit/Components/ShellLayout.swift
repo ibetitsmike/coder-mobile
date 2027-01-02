@@ -21,32 +21,48 @@ public enum ShellLayout: Sendable, Equatable {
     }
 }
 
-/// O5: where the system draws the status bar inside a tall top safe area at
-/// the trailing corner (the opened Duo with its vertical bar disabled), the
-/// regular top bar fills that safe area and stops short of the status bar.
-public struct InlineStatusBar: Sendable, Equatable {
-    /// The top safe area the bar fills.
-    public var height: CGFloat
-    /// The width the status bar keeps at the bar's trailing end.
-    public var trailingInset: CGFloat
+/// A compact window whose top safe area holds a whole bar row has the status bar in that row.
+enum StatusBarRow {
+    /// 44 pt buttons with 12 pt above and below.
+    static let height: CGFloat = 68
+}
 
-    public init(height: CGFloat, trailingInset: CGFloat) {
+/// O5: the column of the opened Duo's vertical status bar, which the system
+/// keeps free at one side of the window.
+public struct StatusColumn: Sendable, Equatable {
+    public var leading: CGFloat = 0
+    public var trailing: CGFloat = 0
+    /// How far the clock and the signs reach down.
+    public var height: CGFloat = 0
+
+    public init(leading: CGFloat = 0, trailing: CGFloat = 0, height: CGFloat = 0) {
+        self.leading = leading
+        self.trailing = trailing
         self.height = height
-        self.trailingInset = trailingInset
     }
 
-    /// The bar row's height: 44 pt buttons with 12 pt above and below.
-    public static let barHeight: CGFloat = 68
+    /// The safe areas that the rail and the column fill.
+    public func edges(isRailOpen: Bool) -> Edge.Set {
+        var edges: Edge.Set = []
+        if trailing > 0 { edges.insert(.trailing) }
+        if leading > 0, isRailOpen { edges.insert(.leading) }
+        return edges
+    }
 
     /// `occlusions` are the active occlusion regions in window coordinates,
     /// leading-based (mirrored for right to left).
-    public static func resolve(windowWidth: CGFloat, safeAreaTop: CGFloat, occlusions: [CGRect]) -> InlineStatusBar? {
-        guard safeAreaTop >= barHeight else { return nil }
-        let trailingCorner = occlusions.filter { region in
-            region.minY <= 0.5 && region.maxX >= windowWidth - 0.5 && region.minX > windowWidth / 2
+    public static func resolve(windowWidth: CGFloat, leading: CGFloat, trailing: CGFloat, occlusions: [CGRect]) -> StatusColumn {
+        let sides = [
+            (StatusColumn(trailing: trailing), CGRect(x: windowWidth - trailing, y: 0, width: trailing, height: 1)),
+            (StatusColumn(leading: leading), CGRect(x: 0, y: 0, width: leading, height: 1)),
+        ]
+        for (column, top) in sides where top.width > 0 {
+            guard let height = occlusions.filter({ $0.intersects(top) && $0.width <= top.width + 1 }).map(\.maxY).max() else { continue }
+            var column = column
+            column.height = height
+            return column
         }
-        guard let minX = trailingCorner.map(\.minX).min() else { return nil }
-        return InlineStatusBar(height: safeAreaTop, trailingInset: windowWidth - minX)
+        return StatusColumn()
     }
 }
 
@@ -87,7 +103,7 @@ private struct ShellLayoutReader: ViewModifier {
             .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.top } action: { safeAreaTop = $0 }
             .environment(\.shellLayout, layout)
             .environment(\.isShortCompact, layout == .compact && size.height > 0 && size.height < ShellLayout.shortCompactHeight)
-            .environment(\.sharesBarRowWithStatusBar, layout == .compact && safeAreaTop >= InlineStatusBar.barHeight)
+            .environment(\.sharesBarRowWithStatusBar, layout == .compact && safeAreaTop >= StatusBarRow.height)
             .environment(\.windowHeight, size.height)
             .environment(\.windowWidth, size.width)
     }
@@ -101,12 +117,27 @@ extension View {
     }
 }
 
+private struct PlaceListStyle: ViewModifier {
+    @Environment(\.shellLayout) private var layout
+
+    func body(content: Content) -> some View {
+        if layout == .regular {
+            // The rows draw the outline of their card, which a grouped list would clip.
+            content.listStyle(.plain)
+                .contentMargins(.horizontal, CoderMetrics.space16, for: .scrollContent)
+                .contentMargins(.top, 0, for: .scrollContent)
+        } else {
+            content.listStyle(.insetGrouped)
+        }
+    }
+}
+
 private struct PaneListMargins: ViewModifier {
     @Environment(\.shellLayout) private var layout
 
     func body(content: Content) -> some View {
         if layout == .regular {
-            // Under the regular top bar a list starts at its top edge, not
+            // A list starts at the top edge of its pane, not
             // below the space a hidden large title would take.
             content.contentMargins(.top, CoderMetrics.space8, for: .scrollContent)
         } else {
@@ -116,6 +147,11 @@ private struct PaneListMargins: ViewModifier {
 }
 
 extension View {
+    /// The list of one of the four places.
+    public func placeListStyle() -> some View {
+        modifier(PlaceListStyle())
+    }
+
     /// The top margin of a list that leads a regular pane.
     public func paneListMargins() -> some View {
         modifier(PaneListMargins())
