@@ -76,6 +76,18 @@ internal class ProjectInstructionsModel(
     }
 }
 
+/** Drafts whose page gave way without Back, for example to a row of the list. They show when it opens again. */
+internal class ProjectInstructionsDrafts {
+    private val kept = mutableMapOf<String, Pair<String, String>>()
+
+    fun open(model: ProjectInstructionsModel): ProjectInstructionsEditor = kept[model.project.id]
+        ?.let { (base, draft) -> ProjectInstructionsEditor(model, base, draft) } ?: ProjectInstructionsEditor(model)
+
+    fun keep(project: String, editor: ProjectInstructionsEditor) {
+        if (editor.dirty) kept[project] = editor.base to editor.draft else kept -= project
+    }
+}
+
 // The editor's draft (ProjectInstructionsDialog.tsx). The saver keeps it across
 // rotation and a killed process until it is saved or discarded.
 internal class ProjectInstructionsEditor(

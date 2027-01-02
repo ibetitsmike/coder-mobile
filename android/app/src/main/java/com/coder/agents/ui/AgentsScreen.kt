@@ -917,6 +917,7 @@ internal fun AgentsScreen(
         if (pageSearch.isNotBlank()) delay(500)
         pageSearched = pageSearch
     }
+    val instructionsDrafts = retain(source) { ProjectInstructionsDrafts() }
     val pageAutomations = projectAutomations?.let { create -> selection.projectPage?.let { retain(it, source) { create() } } }
     // The project page's own chat feed. It sends only `archived:false` with its
     // project_id, like the web's project chats list (queries/chats.ts:1398-1423):
@@ -1154,6 +1155,7 @@ internal fun AgentsScreen(
                     else key(selection.projectPage) {
                         ProjectPage(host, source, actions, pins, loadedProjects, projectError, { revision++ }, pageFeed,
                             PageSearch(pageSearch, { pageSearch = it }, R.string.projects_page_search, searchesPage, { searchesPage = it }),
+                            instructionsDrafts,
                             pageAutomations, selection::openAutomation,
                             onChat = onProjectChat, onNewChat = { project ->
                                 selection.creatingProjectId = project.id

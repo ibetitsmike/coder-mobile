@@ -318,4 +318,13 @@ class ProjectSkillsModelTest {
         assertThrows(SessionExpired::class.java) { runBlocking { skills.load() } }
         assertFalse(skills.failed)
     }
+
+    @Test fun `a pasted file that is not imported is unsaved`() = runBlocking {
+        val editor = editor(FakeSource())
+        editor.load()
+        assertFalse(editor.unsaved)
+        editor.editImport("---")
+        assertFalse(editor.dirty)
+        assertTrue(editor.unsaved)
+    }
 }

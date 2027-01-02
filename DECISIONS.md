@@ -4071,3 +4071,12 @@ A workspace, a project, an automation or a chat can lie over another page on the
   the list and leaves a diff alone, but a drag over the panel's tabs left the chat. At full size the
   edge swipe still leaves full size (P139).
 - Windows with the phone's layout stay as they were.
+
+### P141 Android: what is typed in a project's forms is not lost (2027-01-02)
+
+- **Creating or editing a project** asks "Discard unsaved changes?" on Cancel, Back and a swipe, as
+  the instructions and the skills do. A skill also asks when a pasted file is not imported yet.
+- **The instructions in a wide window** can give way to a row of the list, New chat or a
+  notification. That does not ask. The draft stays with its project and shows when the instructions
+  open again, as an automation's form does. It is gone once it is saved or discarded, or when the
+  app is stopped.

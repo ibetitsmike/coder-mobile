@@ -242,7 +242,7 @@ private fun SkillEditorSheet(model: ProjectSkillsModel, name: String?, onClose: 
     // Unsaved edits keep the sheet open behind the confirmation.
     fun canClose(): Boolean {
         if (editor.saving) return false
-        if (editor.dirty && !editor.isReadOnly) confirmDiscard = true
+        if (editor.unsaved) confirmDiscard = true
         return !confirmDiscard
     }
     AgentSheet(onDismissRequest = onClose, canHide = ::canClose) {

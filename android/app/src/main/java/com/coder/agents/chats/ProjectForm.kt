@@ -163,7 +163,7 @@ internal class ProjectForm(
         get() = Value(name.trim(), description.trim(), icon.trim(), organizationID)
 
     // isDirty: anything typed, compared to the initial values.
-    private val isDirty: Boolean
+    val isDirty: Boolean
         get() = name != initial.name || description != initial.description ||
             icon != initial.icon || organizationID != initial.organizationID
 

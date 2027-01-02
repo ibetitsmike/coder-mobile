@@ -28,6 +28,7 @@ import com.coder.agents.chats.ChatSharingModel
 import com.coder.agents.chats.EmojiPickerModel
 import com.coder.agents.chats.ProjectAccessModel
 import com.coder.agents.chats.ProjectForm
+import com.coder.agents.chats.ProjectInstructionsDrafts
 import com.coder.agents.chats.ProjectInstructionsModel
 import com.coder.agents.chats.SkinTone
 import com.coder.agents.chats.decodeEmojiData
@@ -247,7 +248,7 @@ class DesignActivity : ComponentActivity() {
                             } else {
                                 val model = remember { ProjectInstructionsModel(SampleSource, project) }
                                 LaunchedEffect(model) { model.load() }
-                                ProjectInstructionsScreen(model, ::finish)
+                                ProjectInstructionsScreen(model, remember { ProjectInstructionsDrafts() }, ::finish)
                             }
                         }
                         "project-skills" -> {
