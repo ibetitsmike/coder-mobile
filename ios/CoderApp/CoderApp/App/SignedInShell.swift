@@ -137,6 +137,10 @@ struct SignedInShell: View {
                 }
             }
             .accessibilityHidden(place.showsPanel)
+            // Here because the chain below is at the limit of what the compiler checks as one expression.
+            .onChange(of: FullPreviewPlace(chatID: visibleChatID, isFull: isFullPreview)) { old, new in
+                if old.mustEnd(before: new) { isPanelExpanded = false }
+            }
             accountPanel
         }
         .onAppear {
@@ -310,9 +314,6 @@ struct SignedInShell: View {
                     keys.focus(.content)
                 }
             }
-        }
-        .onChange(of: FullPreviewPlace(chatID: visibleChatID, isFull: isFullPreview)) { old, new in
-            if old.mustEnd(before: new) { isPanelExpanded = false }
         }
         // A dialog's "Go to workspace parameters": the workspace's detail
         // takes the request and opens the form.
