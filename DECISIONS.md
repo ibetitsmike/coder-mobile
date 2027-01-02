@@ -759,6 +759,18 @@ On iOS:
 - Settings opens from the panel in place of the tab's panes, and then no tab is
   selected. A tab leaves it. "Automations" there leads to Automate.
 
+On Android, from the product owner's demo (2027-01-02):
+
+- The places and their pages are called Agents, Projects, Automations and Workspaces. Above
+  and below, "Chats" and "Automate" are the first and the third. All four labels shrink
+  together until the longest fits.
+- The end of the chat list has "View archived chats", and the archived list has "Back to
+  active chats". The filter sheet keeps the same choice.
+- The panel has "Help & support" with the support links of the deployment, also those for
+  the web's navbar, because the app has none. Without any it opens the deployment's docs,
+  else coder.com/docs. One link opens at once, more open below the row. The demo opens
+  coder.com/docs.
+
 **Wide windows on Android**, from 600 dp, have the same places in a bar at the left
 side (product owner, 2026-12-31).
 
@@ -1118,9 +1130,10 @@ handoff's voice for device-only screens. Approved copy:
 | Where | Copy |
 |---|---|
 | Start page | "Try a demo" (P131) |
-| The account badge (replaces the avatar on narrow Android phones) | "Demo" |
+| Android: a badge left of each page's title, which leaves the demo at once (2027-01-02) | "Demo" (spoken "Exit Demo") |
+| Android: the head of the account panel and of Settings, with a picture of a duck | "Demo user"; in the panel also "Signed into Coder demo" |
 | The Settings row that stands in for "Sign Out" | "Exit Demo" |
-| Where a deployment's host shows (the deployment pill, the Settings account row) | "Coder Demo" |
+| Where a deployment's host shows (the deployment pill, the Settings account row) | "Coder Demo" (Android: "Coder demo") |
 | Android, unavailable deployment link or demo startup failure | "Not available in the demo." |
 | The demo account | "Demo User" (`demo`), organization "Demo" |
 | The demo's models | "Demo Fast", "Demo Deep", provider "Demo models" |

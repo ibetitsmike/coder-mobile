@@ -58,7 +58,7 @@ internal fun PageAccountButton(
             },
         contentAlignment = Alignment.Center,
     ) {
-        if (demo) DemoBadge() else Avatar(host, avatar, 40.dp, initials = initials, radius = 8.dp)
+        if (demo) DemoPicture(40.dp, radius = 8.dp) else Avatar(host, avatar, 40.dp, initials = initials, radius = 8.dp)
         if (limited) {
             Box(
                 Modifier.align(Alignment.TopEnd).offset(x = 2.dp, y = (-2).dp)
