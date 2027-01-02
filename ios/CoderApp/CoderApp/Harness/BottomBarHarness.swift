@@ -14,7 +14,6 @@ private struct HarnessBottomBar: ViewModifier {
     let selection: BottomBarTab
     let create: ShellCreate
     private let defaults = UserDefaults.standard
-    @Environment(\.usesTightShell) private var isTight
     @Environment(\.shellLayout) private var layout
 
     @ViewBuilder func body(content: Content) -> some View {
@@ -31,7 +30,7 @@ private struct HarnessBottomBar: ViewModifier {
             }
             CreateTab(create: create)
         }
-        .bottomTabBar(isTight: isTight)
+        .bottomTabBar()
         .environment(\.placeTitles, BottomBarTab.allCases.map(\.title))
     }
 }

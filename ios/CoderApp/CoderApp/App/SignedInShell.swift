@@ -79,7 +79,6 @@ struct SignedInShell: View {
     @State private var windowAnchor = WindowAnchor()
     /// In the list of the regular layout.
     @State private var listAnchor = WindowAnchor()
-    @Environment(\.usesTightShell) private var usesTightShell
 
     init(app: AppModel, session: SignedInSession) {
         self.app = app
@@ -465,7 +464,7 @@ struct SignedInShell: View {
                 }
                 if let create { CreateTab(create: create) }
             }
-            .bottomTabBar(isTight: usesTightShell)
+            .bottomTabBar()
             .environment(\.placeTitles, BottomBarTab.allCases.filter { $0 != .automations || automationsPage(in: \.automations) != nil }.map(\.title))
             .workspaceActionsPresentations(session.workspaceActions)
             .accessibilityHidden(place.showsSettings)
