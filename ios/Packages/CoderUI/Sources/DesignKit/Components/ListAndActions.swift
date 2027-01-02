@@ -15,6 +15,7 @@ extension View {
                 isSelected ? CoderColor.surfaceQuaternary.opacity(0.5) : CoderColor.surfaceSecondary
             }
         }
+        .listRowSeparator(layout == .regular ? .hidden : .automatic)
     }
 
     private func surfaceListRow(minHeight: CGFloat = CoderMetrics.rowMinHeight, @ViewBuilder background: () -> some View) -> some View {

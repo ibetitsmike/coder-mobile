@@ -543,7 +543,16 @@ public struct ConversationView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             if isLoaded {
                 if hasActionsMenu {
-                    GlassCircleMenu { actionsMenuItems }
+                    Menu { actionsMenuItems } label: {
+                        Image(systemName: "ellipsis")
+                            .font(.system(size: 17, weight: .medium))
+                            .rotationEffect(.degrees(90))
+                            .foregroundStyle(CoderColor.contentPrimary)
+                            .frame(width: CoderMetrics.touchTarget, height: CoderMetrics.touchTarget)
+                            .contentShape([.interaction, .hoverEffect], Circle())
+                    }
+                    .buttonStyle(.plain)
+                    .hoverEffect(.highlight)
                         .accessibilityLabel(L10n.string("conversation.actions"))
                         .help(L10n.string("conversation.actions"))
                 }
@@ -569,10 +578,11 @@ public struct ConversationView: View {
                 .background {
                     if isOn { Circle().fill(CoderColor.surfaceInvertPrimary) }
                 }
+                .overlay { Circle().strokeBorder(CoderColor.border, lineWidth: 1) }
                 .contentShape([.interaction, .hoverEffect], Circle())
-                .glassEffect(isOn ? .identity : .regular.interactive(), in: Circle())
         }
         .buttonStyle(.plain)
+        .hoverEffect(.highlight)
         .accessibilityLabel(L10n.string("conversation.toggleInspector"))
         .help(L10n.string("conversation.toggleInspector.shortcut"))
         .accessibilityAddTraits(isOn ? .isSelected : [])

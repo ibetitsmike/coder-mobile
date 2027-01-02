@@ -121,7 +121,7 @@ struct HarnessRegular: View {
         case .workspaces: .workspaces
         case .settings: .settings
         case .project: .projects
-        default: .agents
+        default: UserDefaults.standard.string(forKey: "CoderInitialTab").flatMap(SignedInShell.TabID.init) ?? .agents
         }
         _selection = State(initialValue: tab)
         let conversation = conversation ?? voice.map(VoiceModeHarness.conversation) ?? ConversationHarness.model(queued: false)
@@ -245,7 +245,13 @@ struct HarnessRegular: View {
         switch variant {
         case .chats, .panel, .overview:
             TwoPane(inspector: prefersPanelOpen, showsLeading: showsSidebar, hideLeading: { if !sidebarHidden { toggleSidebar() } }) {
-                NavigationStack { agentsList }
+                NavigationStack {
+                    if selection == .projects {
+                        ProjectsListView(model: projects, automationCounts: [ProjectsHarness.platformID: 2]) { _ in }
+                    } else {
+                        agentsList
+                    }
+                }
             } detail: {
                 NavigationStack {
                     ConversationWithPanel(

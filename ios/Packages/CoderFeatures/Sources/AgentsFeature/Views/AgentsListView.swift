@@ -454,7 +454,7 @@ public struct AgentsListView: View {
         // relying on List to reconfigure the cell.
         .listRowSeparator(.hidden)
         .overlay(alignment: .bottom) {
-            if showsSeparator {
+            if showsSeparator, layout == .compact {
                 Rectangle()
                     .fill(CoderColor.border)
                     .frame(height: 1)

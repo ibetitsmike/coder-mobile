@@ -1551,6 +1551,50 @@
           }
         }
       }
+    },
+    "list.count.chat": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 chat"
+          }
+        }
+      }
+    },
+    "list.count.chats": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld chats"
+          }
+        }
+      }
+    },
+    "list.count.automation": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 automation"
+          }
+        }
+      }
+    },
+    "list.count.automations": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld automations"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

@@ -35,6 +35,9 @@ public struct CardRowBackground: View {
         let edge = CardEdge(position: position)
         edge.fill(isSelected ? CoderColor.surfaceSecondary : CoderColor.surfacePrimary)
             .overlay { edge.stroke(CoderColor.border, lineWidth: 1) }
+            .overlay(alignment: .bottom) {
+                if !position.isBottom { CoderColor.border.frame(height: 1) }
+            }
     }
 }
 

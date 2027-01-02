@@ -11,6 +11,8 @@ public struct ProjectsListView: View {
     let onDeleted: (String) -> Void
     /// The project open beside the list on regular.
     let selectedProjectID: String?
+    /// Of the projects that have some, as far as the app knows.
+    let automationCounts: [String: Int]
     @State private var query = ""
     @State private var showsSearch = false
     @FocusState private var searchFocused: Bool
@@ -19,11 +21,13 @@ public struct ProjectsListView: View {
     public init(
         model: ProjectsListModel,
         selectedProjectID: String? = nil,
+        automationCounts: [String: Int] = [:],
         onDeleted: @escaping (String) -> Void = { _ in },
         onOpenProject: @escaping (ChatProject) -> Void
     ) {
         self.model = model
         self.selectedProjectID = selectedProjectID
+        self.automationCounts = automationCounts
         self.onDeleted = onDeleted
         self.onOpenProject = onOpenProject
     }
@@ -132,7 +136,14 @@ public struct ProjectsListView: View {
 
     private func projectRow(_ row: ProjectsListModel.Row, index: Int, of section: ProjectsListModel.Section) -> some View {
         Button { onOpenProject(row.project) } label: {
-            ProjectRowView(row: row).contentShape(Rectangle())
+            Group {
+                if layout == .regular {
+                    ProjectCountsRow(row: row, automations: automationCounts[row.id] ?? 0)
+                } else {
+                    ProjectRowView(row: row)
+                }
+            }
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .listRow(CardPosition(index: index, count: section.rows.count), isSelected: row.project.id == selectedProjectID, in: layout)
@@ -202,6 +213,67 @@ public struct ProjectsListView: View {
         }
         .secondaryActionStyle()
         .disabled(!model.canCreate)
+    }
+}
+
+/// One project in the regular layout: its name over its counts, and what is new at the end.
+struct ProjectCountsRow: View {
+    let row: ProjectsListModel.Row
+    let automations: Int
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.isStatusStale) private var isStatusStale
+
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 30)) { context in
+            HStack(spacing: CoderMetrics.space12) {
+                ProjectIcon(name: row.project.name, icon: row.project.icon)
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack(spacing: CoderMetrics.space4) {
+                        Text(verbatim: row.project.name)
+                            .coderTextStyle(.rowTitle)
+                            .foregroundStyle(CoderColor.contentPrimary)
+                            .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
+                        if row.isPinned {
+                            Image(systemName: "pin.fill")
+                                .font(.caption2)
+                                .foregroundStyle(CoderColor.contentSecondary)
+                        }
+                    }
+                    HStack(spacing: CoderMetrics.space4) {
+                        Text(verbatim: ProjectsListModel.counts(row, automations: automations))
+                            .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
+                        if row.project.memberCount > 0, !ProjectsListModel.isOwnerOnly(row.project) {
+                            Text(verbatim: "·")
+                            Image(systemName: "person.2").imageScale(.small)
+                        }
+                    }
+                    .coderTextStyle(.caption)
+                    .foregroundStyle(CoderColor.contentSecondary)
+                }
+                Spacer(minLength: 0)
+                news
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text(verbatim: [row.project.name, row.project.description].filter { !$0.isEmpty }.joined(separator: ", ")))
+            .accessibilityValue(Text(verbatim: ProjectsListModel.counts(row, automations: automations) + ". " + ProjectsListModel.describe(row, now: context.date)))
+            .accessibilityAddTraits(.isButton)
+        }
+    }
+
+    private var news: some View {
+        HStack(spacing: CoderMetrics.space8) {
+            switch row.activity {
+            case .needsAttention: Image(systemName: "exclamationmark.circle").foregroundStyle(CoderColor.warning)
+            case .thinking where !isStatusStale: WorkingSpinner(size: 14)
+            default: EmptyView()
+            }
+            if row.unreadCount > 0 {
+                Text(row.unreadCount, format: .number)
+                    .coderTextStyle(.rowTitle)
+                    .foregroundStyle(CoderColor.contentPrimary)
+                Circle().fill(CoderColor.contentLink).frame(width: 8, height: 8)
+            }
+        }
     }
 }
 

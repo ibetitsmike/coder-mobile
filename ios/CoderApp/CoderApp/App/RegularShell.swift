@@ -155,9 +155,10 @@ private struct PlaceRail: View {
     let showList: (() -> Void)?
     let onClose: () -> Void
     let onSelect: (BottomBarTab) -> Void
+    @State private var height: CGFloat = 0
 
     var body: some View {
-        VStack(spacing: CoderMetrics.space12) {
+        VStack(spacing: 0) {
             Group {
                 if let showList {
                     RoundIconButton(String(localized: "Show list"), systemImage: "sidebar.left", badge: listBadge, action: showList)
@@ -167,10 +168,11 @@ private struct PlaceRail: View {
             }
             .padding(.top, CoderMetrics.space8)
             ScrollView {
-                VStack(spacing: CoderMetrics.space4) {
+                VStack(spacing: 9) {
                     ForEach(tabs, id: \.self, content: place)
                 }
-                .padding(.bottom, TuckingFigure.tuckedHeight)
+                .padding(.top, gap)
+                .padding(.bottom, RailFigure.height)
             }
             .scrollBounceBehavior(.basedOnSize)
             .scrollIndicators(.hidden)
@@ -180,9 +182,10 @@ private struct PlaceRail: View {
         // Below the controls of an iPad window.
         .containerCornerOffset(.top, sizeToFit: true)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
         .background(CoderColor.surfaceSecondary.ignoresSafeArea())
         .overlay(alignment: .bottomLeading) {
-            if let motion { figure(motion) }
+            if let motion { RailFigure(motion: motion) }
         }
         .ignoresSafeArea(.keyboard)
     }
@@ -213,24 +216,41 @@ private struct PlaceRail: View {
         .accessibilityShowsLargeContentViewer { Label(tab.title, systemImage: tab.systemImage) }
     }
 
-    private func figure(_ motion: CoderFigureMotion) -> some View {
-        TuckingFigure(motion: motion)
-            .overlay(alignment: .bottomLeading) { target(motion) }
-            .padding(.leading, TuckingFigure.leading)
-            .padding(.bottom, TuckingFigure.bottom)
+    /// Under the X, in the middle of the room that a low window leaves.
+    private var gap: CGFloat { min(48, max(CoderMetrics.space8, height - 52 - CGFloat(tabs.count) * 69 - RailFigure.height)) }
+}
+
+/// The figure at the foot of the rail, larger than over the bar of the phone.
+private struct RailFigure: View {
+    /// What shows above the edge of the screen.
+    static let height: CGFloat = 76
+    private static let size = CGSize(width: 96, height: 72)
+    private static let scale: CGFloat = 1.41
+    private static let offset = CGSize(width: -4, height: 6)
+
+    let motion: CoderFigureMotion
+    @Environment(\.colorScheme) private var colorScheme
+
+    var body: some View {
+        let isDark = colorScheme == .dark
+        let glow: Color = isDark ? .white : .black
+        CoderFigure(pose: motion.pose, hasGlow: false)
+            .frame(width: Self.size.width, height: Self.size.height)
+            .scaleEffect(Self.scale, anchor: .bottomLeading)
+            .shadow(color: glow.opacity(isDark ? 0.25 : 0.1), radius: 7, x: -3)
+            .shadow(color: glow.opacity(isDark ? 0.3 : 0.12), radius: 34, x: -14, y: -14)
+            .overlay(alignment: .bottomLeading) {
+                // The body alone takes taps.
+                Color.clear
+                    .frame(width: Self.size.width, height: Self.size.height)
+                    .contentShape(CoderFigureBody())
+                    .onTapGesture { motion.tap() }
+                    .scaleEffect(Self.scale, anchor: .bottomLeading)
+            }
+            .offset(Self.offset)
             .frame(maxHeight: .infinity, alignment: .bottom)
             .ignoresSafeArea(.container, edges: .bottom)
             .accessibilityHidden(true)
-    }
-
-    /// The body alone takes taps.
-    private func target(_ motion: CoderFigureMotion) -> some View {
-        Color.clear
-            .frame(width: 96, height: 72)
-            .contentShape(CoderFigureBody())
-            .onTapGesture { motion.tap() }
-            .scaleEffect(TuckingFigure.scale, anchor: .bottomLeading)
-            .offset(TuckingFigure.tuckedOffset)
     }
 }
 
@@ -256,7 +276,17 @@ struct ChatColumnPill: View {
                         .accessibilityValue(Text(verbatim: workspace.statusLabel))
                 }
                 if let share {
-                    button("square.and.arrow.up", color: CoderColor.contentSecondary, label: String(localized: "Share chat"), action: share)
+                    Button(action: share) {
+                        ShareGlyph()
+                            .foregroundStyle(CoderColor.contentSecondary)
+                            .frame(width: CoderMetrics.touchTarget, height: CoderMetrics.touchTarget)
+                            .contentShape([.interaction, .hoverEffect], Circle())
+                    }
+                    .buttonStyle(.plain)
+                    .hoverEffect(.highlight)
+                    .help("Share chat")
+                    .accessibilityLabel("Share chat")
+                    .accessibilityShowsLargeContentViewer { Label("Share chat", systemImage: "square.and.arrow.up") }
                 }
             }
             .overlay { Capsule().strokeBorder(CoderColor.border, lineWidth: 1) }
@@ -276,6 +306,28 @@ struct ChatColumnPill: View {
         .help(label)
         .accessibilityLabel(label)
         .accessibilityShowsLargeContentViewer { Label(label, systemImage: systemImage) }
+    }
+}
+
+/// The web's share icon (lucide `share-2`), which SF Symbols lacks.
+private struct ShareGlyph: View {
+    private static let box: CGFloat = 24
+    private static let points = [CGPoint(x: 6, y: 12), CGPoint(x: 18, y: 5), CGPoint(x: 18, y: 19)]
+
+    var body: some View {
+        Path { path in
+            for point in Self.points {
+                path.addEllipse(in: CGRect(x: point.x - 3, y: point.y - 3, width: 6, height: 6))
+            }
+            path.move(to: CGPoint(x: 8.59, y: 10.49))
+            path.addLine(to: CGPoint(x: 15.42, y: 6.51))
+            path.move(to: CGPoint(x: 8.59, y: 13.51))
+            path.addLine(to: CGPoint(x: 15.41, y: 17.49))
+        }
+        .stroke(style: StrokeStyle(lineWidth: 2, lineCap: .round))
+        .frame(width: Self.box, height: Self.box)
+        .scaleEffect(0.8)
+        .flipsForRightToLeftLayoutDirection(true)
     }
 }
 

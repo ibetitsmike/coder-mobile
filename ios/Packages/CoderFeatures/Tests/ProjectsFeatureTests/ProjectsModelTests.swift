@@ -57,7 +57,6 @@ struct ProjectsListSectionsTests {
         list.start()
         await until { !list.isLoading }
 
-        #expect(list.tab == .yours)
         let yours = list.sections(for: .yours)
         #expect(yours.map(\.kind) == [.pinned, .projects])
         #expect(yours.map(\.title) == ["Pinned", ""])
@@ -71,8 +70,6 @@ struct ProjectsListSectionsTests {
         #expect(shared.map(\.kind) == [.pinned, .projects])
         #expect(shared.map { $0.rows.map(\.id) } == [["p-hers-pin"], ["p-hers"]])
 
-        list.tab = .shared
-        #expect(list.sections == shared)
 
         #expect(list.groups.map(\.title) == ["My projects", "Shared with me"])
         #expect(list.groups.map { $0.rows.map(\.id) } == [
@@ -179,10 +176,10 @@ struct ProjectsListSectionsTests {
         )
         list.start()
         await until { list.loadError != nil }
-        #expect(list.sections.isEmpty)
+        #expect(list.sections(for: .yours).isEmpty)
         list.retry()
         await until { list.loadError == nil && !list.isLoading }
-        #expect(list.sections.flatMap(\.rows).map(\.activity) == [.unread(2)])
+        #expect(list.sections(for: .yours).flatMap(\.rows).map(\.activity) == [.unread(2)])
     }
 
     @Test("Activity follows the web's precedence, and the row describes itself as the web's card does")
@@ -311,11 +308,11 @@ struct ProjectPinsTests {
     @Test("Pinned projects lead their tab in pin order and leave the other section")
     func pinnedSection() async throws {
         let list = try await started(Calls())
-        #expect(list.sections.map(\.kind) == [.pinned, .projects])
-        #expect(list.sections[0].rows.map(\.id) == ["p-2"])
-        #expect(list.sections[0].rows.allSatisfy { $0.isPinned })
-        #expect(list.sections[1].rows.map(\.id) == ["p-1"])
-        #expect(list.sections[1].rows.allSatisfy { !$0.isPinned })
+        #expect(list.sections(for: .yours).map(\.kind) == [.pinned, .projects])
+        #expect(list.sections(for: .yours)[0].rows.map(\.id) == ["p-2"])
+        #expect(list.sections(for: .yours)[0].rows.allSatisfy { $0.isPinned })
+        #expect(list.sections(for: .yours)[1].rows.map(\.id) == ["p-1"])
+        #expect(list.sections(for: .yours)[1].rows.allSatisfy { !$0.isPinned })
         #expect(list.sections(for: .shared).map { $0.rows.map(\.id) } == [["p-shared"]])
     }
 
@@ -326,12 +323,12 @@ struct ProjectPinsTests {
         let one = try #require(list.projects?.first { $0.id == "p-1" })
         list.setPinned(one, true)
         await until { calls.all.contains("pin p-1") }
-        #expect(list.sections[0].rows.map(\.id) == ["p-2", "p-1"])
+        #expect(list.sections(for: .yours)[0].rows.map(\.id) == ["p-2", "p-1"])
 
         // The shared pin between them in the pin order stays in place.
         list.movePinned("p-1", by: -1)
         await until { calls.all.contains("reorder p-1,p-shared,p-2") }
-        await until { list.sections[0].rows.map(\.id) == ["p-1", "p-2"] }
+        await until { list.sections(for: .yours)[0].rows.map(\.id) == ["p-1", "p-2"] }
         list.movePinned("p-1", by: -1)
         #expect(calls.all.count == 2)
 
@@ -350,7 +347,6 @@ struct ProjectPinsTests {
         let second = try #require(list.projects?.first { $0.id == "p-shared-2" })
         list.setPinned(second, true)
         await until { calls.all.contains("pin p-shared-2") }
-        #expect(list.tab == .yours)
         list.movePinned("p-shared-2", by: -1)
         await until { list.groups.last?.rows.map(\.id) == ["p-shared-2", "p-shared"] }
         // The rows move before the request goes out.

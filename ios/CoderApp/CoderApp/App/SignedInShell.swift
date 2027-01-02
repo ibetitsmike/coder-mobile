@@ -616,10 +616,16 @@ struct SignedInShell: View {
             ProjectsListView(
                 model: session.projectsList,
                 selectedProjectID: selectedProjectID,
+                automationCounts: session.offersAutomations ? session.automations.projectCounts : [:],
                 onDeleted: { id in if selectedProjectID == id { place.projects = [] } }
             ) { project in
                 place.show(.projects)
                 place.projects = [.project(project.id)]
+            }
+            .task(id: session.agentsList.isOffline) {
+                if session.offersAutomations, !session.agentsList.isOffline, !session.automations.isLoaded {
+                    await session.automations.refresh()
+                }
             }
         case .automations: automationsPage(in: \.automations)?()
         case .workspaces: workspacesList
