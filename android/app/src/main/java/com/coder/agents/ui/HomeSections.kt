@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -14,6 +15,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.coder.agents.ui.theme.CoderTheme
 import kotlinx.coroutines.launch
@@ -47,6 +49,8 @@ internal fun HomeSections(
     // The list of Agents or Projects beside a page of another section.
     agentsList: @Composable (HomeTab) -> Unit = {},
     column: @Composable () -> Unit = {},
+    // The panel of the chat is open.
+    panelOpen: Boolean = false,
     agents: @Composable (Dp) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
@@ -81,9 +85,18 @@ internal fun HomeSections(
         val width = maxWidth
         val wide = width >= railThreshold
         val widths = LocalPaneWidths.current
-        val rail = if (wide && widths.railOpen) {
+        val openRail = if (wide && widths.railOpen) {
             railWidth(width, with(LocalDensity.current) { CoderTheme.type.label.fontSize.toDp() })
         } else null
+        val fold = if (wide) separatingFold() else null
+        val sides = WindowInsets.systemBars.union(WindowInsets.displayCutout).asPaddingValues()
+        val body = width - sides.calculateLeftPadding(LayoutDirection.Ltr) - sides.calculateRightPadding(LayoutDirection.Ltr) -
+            (openRail ?: 0.dp) - sideColumnWidth
+        val fitsTrio = wide && fold == null && fitsThreePanes(body)
+        val keepsList = fitsTrio && !widths.listHidden
+        SideEffect { widths.keepsList = keepsList }
+        // In a smaller window the panel takes the place of the list and the rail.
+        val rail = openRail?.takeIf { !panelOpen || keepsList }
         val detail = current == HomeSection.Agents &&
             (selection.creating || selection.chatId != null || selection.managingProjects || selection.projectPage != null)
         val projectsShown = current == HomeSection.Agents && selection.managingProjects &&
@@ -137,17 +150,18 @@ internal fun HomeSections(
                 HomeRail(tabs, selection.place, needsYou, railStyle, motion, widths::toggleRail, ::select, Modifier.width(rail))
             }
             Column(Modifier.weight(1f)) {
-                val body = if (wide) Modifier.consumeWindowInsets(WindowInsets(top = headerRoom)) else Modifier
+                val frame = if (wide) Modifier.consumeWindowInsets(WindowInsets(top = headerRoom)) else Modifier
                 // One place for both layouts, or a resize across the breakpoint loses the state of the page.
                 CompositionLocalProvider(
                     LocalPageAccount provides if (wide) noPageAccount else account,
                     LocalPlaceList provides placeList,
+                    LocalFitsTrio provides fitsTrio,
                     LocalWideHeader provides if (wide) WideHeader(widths::toggleRail.takeUnless { widths.railOpen }, onSearch) else null,
                 ) {
                     BackReveal(listOf(selection.section, selection.chatId, selection.creating,
                         selection.managingProjects, selection.projectPage), back,
                         animate = selection.backToChats && (!wide || !detail),
-                        modifier = Modifier.weight(1f).then(body).clipToBounds(), destination = {
+                        modifier = Modifier.weight(1f).then(frame).clipToBounds(), destination = {
                             Column(Modifier.fillMaxSize()) {
                                 Box(Modifier.weight(1f)) { previewChats(width) }
                                 if (!wide && detail && !projectsShown) bottomBar(false)

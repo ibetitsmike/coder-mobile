@@ -56,6 +56,7 @@ import com.coder.agents.auth.HttpFailure
 import com.coder.agents.automations.AutomationRef
 import com.coder.agents.chats.ChatStatus
 import com.coder.agents.conversation.ConversationFeed
+import com.coder.agents.conversation.LoadFailure
 import com.coder.agents.conversation.NewChat
 import com.coder.agents.openWindow
 import com.coder.agents.ui.theme.CoderTheme
@@ -101,6 +102,23 @@ internal fun AgentsHome(signedIn: SignedIn, home: Home, savedCount: Int, selecti
         forms.savedText.collect { value ->
             selection.automationForm = value
         }
+    }
+    val covered = selection.chatBelow?.let(signedIn::conversation)
+    // The page of its project covers a chat without ending the visit, so that its panel comes back with it.
+    DisposableEffect(covered) {
+        // Its terminals stay too, which a chat without a window can lose.
+        covered?.let { it.windows++ }
+        onDispose {
+            covered?.let {
+                if (it.id != selection.chatId && it.id != selection.chatBelow) it.endVisit()
+                it.windows--
+            }
+        }
+    }
+    val returned = conversation?.takeIf { it.id == selection.returned }
+    if (returned != null) LaunchedEffect(returned) {
+        returned.view.first { it.failure == LoadFailure.Missing }
+        selection.leaveReturned()
     }
     DisposableEffect(conversation) {
         conversation?.let { it.windows++ }
@@ -165,7 +183,7 @@ internal fun AgentsHome(signedIn: SignedIn, home: Home, savedCount: Int, selecti
             selection.switchTo(tab)
             selection.settle(rightPage())
             // The place has to show its list, which the panel or the user took away.
-            conversation?.git?.panel?.value = null
+            if (!widths.keepsList) conversation?.git?.panel?.value = null
             if (widths.listHidden) widths.toggleList()
         }
         if (selection.chatId != chat) conversation?.endVisit()
@@ -326,6 +344,14 @@ internal class ChatSelection {
     // the list keeps managingProjects, so its back returns to the list.
     var managingProjects by mutableStateOf(false)
     var projectPage by mutableStateOf<String?>(null)
+    /** A chat that led to the page of its project, with where it was opened from itself. */
+    private data class ChatBelow(val chat: String, val from: HomeSection?, val managing: Boolean, val page: String?)
+    private var below by mutableStateOf<ChatBelow?>(null)
+    /** The chat that Back from the project's page leads to. */
+    val chatBelow get() = below?.chat
+    /** The chat that Back led to. It can be gone by now. */
+    var returned by mutableStateOf<String?>(null)
+        private set
     /** Whether a list stands beside the right side, which the rest of this class describes. */
     var wide = false
         private set
@@ -411,7 +437,7 @@ internal class ChatSelection {
     private val agentsOpen get() = creating || chatId != null || projectPage != null
 
     /** Whether Back from what the right side shows leads to something else that is open. */
-    val covers get() = section != HomeSection.Agents && agentsOpen || from != null || chatId != null && projectPage != null
+    val covers get() = section != HomeSection.Agents && agentsOpen || from != null || projectPage != null && (chatId != null || below != null)
 
     /** After a page of the right side closed, the one below it shows, or else the start page of the list's place. */
     fun settle(page: Boolean) {
@@ -474,6 +500,13 @@ internal class ChatSelection {
         listed = null
         listBeside = false
         formHidden = false
+        below?.let { chat ->
+            if (chat.from == null && chat.page == null) below = chat.copy(managing = list == HomeTab.Projects, from = when (list) {
+                HomeTab.Workspaces -> HomeSection.Workspaces
+                HomeTab.Automate -> HomeSection.Settings
+                else -> null
+            })
+        }
         // Back from a chat leads to the list that was beside it.
         if (section != HomeSection.Agents || chatId == null || from != null || projectPage != null) return
         managingProjects = list == HomeTab.Projects
@@ -485,7 +518,7 @@ internal class ChatSelection {
     }
 
     /** Whether Back from the chat or form leads to the page of a workspace. */
-    val returnsToWorkspaces get() = from == HomeSection.Workspaces
+    val returnsToWorkspaces get() = from == HomeSection.Workspaces || below?.from == HomeSection.Workspaces
 
     private fun closeAgents() {
         chatId = null
@@ -494,6 +527,8 @@ internal class ChatSelection {
         creatingProjectId = null
         debugBuild = null
         projectPage = null
+        below = null
+        returned = null
     }
 
     fun show(tab: HomeTab) {
@@ -533,8 +568,10 @@ internal class ChatSelection {
 
     /** A chat [ofProject] was opened on the page of a project, and Back leads to that page. */
     fun open(id: String, ofProject: Boolean = false) {
+        returned = null
         if (wide && !ofProject) {
             projectPage = null
+            below = null
             managingProjects = false
         }
         from = section.takeIf { it == HomeSection.Workspaces || it == HomeSection.Settings }
@@ -591,10 +628,41 @@ internal class ChatSelection {
     fun openProject(id: String) {
         chatId = null
         from = null
+        below = null
         projectPage = id
     }
 
+    /** The open chat leads to the page of its project, and Back leads to the chat again. */
+    fun openProjectOfChat(id: String) {
+        val chat = chatId ?: return
+        below = ChatBelow(chat, from, managingProjects, projectPage)
+        chatId = null
+        from = null
+        returned = null
+        managingProjects = true
+        projectPage = id
+    }
+
+    fun closeProject() {
+        projectPage = null
+        val chat = below ?: return
+        below = null
+        chatId = chat.chat
+        from = chat.from
+        if (chat.from == HomeSection.Settings) automations = true
+        managingProjects = chat.managing
+        projectPage = chat.page
+        returned = chat.chat
+    }
+
+    /** The chat that Back led to does not exist any more, so Back goes on. */
+    fun leaveReturned() {
+        if (returned != null && returned == chatId) close()
+        returned = null
+    }
+
     fun close() {
+        returned = null
         chatId = null
         from?.let { section = it }
         from = null
@@ -612,6 +680,7 @@ internal class ChatSelection {
                 it.settingsFrom?.first?.name.orEmpty(), it.settingsFrom?.second?.toString().orEmpty(),
                 it.listed?.name.orEmpty(), it.formHidden.toString(), it.listBeside.toString(),
                 it.projectSearch, it.searchesProjects.toString(),
+                it.below?.chat.orEmpty(), it.below?.from?.name.orEmpty(), it.below?.managing.toString(), it.below?.page.orEmpty(),
             ) },
             restore = { saved -> ChatSelection().apply {
                 filters = ChatFilters.restore(saved[0])
@@ -641,6 +710,10 @@ internal class ChatSelection {
                 restoredBeside = listBeside
                 projectSearch = saved.getOrNull(23).orEmpty()
                 searchesProjects = saved.getOrNull(24).toBoolean()
+                below = saved.getOrNull(25)?.takeIf(::validResourceId)?.let { chat ->
+                    ChatBelow(chat, HomeSection.entries.firstOrNull { it.name == saved.getOrNull(26) }, saved.getOrNull(27).toBoolean(),
+                        saved.getOrNull(28)?.takeIf(::validResourceId))
+                }
             } },
         )
     }
@@ -839,7 +912,7 @@ internal fun AgentsScreen(
                 selection.close()
                 feed.refresh()
             }
-            selection.projectPage != null -> selection.projectPage = null
+            selection.projectPage != null -> selection.closeProject()
             selection.managingProjects -> onShow(HomeTab.Chats)
         }
     }
@@ -899,6 +972,7 @@ internal fun AgentsScreen(
         }
         true
     }
+    val panelOpen = visible != null && visible.git.panel.collectAsState().value != null && visible.view.collectAsState().value.record != null
     HomeSections(selection, listState, workspaceList, settingsScroll, workspaces, settings,
         onSearch = onSearch,
         onDetailBack = if (form != null || conversation != null || selection.projectPage != null || selection.managingProjects) ::back else null,
@@ -908,6 +982,7 @@ internal fun AgentsScreen(
         needsYou = needsYou,
         offersAutomations = signedIn?.showsAutomations == true,
         onShow = onShow,
+        panelOpen = panelOpen,
         agentsList = { place ->
             Box(Modifier.fillMaxSize()) {
                 if (place == HomeTab.Projects) projectsList() else chats(pane = true, preview = false)
@@ -947,11 +1022,15 @@ internal fun AgentsScreen(
                 conversation != null -> {
                     val unread = remember(feed.rows) { feed.rows.orEmpty().count { it.unread } }
                     key(conversation.id) {
-                        ConversationRoute(conversation, ::back, actions, width, list, unread,
-                            if (selection.projectPage != null) onProjectChat else onChat,
-                            onOpenWorkspace = ::openWorkspace, speaking = selection.speakingChat == conversation.id,
-                            onSpeaking = { selection.speakingChat = null }, onOpenAutomation = selection::openAutomation,
-                            fromPage = selection.covers)
+                        CompositionLocalProvider(LocalChatProject provides ChatProjectLink(
+                            name = { id -> loadedProjects.orEmpty().firstOrNull { it.id == id }?.name },
+                            open = selection::openProjectOfChat)) {
+                            ConversationRoute(conversation, ::back, actions, width, list, unread,
+                                if (selection.projectPage != null) onProjectChat else onChat,
+                                onOpenWorkspace = ::openWorkspace, speaking = selection.speakingChat == conversation.id,
+                                onSpeaking = { selection.speakingChat = null }, onOpenAutomation = selection::openAutomation,
+                                fromPage = selection.covers)
+                        }
                     }
                 }
                 selection.managingProjects || selection.projectPage != null -> AgentPanes(width, selection.projectPage != null, list, chat = { split ->
@@ -964,7 +1043,7 @@ internal fun AgentsScreen(
                             }, onEdit = { project -> projectForm = project.id },
                             onDelete = { project -> projectDelete = project.id },
                             onSkillsChanged = onSkillsChanged,
-                            onBack = ::back, beside = split)
+                            onBack = ::back, beside = split && !selection.covers)
                     }
                 })
                 detail != null -> detail(width, list)
@@ -996,7 +1075,7 @@ internal fun AgentsScreen(
                     source.deleteProject(project)
                     projectDelete = null
                     // Its chats move back to their owners' lists.
-                    if (selection.projectPage == project.id) selection.projectPage = null
+                    if (selection.projectPage == project.id) selection.closeProject()
                     launch { actions.snackbar.showSnackbar(deleted) }
                 } catch (e: CancellationException) {
                     throw e

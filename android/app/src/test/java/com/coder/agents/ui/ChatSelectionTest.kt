@@ -660,6 +660,90 @@ class ChatSelectionTest {
         assertEquals(HomeTab.Projects, selection.place)
     }
 
+    @Test fun `the project of a chat returns to the chat`() {
+        val selection = wide { open(chat); switchTo(HomeTab.Workspaces); openProjectOfChat(project) }
+        assertEquals(project, selection.projectPage)
+        assertNull(selection.chatId)
+        assertEquals(chat, selection.chatBelow)
+        assertTrue(selection.covers)
+        assertEquals(HomeTab.Workspaces, selection.place)
+        for (current in listOf(restored(selection).apply { fit(true) }, selection)) {
+            current.settle(page = false)
+            current.closeProject()
+            assertEquals(chat, current.chatId)
+            assertEquals(chat, current.returned)
+            assertNull(current.chatBelow)
+            assertNull(current.projectPage)
+            assertEquals(HomeTab.Chats, current.tab)
+            assertEquals(HomeTab.Workspaces, current.place)
+        }
+    }
+
+    @Test fun `a chat below the page of its project keeps where it was opened from`() {
+        val page = wide { take(HomeTab.Projects); openProject(project); open(chat, ofProject = true); openProjectOfChat(project) }
+        page.closeProject()
+        assertEquals(chat, page.chatId)
+        page.close()
+        assertEquals(project, page.projectPage)
+        page.closeProject()
+        assertNull(page.projectPage)
+        assertNull(page.chatId)
+
+        val workspace = wide { take(HomeTab.Workspaces); open(chat); openProjectOfChat(project) }
+        assertTrue(workspace.returnsToWorkspaces)
+        workspace.closeProject()
+        workspace.close()
+        assertEquals(HomeSection.Workspaces, workspace.section)
+    }
+
+    @Test fun `another chat of the project leads back through its page to the first chat`() {
+        val selection = wide { open(chat); openProjectOfChat(project); open(other, ofProject = true) }
+        selection.close()
+        assertEquals(project, selection.projectPage)
+        selection.closeProject()
+        assertEquals(chat, selection.chatId)
+    }
+
+    @Test fun `a row forgets the chat below a project`() {
+        for (tab in HomeTab.entries) {
+            val selection = wide { open(chat); openProjectOfChat(project); take(tab) }
+            assertNull(selection.chatBelow)
+            selection.closeProject()
+            assertNull(selection.chatId)
+        }
+        val elsewhere = wide { open(chat); openProjectOfChat(project); open(other) }
+        assertNull(elsewhere.chatBelow)
+    }
+
+    @Test fun `Back goes on when the chat below is gone`() {
+        val selection = wide { open(chat); switchTo(HomeTab.Projects); openProjectOfChat(project); closeProject() }
+        selection.leaveReturned()
+        selection.settle(page = false)
+        assertNull(selection.chatId)
+        assertEquals(HomeTab.Projects, selection.place)
+        assertEquals(HomeTab.Projects, selection.tab)
+        // Only the chat that Back led to is left this way.
+        val open = wide { open(chat) }
+        open.leaveReturned()
+        assertEquals(chat, open.chatId)
+    }
+
+    @Test fun `a fold and an unfold keep the chat below a project`() {
+        for (tab in HomeTab.entries) {
+            val folded = wide { open(chat); switchTo(tab); openProjectOfChat(project); fit(false) }
+            assertEquals(project, folded.projectPage)
+            folded.closeProject()
+            assertEquals(chat, folded.chatId)
+            folded.close()
+            assertEquals(tab, folded.tab)
+
+            val unfolded = wide { open(chat); switchTo(tab); openProjectOfChat(project); fit(false); fit(true) }
+            assertEquals(HomeTab.Projects, unfolded.place)
+            unfolded.closeProject()
+            assertEquals(chat, unfolded.chatId)
+        }
+    }
+
     @Test fun `the workspace and the automation of a chat return to the chat`() {
         val workspace = wide { open(chat); workspaceId = "workspace"; section = HomeSection.Workspaces }
         assertEquals(HomeTab.Chats, workspace.place)

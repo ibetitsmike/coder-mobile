@@ -20,21 +20,20 @@ class PaneLayoutTest {
         assertNull(layout(599))
         assertNull(layout(599, panel = true))
         assertEquals(PaneSplit(220.dp, 12.dp), sizes(600))
-        assertEquals(PaneSplit(224.dp, 12.dp), sizes(600, panel = true))
+        assertEquals(PaneSplit(220.dp, 12.dp), sizes(600, panel = true))
     }
 
     @Test fun `expanded and open foldable sizes use the handoff pane widths`() {
         for (width in listOf(839, 840, 880, 1200)) {
             assertEquals(PaneSplit(336.dp, 12.dp), sizes(width))
-            assertEquals(PaneSplit(380.dp, 12.dp), sizes(width, panel = true))
         }
     }
 
     @Test fun `keyboard checks the actual conversation width on the correct side`() {
         assertNull(layout(839, keyboard = true))
         assertNotNull(layout(840, keyboard = true))
-        assertNull(layout(735, panel = true, keyboard = true))
-        assertNotNull(layout(736, panel = true, keyboard = true))
+        assertNull(layout(839, panel = true, keyboard = true))
+        assertNotNull(layout(736, panel = true, keyboard = true, chosen = 360.dp))
         val hinge = PaneHinge(310.dp, 322.dp, false)
         assertNull(layout(839, panel = true, keyboard = true, hinge = hinge))
         assertNotNull(layout(839, keyboard = true, hinge = hinge))
@@ -48,6 +47,39 @@ class PaneLayoutTest {
         assertEquals(PaneSplit(294.dp, 12.dp, stacked = true), layout(880, panel = true, hinge = tabletop))
         assertNull(layout(880, hinge = PaneHinge(730.dp, 738.dp, false)))
         assertNull(layout(880, hinge = PaneHinge(740.dp, 750.dp, true)))
+    }
+
+    @Test fun `a chat leaves the larger part to its panel`() {
+        for (body in listOf(540, 784, 840, 1144)) {
+            val split = paneSplit(900.dp, body.dp, 736.dp, panel = true, keyboard = false, hinge = null)!!
+            val space = body.dp - split.gap
+            assertEquals(minOf(380f, space.value * 0.45f).coerceAtLeast(220f), split.first.value, 0.01f)
+            assertTrue(space - split.first > split.first)
+        }
+        assertEquals(500.dp, paneSplit(900.dp, 840.dp, 736.dp, panel = true, keyboard = false, hinge = null, chosen = 500.dp)!!.first)
+    }
+
+    @Test fun `three panes need 360 each`() {
+        assertFalse(fitsThreePanes(1103.dp))
+        assertTrue(fitsThreePanes(1104.dp))
+        // With the rail and the column that is a window of 1248, and 1160 without the rail.
+        assertTrue(fitsThreePanes(1248.dp - railWidth(1248.dp, 12.dp) - sideColumnWidth))
+        assertFalse(fitsThreePanes(1247.dp - railWidth(1247.dp, 12.dp) - sideColumnWidth))
+        assertTrue(fitsThreePanes(1160.dp - sideColumnWidth))
+        assertEquals(PaneTrio(360.dp, 360.dp, 12.dp, 360.dp..360.dp, 360.dp..360.dp), paneTrio(1104.dp, null, null))
+    }
+
+    @Test fun `three panes keep chosen widths inside their limits`() {
+        for (body in listOf(1104, 1200, 1400, 1900)) for (list in listOf(null, 100.dp, 500.dp, 3000.dp)) for (chat in listOf(null, 100.dp, 600.dp, 3000.dp)) {
+            val trio = paneTrio(body.dp, list, chat)
+            val panel = body.dp - trio.list - trio.chat - trio.gap * 2
+            for (pane in listOf(trio.list, trio.chat, panel)) assertTrue(pane >= 359.99f.dp)
+            assertTrue(trio.list in trio.listRange)
+            assertTrue(trio.chat in trio.chatRange)
+        }
+        val chosen = paneTrio(1500.dp, 400.dp, 500.dp)
+        assertEquals(400.dp, chosen.list)
+        assertEquals(500.dp, chosen.chat)
     }
 
     @Test fun `a chosen width stays between the smallest panes`() {
@@ -115,10 +147,9 @@ class PaneLayoutTest {
         assertEquals(PaneSplit(220.dp, 12.dp), sizes(600, label = 24.dp))
         assertEquals(PaneSplit(220.dp, 12.dp), sizes(660, label = 24.dp))
         assertEquals(PaneSplit(279.dp, 12.dp), sizes(839, label = 24.dp))
-        assertEquals(PaneSplit(380.dp, 12.dp), sizes(839, label = 24.dp, panel = true))
+        assertEquals(PaneSplit(278.55f.dp, 12.dp), sizes(839, label = 24.dp, panel = true))
         assertNull(layout(600, label = 24.dp, keyboard = true))
         assertNull(layout(696, label = 24.dp, panel = true, keyboard = true))
-        assertNotNull(layout(800, label = 24.dp, panel = true, keyboard = true))
     }
 
     private fun figure(height: Int, places: Int = 4, label: Dp = 16.dp, top: Dp = 28.dp,

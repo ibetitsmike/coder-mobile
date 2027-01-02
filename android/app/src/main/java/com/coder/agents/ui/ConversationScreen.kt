@@ -115,6 +115,8 @@ internal fun ConversationRoute(feed: ConversationFeed, onBack: () -> Unit, actio
         voice.close()
         focusComposer = true
     }
+    val full = place.full && panel?.tab?.takeIf { it in feed.panelTabs(view) }?.hasFullSize == true
+    val replacesList = width >= railThreshold && panelContent != null && !(LocalFitsTrio.current && !LocalPaneWidths.current.listHidden)
     fun togglePanel() {
         focus.clearFocus()
         feed.git.panel.update { if (it == null) GitPanel(tab = feed.panelTab) else null }
@@ -138,7 +140,7 @@ internal fun ConversationRoute(feed: ConversationFeed, onBack: () -> Unit, actio
     val imageConsent = retain(feed) { mutableStateSetOf<MarkdownImageConsent>() }
     val renders = retain(feed) { RenderCache() }
     ChatAttachments(feed, evicted, onShowInChat = {
-        if (!opensBeside) feed.git.panel.value = null
+        if (full) place.full = false else if (!opensBeside) feed.git.panel.value = null
         feed.wantedMessage.value = it
     }) {
         CompositionLocalProvider(LocalOpenChat provides onChat, LocalOpenAutomation provides onOpenAutomation,
@@ -147,7 +149,7 @@ internal fun ConversationRoute(feed: ConversationFeed, onBack: () -> Unit, actio
                 Box(Modifier.graphicsLayer { alpha = fade.value }) {
                     val showList = LocalShowList.current
                     ConversationScreen(view, onBack.takeUnless { split && !fromPage || showList != null }, onList = showList, onRetry = { retry++ }, onOlder = feed::older, feed = feed, offline = !online,
-                        onPanel = if (chat == null) null else ::togglePanel, panelOpen = panelContent != null, unread = unread,
+                        onPanel = if (chat == null) null else ::togglePanel, panelOpen = panelContent != null, onClosePanel = if (replacesList) ::togglePanel else null, unread = unread,
                         writing = writing && imeVisible,
                         onActions = if (chat != null && feed.id !in actions.pending) ({ actions.show(feed.id) }) else null,
                         onWorkspace = {
@@ -168,7 +170,7 @@ internal fun ConversationRoute(feed: ConversationFeed, onBack: () -> Unit, actio
                         }
                     }
                 }
-            }, panel = panelContent, onAutoOpenLayout = { beside, panelHasFocus ->
+            }, panel = panelContent, full = full, onAutoOpenLayout = { beside, panelHasFocus ->
                 opensBeside = beside && chat != null
                 typingInPanel = panelHasFocus
             })
@@ -191,7 +193,7 @@ private fun statusAnnouncement(chatId: String?, status: ChatStatus?): String? {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun ConversationScreen(view: ConversationView, onBack: (() -> Unit)?, onRetry: () -> Unit, onOlder: () -> Unit,
-    onPanel: (() -> Unit)? = null, panelOpen: Boolean = false, unread: Int = 0, onList: (() -> Unit)? = null,
+    onPanel: (() -> Unit)? = null, panelOpen: Boolean = false, onClosePanel: (() -> Unit)? = null, unread: Int = 0, onList: (() -> Unit)? = null,
     feed: ConversationFeed? = null, offline: Boolean = false, onActions: (() -> Unit)? = null,
     onWorkspace: () -> Unit = {}, writing: Boolean = false, composer: @Composable () -> Unit) {
     val colors = CoderTheme.colors
@@ -204,8 +206,9 @@ internal fun ConversationScreen(view: ConversationView, onBack: (() -> Unit)?, o
             modifier = Modifier.givesWay(writing, chatHeader),
             windowInsets = WindowInsets(0),
             navigationIcon = {
-                val showList = onList ?: onPanel?.takeIf { panelOpen && onBack == null }
-                if (showList != null) IconButton(onClick = showList) {
+                if (onClosePanel != null) Box(Modifier.padding(horizontal = 4.dp)) {
+                    RoundButton(R.drawable.ic_back, stringResource(R.string.git_close), onClick = onClosePanel)
+                } else if (onList != null) IconButton(onClick = onList) {
                     BadgedBox(badge = {
                         if (unread > 0) {
                             val label = pluralStringResource(R.plurals.chat_unread_count, unread, unread)
@@ -228,7 +231,7 @@ internal fun ConversationScreen(view: ConversationView, onBack: (() -> Unit)?, o
                 if (onActions != null) IconButton(onClick = onActions) {
                     Icon(painterResource(R.drawable.ic_more), stringResource(R.string.action_more))
                 }
-                if (wide && onPanel != null) RoundButton(R.drawable.ic_git_panel, panelLabel, onClick = onPanel)
+                if (wide && onPanel != null && onClosePanel == null) RoundButton(R.drawable.ic_git_panel, panelLabel, filled = panelOpen, onClick = onPanel)
             },
             title = {
                 Column {

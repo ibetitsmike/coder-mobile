@@ -24,6 +24,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -122,8 +123,15 @@ internal fun PanelHead(title: String, icon: Int? = null, onBack: (() -> Unit)? =
 }
 
 @Composable
-internal fun FullSizeButton(place: PanelPlace) = RoundButton(if (place.full) R.drawable.ic_smaller else R.drawable.ic_full_size,
-    stringResource(if (place.full) R.string.panel_smaller else R.string.panel_full_size)) { place.full = !place.full }
+internal fun FullSizeButton(place: PanelPlace) {
+    val focus = LocalFocusManager.current
+    RoundButton(if (place.full) R.drawable.ic_smaller else R.drawable.ic_full_size,
+        stringResource(if (place.full) R.string.panel_smaller else R.string.panel_full_size)) {
+        // The message field it belongs to goes out of reach.
+        if (!place.full) focus.clearFocus()
+        place.full = !place.full
+    }
+}
 
 internal val LocalPanelPlace = compositionLocalOf<PanelPlace?> { null }
 
