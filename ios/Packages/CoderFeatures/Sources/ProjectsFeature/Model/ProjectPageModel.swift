@@ -28,6 +28,9 @@ public final class ProjectPageModel {
     public private(set) var skills: SkillsListModel?
     public var toast: CoderToast?
     public private(set) var isDeleting = false
+    public let search: ProjectChatSearch
+    /// Whether the deployment has automations. The page sets it.
+    public private(set) var offersAutomations = false
 
     /// The project chat list sends `q=archived:false` (`queries/chats.ts:1398-1423`).
     public static let chatParams = ChatListParams(archived: false)
@@ -41,6 +44,7 @@ public final class ProjectPageModel {
         queries = QueryObservations(cache: cache)
         self.service = service
         self.currentUserID = currentUserID
+        search = ProjectChatSearch(projectID: projectID, cache: cache, service: service)
     }
 
     // MARK: Lifecycle
@@ -63,11 +67,13 @@ public final class ProjectPageModel {
             }
         ))
         syncProjectQueries()
+        search.search()
     }
 
     /// Releases this screen's queries; `start` observes them again.
     public func stop() {
         queries.releaseAll()
+        search.stop()
     }
 
     /// The instructions, access list and skills need the project's
@@ -94,6 +100,14 @@ public final class ProjectPageModel {
             fetch: { try await service.instructions(project) }
         ))
         queries.observe(QueryDefinition(key: .chatProjectACL(projectID: projectID), fetch: { try await service.acl(project) }))
+        if offersAutomations, let automationsKey {
+            let organizationID = project.organizationID
+            queries.observe(QueryDefinition(
+                key: automationsKey,
+                options: QueryOptions(refetchOnForeground: true),
+                fetch: { try await service.automations(organizationID) }
+            ))
+        }
     }
 
     // MARK: Project
@@ -128,6 +142,8 @@ public final class ProjectPageModel {
         Task {
             do {
                 if pinning { try await pins.pin(project) } else { try await pins.unpin(project) }
+                // The page itself does not show the pin.
+                toast = CoderToast(style: .success, text: L10n.string(pinning ? "pin.done" : "pin.unpinDone"))
             } catch {
                 toast = CoderToast(style: .error, text: errorMessage(error, fallback: L10n.string(pinning ? "pin.failed" : "pin.unpinFailed")))
             }
@@ -196,9 +212,11 @@ public final class ProjectPageModel {
     /// (`ProjectChatsList.tsx:24-29`). Nil while the first page loads.
     public var chats: [Chat]? {
         cache.data(chatsKey, as: ChatPages.self).map { data in
-            data.pages.flatMap { $0 }.filter { !$0.archived && $0.projectID == projectID }
+            data.pages.flatMap { $0 }.filter { Self.shows($0, in: projectID) }
         }
     }
+
+    static func shows(_ chat: Chat, in projectID: String) -> Bool { !chat.archived && chat.projectID == projectID }
 
     /// The viewer's own pinned chats by `pin_order`; another member's pinned
     /// chat stays under "Chats" (`ProjectChatsListView.tsx:77-96`).
@@ -219,7 +237,9 @@ public final class ProjectPageModel {
         async let chats: Void = cache.refetch(chatsKey)
         async let instructions: Void = cache.refetch(.chatProjectInstructions(projectID: projectID))
         async let acl: Void = cache.refetch(.chatProjectACL(projectID: projectID))
-        _ = await (projects, chats, instructions, acl)
+        async let automations: Void = refreshAutomations()
+        async let results: Void = search.refresh()
+        _ = await (projects, chats, instructions, acl, automations, results)
         await skills?.load()
     }
 
@@ -228,6 +248,41 @@ public final class ProjectPageModel {
         if chat.ownerID == currentUserID { return L10n.string("chat.ownedByYou") }
         let name = [chat.ownerName, chat.ownerUsername].compactMap { $0 }.first { !$0.isEmpty } ?? ""
         return L10n.format("chat.ownedBy", name)
+    }
+
+    // MARK: Automations
+
+    private var automationsKey: QueryKey? { project.map { .automations(organizationID: $0.organizationID) } }
+
+    public func setOffersAutomations(_ offers: Bool) {
+        guard offers != offersAutomations else { return }
+        offersAutomations = offers
+        if offers {
+            syncProjectQueries()
+        } else if let automationsKey {
+            queries.release(automationsKey)
+        }
+    }
+
+    /// Those that start their chats in this project (`project_id`). The
+    /// server lists them for the organization and cannot filter by project.
+    public var automations: [Automation] {
+        guard offersAutomations, let automationsKey else { return [] }
+        return (cache.data(automationsKey, as: [Automation].self) ?? []).filter {
+            if case .newChat(_, let id) = $0.target { id == projectID } else { false }
+        }
+    }
+
+    public var automationsError: (any Error)? {
+        offersAutomations ? automationsKey.flatMap { cache.state($0).error } : nil
+    }
+
+    public func retryAutomations() {
+        if let automationsKey { cache.invalidate(.key(automationsKey)) }
+    }
+
+    private func refreshAutomations() async {
+        if offersAutomations, let automationsKey { await cache.refetch(automationsKey) }
     }
 
     // MARK: Instructions

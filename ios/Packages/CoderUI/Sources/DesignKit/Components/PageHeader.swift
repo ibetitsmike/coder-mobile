@@ -36,6 +36,21 @@ public struct PageHeader: ToolbarContent {
     let search: Search?
     let filter: Filter?
     @Environment(\.sharesBarRowWithStatusBar) private var sharesBarRowWithStatusBar
+    @Environment(\.exitDemo) private var exitDemo
+    @Environment(\.windowWidth) private var windowWidth
+    @Environment(\.dynamicTypeSize) private var textSize
+
+    /// The title is the system's large one below the bar: where the status
+    /// bar shares the row (Duo closed), and on narrow phones in the
+    /// demo, whose badge takes the title's room. Without room the system
+    /// moves the buttons into a menu.
+    static func titleIsBelow(sharesRow: Bool, isDemo: Bool, windowWidth: CGFloat, textSize: DynamicTypeSize) -> Bool {
+        sharesRow || (isDemo && windowWidth < (textSize > .large ? 430 : 390))
+    }
+
+    private var titleIsBelow: Bool {
+        Self.titleIsBelow(sharesRow: sharesBarRowWithStatusBar, isDemo: exitDemo != nil, windowWidth: windowWidth, textSize: textSize)
+    }
 
     public init(title: String, search: Search? = nil, filter: Filter? = nil) {
         self.title = title
@@ -48,17 +63,24 @@ public struct PageHeader: ToolbarContent {
         ToolbarItem(placement: .principal) {
             Color.clear.frame(width: 1, height: 1).accessibilityHidden(true)
         }
-        if !sharesBarRowWithStatusBar {
+        if !titleIsBelow {
             ToolbarItem(placement: .topBarLeading) {
-                Text(verbatim: title)
-                    .coderTextStyle(.rowTitle, size: 24)
-                    .foregroundStyle(CoderColor.contentPrimary)
-                    .lineLimit(1)
-                    .fixedSize()
-                    .padding(.leading, CoderMetrics.space4)
-                    .accessibilityAddTraits(.isHeader)
+                HStack(spacing: 6) {
+                    ExitDemoBadge()
+                    Text(verbatim: title)
+                        .coderTextStyle(.rowTitle, size: exitDemo == nil || windowWidth >= 420 ? 24 : 18)
+                        .foregroundStyle(CoderColor.contentPrimary)
+                        .lineLimit(1)
+                        .fixedSize()
+                        .accessibilityAddTraits(.isHeader)
+                }
+                .padding(.leading, exitDemo == nil ? CoderMetrics.space4 : 0)
             }
             .sharedBackgroundVisibility(.hidden)
+        }
+        if titleIsBelow, exitDemo != nil {
+            ToolbarItem(placement: .topBarLeading) { ExitDemoBadge(showsIcon: !sharesBarRowWithStatusBar) }
+                .sharedBackgroundVisibility(.hidden)
         }
         if let search {
             ToolbarItem(placement: .topBarTrailing) {
@@ -83,9 +105,8 @@ public struct PageHeader: ToolbarContent {
 }
 
 extension View {
-    /// The title of a page with `PageHeader`. Where the status bar shares the
-    /// bar's row (Duo closed) the row has no room for it, so it is the
-    /// system's large title there.
+    /// The title of a page with `PageHeader`, the system's large title where
+    /// the bar has no room for it.
     public func pageHeaderTitle(_ title: String, isInline: Bool = false) -> some View {
         modifier(PageHeaderTitle(title: title, isInline: isInline))
     }
@@ -95,11 +116,15 @@ private struct PageHeaderTitle: ViewModifier {
     let title: String
     let isInline: Bool
     @Environment(\.sharesBarRowWithStatusBar) private var sharesBarRowWithStatusBar
+    @Environment(\.exitDemo) private var exitDemo
+    @Environment(\.windowWidth) private var windowWidth
+    @Environment(\.dynamicTypeSize) private var textSize
 
     func body(content: Content) -> some View {
+        let isBelow = PageHeader.titleIsBelow(sharesRow: sharesBarRowWithStatusBar, isDemo: exitDemo != nil, windowWidth: windowWidth, textSize: textSize)
         content
             .navigationTitle(title)
-            .navigationBarTitleDisplayMode(sharesBarRowWithStatusBar && !isInline ? .large : .inline)
+            .navigationBarTitleDisplayMode(isBelow && !isInline ? .large : .inline)
     }
 }
 

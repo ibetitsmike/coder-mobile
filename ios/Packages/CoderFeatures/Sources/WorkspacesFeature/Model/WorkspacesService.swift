@@ -73,6 +73,10 @@ public struct WorkspacesService: Sendable {
     public var sharingSettings: @Sendable (_ organizationID: String) async throws -> WorkspaceSharingSettings
     public var members: @Sendable (_ organizationID: String) async throws -> [OrganizationMemberWithUserData]
     public var groups: @Sendable (_ organizationID: String) async throws -> [Group]
+    /// Whether the user may list the deployment's users (`viewAllUsers`).
+    public var canViewUsers: @Sendable () async throws -> Bool = { false }
+    /// The users that match a search.
+    public var users: @Sendable (_ search: String) async throws -> [MinimalUser] = { _ in [] }
     /// The Ports sheet's requests.
     public var ports: PortsService
 
@@ -183,7 +187,7 @@ public struct WorkspacesService: Sendable {
     }
 
     public static func live(client: APIClient) -> WorkspacesService {
-        WorkspacesService(
+        var service = WorkspacesService(
             workspaces: { q, limit, offset in try await client.send(API.getWorkspaces(q: q, limit: limit, offset: offset)) },
             workspace: { owner, name in try await client.send(API.getWorkspaceByOwnerAndName(username: owner, workspaceName: name)) },
             watchWorkspace: { ReconnectingSocket(client: client, request: API.watchWorkspace(workspaceID: $0)).events() },
@@ -253,5 +257,10 @@ public struct WorkspacesService: Sendable {
             groups: { try await client.send(API.getGroupsByOrganization(organization: $0)) },
             ports: .live(client: client)
         )
+        service.canViewUsers = {
+            try await client.send(API.checkAuthorization(.viewAllUsers))[AuthorizationRequest.viewAllUsersKey] ?? false
+        }
+        service.users = { try await client.send(API.getUsers(q: $0, limit: 25)).users }
+        return service
     }
 }

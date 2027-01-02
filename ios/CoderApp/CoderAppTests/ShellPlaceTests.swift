@@ -111,6 +111,21 @@ struct ShellPlaceTests {
         #expect(place.tab == (list == .projects ? .projects : .agents))
     }
 
+    @Test func anAutomationLiesOverItsProject() {
+        var place = ShellPlace()
+        place.show(.projects)
+        place.projects = [.project("p"), .automation(automation)]
+        place.showList(.agents)
+        place.closeHiddenPages()
+        #expect(place.path == [.project("p"), .automation(automation)])
+        place.fold(into: .compact, settings: settings)
+        #expect(place.tab == .projects)
+        #expect(place.path == [.project("p"), .automation(automation)])
+        place.leaveAutomations()
+        #expect(place.tab == .projects)
+        #expect(place.path == [.project("p")])
+    }
+
     @Test(arguments: [Tab.agents, .projects, .automations, .workspaces])
     func everyTabKeepsItsPagesBothWays(tab: Tab) {
         var place = ShellPlace()

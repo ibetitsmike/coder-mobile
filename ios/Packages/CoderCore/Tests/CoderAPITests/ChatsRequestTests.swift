@@ -32,6 +32,15 @@ struct ChatsRequestTests {
         )
     }
 
+    @Test("Search in a project adds project_id, without an offset")
+    func searchInProject() {
+        expectGolden(
+            API.getChats(limit: 50, q: "archived:false search:\"auth\"", projectID: "5a3c1f9e-0000-4000-8000-000000000001"),
+            method: "GET",
+            url: "https://coder.example.com/api/v2/chats?limit=50&q=archived%3Afalse+search%3A%22auth%22&project_id=5a3c1f9e-0000-4000-8000-000000000001"
+        )
+    }
+
     @Test("Empty values are dropped like getURLWithSearchParams")
     func emptyDropped() {
         expectGolden(API.getChats(q: ""), method: "GET", url: "https://coder.example.com/api/v2/chats")

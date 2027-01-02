@@ -7,7 +7,8 @@ public enum QueryKey: Hashable, Sendable {
     /// `["chats","collections","list", params]`, `chatListKey` (`queries/chats.ts:1323`).
     case chatList(ChatListParams)
     /// `["chats","collections","search", {q}]` (`queries/chats.ts:1425`).
-    case chatSearch(q: String)
+    /// `projectID` limits the search to a project, which the web does not offer.
+    case chatSearch(q: String, projectID: String? = nil)
     /// `["chats","collections","project-list", projectId, params]` (`queries/chats.ts:1376-1383`).
     case chatProjectList(projectID: String, params: ChatListParams)
     /// `["chats","collections","by-workspace", ids]` (`queries/chats.ts:111`).
@@ -27,6 +28,8 @@ public enum QueryKey: Hashable, Sendable {
     case chatProjectInstructions(projectID: String)
     /// `["chat-projects", projectId, "acl"]`, `chatProjectACLKey` (`queries/chatProjects.ts:103-104`).
     case chatProjectACL(projectID: String)
+    /// The automations of an organization without a filter (DECISIONS P85).
+    case automations(organizationID: String)
     /// `["chats","entities", chatId, "diff-contents", origin, branch]`,
     /// `chatDiffContentsKey` (`queries/chats.ts:1096-1097`, `queries/chats.ts:2585-2589`). A missing ref is
     /// two empty strings.

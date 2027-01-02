@@ -182,8 +182,10 @@ struct NewChatScreen: View {
 /// Screen 16, built once per push.
 struct ProjectScreen: View {
     @State private var model: ProjectPageModel
+    private let session: SignedInSession
     private let actions: ChatActionsModel
     let onOpenChat: (Chat) -> Void
+    let onOpenAutomation: (Automation) -> Void
     let onNewChat: (ChatProject) -> Void
     let onDeleted: () -> Void
 
@@ -191,6 +193,7 @@ struct ProjectScreen: View {
         session: SignedInSession,
         projectID: String,
         onOpenChat: @escaping (Chat) -> Void,
+        onOpenAutomation: @escaping (Automation) -> Void,
         onNewChat: @escaping (ChatProject) -> Void,
         onDeleted: @escaping () -> Void
     ) {
@@ -201,8 +204,10 @@ struct ProjectScreen: View {
             currentUserID: session.account.userID,
             pins: session.pins
         ))
+        self.session = session
         actions = session.chatActions
         self.onOpenChat = onOpenChat
+        self.onOpenAutomation = onOpenAutomation
         self.onNewChat = onNewChat
         self.onDeleted = onDeleted
     }
@@ -213,6 +218,8 @@ struct ProjectScreen: View {
             onOpenChat: onOpenChat,
             onNewChat: onNewChat,
             chatMenu: { [actions] chat in AnyView(ChatActionsMenuContent(chat: chat, surface: .projectRow, actions: actions)) },
+            onOpenAutomation: session.offersAutomations ? onOpenAutomation : nil,
+            isOffline: session.agentsList.isOffline,
             onDeleted: onDeleted
         )
     }

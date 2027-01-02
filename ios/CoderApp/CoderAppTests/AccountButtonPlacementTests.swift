@@ -5,6 +5,12 @@ import Testing
 import UIKit
 @testable import CoderApp
 
+/// Suites that open the demo's shell on a tab. They name the tab in the same
+/// user default, so they run one after the other.
+@Suite(.serialized)
+enum DemoShellTests {}
+
+extension DemoShellTests {
 /// The account and deployment switcher is on every tab root (DECISIONS O9).
 @MainActor
 @Suite("Account button on every tab root", .serialized, .oneAtATime)
@@ -48,4 +54,5 @@ struct AccountButtonPlacementTests {
         }
         return false
     }
+}
 }

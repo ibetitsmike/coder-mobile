@@ -130,6 +130,9 @@ extension DemoServer {
         }
         if let path = request.match("PUT", "/api/v2/notifications/inbox/*/read-status") { return setInboxReadStatus(path[0], request) }
         if let path = request.match("GET", "/icon/*") { return icon(path[0]) }
+        if request.match("GET", DemoServer.avatarPath) != nil {
+            return DemoFixtures.image("avatar-duck").map { DemoResponse(status: 200, body: $0, contentType: "image/png") } ?? .routeNotFound
+        }
         return nil
     }
 

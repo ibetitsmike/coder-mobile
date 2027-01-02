@@ -193,6 +193,10 @@ public final class WorkspacesListModel {
         }
     }
 
+    static func inShownOrder(_ workspaces: [Workspace], isGrouped: Bool) -> [Workspace] {
+        isGrouped ? groups(workspaces).flatMap(\.workspaces) : workspaces
+    }
+
     /// The count beside a segment: the response's `count` for the selected
     /// one, else the tally of the last unfiltered load of the same query
     /// (docs/10 screen 19: counts come from the loaded result).
@@ -279,6 +283,30 @@ public final class WorkspacesListModel {
             }
         }
         filter.freeText = typed.freeText
+        setQuery(filter.query)
+    }
+
+    /// The filter offers a search for an owner once the server says that the
+    /// user may list users.
+    public private(set) var canSearchOwners = false
+
+    public func checkOwnerSearch() async {
+        guard !canSearchOwners else { return }
+        canSearchOwners = (try? await service.canViewUsers()) ?? false
+    }
+
+    public func searchOwners(_ text: String) async throws -> [MinimalUser] {
+        try await service.users(text.trimmingCharacters(in: .whitespaces))
+    }
+
+    /// An owner that is neither "me" nor everyone.
+    public var chosenOwner: String? {
+        filter.owner.flatMap { $0 == "me" ? nil : $0 }
+    }
+
+    public func chooseOwner(_ username: String) {
+        var filter = filter
+        filter.owner = username
         setQuery(filter.query)
     }
 
