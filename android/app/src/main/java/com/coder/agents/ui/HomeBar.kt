@@ -34,7 +34,7 @@ import com.coder.agents.ui.theme.CoderTheme
 private val labelGap = 8.dp
 
 internal enum class HomeTab(val label: Int, val icon: Int) {
-    Chats(R.string.home_agents, R.drawable.ic_tab_chats),
+    Chats(R.string.home_agents, R.drawable.ic_tab_agents),
     Projects(R.string.projects_title, R.drawable.ic_tab_projects),
     Automate(R.string.automations_title, R.drawable.ic_tab_automate),
     Workspaces(R.string.workspaces_title, R.drawable.ic_workspaces),

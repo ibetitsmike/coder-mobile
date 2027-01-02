@@ -401,7 +401,7 @@ internal fun WorkspaceScreen(
                             Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) { CoderSpinner() }
                         }
                     }
-                    if (creates && !batch.selecting && !empty) CreateButton(R.string.create_title,
+                    if (creates && !batch.selecting && !empty) CreateButton(HomeTab.Workspaces,
                         Modifier.align(Alignment.BottomEnd).padding(16.dp), onClick = onCreate)
                     if (shown == null) SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
                 }

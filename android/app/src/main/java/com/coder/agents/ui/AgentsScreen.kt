@@ -10,6 +10,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
@@ -1369,23 +1370,20 @@ private fun ChatList(
                     }
                 }
             }
-            if (!pane) CreateButton(R.string.new_chat, Modifier.align(Alignment.BottomEnd).padding(16.dp), onCreate)
+            if (!pane) CreateButton(HomeTab.Chats, Modifier.align(Alignment.BottomEnd).padding(16.dp), onCreate)
         }
     }
 }
 
 @Composable
-internal fun CreateButton(label: Int, modifier: Modifier, onClick: () -> Unit) {
+internal fun CreateButton(place: HomeTab, modifier: Modifier, onClick: () -> Unit) {
     // The column at the end of a wide window has it.
     if (LocalWideHeader.current != null) return
-    ExtendedFloatingActionButton(
-        onClick = onClick,
-        modifier = modifier,
-        containerColor = CoderTheme.colors.surfaceInvert, contentColor = CoderTheme.colors.contentInvert,
-        shape = RoundedCornerShape(12.dp),
-        icon = { Icon(painterResource(R.drawable.ic_plus), stringResource(label)) },
-        text = { Text(stringResource(label), style = CoderTheme.type.button) },
-    )
+    val (icon, label) = place.createButton()
+    FloatingActionButton(onClick, modifier, shape = CircleShape,
+        containerColor = CoderTheme.colors.surfaceInvert, contentColor = CoderTheme.colors.contentInvert) {
+        Icon(painterResource(icon), stringResource(label))
+    }
 }
 
 /** A row of a group, which is filled, or has a line around all its rows in a wide window. */
