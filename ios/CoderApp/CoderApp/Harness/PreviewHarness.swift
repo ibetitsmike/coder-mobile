@@ -330,6 +330,8 @@ private final class HarnessPreviewHost: @unchecked Sendable {
     private var listener: NWListener?
     private var waiters: [CheckedContinuation<UInt16, any Error>] = []
     private var readyPort: UInt16?
+    /// The session cookie of a real host, which a reload keeps.
+    private var isSignedIn = false
 
     static func port() async throws -> UInt16 {
         try await shared.start()
@@ -382,7 +384,11 @@ private final class HarnessPreviewHost: @unchecked Sendable {
         connection.receive(minimumIncompleteLength: 1, maximumLength: 65536) { data, _, _, _ in
             let head = data.map { String(decoding: $0, as: UTF8.self) } ?? ""
             let target = head.split(separator: " ").dropFirst().first.map(String.init) ?? "/"
-            let body = target.contains("coder_signin=") ? Self.docsPage : Self.signedOutPage
+            let isSignedIn = self.lock.withLock {
+                if target.contains("coder_signin=") { self.isSignedIn = true }
+                return self.isSignedIn
+            }
+            let body = isSignedIn ? Self.docsPage : Self.signedOutPage
             let response = "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\n"
                 + "Content-Length: \(body.utf8.count)\r\nConnection: close\r\n\r\n" + body
             connection.send(content: Data(response.utf8), completion: .contentProcessed { _ in connection.cancel() })

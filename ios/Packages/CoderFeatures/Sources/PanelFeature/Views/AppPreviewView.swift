@@ -8,11 +8,12 @@ import WebKit
 struct AppPreviewPane: View {
     let model: AppPreviewModel
     let isAgentConnected: Bool
+    var showsHeader = true
 
     var body: some View {
         Group {
             if isAgentConnected {
-                AppPreviewFrameView(model: model)
+                AppPreviewFrameView(model: model, showsHeader: showsHeader)
             } else {
                 Text(L10n.string("preview.agentDisconnected"))
                     .coderTextStyle(.meta)
@@ -30,11 +31,15 @@ struct AppPreviewPane: View {
 /// its loading state or its error.
 struct AppPreviewFrameView: View {
     let model: AppPreviewModel
+    /// Wide windows have the address bar under the page instead.
+    var showsHeader = true
 
     var body: some View {
         VStack(spacing: 0) {
-            header
-            Rectangle().fill(CoderColor.border).frame(height: 1)
+            if showsHeader {
+                header
+                Rectangle().fill(CoderColor.border).frame(height: 1)
+            }
             content
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         }

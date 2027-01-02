@@ -48,6 +48,17 @@ class CoderFigureTest {
         move.cancel()
     }
 
+    @Test fun `a figure that only comes back keeps its final pose`() = runTest {
+        val motion = FigureMotionState(1f)
+        val move = backgroundScope.launch(frameClock()) { motion.move({ false }, stand = false) }
+        repeat(20) {
+            advanceTimeBy(50)
+            runCurrent()
+            assertEquals(1f, motion.pose.value, 0f)
+        }
+        move.cancel()
+    }
+
     @Test fun `a figure tap restores the needed look after a tab tap`() = runTest {
         val motion = FigureMotionState(0f)
         val move = startMove(motion) { true }

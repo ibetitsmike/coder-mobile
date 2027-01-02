@@ -133,8 +133,12 @@ struct PanelSizeButton: View {
             .buttonStyle(.plain)
             .hoverEffect(.highlight)
             .help(title)
-            .accessibilityLabel(badge.map { L10n.format("panel.collapse.unread", $0) } ?? title)
+            .accessibilityLabel(Self.label(title, badge: badge))
         }
+    }
+
+    static func label(_ title: String, badge: String?) -> String {
+        badge.map { L10n.format("panel.collapse.unread", $0) } ?? title
     }
 
     static func systemImage(isExpanded: Bool) -> String {

@@ -24,12 +24,14 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.window.layout.FoldingFeature
 import androidx.window.layout.WindowInfoTracker
 import com.coder.agents.R
 import com.coder.agents.ui.theme.CoderTheme
+import kotlin.math.roundToInt
 
 /** Brings back the list that Ctrl-Alt-S hid beside a chat. */
 internal val LocalShowList = compositionLocalOf<(() -> Unit)?> { null }
@@ -44,6 +46,18 @@ internal val LocalPlaceList = compositionLocalOf<PlaceList?> { null }
 
 /** Whether a screen shows its list alone, beside a page of another screen. */
 internal val LocalListAlone = compositionLocalOf { false }
+
+/** The rail moves, before which the panes had [more] room together. [left] is the part of the way that is not done yet. */
+internal class RailMove(val more: Dp, val left: () -> Float)
+
+internal val LocalRailMove = compositionLocalOf<RailMove?> { null }
+
+/** Changes the width on each frame, from [more] than the own one. */
+private fun Modifier.widthFrom(more: Dp, left: () -> Float) = layout { measurable, constraints ->
+    val width = ((constraints.maxWidth + more.toPx() * left()).roundToInt()).coerceAtLeast(0)
+    val content = measurable.measure(constraints.copy(minWidth = width, maxWidth = width))
+    layout(constraints.maxWidth, content.height) { content.placeRelative(0, 0) }
+}
 
 /** Whether the window has room for a list, a chat and its panel. */
 internal val LocalFitsTrio = compositionLocalOf { false }
@@ -161,18 +175,28 @@ internal fun AgentPanes(
             else -> Modifier.fillMaxSize().padding(start = split.first + split.gap)
         }
         val covered = open && full && split != null
-        val listSide = if (trio != null) Modifier.fillMaxHeight().width(trio.list) else side(true)
+        // While the rail moves, each pane goes straight from where it was. Only the list changes its width on the way.
+        val move = LocalRailMove.current
+        val before = move?.let { maxWidth + it.more }
+        val trioBefore = before?.takeIf { trio != null && fitsThreePanes(it) }?.let { paneTrio(it, widths[false], widths[true]) }
+        val splitBefore = before?.takeIf { !open }?.let { paneSplit(width, it, maxHeight, false, keyboard, hinge, widths[false]) }
+        val firstMore = if (trio != null) trioBefore?.let { it.list - trio.list } else splitBefore?.let { it.first - (split?.first ?: return@let null) }
+        val panelMore = trioBefore?.let { it.list + it.chat - trio!!.list - trio.chat }
+        fun from(more: Dp?) = if (move == null || more == null) Modifier
+            else Modifier.offset { IntOffset((more.toPx() * move.left()).roundToInt(), 0) }
+        val listSide = (if (trio != null) Modifier.fillMaxHeight().width(trio.list) else side(true))
+            .then(if (move == null || firstMore == null) Modifier else Modifier.widthFrom(firstMore, move.left))
         if (!selected || trio != null || split != null && !open) Box(Modifier.outOfReach(covered).then(listSide)) {
             if (placeList != null) placeList() else list(rail)
         }
         if (split != null && (!open || trio != null && !covered)) {
             val middle = (trio?.list ?: split.first) + split.gap / 2
-            Box((if (split.stacked) Modifier.padding(top = middle).fillMaxWidth().height(1.dp)
+            Box(from(firstMore).then(if (split.stacked) Modifier.padding(top = middle).fillMaxWidth().height(1.dp)
                 else Modifier.padding(start = middle).fillMaxHeight().width(1.dp)).background(colors.borderDefault))
         }
         if (selected || split != null) {
             val chatSide = if (trio != null) Modifier.padding(start = trio.list + trio.gap).fillMaxHeight().width(trio.chat) else side(open)
-            Box(Modifier.outOfReach(covered).then(chatSide).onFocusChanged { chatFocused = it.hasFocus }.focusGroup()) {
+            Box(from(firstMore).outOfReach(covered).then(chatSide).onFocusChanged { chatFocused = it.hasFocus }.focusGroup()) {
                 CompositionLocalProvider(LocalShowList provides if (hidden && !whole) widths::toggleList else null) { chat(split != null) }
             }
         }
@@ -184,19 +208,19 @@ internal fun AgentPanes(
                     trio != null -> Modifier.fillMaxSize().padding(start = trio.list + trio.chat + trio.gap * 2)
                     else -> side(false)
                 }
-                Box((if (split == null) Modifier else panelSide.clip(shape).background(colors.surfaceSecondary)
+                Box((if (split == null) Modifier else from(panelMore).then(panelSide).clip(shape).background(colors.surfaceSecondary)
                     .border(1.dp, colors.borderDefault, shape).padding(1.dp))
                     .onFocusChanged { panelFocused = it.hasFocus }) { panel(split != null) }
             }
         }
         @Composable
-        fun handle(panel: Boolean, width: Dp, range: ClosedRange<Dp>, middle: Dp) = key(panel) {
+        fun handle(panel: Boolean, width: Dp, range: ClosedRange<Dp>, middle: Dp, more: Dp?) = key(panel) {
             PaneHandle(width, range, { widths[panel] = it }, widths::save,
-                Modifier.align(Alignment.CenterStart).offset(x = middle - 24.dp))
+                Modifier.align(Alignment.CenterStart).then(from(more)).offset(x = middle - 24.dp))
         }
         if (trio != null && !covered) {
-            handle(false, trio.list, trio.listRange, trio.list + trio.gap / 2)
-            handle(true, trio.chat, trio.chatRange, trio.list + trio.gap * 1.5f + trio.chat)
-        } else if (split?.range != null && !covered) handle(open, split.first, split.range, split.first + split.gap / 2)
+            handle(false, trio.list, trio.listRange, trio.list + trio.gap / 2, firstMore)
+            handle(true, trio.chat, trio.chatRange, trio.list + trio.gap * 1.5f + trio.chat, panelMore)
+        } else if (split?.range != null && !covered) handle(open, split.first, split.range, split.first + split.gap / 2, firstMore)
     }
 }

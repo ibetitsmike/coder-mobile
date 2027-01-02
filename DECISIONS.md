@@ -3896,6 +3896,8 @@ screens 29 and 30). The layout still goes by size class and width, never by devi
   in place and turns from the three lines into the X. The figure stands up when the user opens
   the rail and goes down when the user closes it, but not when the panel gives the place back
   or the window changes its size. With Reduce Motion the rail is there at once.
+  Android does the same, but there the button with the three lines fades. With animations turned
+  off, or in a half-folded window, the rail is there at once.
 - The labels keep their size with large text, as in the phone's bar. Holding one shows it
   large. In a low window the places move up, then they scroll.
 
@@ -4002,7 +4004,7 @@ The product owner drew the chat with its panel anew (P134 has the rest of the wi
   sheet has no row for the project. A chat that is opened again from there is gone back to, and
   a project that is deleted there leaves the chat. In wide windows the way back from a workspace
   over its chat is in the column, in the place of the workspace's button, and Share is gone
-  meanwhile. Other pages have their own button at the top.
+  meanwhile. Other pages have their own button at the top. Android does the same.
 - **Git** lists the files. A file opens the diffs of all files at its place. This differs from
   the web, which shows all diffs at once. The page closes when its file has no changes any more.
 - **Commit** writes into the message field and focuses it. In wide windows the panel stays and
@@ -4021,3 +4023,29 @@ path kept its stream.
 - The panel beside or over the chat counts as on screen, also at full size.
 - The draft, the scroll position, the panel with its terminals and a message that is being
   sent stay as they are. None of them needs the stream.
+
+### P139 iPad and the open Duo: the preview has its address at the bottom and a real full size (2027-01-02)
+
+- **Address bar:** round, below the page, with the address, full size and Reload. The page ends
+  above it, so the bar never covers it. The lock shows only for https.
+- **Menu of the address:** the preview's name, Auto-refresh and Close. The capsules show from two
+  previews on.
+- **Auto-refresh** that is reconnecting or partial has a line above the bar, in the words of the
+  phone. At full size the Reload button has a dot, and VoiceOver reads the words.
+- **Keyboard:** while it is open the bar is gone and the page reaches the keyboard.
+- **Full size** of a preview is the page and a column with only two buttons, smaller and Reload.
+  List, rail, tabs, account and New chat are gone, also in a window with three panes. Smaller has the unread
+  count of the hidden list. Git and the terminal keep their full size from P137.
+- **Sign-in:** a preview that asks for a sign-in, whose sign-in failed, or that the user has not
+  opened yet leaves full size and cannot enter it. The address is always there to read then.
+- **Another chat** ends full size in every tab, because who opens one, such as a subagent, wants to
+  read it. Also when a project page comes in between. Back from a workspace or a project finds the
+  same chat as it was, at full size too. So does a restored window.
+- **Leaving:** smaller, Escape, a notification, a link and the list end a preview's full size.
+  While the focus is in the page, Escape belongs to the page alone: WKWebView does not tell
+  whether the page used the key, and no script is added to the page for it.
+- **Edge swipe:** it first only leaves full size, also of Git and the terminal. This is the swipe of
+  the navigation stack itself, which then works as before. The swipe that starts anywhere on the
+  page waits meanwhile. In wide windows a chat has no swipe back to its project, with or without
+  full size, as before this change.
+- **Folding** keeps the page, its state and the full size. The phone keeps its sheet.

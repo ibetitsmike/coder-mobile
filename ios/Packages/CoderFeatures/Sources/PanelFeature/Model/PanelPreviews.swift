@@ -38,6 +38,17 @@ extension ChatPanelModel {
         return previews.first { $0.id == activePreviewID } ?? previews.first
     }
 
+    /// The preview has to show its address: nothing may ask for a sign-in at full size.
+    public var previewNeedsAddress: Bool {
+        guard effectiveTab == .preview, let preview = activePreview else { return false }
+        return preview.isWaiting == true || previewModel(for: preview)?.isAtSignIn == true
+    }
+
+    /// A preview at full size has the window to itself, beside two buttons in the column.
+    public func showsFullPreview(isExpanded: Bool) -> Bool {
+        isExpanded && effectiveTab == .preview && !previewNeedsAddress
+    }
+
     public func selectPreview(_ id: String) {
         if let index = previewTabs.firstIndex(where: { $0.id == id && $0.isWaiting == true }) {
             previewTabs[index].isWaiting = nil
