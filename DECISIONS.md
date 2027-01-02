@@ -3898,9 +3898,8 @@ On the open Duo the system draws the clock and the signs at the top of this colu
 - The server lists automations for an organization and cannot filter by project, so the app
   reads that list and keeps those of the project. It is read when the page opens, comes
   back or is pulled down, not every 30 seconds.
-- A row opens the automation in Automations. On phones the way back leads to the list of
-  automations, and Projects keeps the project open. In wide windows the automation takes
-  the place of the project on the right side, and the list beside it stays (P134).
+- A row opens the automation over the project, as in a chat, and the way back leads to the
+  project. In wide windows the list beside it stays (P134).
 - Search asks the server as the search of the chat list does, limited to the project and
   to chats that are not archived. It has no filters. On phones the magnifier in the bar
   opens the field, and the results take the place of the page. In wide windows the field is

@@ -106,6 +106,10 @@ struct ShellPlace: Equatable {
         if tabBeforeSettings == .automations { tabBeforeSettings = .agents }
         if keptDetail == .automations { keptDetail = tab == .settings ? .agents : nil }
         automations = []
+        // An automation can also lie over a chat or a project.
+        for stack in [\ShellPlace.agents, \.projects] {
+            self[keyPath: stack] = Array(self[keyPath: stack].prefix { if case .automation = $0 { false } else { true } })
+        }
     }
 
     /// The page on screen stays when a Duo opens or closes. The list becomes that page's, and Settings has another place.
