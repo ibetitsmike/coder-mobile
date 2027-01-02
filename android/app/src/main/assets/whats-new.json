@@ -1,9 +1,15 @@
 [
   {
-    "number": 55,
+    "number": 56,
     "date": "2027-01-02",
     "text": "A new wide layout: close the menu at the left, and the chat on the right stays while you look through the other places.",
     "try": "Unfold the phone or use a tablet, open a chat and tap Projects."
+  },
+  {
+    "number": 55,
+    "date": "2027-01-02",
+    "text": "The address of your deployment is a sheet over the start page. It says what it found while you type.",
+    "try": "Sign out and tap Connect to a deployment."
   },
   {
     "number": 54,
