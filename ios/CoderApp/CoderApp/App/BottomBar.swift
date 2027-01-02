@@ -25,9 +25,9 @@ enum BottomBarTab: CaseIterable {
     var icon: Image {
         switch self {
         case .chats: Image(.agents)
-        case .projects: Image(systemName: "folder")
-        case .automations: Image(systemName: "calendar.badge.clock")
-        case .workspaces: Image(systemName: "display")
+        case .projects: Image(.projects)
+        case .automations: Image(.automations)
+        case .workspaces: Image(.workspaces)
         }
     }
 
@@ -62,8 +62,6 @@ struct PlaceTab<Content: View>: TabContent {
             content
         } label: {
             Label { Text(verbatim: tab.title) } icon: { tab.icon }
-                // The system's bar fills symbols otherwise.
-                .environment(\.symbolVariants, .none)
                 .accessibilityLabel(Text(verbatim: tab.label(needsYou: needsYou)))
         }
         .badge(tab == .chats ? needsYou : 0)
@@ -101,7 +99,7 @@ struct CreateTab: TabContent {
 
 extension View {
     /// Runs the action of the button that creates instead of selecting it, which the system's bar
-    /// would do even when the selection of the `TabView` stays. For the page of a tab.
+    /// would do even when the selection of the `TabView` stays. For the page of every tab.
     func createsFromBar(_ create: ShellCreate?) -> some View {
         background { CreateTapReader(create: create).accessibilityHidden(true) }
     }
@@ -113,12 +111,12 @@ private struct CreateTapReader: UIViewControllerRepresentable {
     func makeUIViewController(context: Context) -> Controller { Controller() }
 
     func updateUIViewController(_ controller: Controller, context: Context) {
-        controller.observer.action = create?.action
+        controller.create = create
         controller.attach()
     }
 
     final class Controller: UIViewController {
-        let observer = Observer()
+        var create: ShellCreate?
 
         override func viewIsAppearing(_ animated: Bool) {
             super.viewIsAppearing(animated)
@@ -126,33 +124,43 @@ private struct CreateTapReader: UIViewControllerRepresentable {
         }
 
         func attach() {
-            guard viewIfLoaded?.window != nil, let bar = tabBarController, bar.delegate !== observer else { return }
-            // Every tab has a reader, and the one of the page on screen answers.
-            observer.original = (bar.delegate as? Observer)?.original ?? bar.delegate as? NSObject
-            bar.delegate = observer
+            guard viewIfLoaded?.window != nil, let bar = tabBarController else { return }
+            CreateTapDelegate.attached(to: bar).create = create
         }
     }
+}
 
-    /// SwiftUI's own delegate still gets every other call.
-    final class Observer: NSObject, UITabBarControllerDelegate {
-        nonisolated(unsafe) weak var original: NSObject?
-        var action: (() -> Void)?
+/// Stands before SwiftUI's own delegate, which still gets every other call.
+final class CreateTapDelegate: NSObject, UITabBarControllerDelegate {
+    private static var key: UInt8 = 0
+    nonisolated(unsafe) private weak var original: NSObject?
+    fileprivate(set) var create: ShellCreate?
 
-        func tabBarController(_ tabBarController: UITabBarController, shouldSelectTab tab: UITab) -> Bool {
-            if let action, tab === tabBarController.tabs.last {
-                action()
-                return false
-            }
-            return (original as? any UITabBarControllerDelegate)?
-                .tabBarController?(tabBarController, shouldSelectTab: tab) ?? true
+    /// The one of this bar, which keeps it, and in front again if SwiftUI has set its own anew.
+    static func attached(to bar: UITabBarController) -> CreateTapDelegate {
+        let delegate = objc_getAssociatedObject(bar, &key) as? CreateTapDelegate ?? CreateTapDelegate()
+        objc_setAssociatedObject(bar, &key, delegate, .OBJC_ASSOCIATION_RETAIN_NONATOMIC)
+        if bar.delegate !== delegate {
+            delegate.original = bar.delegate as? NSObject
+            bar.delegate = delegate
         }
+        return delegate
+    }
 
-        nonisolated override func responds(to selector: Selector!) -> Bool {
-            super.responds(to: selector) || original?.responds(to: selector) == true
+    func tabBarController(_ tabBarController: UITabBarController, shouldSelectTab tab: UITab) -> Bool {
+        if let create, tab === tabBarController.tabs.last {
+            if create.isEnabled { create.action() }
+            return false
         }
+        return (original as? any UITabBarControllerDelegate)?
+            .tabBarController?(tabBarController, shouldSelectTab: tab) ?? true
+    }
 
-        nonisolated override func forwardingTarget(for selector: Selector!) -> Any? {
-            original?.responds(to: selector) == true ? original : super.forwardingTarget(for: selector)
-        }
+    nonisolated override func responds(to selector: Selector!) -> Bool {
+        super.responds(to: selector) || original?.responds(to: selector) == true
+    }
+
+    nonisolated override func forwardingTarget(for selector: Selector!) -> Any? {
+        original?.responds(to: selector) == true ? original : super.forwardingTarget(for: selector)
     }
 }

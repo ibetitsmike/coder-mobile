@@ -240,8 +240,7 @@ private struct NeedsYouNumber: View {
             .frame(minWidth: 18, minHeight: 18)
             .background(Color(uiColor: .systemRed), in: Capsule())
             // Beside the eyes of the figure.
-            .alignmentGuide(.trailing) { $0[.leading] + 4 }
-            .alignmentGuide(.top) { $0[.top] + 4 }
+            .offset(x: 14, y: -5)
     }
 }
 

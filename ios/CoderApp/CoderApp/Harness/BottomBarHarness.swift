@@ -14,6 +14,7 @@ private struct HarnessBottomBar: ViewModifier {
     let selection: BottomBarTab
     let create: ShellCreate
     private let defaults = UserDefaults.standard
+    @Environment(\.usesTightShell) private var isTight
 
     func body(content: Content) -> some View {
         TabView(selection: Binding { BarItem.place(selection.id) } set: { _ in }) {
@@ -24,6 +25,7 @@ private struct HarnessBottomBar: ViewModifier {
             }
             CreateTab(create: create)
         }
+        .tabBarMinimizeBehavior(isTight ? .onScrollDown : .never)
     }
 }
 #endif

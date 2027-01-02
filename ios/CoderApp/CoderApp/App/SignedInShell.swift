@@ -76,6 +76,7 @@ struct SignedInShell: View {
     @Environment(\.shellLayout) private var layout
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var windowAnchor = WindowAnchor()
+    @Environment(\.usesTightShell) private var usesTightShell
 
     init(app: AppModel, session: SignedInSession) {
         self.app = app
@@ -461,6 +462,7 @@ struct SignedInShell: View {
                 }
                 if let create { CreateTab(create: create) }
             }
+            .tabBarMinimizeBehavior(usesTightShell ? .onScrollDown : .never)
             .workspaceActionsPresentations(session.workspaceActions)
             .accessibilityHidden(place.showsSettings)
             SettingsLayer(isShown: place.showsSettings, canSwipe: settingsNavigation.compactPath.isEmpty, onClose: { place.closeSettings() }) {
