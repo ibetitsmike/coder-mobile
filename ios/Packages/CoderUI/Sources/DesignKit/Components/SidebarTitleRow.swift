@@ -167,12 +167,14 @@ private struct BarBackButton: ViewModifier {
 extension ToolbarContent {
     /// The open Duo moves buttons with a symbol into a vertical bar at the window's edge, where the
     /// regular layout's column would cover them.
-    @ToolbarContentBuilder
+    ///
+    /// Not a `@ToolbarContentBuilder`: its branch for `#available` does not link in a release build for
+    /// devices.
     public func staysInHorizontalBar(_ stays: Bool) -> some ToolbarContent {
         if #available(iOS 27.1, *) {
-            axisBehavior(stays ? .horizontalOnly : .automatic)
+            return axisBehavior(stays ? .horizontalOnly : .automatic)
         } else {
-            self
+            return self
         }
     }
 }
