@@ -518,15 +518,17 @@ public struct WorkspaceDetailView: View {
             Button { showsDetails.toggle() } label: {
                 Image(systemName: "sidebar.right")
                     .frame(width: CoderMetrics.touchTarget, height: CoderMetrics.touchTarget)
-                    .contentShape(Rectangle())
+                    .contentShape([.interaction, .hoverEffect], Circle())
             }
             .buttonStyle(.plain)
             .hoverEffect(.highlight)
+            .buttonGlass()
             .accessibilityLabel(L10n.string("detail.details"))
             .accessibilityAddTraits(showsDetails ? .isSelected : [])
             GlassCircleMenu { actionsMenuItems(workspace, includesFavorite: true, includesSharing: false) }
                 .accessibilityLabel(L10n.string("detail.actions"))
         }
+        .glassNeighbours()
         let items = actions.items(for: workspace, surface: .detail, excluding: noticeCommands)
         let hasTerminal = !model.isOffline && actions.terminalService != nil && WorkspaceTerminalRequest.canOpen(workspace)
         let showsActions = !isBuildMode(workspace) && (!items.isEmpty || hasTerminal)

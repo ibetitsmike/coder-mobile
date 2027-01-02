@@ -204,13 +204,14 @@ struct AddPanelMenu: View {
             }
         } label: {
             if isInline {
-                PanelRoundIcon(systemImage: "plus")
+                PanelRoundIcon(systemImage: "plus", isMenu: true)
             } else {
                 Image(systemName: "plus")
                     .font(.system(size: 18, weight: .medium))
                     .frame(width: 44, height: 44)
             }
         }
+        .background { if isInline { PanelRoundIcon.glass } }
         .accessibilityLabel(L10n.string("panel.addPanel"))
     }
 

@@ -36,12 +36,18 @@ enum BottomBarTab: CaseIterable {
     }
 }
 
+extension EnvironmentValues {
+    /// The window changes between the phone's bar and the rail, so the figure only changes its place.
+    @Entry var isChangingLayout = false
+}
+
 /// The figure moves only while its bar shows and the app is in front.
 struct FigureLife: ViewModifier {
     let motion: CoderFigureMotion
     let needsYou: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.isChangingLayout) private var isChangingLayout
 
     func body(content: Content) -> some View {
         content
@@ -53,7 +59,8 @@ struct FigureLife: ViewModifier {
             }
             .onAppear {
                 motion.reduceMotion = reduceMotion
-                motion.standUp()
+                motion.needsYou = needsYou
+                if isChangingLayout { motion.stop() } else { motion.standUp() }
             }
             .onDisappear { motion.stop() }
     }

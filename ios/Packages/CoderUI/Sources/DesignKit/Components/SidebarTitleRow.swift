@@ -1,18 +1,16 @@
 import SwiftUI
 
-/// Opens the rail of places, from the title of the list while the rail is closed.
-public struct OpenRail {
-    let label: String
-    let action: @MainActor () -> Void
-
-    public init(label: String, action: @escaping @MainActor () -> Void) {
-        self.label = label
-        self.action = action
-    }
+/// A list with its title shows, and with it the place of the button that opens the rail.
+public struct HasSidebarTitle: PreferenceKey {
+    public static let defaultValue = false
+    public static func reduce(value: inout Bool, nextValue: () -> Bool) { value = value || nextValue() }
 }
 
 extension EnvironmentValues {
-    @Entry public var openRail: OpenRail?
+    /// The shell draws the button that opens the rail at the start of the list's title.
+    @Entry public var hasMenuButton = false
+    /// The column of the regular layout has the way back, so the page does not show its own.
+    @Entry public var hasBackInColumn = false
 }
 
 /// The title over a list of the regular layout, with the page's search and filter.
@@ -20,8 +18,9 @@ public struct SidebarTitleRow: View {
     let title: String
     let search: PageHeader.Search?
     let filter: PageHeader.Filter?
-    @Environment(\.openRail) private var openRail
+    @Environment(\.hasMenuButton) private var hasMenuButton
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     public init(_ title: String, search: PageHeader.Search? = nil, filter: PageHeader.Filter? = nil) {
         self.title = title
@@ -45,12 +44,13 @@ public struct SidebarTitleRow: View {
         // Beside the controls of an iPad window.
         .containerCornerOffset(.leading, sizeToFit: true)
         .background(CoderColor.surfacePrimary)
+        .preference(key: HasSidebarTitle.self, value: true)
     }
 
     private var leading: some View {
         HStack(spacing: CoderMetrics.space12) {
-            if let openRail {
-                RoundIconButton(openRail.label, systemImage: "line.3.horizontal", action: openRail.action)
+            if hasMenuButton {
+                Color.clear.frame(width: CoderMetrics.touchTarget, height: CoderMetrics.touchTarget)
             }
             Text(verbatim: title)
                 .coderTextStyle(.rowTitle, size: 26)
@@ -59,6 +59,7 @@ public struct SidebarTitleRow: View {
                 .minimumScaleFactor(0.5)
                 .accessibilityAddTraits(.isHeader)
         }
+        .animation(reduceMotion ? nil : SideColumns.animation, value: hasMenuButton)
     }
 
     @ViewBuilder
@@ -76,7 +77,7 @@ public struct SidebarTitleRow: View {
                     )
                 }
             }
-            .overlay { Capsule().strokeBorder(CoderColor.border, lineWidth: 1) }
+            .buttonGlass(in: Capsule())
         }
     }
 
@@ -100,18 +101,24 @@ private struct PageBackButton: ViewModifier {
     @Environment(\.shellLayout) private var layout
     @Environment(\.isPresented) private var isPresented
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.hasBackInColumn) private var hasBackInColumn
 
     func body(content: Content) -> some View {
-        content.safeAreaInset(edge: .top, spacing: 0) {
-            // The first page of the right side has nothing to go back to.
-            if layout == .regular, isPresented {
-                RoundIconButton(DK.string("page.back"), systemImage: "chevron.backward") { dismiss() }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, CoderMetrics.space16)
-                    .padding(.vertical, CoderMetrics.space8)
-                    .background(CoderColor.surfacePrimary)
+        // Without a branch on the layout, which would reset the page when its window changes size.
+        content
+            .safeAreaInset(edge: .top, spacing: 0) {
+                // The first page of the right side has nothing to go back to.
+                if layout == .regular, isPresented, !hasBackInColumn {
+                    RoundIconButton(DK.string("page.back"), systemImage: "chevron.backward") { dismiss() }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, CoderMetrics.space16)
+                        .padding(.vertical, CoderMetrics.space8)
+                        .background(CoderColor.surfacePrimary)
+                }
             }
-        }
+            // The hidden navigation bar leaves VoiceOver's scrub without a way back.
+            .accessibilityElement(children: .contain)
+            .accessibilityAction(.escape) { if isPresented { dismiss() } }
     }
 }
 
@@ -122,12 +129,13 @@ extension View {
     }
 }
 
-/// A round outlined button of the regular layout's rail, lists and column.
+/// A round glass button of the regular layout's rail, lists and column.
 public struct RoundIconButton: View {
     let label: String
     let systemImage: String
     let badge: String?
     let action: () -> Void
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     public init(_ label: String, systemImage: String, badge: String? = nil, action: @escaping () -> Void) {
         self.label = label
@@ -141,9 +149,10 @@ public struct RoundIconButton: View {
             Image(systemName: systemImage)
                 .font(.system(size: 16, weight: .medium))
                 .foregroundStyle(CoderColor.contentPrimary)
+                .contentTransition(reduceMotion ? .identity : .symbolEffect(.replace))
                 .frame(width: CoderMetrics.touchTarget, height: CoderMetrics.touchTarget)
-                .overlay { Circle().strokeBorder(CoderColor.border, lineWidth: 1) }
                 .contentShape([.interaction, .hoverEffect], Circle())
+                // Under the glass modifier, as a container draws its glass over what lies around the button.
                 .overlay(alignment: .topTrailing) {
                     if let badge {
                         UnreadBadge(label: badge).dynamicTypeSize(.large).offset(x: 4, y: -4).accessibilityHidden(true)
@@ -152,6 +161,7 @@ public struct RoundIconButton: View {
         }
         .buttonStyle(.plain)
         .hoverEffect(.highlight)
+        .buttonGlass()
         .help(label)
         .accessibilityLabel(label)
         .accessibilityShowsLargeContentViewer { Label(label, systemImage: systemImage) }
