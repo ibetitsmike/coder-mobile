@@ -2,6 +2,7 @@ package com.coder.agents.ui
 
 import android.animation.ValueAnimator
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
@@ -112,16 +113,16 @@ internal fun HomeSections(
         SideEffect { widths.keepsList = keepsList }
         // In a smaller window, and at full size, the panel takes the place of the list and the rail.
         val railFits = !panelOpen || keepsList
-        // How much of the rail shows. The pages get their new width at once and then only move with it. A fold that
-        // separates the panes keeps its place, so nothing moves there.
+        // How much of the rail shows. The chat gets its new width at once and then only moves. A fold that separates
+        // the panes keeps its place, so nothing moves there.
         val slide = remember(widths) { Animatable(if (widths.railOpen) 1f else 0f) }
         val slides = wide && railFits && fold == null && ValueAnimator.areAnimatorsEnabled()
         LaunchedEffect(slide, widths.railOpen, slides) {
             val end = if (widths.railOpen) 1f else 0f
-            if (slides) slide.animateTo(end, tween(railSlide)) else slide.snapTo(end)
+            if (slides) slide.animateTo(end, tween(railSlide, easing = LinearOutSlowInEasing)) else slide.snapTo(end)
         }
         val leaves by remember(slide) { derivedStateOf { slide.value > 0f } }
-        val arrived by remember(slide) { derivedStateOf { slide.value > 0.8f } }
+        val arrived by remember(slide) { derivedStateOf { slide.value > 0.95f } }
         val moves by remember(slide) { derivedStateOf { slide.value != if (widths.railOpen) 1f else 0f } }
         val moving = slides && moves
         val rail = fullRail?.takeIf { railFits && (widths.railOpen || slides && leaves) }
@@ -193,6 +194,9 @@ internal fun HomeSections(
                     LocalPageAccount provides if (wide) noPageAccount else account,
                     LocalPlaceList provides placeList,
                     LocalFitsTrio provides fitsTrio,
+                    LocalRailMove provides if (moving && rail != null) {
+                        if (widths.railOpen) RailMove(rail) { 1f - shown() } else RailMove(-rail, shown)
+                    } else null,
                     LocalWideHeader provides if (wide) WideHeader(
                         ({ if (!widths.railOpen) widths.toggleRail() }).takeIf { !widths.railOpen || moving }, onSearch) { 1f - shown() } else null,
                 ) {
