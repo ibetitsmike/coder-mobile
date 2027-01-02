@@ -200,7 +200,10 @@ struct PersonalInstructionsView: View {
         .navigationBarTitleDisplayMode(.inline)
         .barBackButton(isHidden: model.isSaving, action: model.isDirty ? { showsDiscard = true } : nil)
         .confirmationDialog(L10n.string("general.discard.title"), isPresented: $showsDiscard, titleVisibility: .visible) {
-            Button(L10n.string("general.discard"), role: .destructive) { dismiss() }
+            Button(L10n.string("general.discard"), role: .destructive) {
+                model.discard()
+                dismiss()
+            }
             Button(L10n.string("general.discard.keep"), role: .cancel) {}
         }
         .toolbar {

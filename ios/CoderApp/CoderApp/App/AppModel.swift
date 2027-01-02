@@ -79,7 +79,7 @@ final class SignedInSession: Identifiable {
     let workspaceBatch: WorkspaceBatchModel
     let workspaceTemplates: WorkspaceTemplatesModel
     let projectsService: ProjectsService
-    let instructionsDrafts = ProjectInstructionsDrafts()
+    let formDrafts = FormDrafts()
     let projectsList: ProjectsListModel
     let agentSettings: AgentSettingsModel
     let agentPreferences: AgentPreferencesModel
@@ -214,7 +214,7 @@ final class SignedInSession: Identifiable {
         )
         usageIndicator = UsageIndicatorModel(cache: cache, service: .live(client: client))
         let settingsService = AgentSettingsService.live(client: client)
-        agentSettings = AgentSettingsModel(cache: cache, service: settingsService, deploymentURL: account.deployment.baseURL)
+        agentSettings = AgentSettingsModel(cache: cache, service: settingsService, deploymentURL: account.deployment.baseURL, drafts: formDrafts)
         agentPreferences = AgentPreferencesModel(cache: cache, service: settingsService, userID: account.userID, isDemo: demo != nil)
         defaultSchedule = DefaultScheduleModel(
             service: DefaultScheduleService.live(client: client), timeZone: WorkspaceScheduleModel.deviceTimeZone
