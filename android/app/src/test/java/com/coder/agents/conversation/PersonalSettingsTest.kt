@@ -3,6 +3,9 @@ package com.coder.agents.conversation
 import com.coder.agents.answer
 import com.coder.agents.auth.SessionExpired
 import com.coder.agents.testSession
+import java.util.concurrent.CountDownLatch
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okio.Buffer
@@ -84,7 +87,9 @@ class PersonalSettingsTest {
     private var readStatus = 200
     private var writeStatus = 200
     private var prompt = "Be brief."
+    private var slowWrite: CountDownLatch? = null
     private val session = testSession { request ->
+        if (request.method == "PUT") slowWrite?.await()
         val body = if (request.method != "GET") Buffer().also { request.body!!.writeTo(it) }.readUtf8()
             else if (request.url.encodedPath.endsWith("/user-prompt")) JSONObject().put("custom_prompt", prompt).toString()
             else "{}"
@@ -108,6 +113,22 @@ class PersonalSettingsTest {
         assertEquals("Be kind.", state.stored)
         state.edit("Be kind.")
         assertNull(state.draft)
+    }
+
+    @Test fun `instructions that are saved while their page opens again do not show as unsaved`() = runBlocking {
+        val state = PersonalInstructions(session)
+        state.load()
+        state.edit("Be kind.")
+        val answer = CountDownLatch(1).also { slowWrite = it }
+        // The page that started the save is gone.
+        val save = ProviderKeyWrites(this).launch(Dispatchers.Unconfined) { state.save() }
+        state.load()
+        assertTrue(state.saving)
+        answer.countDown()
+        save.join()
+        assertEquals("Be kind.", state.stored)
+        assertNull(state.draft)
+        assertFalse(state.saving || state.saveFailed)
     }
 
     @Test fun `a failed reload keeps the instructions and the draft`() = runBlocking {

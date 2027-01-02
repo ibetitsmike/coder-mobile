@@ -1,4 +1,5 @@
 import CoderModels
+import DesignKit
 import Foundation
 import QueryCache
 import Testing
@@ -132,6 +133,45 @@ struct CompactionSettingsTests {
     }
 
     // MARK: Validation
+
+    @Test("A threshold that is not saved shows again until it is discarded")
+    func keepsUnsavedThresholds() {
+        var drafts: FormDrafts? = FormDrafts()
+        weak let session = drafts
+        func page() -> CompactionSettingsModel {
+            CompactionSettingsModel(cache: QueryCache(sleep: { _ in }), service: makeService(), drafts: drafts!)
+        }
+        let onScreen = page()
+        // Each render of the parent makes another one, which SwiftUI drops.
+        _ = page()
+        onScreen.setDraft("m1", "60")
+        let again = page()
+        #expect(again.drafts == ["m1": "60"])
+        again.discardDrafts()
+        #expect(page().drafts.isEmpty)
+        drafts = nil
+        #expect(session == nil)
+    }
+
+    @Test("A save that ends after the page opened again keeps what was typed there", arguments: ["70", "60"])
+    func lateSaveKeepsNewerThresholds(typed: String) async {
+        let drafts = FormDrafts()
+        let (gate, open) = AsyncStream<Void>.makeStream()
+        func page() -> CompactionSettingsModel {
+            CompactionSettingsModel(cache: QueryCache(sleep: { _ in }), service: makeService {
+                $0.updateCompactionThreshold = { _, _ in for await _ in gate { break } }
+            }, drafts: drafts)
+        }
+        let first = page()
+        first.setDraft("m1", "60")
+        first.save("m1")
+        let again = page()
+        again.setDraft("m1", typed)
+        again.setDraft("m2", "40")
+        open.yield()
+        await until { first.mutatingModels.isEmpty }
+        #expect(again.drafts == (typed == "60" ? ["m2": "40"] : ["m1": "70", "m2": "40"]))
+    }
 
     @Test("A threshold draft accepts whole numbers from 0 to 100 and holds 3 characters")
     func validation() async throws {

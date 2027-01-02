@@ -42,7 +42,7 @@ or double-tap a handle to reset its width. Hold a chat or workspace row, or
 secondary-click it, to open it in another window where supported.
 
 - **Command-K** searches across chats and workspaces. **Command-F** searches the current list.
-- **Command-1**, **Command-2** and **Command-3** switch to Agents, Workspaces and Settings.
+- **Command-1** to **Command-4** open the places in the order of the bar: Agents, Projects, Automations and Workspaces. Where a deployment has no automations, 3 does nothing and 4 stays Workspaces. **Command-Comma** opens Settings.
 - **Control-Command-S** toggles the sidebar. **Option-Command-I** toggles the inspector.
 - **Command-N** starts a chat. On a hardware keyboard, Return sends and Shift-Return adds a line. Swap them in Settings > General. On the onscreen keyboard, Return always adds a line.
 - **Command-Period** stops the agent. With the transcript focused, Space and Shift-Space page down and up. Command-Down and Command-Up jump to the latest message and the top.

@@ -64,6 +64,9 @@ struct ShellPlace: Equatable {
     /// The open pages on screen.
     var path: [SignedInShell.AgentsRoute] { stack.map { self[keyPath: $0] } ?? [] }
 
+    /// Compact only: a page or Settings covers the bar. An automation keeps it in its own tab.
+    var hidesBar: Bool { showsSettings || path.last.map { tab != .automations || !$0.isAutomation } ?? false }
+
     /// The conversation on screen. A chat left open under another tab keeps its
     /// draft and scroll position but gets unread dots and notifications.
     var visibleChatID: String? { showsSettings ? nil : path.last?.chatID }

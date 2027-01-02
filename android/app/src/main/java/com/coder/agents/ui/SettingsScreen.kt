@@ -179,6 +179,7 @@ internal fun SettingsScreen(account: SignedIn, savedCount: Int, scroll: ScrollSt
                         AutomationPage(ref, feed, models = { account.session.modelCatalog(it, includeUnavailable = true) },
                             projects = account.chats::projects)
                     }
+                    BackKeys(selection::backFromAutomation.takeIf { width >= railThreshold && selection.covers })
                     AutomationScreen(page, acts, account.session, account.session.account.id,
                         onBack = selection::backFromAutomation, beside = split && !selection.covers,
                         onChat = onChat, onEdit = {
@@ -200,7 +201,7 @@ internal fun SettingsScreen(account: SignedIn, savedCount: Int, scroll: ScrollSt
         }
         if (page != SettingsRoute.Feedback) BackHandler(onBack = back)
         when (page) {
-            SettingsRoute.General -> PersonalSettings(account.session, back)
+            SettingsRoute.General -> PersonalSettings(account.session, account.instructions, account.writes, back)
             SettingsRoute.Agents -> ModelOverridesScreen(account.session, account.writes, back)
             SettingsRoute.Skills -> SkillSettings(account, back)
             SettingsRoute.Compaction -> CompactionSettings(account.session, back)

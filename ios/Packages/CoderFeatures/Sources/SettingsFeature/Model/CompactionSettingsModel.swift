@@ -1,5 +1,6 @@
 import CoderAPI
 import CoderModels
+import DesignKit
 import Foundation
 import Observation
 import QueryCache
@@ -23,7 +24,11 @@ public final class CompactionSettingsModel {
     @ObservationIgnored let service: AgentSettingsService
     /// Typed drafts by model config ID; absent means the field shows the
     /// saved override, else the model default.
-    public private(set) var drafts: [String: String] = [:]
+    public private(set) var drafts: [String: String] {
+        get { kept.thresholds }
+        set { kept.thresholds = newValue }
+    }
+    @ObservationIgnored private let kept: CompactionDrafts
     /// Per-row failure text, shown under the model name
     /// (`UserCompactionThresholdSettings.tsx:594-641`).
     public private(set) var rowErrors: [String: String] = [:]
@@ -36,8 +41,9 @@ public final class CompactionSettingsModel {
 
     @ObservationIgnored private let queries: QueryObservations
 
-    public init(cache: QueryCache, service: AgentSettingsService) {
+    public init(cache: QueryCache, service: AgentSettingsService, drafts: FormDrafts = FormDrafts()) {
         self.cache = cache
+        kept = drafts.form("compaction") { CompactionDrafts() }
         queries = QueryObservations(cache: cache)
         self.service = service
     }
@@ -351,19 +357,22 @@ public final class CompactionSettingsModel {
         rowErrors[modelID] = nil
     }
 
+    public func discardDrafts() { drafts = [:] }
+
     /// `PUT /api/v2/chats/config/user-compaction-thresholds/{modelConfigId}`,
     /// then refetch the thresholds (`AgentSettingsCompactionPage.tsx:38-41`).
     public func save(_ modelID: String) {
         guard let percent = parsedDraft(modelID), canSave(modelID) else { return }
         mutatingModels.insert(modelID)
         rowErrors[modelID] = nil
+        let draft = drafts[modelID]
         let update = service.updateCompactionThreshold
         Task {
             defer { mutatingModels.remove(modelID) }
             do {
                 try await update(modelID, percent)
                 cache.invalidate(.key(.userCompactionThresholds))
-                drafts[modelID] = nil
+                finish(modelID, draft)
                 rowErrors[modelID] = nil
                 showSavedIndicator(modelID)
             } catch {
@@ -378,18 +387,24 @@ public final class CompactionSettingsModel {
         guard existingOverride(modelID) != nil, !mutatingModels.contains(modelID) else { return }
         mutatingModels.insert(modelID)
         rowErrors[modelID] = nil
+        let draft = drafts[modelID]
         let delete = service.deleteCompactionThreshold
         Task {
             defer { mutatingModels.remove(modelID) }
             do {
                 try await delete(modelID)
                 cache.invalidate(.key(.userCompactionThresholds))
-                drafts[modelID] = nil
+                finish(modelID, draft)
                 rowErrors[modelID] = nil
             } catch {
                 rowErrors[modelID] = errorMessage(error, fallback: L10n.string("compaction.reset.failed"))
             }
         }
+    }
+
+    /// The page can have opened again meanwhile, with a newer draft.
+    private func finish(_ modelID: String, _ draft: String?) {
+        if drafts[modelID] == draft { drafts[modelID] = nil }
     }
 
     /// Whether the pushed screen must ask before leaving
@@ -431,4 +446,13 @@ public final class CompactionSettingsModel {
 struct CompactionProviderInfo: Sendable {
     var provider: String
     var displayName: String
+}
+
+/// The typed thresholds. It stays registered without input too, as each render of the page's parent makes
+/// another model, and all of them have to share it.
+@MainActor
+@Observable
+private final class CompactionDrafts: DraftForm {
+    var thresholds: [String: String] = [:]
+    var keepsDraft: Bool { true }
 }

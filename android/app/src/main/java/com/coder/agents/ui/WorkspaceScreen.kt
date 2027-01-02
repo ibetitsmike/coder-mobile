@@ -402,11 +402,13 @@ internal fun WorkspaceScreen(
             icon = { icons?.image(it.templateIcon) }, onOpen = { selection.page = it.id },
             onFind = if (batch.selecting) null else ({ searchOpen = true }))
         else key(shown.id) {
+            // The list and its selection stay beside the page, and Back ends the selection first.
+            val leave = { if (split && ownList && batch.selecting) batch.end() else selection.page = null }
+            BackKeys(leave.takeIf { covers })
             Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
                 WorkspaceActions(controller, detail, detail.current(shown), now, icons?.image(shown.templateIcon), onChat,
                     dashboard = { version -> visit { dashboard(shown, version) } },
-                    // The list and its selection stay beside the page, and Back ends the selection first.
-                    dismiss = { if (split && ownList && batch.selecting) batch.end() else selection.page = null },
+                    dismiss = leave,
                     selection, asPage = true, beside = columnBack || split && !covers, onAttach = onAttach, onDebug = onDebug)
                 SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
             }
