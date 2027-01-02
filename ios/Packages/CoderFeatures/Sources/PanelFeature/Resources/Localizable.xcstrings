@@ -518,6 +518,28 @@
         }
       }
     },
+    "git.filesChanged.many": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ files changed"
+          }
+        }
+      }
+    },
+    "git.filesChanged.one": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 file changed"
+          }
+        }
+      }
+    },
     "git.header.base": {
       "extractionState": "manual",
       "localizations": {
@@ -1035,6 +1057,17 @@
         }
       }
     },
+    "overview.cost": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cost"
+          }
+        }
+      }
+    },
     "overview.expanded": {
       "extractionState": "manual",
       "localizations": {
@@ -1075,6 +1108,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "No branch"
+          }
+        }
+      }
+    },
+    "overview.project": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Project"
           }
         }
       }
@@ -1189,6 +1233,17 @@
         }
       }
     },
+    "overview.subagents.summary": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ of %2$@ active"
+          }
+        }
+      }
+    },
     "overview.subagents.title": {
       "extractionState": "manual",
       "localizations": {
@@ -1196,6 +1251,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Subagents · %1$@ of %2$@ active"
+          }
+        }
+      }
+    },
+    "overview.summary": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Summary"
           }
         }
       }
@@ -1321,6 +1387,17 @@
         }
       }
     },
+    "panel.back": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Back"
+          }
+        }
+      }
+    },
     "panel.browser": {
       "extractionState": "manual",
       "localizations": {
@@ -1328,17 +1405,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Browser"
-          }
-        }
-      }
-    },
-    "panel.close": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Close inspector"
           }
         }
       }
@@ -1361,6 +1427,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Collapse inspector"
+          }
+        }
+      }
+    },
+    "panel.collapse.unread": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Collapse inspector, %@ unread"
           }
         }
       }
@@ -1471,17 +1548,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Preview"
-          }
-        }
-      }
-    },
-    "panel.tab.summary": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Summary"
           }
         }
       }

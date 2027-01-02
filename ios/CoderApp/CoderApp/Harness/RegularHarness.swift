@@ -181,12 +181,13 @@ struct HarnessRegular: View {
         workspacesService = service
     }
 
+    @Environment(\.windowWidth) private var windowWidth
     @State private var isRailOpen = !UserDefaults.standard.bool(forKey: "CoderRailClosed")
 
     var body: some View {
         RegularShellFrame(
             tabs: BottomBarTab.allCases, selection: BottomBarTab.allCases.first { $0.id == selection },
-            needsYou: HarnessWideList.needsYou, isRailOpen: $isRailOpen,
+            needsYou: HarnessWideList.needsYou, isRailOpen: $isRailOpen, isReplacedByPanel: panelReplacesList,
             showList: sidebarHidden ? { toggleSidebar() } : nil,
             create: ShellCreate(title: "New chat", systemImage: "square.and.pencil", action: {}), onSelect: { selection = $0.id }
         ) { pill } content: { content }
@@ -210,9 +211,6 @@ struct HarnessRegular: View {
         guard count > 0 else { return }
         let arguments = ProcessInfo.processInfo.arguments
         if arguments.contains("-CoderPanelOnly") { sidebarHidden = true }
-        if let tab = UserDefaults.standard.string(forKey: "CoderPanelTab").flatMap(PanelTab.init(rawValue:)) {
-            panel.tab = tab
-        }
         try? await Task.sleep(for: .seconds(3))
         if ProcessInfo.processInfo.arguments.contains("-CoderPerfReadMiddle") {
             TranscriptPerfProbe.shared.readMiddle()
@@ -252,7 +250,10 @@ struct HarnessRegular: View {
     @ViewBuilder private var content: some View {
         switch variant {
         case .chats, .panel, .overview:
-            TwoPane(inspector: prefersPanelOpen, showsLeading: showsSidebar, hideLeading: { if !sidebarHidden { toggleSidebar() } }) {
+            TwoPane(
+                inspector: prefersPanelOpen, isReplacedByPanel: panelReplacesList,
+                showsLeading: showsSidebar, hideLeading: { if !sidebarHidden { toggleSidebar() } }
+            ) {
                 NavigationStack {
                     if selection == .projects {
                         ProjectsListView(model: projects, automationCounts: [ProjectsHarness.platformID: 2]) { _ in }
@@ -264,7 +265,8 @@ struct HarnessRegular: View {
                 NavigationStack {
                     ConversationWithPanel(
                         panel: panel, bridge: bridge, opensSheet: prefersPanelOpen,
-                        overview: overview?.conversation, automations: overview?.automations
+                        overview: overview?.conversation, automations: overview?.automations,
+                        project: ChatOverviewProject(name: "Platform API") {}, onOpenChat: { _ in }, onViewWorkspace: { _ in }
                     ) { isPanelOpen in
                         ConversationView(
                             model: conversation, composer: composer, attachments: attachments, context: context,
@@ -336,6 +338,10 @@ struct HarnessRegular: View {
 
     private var showsSidebar: Bool { !sidebarHidden }
 
+    private var panelReplacesList: Bool {
+        prefersPanelOpen && [.chats, .panel, .overview].contains(variant) && PaneMetrics.panelReplacesList(in: windowWidth)
+    }
+
     private func toggleSidebar() {
         withAnimation { sidebarHidden.toggle() }
     }
@@ -363,10 +369,20 @@ struct HarnessRegular: View {
         )
     }
 
+    /// `-CoderPanelTab <tab>`, `-CoderPanelPage <section>` of Overview, `-CoderPanelFile <path>` of Git,
+    /// and `-CoderPanelRemote YES` for the pull request instead of the working changes.
+    private func openPanelPage() {
+        let defaults = UserDefaults.standard
+        if let tab = defaults.string(forKey: "CoderPanelTab").flatMap(PanelTab.init) { panel.tab = tab }
+        panel.overviewPage = defaults.string(forKey: "CoderPanelPage").flatMap(OverviewSection.init)
+        if let file = defaults.string(forKey: "CoderPanelFile") { panel.git.openFile = file }
+    }
+
     private func setUp() async {
         async let active: Void = markActiveRows()
         panel.git.composer = bridge
-        await PanelHarness.selectWorking(panel)
+        openPanelPage()
+        if !UserDefaults.standard.bool(forKey: "CoderPanelRemote") { await PanelHarness.selectWorking(panel) }
         if variant == .panel {
             bridge.addLineComment(DiffLineComment(
                 fileName: "provisionerd/runner.go", startLine: 215, endLine: 215,

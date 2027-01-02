@@ -1,3 +1,13 @@
+public struct ChatOverviewProject {
+    let name: String
+    let open: () -> Void
+
+    public init(name: String, open: @escaping () -> Void) {
+        self.name = name
+        self.open = open
+    }
+}
+
 public struct ChatOverviewAutomations {
     public struct Row: Identifiable, Hashable, Sendable {
         public var id: String

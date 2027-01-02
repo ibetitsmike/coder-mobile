@@ -25,15 +25,18 @@ public enum CardPosition: Sendable, Equatable {
 public struct CardRowBackground: View {
     let position: CardPosition
     let isSelected: Bool
+    let surface: Color
 
-    public init(_ position: CardPosition, isSelected: Bool = false) {
+    /// `surface` is what the card lies on.
+    public init(_ position: CardPosition, isSelected: Bool = false, on surface: Color = CoderColor.surfacePrimary) {
         self.position = position
+        self.surface = surface
         self.isSelected = isSelected
     }
 
     public var body: some View {
         let edge = CardEdge(position: position)
-        CardEdge(position: position, isArea: true).fill(isSelected ? CoderColor.surfaceSecondary : CoderColor.surfacePrimary)
+        CardEdge(position: position, isArea: true).fill(isSelected ? CoderColor.surfaceSecondary : surface)
             .overlay { edge.stroke(CoderColor.border, lineWidth: 1) }
             .overlay(alignment: .bottom) {
                 if !position.isBottom { CoderColor.border.frame(height: 1) }

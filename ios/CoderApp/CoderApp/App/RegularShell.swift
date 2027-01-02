@@ -31,13 +31,6 @@ private struct DuoStatusBar: ViewModifier {
     }
 }
 
-/// Widths of the regular layout's rail and column. Small windows leave them less.
-enum SideColumns {
-    static func rail(in window: CGFloat) -> CGFloat { window < 900 ? 72 : 88 }
-
-    static func column(in window: CGFloat) -> CGFloat { window < 900 ? 64 : 72 }
-}
-
 /// The regular layout's frame: the rail with the places, the panes, and the
 /// column with the account. The opened Duo has its status bar at the top of the column (O5).
 struct RegularShellFrame<Column: View, Content: View>: View {
@@ -47,6 +40,8 @@ struct RegularShellFrame<Column: View, Content: View>: View {
     var needsYou = 0
     var showsFigure = true
     @Binding var isRailOpen: Bool
+    /// The open panel has the place of the rail and the list.
+    var isReplacedByPanel = false
     /// Set while the list is hidden. The rail then shows in any case and has the way back.
     var showList: (() -> Void)?
     var listBadge: String?
@@ -58,9 +53,11 @@ struct RegularShellFrame<Column: View, Content: View>: View {
     @State private var motion = CoderFigureMotion()
     @State private var statusColumn = StatusColumn()
     @State private var composerHandlesBar = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.windowWidth) private var width
 
     private var showsRail: Bool { isRailOpen || showList != nil }
+    private var isRailVisible: Bool { showsRail && !isReplacedByPanel }
     private var railWidth: CGFloat { showsRail ? max(SideColumns.rail(in: width), statusColumn.leading) : 0 }
     private var columnWidth: CGFloat { max(SideColumns.column(in: width), statusColumn.trailing) }
 
@@ -79,7 +76,7 @@ struct RegularShellFrame<Column: View, Content: View>: View {
 
     private var shell: some View {
         HStack(spacing: 0) {
-            if showsRail {
+            if isRailVisible {
                 PlaceRail(
                     tabs: tabs, selection: selection, needsYou: needsYou, listBadge: listBadge,
                     motion: showsFigure ? motion : nil, showList: showList, onClose: { withAnimation { isRailOpen = false } },
@@ -91,8 +88,8 @@ struct RegularShellFrame<Column: View, Content: View>: View {
                 .transition(.move(edge: .leading))
             }
             content
-                .environment(\.sideColumnsWidth, railWidth + columnWidth)
-                .environment(\.isRailOpen, showsRail)
+                .environment(\.railWidth, railWidth)
+                .environment(\.columnWidth, columnWidth)
                 .environment(\.openRail, showsRail ? nil : OpenRail(label: String(localized: "Open menu")) {
                     withAnimation { isRailOpen = true }
                 })
@@ -100,9 +97,10 @@ struct RegularShellFrame<Column: View, Content: View>: View {
             sideColumn
                 .frame(width: columnWidth)
         }
+        .animation(reduceMotion ? nil : .default, value: isReplacedByPanel)
         .modifier(FigureLife(motion: motion, needsYou: needsYou > 0))
         // The rail and the column lie in the safe area of a vertical status bar.
-        .ignoresSafeArea(.container, edges: statusColumn.edges(isRailOpen: showsRail))
+        .ignoresSafeArea(.container, edges: statusColumn.edges(isRailOpen: isRailVisible))
     }
 
     private var sideColumn: some View {
@@ -336,10 +334,6 @@ private struct ShareGlyph: View {
     }
 }
 
-extension EnvironmentValues {
-    @Entry var isRailOpen = false
-}
-
 /// Reads where the window has a vertical status bar. It asks the window, as
 /// SwiftUI's geometry proxy only reports regions that overlap the measured view.
 private struct StatusColumnReader: UIViewRepresentable {
@@ -417,6 +411,10 @@ private struct StatusColumnReader: UIViewRepresentable {
 /// animated width would lay a long transcript out on every frame.
 struct TwoPane<Leading: View, Detail: View>: View {
     var inspector = false
+    /// The open panel has the place of the list, which stays as it is for its return.
+    var isReplacedByPanel = false
+    /// The unread count while the list is hidden.
+    var badge: String?
     @SceneStorage("shell.sidebarWidth") private var storedWidth = Double(RegularSidebar.defaultWidth)
     var showsLeading = true
     /// Dragging the divider to the window's edge hides the list.
@@ -424,8 +422,8 @@ struct TwoPane<Leading: View, Detail: View>: View {
     @ViewBuilder var leading: Leading
     @ViewBuilder var detail: Detail
     @Environment(\.windowWidth) private var width
-    @Environment(\.sideColumnsWidth) private var sideColumns
-    @Environment(\.isRailOpen) private var isRailOpen
+    @Environment(\.railWidth) private var railWidth
+    @Environment(\.columnWidth) private var columnWidth
     /// How far the divider was dragged past the narrowest list.
     @State private var pull: CGFloat = 0
 
@@ -434,7 +432,16 @@ struct TwoPane<Leading: View, Detail: View>: View {
     }
 
     private func fitted(_ wanted: CGFloat) -> CGFloat {
-        RegularSidebar.width(wanted, in: width, besides: sideColumns, inspector: inspector)
+        RegularSidebar.width(wanted, in: width, besides: railWidth + columnWidth, inspector: inspector)
+    }
+
+    private var isListVisible: Bool { showsLeading && !isReplacedByPanel }
+
+    private var replacement: PanelReplacement? {
+        guard PaneMetrics.panelReplacesList(in: width) else { return nil }
+        return PanelReplacement(
+            leadingWidth: railWidth + (showsLeading ? sidebarWidth : 0), hostWidth: width - columnWidth, badge: badge
+        )
     }
 
     @State private var detailOffset: CGFloat = 0
@@ -445,19 +452,19 @@ struct TwoPane<Leading: View, Detail: View>: View {
             leading
                 .environment(\.scrollTopFadeInset, CoderMetrics.space16)
                 .frame(width: sidebarWidth)
-                .frame(width: showsLeading ? sidebarWidth : 0, alignment: .trailing)
+                .frame(width: isListVisible ? sidebarWidth : 0, alignment: .trailing)
                 // The list scrolls on under the home indicator.
                 .mask {
                     UnevenRoundedRectangle(
-                        topLeadingRadius: isRailOpen ? 24 : 0, bottomLeadingRadius: isRailOpen ? 24 : 0, style: .continuous
+                        topLeadingRadius: railWidth > 0 ? 24 : 0, bottomLeadingRadius: railWidth > 0 ? 24 : 0, style: .continuous
                     )
                     .ignoresSafeArea(edges: .vertical)
                 }
-                .background { if isRailOpen { CoderColor.surfaceSecondary.ignoresSafeArea() } }
-                .allowsHitTesting(showsLeading)
-                .accessibilityHidden(!showsLeading)
+                .background { if railWidth > 0 { CoderColor.surfaceSecondary.ignoresSafeArea() } }
+                .allowsHitTesting(isListVisible)
+                .accessibilityHidden(!isListVisible)
                 .overlay(alignment: .trailing) {
-                    if showsLeading {
+                    if isListVisible {
                         PaneDivider(reset: { storedWidth = RegularSidebar.defaultWidth }) { delta in
                             let wanted = sidebarWidth + pull + delta
                             storedWidth = fitted(wanted)
@@ -474,12 +481,15 @@ struct TwoPane<Leading: View, Detail: View>: View {
                 .zIndex(1)
             // The composer's rounded edge extends into the home indicator inset.
             detail
+                .environment(\.panelReplacement, replacement)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .mask { Rectangle().ignoresSafeArea(.container, edges: .bottom) }
-                .transaction(value: showsLeading) { $0.animation = nil }
+                .transaction(value: isListVisible) { $0.animation = nil }
+                .transaction(value: isReplacedByPanel) { $0.animation = nil }
                 .offset(x: detailOffset)
         }
         .animation(.default, value: showsLeading)
+        .animation(reduceMotion ? nil : .default, value: isReplacedByPanel)
         .onChange(of: showsLeading) { _, shows in
             guard !reduceMotion else { return }
             // Half the list's width: a centred column starts where it was.

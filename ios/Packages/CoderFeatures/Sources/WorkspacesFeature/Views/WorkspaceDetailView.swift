@@ -100,6 +100,7 @@ public struct WorkspaceDetailView: View {
                 OfflineLine(savedAt: model.shownConfirmedAt).offlineBannerLayout()
             }
         }
+        .pageBackButton()
         .scrollEdgeEffectStyle(.soft, for: .top)
         .listStyle(.insetGrouped)
         .scrollContentBackground(.hidden)

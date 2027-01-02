@@ -25,6 +25,8 @@ public struct ChatOverview: Equatable, Sendable {
         /// Known from before the agent or its Git socket went away, so its
         /// branch and counts may be old.
         public var isLastKnown = false
+        /// `owner/repo` of the origin.
+        var fullName: String?
         public var id: String { root }
     }
 
@@ -61,7 +63,8 @@ public struct ChatOverview: Equatable, Sendable {
                     name: GitViews.repoLabel(root),
                     branch: repo?.branch.trimmingCharacters(in: .whitespacesAndNewlines) ?? "",
                     stats: repo == nil ? .zero : repoStats[root] ?? .zero,
-                    isLastKnown: repo == nil
+                    isLastKnown: repo == nil,
+                    fullName: repo?.remoteOrigin.flatMap { $0.isEmpty ? nil : originRepoLabel($0) }
                 )
             }
             .sorted { $0.root.localizedCompare($1.root) == .orderedAscending }
@@ -86,12 +89,23 @@ public struct ChatOverview: Equatable, Sendable {
         return shown
     }
 
-    public var shownSubagents: [Subagent] {
+    public var shownSubagents: [Subagent] { Array(orderedSubagents.prefix(Self.maxSubagentRows)) }
+
+    var orderedSubagents: [Subagent] {
         let urgent = subagents.filter { $0.status == .requiresAction }
         let active = subagents.filter { $0.status != .requiresAction && Self.isActive($0.status) }
         // Children come newest first, so old errors go with the idle ones.
         let history = subagents.filter { !Self.isActive($0.status) }
-        return Array((urgent + active + history).prefix(Self.maxSubagentRows))
+        return urgent + active + history
+    }
+
+    /// The name of the only repository, else how many there are.
+    var repositoriesSummary: String {
+        repos.count == 1 ? repos[0].fullName ?? repos[0].name : String(repos.count)
+    }
+
+    var subagentsSummary: String {
+        L10n.format("overview.subagents.summary", String(subagents.count { Self.isActive($0.status) }), String(subagents.count))
     }
 
     /// The heading counts every subagent, so a chat whose subagents are all

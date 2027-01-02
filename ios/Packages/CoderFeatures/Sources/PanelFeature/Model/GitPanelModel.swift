@@ -280,6 +280,14 @@ public final class GitPanelModel {
         )
     }
 
+    /// The lines that the selected view adds and removes.
+    var activeStats: DiffStats {
+        switch effectiveView {
+        case .local(let root): repoStats[root] ?? .zero
+        case .remote: DiffStats(additions: selectedRemote?.additions ?? 0, deletions: selectedRemote?.deletions ?? 0)
+        }
+    }
+
     // MARK: Header
 
     public struct BranchHeader: Hashable {
@@ -411,6 +419,13 @@ public final class GitPanelModel {
             return .empty(title: L10n.string("git.empty.unpushed.title"), body: L10n.string("git.empty.unpushed.body"))
         }
         return .empty(title: L10n.string("git.empty.notSetUp.title"), body: L10n.string("git.empty.notSetUp.body"))
+    }
+
+    /// The open file is gone from its view, such as after a commit. A diff that loads, or a
+    /// repository whose socket is away, says nothing about its files.
+    var hasLostOpenFile: Bool {
+        guard let openFile, case .files(let files, _) = content, !files.contains(where: { $0.name == openFile }) else { return false }
+        return !(chosenView ?? effectiveView).isLocal || watcher.hasReceivedChanges
     }
 
     // MARK: Actions

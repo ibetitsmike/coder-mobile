@@ -2,7 +2,7 @@ import CoderModels
 import DesignKit
 import SwiftUI
 
-/// The groups of the Summary tab's attachments (`ChatAttachments.tsx`).
+/// The groups of Overview's attachments (`ChatAttachments.tsx`).
 struct SummaryAttachmentSections: Equatable {
     var fromAgent: [MessageAttachment]
     var fromUser: [MessageAttachment]

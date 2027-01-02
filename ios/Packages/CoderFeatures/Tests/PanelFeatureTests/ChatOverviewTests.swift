@@ -55,6 +55,14 @@ struct ChatOverviewTests {
         #expect(!result.repos[1].hasChanges)
     }
 
+    @Test func oneRepositoryShowsItsNameAndMoreTheirNumber() {
+        let coder = repo("/home/coder/coder", origin: "https://github.com/coder/coder.git")
+        let local = repo("/home/coder/notes")
+        #expect(overview(repositories: [coder]).repositoriesSummary == "coder/coder")
+        #expect(overview(repositories: [local]).repositoriesSummary == "notes")
+        #expect(overview(repositories: [coder, local]).repositoriesSummary == "2")
+    }
+
     @Test func branchesIncludeRefsWithoutPRsAfterOpenPullRequests() {
         let primary = diffStatus(branch: "main")
         let chat = makeChat(diffStatus: primary, diffStatuses: [
@@ -119,10 +127,24 @@ struct ChatOverviewTests {
         ])
         #expect(result.rows.map(\.state) == [.detached, .merged, .closed])
         #expect(result.rows.map(\.isSelectable) == [false, true, true])
+        #expect(result.runs.map(\.rows.count) == [1, 1, 1])
         let legacy = diffStatus(origin: nil, branch: nil, extra: ["head_branch": "legacy"])
         let primary = overview(chat: makeChat(diffStatus: legacy, diffStatuses: [legacy])).branches
         #expect(primary.rows.first?.isSelectable == true)
         #expect(primary.rows.first?.label == "legacy")
+    }
+
+    @Test func neighbouringBranchesOfOneRepositoryShareACard() {
+        let site = "https://github.com/coder/site.git"
+        let chat = makeChat(diffStatuses: [
+            diffStatus(branch: "a", prNumber: 1, state: "merged"),
+            diffStatus(origin: site, branch: "b", prNumber: 2, state: "open", draft: true),
+            diffStatus(branch: "c", prNumber: 3, state: "open"),
+            diffStatus(branch: "d", prNumber: 4, state: "open"),
+        ])
+        let branches = overview(chat: chat).branches
+        #expect(branches.runs.map { $0.rows.map(\.status.gitBranch) } == [["d", "c"], ["b"], ["a"]])
+        #expect(Set(branches.runs.map(\.id)).count == 3)
     }
 
     @Test func branchSummaryPrecedence() {
@@ -151,6 +173,8 @@ struct ChatOverviewTests {
         let result = overview(chat: makeChat(extra: ["children": children]))
         #expect(result.shownSubagents.map(\.id) == ["c0", "c1", "c2", "c3", "c4"])
         #expect(result.subagentsTitle == "Subagents \u{00B7} 7 of 8 active")
+        #expect(result.orderedSubagents.count == 8)
+        #expect(result.subagentsSummary == "7 of 8 active")
     }
 
     @Test func liveStatusOverridesTheChildsStatus() {

@@ -6,7 +6,7 @@ import Testing
 @testable import ConversationFeature
 
 @MainActor
-@Suite("Summary tab attachments")
+@Suite("Overview attachments")
 struct ChatSummaryAttachmentsTests {
     private func attachment(_ id: Int64, _ role: ChatMessageRole, _ mediaType: String, fileID: String) -> MessageAttachment {
         MessageAttachment(messageID: id, partIndex: 0, role: role, file: ChatFilePart(mediaType: mediaType, name: "f\(id)", fileID: fileID))

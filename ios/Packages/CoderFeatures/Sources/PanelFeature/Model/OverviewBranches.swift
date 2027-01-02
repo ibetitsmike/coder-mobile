@@ -105,6 +105,18 @@ struct OverviewBranches: Equatable, Sendable {
         showRepoNames = Set(rows.filter(\.isPullRequest).compactMap(\.repo)).count > 1
     }
 
+    struct Run: Identifiable {
+        var rows: [Row]
+        var id: String { rows[0].id }
+    }
+
+    /// Neighbours of one repository.
+    var runs: [Run] {
+        rows.reduce(into: []) { runs, row in
+            if let last = runs.last, last.rows[0].repo == row.repo { runs[runs.count - 1].rows.append(row) } else { runs.append(Run(rows: [row])) }
+        }
+    }
+
     func label(for repo: Repo?) -> String {
         guard let repo else { return L10n.string("overview.branch.unknownRepo") }
         if repos.contains(where: { $0.path == repo.path && $0.host != repo.host }) {

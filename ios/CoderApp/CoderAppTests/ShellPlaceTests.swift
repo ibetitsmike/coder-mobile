@@ -1,4 +1,5 @@
 import AutomationsFeature
+import DesignKit
 import SettingsFeature
 import Testing
 @testable import CoderApp
@@ -8,7 +9,98 @@ import Testing
 struct ShellPlaceTests {
     typealias Tab = SignedInShell.TabID
     private let settings = SettingsNavigation()
+    private let workspace = SignedInShell.WorkspaceRoute(owner: "me", name: "dev")
     private let automation = AutomationRef(organizationID: "o", id: "a")
+
+    /// From the panel's Overview. The chat's models stay, and with them the panel's tab and page.
+    @Test(arguments: [ShellLayout.regular, .compact])
+    func aPageOpenedFromAChatLeadsBackToIt(layout: ShellLayout) {
+        for page in [SignedInShell.AgentsRoute.project("p"), .workspace(workspace)] {
+            var place = ShellPlace()
+            place.show(.projects)
+            place.projects = [.project("q"), .chat("c")]
+            place.open(page, over: "c")
+            #expect(place.visibleChatID == nil)
+            #expect(place.openChatIDs == ["c"])
+            place.fold(into: layout, settings: settings)
+            #expect(place.tab == .projects)
+            #expect(place.path == [.project("q"), .chat("c"), page])
+            place.projects.removeLast()
+            #expect(place.visibleChatID == "c")
+        }
+    }
+
+    @Test func aWorkspaceOverAGoneChatLeadsToTheList() {
+        var place = ShellPlace()
+        place.agents = [.chat("c")]
+        place.open(.workspace(workspace), over: "c")
+        place.leaveChats { $0 == "c" }
+        #expect(place.agents == [.workspace(workspace)])
+        place.leaveWorkspace(workspace)
+        #expect(place.agents.isEmpty)
+    }
+
+    @Test(arguments: [
+        [.chat("a"), .project("p")],
+        [.chat("a"), .project("p"), .chat("b"), .project("q")],
+    ] as [[SignedInShell.AgentsRoute]])
+    func aChatOpenedAgainIsInTheStackOnce(path: [SignedInShell.AgentsRoute]) {
+        var place = ShellPlace()
+        place.agents = path
+        place.openChat("a", in: \.agents)
+        #expect(place.agents == [.chat("a")])
+        place.openChat("c", in: \.agents)
+        #expect(place.agents == [.chat("a"), .chat("c")])
+    }
+
+    @Test(arguments: [ShellLayout.regular, .compact])
+    func aNewChatOpensOverItsProjectInTheStackOnScreen(layout: ShellLayout) {
+        let stacks: [(Tab, ShellPlace.Stack, [SignedInShell.AgentsRoute])] = [
+            (.agents, \.agents, [.chat("a"), .project("p")]),
+            (.projects, \.projects, [.project("p")]),
+            (.automations, \.automations, [.automation(automation), .chat("a"), .project("p")]),
+        ]
+        for (tab, stack, path) in stacks {
+            var place = ShellPlace()
+            place.show(tab)
+            place[keyPath: stack] = path
+            // Another list can stand beside the page.
+            if layout == .regular { place.showList(.workspaces) }
+            let isOverAnother = place.openChat("new", overProject: "other")
+            #expect(!isOverAnother)
+            let isOverIts = place.openChat("new", overProject: "p")
+            #expect(isOverIts)
+            #expect(place.path == path + [.chat("new")])
+        }
+    }
+
+    @Test func aPageOverAChatTakesNoTyping() {
+        var place = ShellPlace()
+        #expect(place.showsMessageField)
+        place.agents = [.chat("c")]
+        #expect(place.showsMessageField)
+        place.open(.workspace(workspace), over: "c")
+        #expect(!place.showsMessageField)
+    }
+
+    @Test func aDeletedProjectLeavesTheChatThatOpenedIt() {
+        var place = ShellPlace()
+        place.agents = [.chat("c"), .project("p")]
+        place.projects = [.project("p"), .chat("c"), .project("p")]
+        place.leaveProject("p")
+        #expect(place.agents == [.chat("c")])
+        #expect(place.projects == [.chat("c")])
+    }
+
+    @Test func anotherRowTakesThePlaceOfTheWorkspaceAndItsChat() {
+        var place = ShellPlace()
+        place.agents = [.chat("c")]
+        place.open(.workspace(workspace), over: "c")
+        place.show(.agents)
+        place.agents = [.chat("d")]
+        place.open(.workspace(workspace), over: "c")
+        #expect(place.agents == [.chat("d")])
+    }
 
     @Test func settingsLieOverTheTabOnCompact() {
         var place = ShellPlace()

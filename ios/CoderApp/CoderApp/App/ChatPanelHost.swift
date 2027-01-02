@@ -34,6 +34,9 @@ final class ComposerPanelBridge: PanelComposer {
         ))
     }
 
+    /// A panel at full size hides the message field. A terminal keeps its keyboard.
+    func endTyping() { composer.endTyping() }
+
     func focusComposer() {
         willFocus()
         composer.requestFocus()
@@ -61,7 +64,7 @@ func conversationWorkspaceMenu(
     )
 }
 
-/// The Summary tab's attachments, with their own presenter so the viewer
+/// Overview's attachments, with their own presenter so the viewer
 /// covers the panel's list rather than the transcript's.
 struct PanelAttachments {
     let model: AttachmentsBrowserModel
@@ -115,14 +118,15 @@ struct ConversationWithPanel<Conversation: View>: View {
     private let attachments: PanelAttachments?
     private let overview: (any ChatOverviewConversation)?
     private let automations: ChatOverviewAutomations?
+    private let project: ChatOverviewProject?
     private let onViewWorkspace: ((Workspace) -> Void)?
     private let onOpenChat: ((String) -> Void)?
     @ViewBuilder let conversation: (Binding<Bool>) -> Conversation
 
     @SceneStorage private var prefersOpen: Bool
     @SceneStorage(PanelPreference.widthKey) private var storedWidth = InspectorPlacement.defaultWidth
-    @SceneStorage("agents.right-panel-expanded") private var expanded = false
-    @Environment(\.windowWidth) private var windowWidth
+    @SceneStorage(PanelPreference.expandedKey) private var expanded = false
+    @Environment(\.panelReplacement) private var replacement
     @Environment(\.toggleInspector) private var toggleInspector
     @Environment(\.inspectorFocused) private var inspectorFocused
     /// On compact a saved open state is suppressed until the user toggles.
@@ -149,6 +153,7 @@ struct ConversationWithPanel<Conversation: View>: View {
         attachments: PanelAttachments? = nil,
         overview: (any ChatOverviewConversation)? = nil,
         automations: ChatOverviewAutomations? = nil,
+        project: ChatOverviewProject? = nil,
         onOpenChat: ((String) -> Void)? = nil,
         onViewWorkspace: ((Workspace) -> Void)? = nil,
         detent: PresentationDetent = .large,
@@ -162,6 +167,7 @@ struct ConversationWithPanel<Conversation: View>: View {
         self.attachments = attachments
         self.overview = overview
         self.automations = automations
+        self.project = project
         self.onOpenChat = onOpenChat
         self.onViewWorkspace = onViewWorkspace
         _prefersOpen = SceneStorage(wrappedValue: opensSheet, PanelPreference.openKey)
@@ -177,67 +183,37 @@ struct ConversationWithPanel<Conversation: View>: View {
     var body: some View {
         let isRegular = layout == .regular
         let showsPanel = isRegular && prefersOpen
-        let overlaysChat = showsPanel && placement.isOverlay
-        PanelSplit(showsPanel: showsPanel, windowWidth: windowWidth, preferredWidth: storedWidth, expanded: expanded) {
+        PanelSplit(
+            showsPanel: showsPanel, replacement: replacement, preferredWidth: preferredWidth, expanded: expanded
+        ) {
             // The chat takes its new width in one layout pass and slides from
             // where it was by an offset; an animated width would lay a long
             // transcript out on every frame.
             conversation(isRegular ? $prefersOpen : compactBinding)
                 .transaction(value: showsPanel) { $0.animation = nil }
                 .offset(x: conversationOffset)
-                .accessibilityHidden(overlaysChat)
-                .overlay {
-                    if overlaysChat {
-                        Color.black.opacity(0.18)
-                            .contentShape(Rectangle())
-                            .onTapGesture { prefersOpen = false }
-                            .accessibilityHidden(true)
-                    }
-                }
+                .opacity(showsPanel && expanded ? 0 : 1)
+                .accessibilityHidden(showsPanel && expanded)
             if showsPanel {
-                ChatPanelView(
-                    model: panel, isInline: true, summaryAttachments: summaryAttachments,
-                    overview: overview, automations: automations,
-                    onOpenChat: onOpenChat, onViewWorkspace: onViewWorkspace, expanded: $expanded,
-                    closeOverlay: overlaysChat ? { prefersOpen = false } : nil
-                ) { bridge.focusComposer() }
-                    .background(PanelFocusProbeView(box: layoutBox))
-                    .attachmentPresentation(attachments?.presenter)
-                    .overlay {
-                        if inspectorFocused {
-                            Rectangle().strokeBorder(CoderColor.contentLink, lineWidth: 2).allowsHitTesting(false)
-                        }
-                    }
-                    .overlay(alignment: .leading) {
-                        if !expanded {
-                            PaneDivider(reset: { storedWidth = InspectorPlacement.defaultWidth }) { delta in
-                                let next = InspectorPlacement(
-                                    windowWidth: windowWidth, hostWidth: hostWidth,
-                                    preferredWidth: placement.width - delta, expanded: false
-                                )
-                                storedWidth = max(PaneMetrics.minimumInspector, next.width)
-                            }
-                        }
-                    }
-                    #if DEBUG
-                    .onGeometryChange(for: Int.self) { Int($0.size.width.rounded()) } action: { PanelLayoutProbe.widths.insert($0) }
-                    #endif
+                panelCard
                     .transition(reduceMotion ? .opacity : .move(edge: .trailing))
                     // Above the chat while it leaves, too.
                     .zIndex(1)
             }
         }
         .animation(.default, value: showsPanel)
+        .animation(reduceMotion ? nil : .default, value: expanded)
         .onGeometryChange(for: Double.self) { $0.size.width } action: { hostWidth = $0 }
         .onChange(of: toggleInspector) {
             if isRegular { prefersOpen.toggle() } else { compactBinding.wrappedValue.toggle() }
         }
         .onChange(of: prefersOpen) { _, open in
-            let wasOverlay = placement.isOverlay
             if !open { expanded = false }
-            guard isRegular, !wasOverlay, !reduceMotion else { return }
-            // Half the panel's width: a centred column starts where it was.
-            let shift = placement.width / 2
+            guard isRegular, !reduceMotion else { return }
+            let host = replacement?.hostWidth ?? CGFloat(hostWidth)
+            let width = InspectorPlacement(hostWidth: host, preferredWidth: preferredWidth, expanded: false).width
+            // Half of what comes or goes beside it: a centred column starts where it was.
+            let shift = (width + (replacement?.leadingWidth ?? 0)) / 2
             var start = Transaction(animation: nil)
             start.disablesAnimations = true
             withTransaction(start) { conversationOffset = open ? shift : -shift }
@@ -251,7 +227,7 @@ struct ConversationWithPanel<Conversation: View>: View {
                 model: panel, isInline: false, openFile: openFile, summaryAttachments: summaryAttachments,
                 overview: overview, automations: automations,
                 onOpenChat: onOpenChat, onViewWorkspace: onViewWorkspace,
-                closeOverlay: { compactBinding.wrappedValue = false }
+                closeSheet: { compactBinding.wrappedValue = false }
             ) { bridge.focusComposer() }
                 .attachmentPresentation(attachments?.presenter)
                 .presentationDetents([.large, .medium], selection: $detent)
@@ -260,7 +236,7 @@ struct ConversationWithPanel<Conversation: View>: View {
         .sheet(item: $panel.portsSheet) { ports in
             PortsSheet(model: ports)
         }
-        .onChange(of: isVisible && isRegular && !placement.isOverlay && scenePhase != .background, initial: true) { _, isBeside in
+        .onChange(of: isVisible && isRegular && !expanded && scenePhase != .background, initial: true) { _, isBeside in
             layoutBox.isBesideChat = isBeside
         }
         .onDisappear {
@@ -271,14 +247,14 @@ struct ConversationWithPanel<Conversation: View>: View {
             isVisible = true
             panel.host = layoutBox
             layoutBox.isRegular = isRegular
-            let sheet = showsSheet
-            bridge.willFocus = { [layoutBox, $prefersOpen] in
+            let sheet = compactBinding
+            bridge.willFocus = { [$expanded] in
                 sheet.wrappedValue = false
-                if layoutBox.overlaysChat { $prefersOpen.wrappedValue = false }
+                $expanded.wrappedValue = false
             }
         }
-        .onChange(of: overlaysChat, initial: true) { _, overlays in
-            layoutBox.overlaysChat = overlays
+        .onChange(of: expanded) { _, expands in
+            if expands { bridge.endTyping() }
         }
         // An opened preview shows the panel, the compact sheet at full
         // height even when it was already open at medium.
@@ -314,6 +290,8 @@ struct ConversationWithPanel<Conversation: View>: View {
         return Binding {
             sheet.wrappedValue
         } set: { [panel, layoutBox, $prefersOpen] open in
+            // SwiftUI also reports a sheet that the shell hid, whose panel comes back.
+            guard open || sheet.wrappedValue else { return }
             sheet.wrappedValue = open
             guard !open else {
                 $prefersOpen.wrappedValue = true
@@ -325,13 +303,51 @@ struct ConversationWithPanel<Conversation: View>: View {
             Task { @MainActor in
                 guard !layoutBox.isRegular else { return }
                 $prefersOpen.wrappedValue = false
-                panel.git.openFile = nil
+                panel.leavePages()
             }
         }
     }
 
+    /// A scene also saves a default it never changed. 340 pt was the one before the panel was a card.
+    private var preferredWidth: CGFloat {
+        storedWidth == 340 ? InspectorPlacement.defaultWidth : storedWidth
+    }
+
     private var placement: InspectorPlacement {
-        InspectorPlacement(windowWidth: windowWidth, hostWidth: hostWidth, preferredWidth: storedWidth, expanded: expanded)
+        InspectorPlacement(hostWidth: hostWidth, preferredWidth: preferredWidth, expanded: expanded)
+    }
+
+    private var panelCard: some View {
+        let card = RoundedRectangle(cornerRadius: 24, style: .continuous)
+        return ChatPanelView(
+            model: panel, isInline: true, summaryAttachments: summaryAttachments,
+            overview: overview, automations: automations, project: project,
+            onOpenChat: onOpenChat, onViewWorkspace: onViewWorkspace, expanded: $expanded
+        ) { bridge.focusComposer() }
+            .background(PanelFocusProbeView(box: layoutBox))
+            .attachmentPresentation(attachments?.presenter)
+            .background(CoderColor.surfaceSecondary)
+            .clipShape(card)
+            .overlay {
+                // A terminal has the color of the page behind the card.
+                card.strokeBorder(inspectorFocused ? CoderColor.contentLink : CoderColor.border, lineWidth: inspectorFocused ? 2 : 1)
+                    .allowsHitTesting(false)
+            }
+            .padding(.vertical, CoderMetrics.space12)
+            .padding(.leading, CoderMetrics.space4)
+            .ignoresSafeArea(.container, edges: .bottom)
+            .overlay(alignment: .leading) {
+                if placement.isResizable {
+                    PaneDivider(showsLine: false, reset: { storedWidth = InspectorPlacement.defaultWidth }) { delta in
+                        storedWidth = InspectorPlacement(
+                            hostWidth: hostWidth, preferredWidth: placement.width - delta, expanded: false
+                        ).width
+                    }
+                }
+            }
+            #if DEBUG
+            .onGeometryChange(for: Int.self) { Int($0.size.width.rounded()) } action: { PanelLayoutProbe.widths.insert($0) }
+            #endif
     }
 }
 
@@ -351,24 +367,31 @@ private struct PanelFocusProbeView: UIViewRepresentable {
 
 /// The chat and, while it shows, the panel at the trailing edge, both sized
 /// from the offered width in the same pass. A panel that is sliding out keeps
-/// its place over the chat's edge instead of taking width from it.
+/// its width and its place over the chat's edge.
 private struct PanelSplit: Layout {
     var showsPanel: Bool
-    var windowWidth: CGFloat
+    /// The list comes and goes one pass after the panel. This has the width to come.
+    var replacement: PanelReplacement?
     var preferredWidth: CGFloat
     var expanded: Bool
 
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+    /// The panel's width when it was last open.
+    func makeCache(subviews: Subviews) -> CGFloat? { nil }
+    func updateCache(_ cache: inout CGFloat?, subviews: Subviews) {}
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout CGFloat?) -> CGSize {
         proposal.replacingUnspecifiedDimensions()
     }
 
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        let placement = InspectorPlacement(
-            windowWidth: windowWidth, hostWidth: bounds.width, preferredWidth: preferredWidth, expanded: expanded
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout CGFloat?) {
+        let placement = InspectorPlacement(hostWidth: replacement?.hostWidth ?? bounds.width, preferredWidth: preferredWidth, expanded: expanded)
+        if showsPanel { cache = placement.width }
+        let panel = cache ?? placement.width
+        let alone = replacement.map { min(bounds.width, $0.hostWidth - $0.leadingWidth) } ?? bounds.width
+        subviews.first?.place(
+            at: bounds.origin,
+            proposal: ProposedViewSize(width: showsPanel ? placement.chatWidth : alone, height: bounds.height)
         )
-        let panel = placement.width
-        let chat = showsPanel && !placement.isOverlay ? bounds.width - panel : bounds.width
-        subviews.first?.place(at: bounds.origin, proposal: ProposedViewSize(width: chat, height: bounds.height))
         for subview in subviews.dropFirst() {
             subview.place(
                 at: CGPoint(x: bounds.maxX - panel, y: bounds.minY),
@@ -383,7 +406,6 @@ private struct PanelSplit: Layout {
 @MainActor
 private final class LayoutBox: ChatPanelHosting {
     var isRegular = false
-    var overlaysChat = false
     var isBesideChat = false
     weak var panelView: UIView?
 
@@ -405,4 +427,5 @@ private final class LayoutBox: ChatPanelHosting {
 enum PanelPreference {
     static let openKey = "agents.right-panel-open"
     static let widthKey = "agents.right-panel-width"
+    static let expandedKey = "agents.right-panel-expanded"
 }

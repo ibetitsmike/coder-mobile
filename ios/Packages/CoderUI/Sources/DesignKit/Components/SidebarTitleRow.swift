@@ -96,6 +96,32 @@ public struct SidebarTitleRow: View {
     }
 }
 
+private struct PageBackButton: ViewModifier {
+    @Environment(\.shellLayout) private var layout
+    @Environment(\.isPresented) private var isPresented
+    @Environment(\.dismiss) private var dismiss
+
+    func body(content: Content) -> some View {
+        content.safeAreaInset(edge: .top, spacing: 0) {
+            // The first page of the right side has nothing to go back to.
+            if layout == .regular, isPresented {
+                RoundIconButton(DK.string("page.back"), systemImage: "chevron.backward") { dismiss() }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, CoderMetrics.space16)
+                    .padding(.vertical, CoderMetrics.space8)
+                    .background(CoderColor.surfacePrimary)
+            }
+        }
+    }
+}
+
+extension View {
+    /// The way back of a page over a chat in the regular layout, where the page hides the navigation bar.
+    public func pageBackButton() -> some View {
+        modifier(PageBackButton())
+    }
+}
+
 /// A round outlined button of the regular layout's rail, lists and column.
 public struct RoundIconButton: View {
     let label: String

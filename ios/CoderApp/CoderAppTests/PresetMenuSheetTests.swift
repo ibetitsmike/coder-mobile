@@ -18,6 +18,7 @@ private final class PresetMenuSheetFinished: @unchecked Sendable {
     }
 }
 
+extension DemoShellTests {
 @MainActor
 @Suite(.serialized)
 struct PresetMenuSheetTests {
@@ -102,4 +103,5 @@ struct PresetMenuSheetTests {
         }
         return true
     }
+}
 }

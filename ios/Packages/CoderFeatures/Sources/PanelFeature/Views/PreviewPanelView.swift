@@ -9,21 +9,24 @@ struct PreviewPanelView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            ScrollView(.horizontal) {
-                HStack(spacing: 8) {
-                    ForEach(model.previews) { tab in
-                        PanelTabCapsule(label: tab.label, isActive: tab.id == model.activePreview?.id) {
-                            model.selectPreview(tab.id)
-                        } onClose: {
-                            model.closePreview(tab.id)
+            HStack(spacing: 0) {
+                ScrollView(.horizontal) {
+                    HStack(spacing: 8) {
+                        ForEach(model.previews) { tab in
+                            PanelTabCapsule(label: tab.label, isActive: tab.id == model.activePreview?.id) {
+                                model.selectPreview(tab.id)
+                            } onClose: {
+                                model.closePreview(tab.id)
+                            }
                         }
                     }
+                    .padding(.horizontal, 16)
                 }
-                .padding(.horizontal, 16)
+                .scrollIndicators(.hidden)
+                .accessibilityElement(children: .contain)
+                .accessibilityLabel(L10n.string("panel.previews"))
+                PanelSizeButton().padding(.trailing, CoderMetrics.space12)
             }
-            .scrollIndicators(.hidden)
-            .accessibilityElement(children: .contain)
-            .accessibilityLabel(L10n.string("panel.previews"))
             .padding(.bottom, 12)
             content
                 .frame(maxWidth: .infinity, maxHeight: .infinity)

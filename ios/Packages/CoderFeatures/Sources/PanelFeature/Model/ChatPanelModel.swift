@@ -14,7 +14,7 @@ public enum PanelTab: String, Hashable, Sendable, CaseIterable {
 
     var title: String {
         switch self {
-        case .summary: L10n.string("panel.tab.summary")
+        case .summary: L10n.string("overview.title")
         case .git: L10n.string("panel.tab.git")
         case .terminal: L10n.string("panel.tab.terminal")
         case .preview: L10n.string("panel.tab.preview")
@@ -44,6 +44,9 @@ public final class ChatPanelModel {
     public var tab: PanelTab {
         didSet { saveActiveTab() }
     }
+
+    /// The section whose page Overview shows in the regular layout. The phone unfolds it in its list.
+    public var overviewPage: OverviewSection?
 
     /// The terminal tab shown under "Terminal".
     public private(set) var activeTerminalID: String?
@@ -201,6 +204,24 @@ public final class ChatPanelModel {
     /// The saved tab, or the first when it no longer exists (`getEffectiveTabId`).
     public var effectiveTab: PanelTab {
         tabs.contains(tab) ? tab : .summary
+    }
+
+    /// Choosing the shown tab again leaves its page. Choosing "Preview" opens the preview that it shows.
+    func choose(_ tab: PanelTab) {
+        if tab == effectiveTab { leavePage(of: tab) }
+        if tab == .preview, let preview = activePreview { selectPreview(preview.id) } else { self.tab = tab }
+    }
+
+    public func leavePages() {
+        PanelTab.allCases.forEach(leavePage)
+    }
+
+    private func leavePage(of tab: PanelTab) {
+        switch tab {
+        case .summary: overviewPage = nil
+        case .git: git.openFile = nil
+        case .terminal, .preview: break
+        }
     }
 
     // MARK: Terminals

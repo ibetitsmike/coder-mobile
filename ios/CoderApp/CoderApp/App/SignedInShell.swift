@@ -67,6 +67,9 @@ struct SignedInShell: View {
     @Environment(\.windowWidth) private var windowWidth
     @State private var showsInbox = false
     @SceneStorage(PanelPreference.openKey) private var prefersPanelOpen = false
+    @SceneStorage(PanelPreference.expandedKey) private var isPanelExpanded = false
+    /// The chat whose open panel another page covers on compact.
+    @State private var coveredPanelChatID: String?
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.openURL) private var openURL
     @Environment(\.shellLayout) private var layout
@@ -115,16 +118,12 @@ struct SignedInShell: View {
         case chat(String)
         case automation(AutomationRef)
         case project(String)
+        /// From a chat, so that Back leads to the chat.
+        case workspace(WorkspaceRoute)
 
         var chatID: String? { if case .chat(let id) = self { id } else { nil } }
-
-        /// The path after a sub-agent's parent link: back to the parent when
-        /// it opened this chat, else the parent on top, as from search or a
-        /// link (DECISIONS P22).
-        static func openingParent(_ parentID: String, in path: [AgentsRoute]) -> [AgentsRoute] {
-            if path.count >= 2, path[path.count - 2] == .chat(parentID) { return Array(path.dropLast()) }
-            return path + [.chat(parentID)]
-        }
+        var isAutomation: Bool { if case .automation = self { true } else { false } }
+        var workspace: WorkspaceRoute? { if case .workspace(let route) = self { route } else { nil } }
     }
 
     var body: some View {
@@ -194,9 +193,9 @@ struct SignedInShell: View {
         }
         .automationFormSheet(forms: automationForms, isOffline: session.agentsList.isOffline)
         .workspaceTemplateUnavailableAlert(isPresented: $showsTemplateUnavailable)
-        .onChange(of: listedWorkspace(workspacesPath.first)?.isTemplateAvailable == false) { _, isUnavailable in
-            guard isUnavailable else { return }
-            workspacesPath = []
+        .onChange(of: listedWorkspace(shownWorkspace)?.isTemplateAvailable == false) { _, isUnavailable in
+            guard isUnavailable, let shownWorkspace else { return }
+            leaveWorkspace(shownWorkspace)
             showsTemplateUnavailable = true
         }
         .onChange(of: showsNewChat) { _, shown in
@@ -223,10 +222,8 @@ struct SignedInShell: View {
                 var instant = Transaction()
                 instant.disablesAnimations = true
                 withTransaction(instant) {
-                    if case .project(let projectID) = place.path.last, projectID == chat.projectID {
-                        let stack: ShellPlace.Stack = place.detail == .projects ? \.projects : \.agents
+                    if let projectID = chat.projectID, place.openChat(chat.id, overProject: projectID) {
                         if layout == .compact { place.show(place.tab) }
-                        place[keyPath: stack].append(.chat(chat.id))
                     } else {
                         openChat(chat.id)
                     }
@@ -297,7 +294,8 @@ struct SignedInShell: View {
         }
         .onChange(of: visibleChatID, initial: true) { _, chatID in
             session.agentsList.showChat(chatID)
-            if layout == .regular, chatID != nil, keys.pane == .content {
+            if let chatID { showCoveredPanel(of: chatID) }
+            if layout == .regular, chatID != nil, keys.pane == .content, !hidesChat {
                 Task { @MainActor in
                     await Task.yield()
                     keys.focus(.content)
@@ -308,8 +306,9 @@ struct SignedInShell: View {
         // takes the request and opens the form.
         .onChange(of: session.workspaceActions.parametersRequest) { _, request in
             guard let request else { return }
-            place.show(.workspaces)
             let route = WorkspaceRoute(owner: request.ownerName, name: request.workspaceName)
+            guard shownWorkspace != route || place.showsSettings else { return }
+            place.show(.workspaces)
             if workspacesPath.first != route { workspacesPath = [route] }
         }
         // Leaving the tab leaves Select mode (a run keeps going).
@@ -404,7 +403,7 @@ struct SignedInShell: View {
         guard !showsKeyboard else { return false }
         return switch place.tab {
         case .agents, .projects: place.path.isEmpty
-        case .automations: place.visibleChatID == nil
+        case .automations: place.automations.last?.isAutomation != false
         case .workspaces: workspacesPath.isEmpty && !session.workspaceBatch.isSelecting
         case .settings: false
         }
@@ -479,9 +478,9 @@ struct SignedInShell: View {
                                     workspaceScreen(route).id(route)
                                 }
                         }
-                        .workspaceActionsPresentations(session.workspaceActions)
                     }
                 }
+                .workspaceActionsPresentations(session.workspaceActions)
                 if showsBar {
                     ShellBottomBar(
                         tabs: barTabs, selection: barTab,
@@ -545,7 +544,7 @@ struct SignedInShell: View {
         )
     }
 
-    /// The keyboard of the covered page would otherwise stay over the panel or Settings.
+    /// The keyboard of the covered page would otherwise stay over the account panel, Settings or the panel's sheet.
     private func endEditing() {
         UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
     }
@@ -555,23 +554,27 @@ struct SignedInShell: View {
     private var regularShell: some View {
         RegularShellFrame(
             tabs: barTabs, selection: barTabs.first { $0.id == place.tab },
-            needsYou: session.agentsList.needsYouCount, showsFigure: !showsKeyboard, isRailOpen: $isRailOpen,
+            needsYou: session.agentsList.needsYouCount, showsFigure: !showsKeyboard, isRailOpen: $isRailOpen, isReplacedByPanel: panelReplacesList,
             showList: listCollapsed ? { toggleSidebar() } : nil, listBadge: sidebarBadge, create: create, onSelect: selectRegular
         ) {
             chatColumnPill
         } content: {
-            TwoPane(inspector: showsInspector, showsLeading: !listCollapsed, hideLeading: { if !listCollapsed { toggleSidebar() } }) {
+            TwoPane(
+                inspector: showsInspector, isReplacedByPanel: panelReplacesList, badge: unreadBadge,
+                showsLeading: !listCollapsed, hideLeading: { if !listCollapsed { toggleSidebar() } }
+            ) {
                 NavigationStack { regularList }
             } detail: {
                 regularDetail
             }
             .workspaceActionsPresentations(session.workspaceActions)
             .modifier(PaneKeyboard(keys: keys, hasChat: visibleChatID != nil,
-                                   canCompose: place.detail == .agents || visibleChatID != nil,
-                                   hasSidebar: !listCollapsed, hasInspector: showsInspector,
+                                   canCompose: place.showsMessageField,
+                                   hidesContent: hidesChat,
+                                   hasSidebar: !listCollapsed && !panelReplacesList, hasInspector: showsInspector,
                                    closeInspector: { prefersPanelOpen = false }))
             .environment(\.selectedChatID, visibleChatID)
-            .environment(\.selectedWorkspaceID, place.detail == .workspaces ? workspaceID(workspacesPath.first) : nil)
+            .environment(\.selectedWorkspaceID, workspaceID(shownWorkspace))
             .environment(\.openChatWindow, supportsMultipleWindows ? OpenPaneWindow { openInWindow(.chat($0)) } : nil)
             .environment(\.openWorkspaceWindow, supportsMultipleWindows ? OpenPaneWindow { openInWindow(.workspace($0)) } : nil)
             .environment(\.jumpSearch, JumpSearch(label: String(localized: "Search or jump to")) { showsJump = true })
@@ -594,8 +597,7 @@ struct SignedInShell: View {
                         name: workspace.name, systemImage: status.systemImage, statusLabel: status.label,
                         isRunning: status.kind == .success
                     ) {
-                        place.showPage(of: .workspaces, in: layout)
-                        openWorkspace(workspace)
+                        openWorkspace(workspace, overChat: id)
                     }
                 },
                 share: chat.flatMap { chat in
@@ -624,7 +626,7 @@ struct SignedInShell: View {
                 model: session.projectsList,
                 selectedProjectID: selectedProjectID,
                 automationCounts: session.offersAutomations ? session.automations.projectCounts : [:],
-                onDeleted: { id in if selectedProjectID == id { place.projects = [] } }
+                onDeleted: { place.leaveProject($0) }
             ) { project in
                 place.show(.projects)
                 place.projects = [.project(project.id)]
@@ -746,6 +748,11 @@ struct SignedInShell: View {
 
     private var showsInspector: Bool { prefersPanelOpen && visibleChatID != nil }
 
+    /// The panel at full size covers the chat.
+    private var hidesChat: Bool { showsInspector && isPanelExpanded }
+
+    private var panelReplacesList: Bool { showsInspector && PaneMetrics.panelReplacesList(in: windowWidth) }
+
     /// The first open page of a tab is the root beside the list, without a back button.
     private func detail(_ stack: ShellPlace.Stack, @ViewBuilder empty: () -> some View) -> some View {
         NavigationStack(path: Binding {
@@ -798,18 +805,20 @@ struct SignedInShell: View {
             let page = automationPage(ref: ref, known: session.automations.rows.first { $0.ref == ref }, in: stack)
             // The bar stays on this page in its own tab only.
             if stack == \.automations, layout == .compact { page.bottomBarRoom(.automation) } else { page }
+        case .workspace(let workspace):
+            workspaceScreen(workspace, in: stack).id(workspace)
         case .project(let projectID):
             ProjectScreen(
                 session: session,
                 projectID: projectID,
-                onOpenChat: { chat in place[keyPath: stack].append(.chat(chat.id)) },
+                onOpenChat: { chat in place.openChat(chat.id, in: stack) },
                 onOpenAutomation: { place[keyPath: stack].append(.automation($0.ref)) },
                 onNewChat: { project in
                     newChatPage.project = project
                     showsNewChat = true
                 },
                 onDeleted: {
-                    place[keyPath: stack] = []
+                    place.leaveProject(projectID)
                     session.chatActions.toast = ProjectPageModel.deletedToast
                 }
             )
@@ -830,12 +839,12 @@ struct SignedInShell: View {
             models: models,
             attachments: session.attachments,
             actions: session.chatActions,
-            onOpenChat: { place[keyPath: stack].append(.chat($0)) },
+            onOpenChat: { place.openChat($0, in: stack) },
             onOpenAutomation: { place[keyPath: stack].append(.automation($0)) },
-            onOpenParent: { place[keyPath: stack] = AgentsRoute.openingParent($0, in: place[keyPath: stack]) }
+            onOpenProject: { place[keyPath: stack].append(.project($0)) },
+            onOpenParent: { place.openChat($0, in: stack) }
         ) { workspace in
-            place.showPage(of: .workspaces, in: layout)
-            openWorkspace(workspace)
+            openWorkspace(workspace, overChat: chatID)
         }
         .onChange(of: shares?.hasShare(forChat: chatID) == true && models.composer.canTakeShare, initial: true) { _, takes in
             if takes { app.takeShares(into: models.composer) }
@@ -851,7 +860,7 @@ struct SignedInShell: View {
         .environment(\.openToolLink, OpenToolLinkAction { link in
             switch link {
             case .chat(let id):
-                place[keyPath: stack].append(.chat(id))
+                place.openChat(id, in: stack)
             case .workspace(let owner, let name):
                 place.showPage(of: .workspaces, in: layout)
                 workspacesPath = [WorkspaceRoute(owner: owner, name: name)]
@@ -883,11 +892,19 @@ struct SignedInShell: View {
     }
 
     private func toggleSidebar() {
+        guard !panelReplacesList else { return showList() }
         withAnimation { listCollapsed.toggle() }
     }
 
-    private var sidebarBadge: String? {
-        guard listCollapsed, place.tab == .agents else { return nil }
+    private func showList() {
+        if panelReplacesList { prefersPanelOpen = false }
+        listCollapsed = false
+    }
+
+    private var sidebarBadge: String? { listCollapsed ? unreadBadge : nil }
+
+    private var unreadBadge: String? {
+        guard place.tab == .agents else { return nil }
         let count = session.agentsList.chats?.count(where: \.hasUnread) ?? 0
         return count > 0 ? String(count) : nil
     }
@@ -904,6 +921,14 @@ struct SignedInShell: View {
         for chatID in place.openChatIDs {
             chatScreens.existing(chatID)?.showsPanelSheet = chatID == visibleChatID && layout == .compact && prefersPanelOpen
         }
+        let covered = visibleChatID == nil ? place.path.last { $0.chatID != nil }?.chatID : nil
+        coveredPanelChatID = layout == .compact && prefersPanelOpen ? covered : nil
+        if layout == .compact, showsInspector, keys.responder?.accessibilityIdentifier != PaneInput.terminal { endEditing() }
+    }
+
+    private func showCoveredPanel(of chatID: String) {
+        if chatID == coveredPanelChatID, layout == .compact { chatScreens.existing(chatID)?.showsPanelSheet = true }
+        coveredPanelChatID = nil
     }
 
     // MARK: Workspaces and settings
@@ -914,6 +939,29 @@ struct SignedInShell: View {
             return
         }
         workspacesPath = [WorkspaceRoute(owner: workspace.ownerName, name: workspace.name)]
+    }
+
+    /// The column and the panel open the workspace over its chat.
+    private func openWorkspace(_ workspace: Workspace, overChat chatID: String) {
+        let models = chatScreens.existing(chatID)
+        let coversSheet = models?.showsPanelSheet == true
+        models?.showsPanelSheet = false
+        guard workspace.isTemplateAvailable else {
+            showsTemplateUnavailable = true
+            return
+        }
+        place.open(.workspace(WorkspaceRoute(owner: workspace.ownerName, name: workspace.name)), over: chatID)
+        if coversSheet { coveredPanelChatID = chatID }
+    }
+
+    /// The workspace on screen.
+    private var shownWorkspace: WorkspaceRoute? {
+        place.detail == .workspaces ? workspacesPath.first : place.path.last?.workspace
+    }
+
+    private func leaveWorkspace(_ route: WorkspaceRoute) {
+        if workspacesPath.first == route { workspacesPath = [] }
+        place.leaveWorkspace(route)
     }
 
     private var workspacesList: some View {
@@ -935,12 +983,17 @@ struct SignedInShell: View {
         .onAppear { session.agentsList.startWatching() }
     }
 
-    private func workspaceScreen(_ route: WorkspaceRoute) -> some View {
+    /// `stack` has the chat that the workspace lies over.
+    private func workspaceScreen(_ route: WorkspaceRoute, in stack: ShellPlace.Stack? = nil) -> some View {
         WorkspaceScreen(session: session, route: route, onAttachToChat: attachToChat, onDebugBuild: debugBuild) { chat in
-            place.showPage(of: .agents, in: layout)
-            place.agents = [.chat(chat.id)]
+            if let stack {
+                place.openChat(chat.id, in: stack)
+            } else {
+                place.showPage(of: .agents, in: layout)
+                place.agents = [.chat(chat.id)]
+            }
         } onDeleted: {
-            if workspacesPath.first == route { workspacesPath = [] }
+            leaveWorkspace(route)
         }
     }
 
@@ -1002,7 +1055,7 @@ struct SignedInShell: View {
                 place.automations = []
                 place.showPage(of: .automations, in: layout)
             }
-            place.automations.append(.chat(id))
+            place.openChat(id, in: \.automations)
         }
     }
 
@@ -1157,7 +1210,7 @@ struct SignedInShell: View {
             if ![.agents, .workspaces].contains(place.tab) {
                 showPlace(session.canUseAgents == false ? .workspaces : .agents)
             }
-            listCollapsed = false
+            showList()
             Task { @MainActor in
                 await Task.yield()
                 keys.find += 1
@@ -1172,7 +1225,9 @@ struct SignedInShell: View {
     }
 
     private func showPlace(_ tab: TabID) {
-        if layout == .regular { place.showList(tab) } else { place.show(tab) }
+        guard layout == .regular else { return place.show(tab) }
+        if panelReplacesList { prefersPanelOpen = false }
+        place.showList(tab)
     }
 
     /// docs/07 section 10: Mod+K toggles chat search.

@@ -209,7 +209,7 @@ struct GitViewsTests {
         ]
         #expect(items.map { $0.state.pullRequestIndicator } == [.merged, .closed, .draft, .open, nil, nil])
         #expect(items.map(\.itemPrimary) == ["PR #1", "PR #2", "PR #3", "PR #4", "Branch", "Working"])
-        #expect(items.map { GitViewSwitcher.menuDetail($0) } == [
+        #expect(items.map { GitViewChoices.menuDetail($0) } == [
             "Merged", "Closed", "Draft", "Open", "plain", "coder",
         ])
     }
@@ -252,6 +252,56 @@ struct GitPanelModelTests {
         #expect(model.pullRequest?.state == .draft)
         #expect(model.branchHeader == GitPanelModel.BranchHeader(branch: "fix/race", repository: "coder/coder", baseBranch: "main", commitsAhead: 3))
         await harness.finish()
+    }
+
+    @Test(arguments: [true, false])
+    func aFileThatTheAgentCommittedIsGoneAndAReconnectKeepsIt(chosen: Bool) async throws {
+        // A pushed branch takes the place of a chosen repository while that is away.
+        let pr = diffStatus(branch: "other", url: "https://github.com/coder/coder/pull/1")
+        let harness = WatcherHarness()
+        let (model, cache) = makeModel(chat: chosen ? makeChat(diffStatus: pr, diffStatuses: [pr]) : makeChat(), harness: harness)
+        await harness.send(.open)
+        await harness.send(changesFrame([repo("/r", diff: sampleDiff)]))
+        if chosen {
+            model.select(try #require(model.items.first { $0.view == .local(repoRoot: "/r") }))
+            let key = try #require(GitViews.refSelector(for: makeStatus(pr)).map {
+                QueryKey.chatDiffContents(chatID: "chat-1", remoteOrigin: $0.remoteOrigin, gitBranch: $0.gitBranch)
+            })
+            cache.setData(key, as: ChatDiffContents.self) { _ in decodeFixture(ChatDiffContents.self, ["chat_id": "chat-1", "diff": noNewlineDiff]) }
+        }
+        model.openFile = "provisionerd/runner.go"
+        #expect(!model.hasLostOpenFile)
+
+        await harness.send(.disconnected(ReconnectSchedule(attempt: 1, delayMilliseconds: 1, retryingAt: .now)))
+        #expect(!model.hasLostOpenFile)
+        await harness.send(.open)
+        #expect(!model.hasLostOpenFile)
+        await harness.send(changesFrame([repo("/r", diff: sampleDiff)]))
+        #expect(!model.hasLostOpenFile)
+
+        await harness.send(changesFrame([repo("/r", diff: "")]))
+        #expect(model.hasLostOpenFile)
+        model.openFile = nil
+        #expect(!model.hasLostOpenFile)
+
+        // The agent goes away with the repository.
+        await harness.send(changesFrame([repo("/r", diff: sampleDiff)]))
+        model.openFile = "provisionerd/runner.go"
+        await harness.finish()
+        #expect(!model.hasLostOpenFile)
+    }
+
+    @Test func aRemoteFileIsNotGoneWhileItsDiffLoads() throws {
+        let status = diffStatus(origin: "o", branch: "b")
+        let (model, cache) = makeModel(chat: makeChat(diffStatus: status, diffStatuses: [status]), harness: WatcherHarness())
+        model.openFile = "provisionerd/runner.go"
+        #expect(model.content == .loading)
+        #expect(!model.hasLostOpenFile)
+        let key = try #require(model.remoteDiffKey)
+        cache.setData(key, as: ChatDiffContents.self) { _ in decodeFixture(ChatDiffContents.self, ["chat_id": "chat-1", "diff": sampleDiff]) }
+        #expect(!model.hasLostOpenFile)
+        cache.setData(key, as: ChatDiffContents.self) { _ in decodeFixture(ChatDiffContents.self, ["chat_id": "chat-1", "diff": noNewlineDiff]) }
+        #expect(model.hasLostOpenFile)
     }
 
     @Test func emptyStatesFollowLoadingThenContext() async {

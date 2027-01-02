@@ -29,7 +29,7 @@ struct InlineDiffCollection: UIViewControllerRepresentable {
     let controller: InlineDiffController
 
     func makeUIViewController(context: Context) -> InlineDiffViewController {
-        let viewController = InlineDiffViewController(model: model, showsDeploymentLinks: context.environment.showsDeploymentLinks)
+        let viewController = InlineDiffViewController(model: model)
         viewController.controller = controller
         controller.viewController = viewController
         return viewController
@@ -69,12 +69,10 @@ final class InlineDiffSidewaysScroller: UIScrollView {
 final class InlineDiffViewController: UIViewController, UICollectionViewDelegate, UIScrollViewDelegate {
     /// Files are numbered once by name, so identifiers hash cheaply.
     enum Section: Hashable {
-        case header
         case file(Int)
     }
 
     enum Item: Hashable {
-        case header
         /// A file's row (`DiffRow.id`): a hunk header, hidden-lines row or line.
         case row(Int, Int)
         case editor(Int)
@@ -82,7 +80,6 @@ final class InlineDiffViewController: UIViewController, UICollectionViewDelegate
 
     weak var controller: InlineDiffController?
     private let model: GitPanelModel
-    private let showsDeploymentLinks: Bool
     private var collectionView: InlineDiffCollectionView!
     private var dataSource: UICollectionViewDiffableDataSource<Section, Item>!
     private let sideways = InlineDiffSidewaysScroller()
@@ -110,9 +107,8 @@ final class InlineDiffViewController: UIViewController, UICollectionViewDelegate
     private var sidewaysFile: String?
     private var viewportWidth: CGFloat = 0
 
-    init(model: GitPanelModel, showsDeploymentLinks: Bool) {
+    init(model: GitPanelModel) {
         self.model = model
-        self.showsDeploymentLinks = showsDeploymentLinks
         super.init(nibName: nil, bundle: nil)
     }
 
@@ -185,19 +181,15 @@ final class InlineDiffViewController: UIViewController, UICollectionViewDelegate
         let estimate = NSCollectionLayoutSize(widthDimension: .fractionalWidth(1), heightDimension: .estimated(22))
         let section = NSCollectionLayoutSection(group: .vertical(layoutSize: estimate, subitems: [NSCollectionLayoutItem(layoutSize: estimate)]))
         let isLast = index == collectionView.numberOfSections - 1
-        if index == 0 {
-            section.contentInsets = NSDirectionalEdgeInsets(top: 8, leading: 0, bottom: isLast ? 16 : 0, trailing: 0)
-        } else {
-            let header = NSCollectionLayoutBoundarySupplementaryItem(
-                layoutSize: NSCollectionLayoutSize(widthDimension: .fractionalWidth(1), heightDimension: .estimated(40)),
-                elementKind: UICollectionView.elementKindSectionHeader,
-                alignment: .top
-            )
-            header.pinToVisibleBounds = true
-            header.zIndex = 2
-            section.boundarySupplementaryItems = [header]
-            section.contentInsets = NSDirectionalEdgeInsets(top: 16, leading: 0, bottom: isLast ? 16 : 0, trailing: 0)
-        }
+        let header = NSCollectionLayoutBoundarySupplementaryItem(
+            layoutSize: NSCollectionLayoutSize(widthDimension: .fractionalWidth(1), heightDimension: .estimated(40)),
+            elementKind: UICollectionView.elementKindSectionHeader,
+            alignment: .top
+        )
+        header.pinToVisibleBounds = true
+        header.zIndex = 2
+        section.boundarySupplementaryItems = [header]
+        section.contentInsets = NSDirectionalEdgeInsets(top: 16, leading: 0, bottom: isLast ? 16 : 0, trailing: 0)
         return section
     }
 
@@ -280,8 +272,6 @@ final class InlineDiffViewController: UIViewController, UICollectionViewDelegate
         } else {
             let previous = Set(appliedOrder)
             var snapshot = NSDiffableDataSourceSnapshot<Section, Item>()
-            snapshot.appendSections([.header])
-            snapshot.appendItems([.header], toSection: .header)
             var reconfigured: [Item] = []
             for (section, fileItems) in zip(order, items) {
                 snapshot.appendSections([section])
@@ -328,7 +318,6 @@ final class InlineDiffViewController: UIViewController, UICollectionViewDelegate
 
     private func version(of item: Item) -> Int {
         switch item {
-        case .header: 0
         case .row(let file, _), .editor(let file): fileNames[file].flatMap { versions[$0] } ?? 0
         }
     }
@@ -339,13 +328,6 @@ final class InlineDiffViewController: UIViewController, UICollectionViewDelegate
         #endif
         let typeSize = typeSize ?? .large
         switch item {
-        case .header:
-            return UIHostingConfiguration {
-                InlineGitHeader(model: model)
-                    .environment(\.dynamicTypeSize, typeSize)
-                    .environment(\.showsDeploymentLinks, showsDeploymentLinks)
-            }
-            .margins(.all, 0)
         case .row(let fileID, let index):
             guard let name = fileNames[fileID], let file = filesByName[name],
                   let shownFile = shown(name), let row = rowsByFile[name]?[safe: index] else { return nil }

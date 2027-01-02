@@ -73,7 +73,10 @@ struct GitChangeBadgesScreen: View {
                 ChatPanelView(model: panel, isInline: false) {}
             }
         }
-        .task { await PanelHarness.selectWorking(panel) }
+        .task {
+            await PanelHarness.selectWorking(panel)
+            if isInline { panel.git.openFile = panel.git.currentFiles.first?.name }
+        }
     }
 }
 #endif
