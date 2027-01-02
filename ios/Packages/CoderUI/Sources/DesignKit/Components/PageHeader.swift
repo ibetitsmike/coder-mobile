@@ -42,16 +42,18 @@ public struct PageHeader: ToolbarContent {
 
     private static let titleSize: CGFloat = 20
     private static let logoGap: CGFloat = 14
+    private static let logoWidth = CoderLogoMark.size.width + logoGap
 
-    /// What the buttons leave for the logo and the title.
+    /// What the buttons leave for the logo and the title. The system's glass
+    /// is 52 wide for each button of the pill, 12 from the picture's.
     static func leadingRoom(windowWidth: CGFloat, buttons: Int) -> CGFloat {
-        let pill = buttons == 0 ? 0 : CGFloat(buttons) * 48 + CoderMetrics.space8
+        let pill = buttons == 0 ? 0 : CGFloat(buttons) * 52 + CoderMetrics.space12
         return max(60, windowWidth - 24 - CoderMetrics.space12 - pill - CoderMetrics.topBarControl - CoderMetrics.space16)
     }
 
     /// The logo goes before the title gets smaller (DECISIONS O19).
     static func showsLogo(titleWidth: CGFloat, room: CGFloat, isDemo: Bool) -> Bool {
-        !isDemo && CoderLogoMark.size.width + logoGap + titleWidth <= room
+        !isDemo && logoWidth + titleWidth <= room
     }
 
     private var room: CGFloat {
@@ -60,7 +62,8 @@ public struct PageHeader: ToolbarContent {
 
     private var titleWidth: CGFloat {
         guard let font = CoderTextStyle.rowTitle.uiFont(min(textSize, .xxxLarge)) else { return 0 }
-        return (title as NSString).size(withAttributes: [.font: font]).width * Self.titleSize / CoderTextStyle.rowTitle.spec.size
+        // The header's weight is a little wider.
+        return (title as NSString).size(withAttributes: [.font: font]).width * 1.03 * Self.titleSize / CoderTextStyle.rowTitle.spec.size
     }
 
     public init(title: String, search: Search? = nil, filter: Filter? = nil) {
@@ -82,8 +85,10 @@ public struct PageHeader: ToolbarContent {
             }
         } else {
             ToolbarItem(placement: .topBarLeading) {
-                HStack(spacing: exitDemo == nil ? Self.logoGap : CoderMetrics.space8) {
-                    if Self.showsLogo(titleWidth: titleWidth, room: room, isDemo: exitDemo != nil) { CoderLogoMark() }
+                let isDemo = exitDemo != nil
+                let showsLogo = Self.showsLogo(titleWidth: titleWidth, room: room, isDemo: isDemo)
+                HStack(spacing: isDemo ? CoderMetrics.space8 : Self.logoGap) {
+                    if showsLogo { CoderLogoMark() }
                     ExitDemoBadge()
                     Text(verbatim: title)
                         .font(.custom(CoderFonts.Face.uiSemibold.name, size: Self.titleSize, relativeTo: .body))
@@ -94,8 +99,10 @@ public struct PageHeader: ToolbarContent {
                         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                         .accessibilityAddTraits(.isHeader)
                 }
-                .frame(maxWidth: room, alignment: .leading)
-                .padding(.leading, exitDemo == nil ? CoderMetrics.space8 : 0)
+                // The bar gives a flexible title no width, and moves its
+                // buttons into a menu for one that is too wide.
+                .frame(width: isDemo ? room : min(room, titleWidth + (showsLogo ? Self.logoWidth : 0)), alignment: .leading)
+                .padding(.leading, !isDemo ? CoderMetrics.space8 : 0)
             }
             .sharedBackgroundVisibility(.hidden)
         }
@@ -116,7 +123,10 @@ public struct PageHeader: ToolbarContent {
             }
         }
         ToolbarSpacer(.fixed, placement: .topBarTrailing)
-        ToolbarItem(placement: .topBarTrailing) { AccountButton(detail: .picture) }
+        ToolbarItem(placement: .topBarTrailing) {
+            // The glass adds its own space around the picture.
+            AccountButton(detail: .picture).padding(.horizontal, -CoderMetrics.topBarInset)
+        }
     }
 }
 

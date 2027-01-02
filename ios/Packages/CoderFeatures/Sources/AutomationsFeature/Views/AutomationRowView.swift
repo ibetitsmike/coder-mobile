@@ -48,7 +48,8 @@ struct AutomationRowView: View {
     }
 
     private var line: Text {
-        let schedule = Text(verbatim: texts.scheduleLine(automation, hidesOwnZone: true) + " · ")
+        // The space before the dot does not break, so no line starts with it.
+        let schedule = Text(verbatim: texts.scheduleLine(automation, hidesOwnZone: true) + "\u{00A0}· ")
         if automation.detail == .ended {
             return Text("\(schedule)\(Text(verbatim: L10n.string("detail.ended")).foregroundStyle(CoderColor.warning))")
         }

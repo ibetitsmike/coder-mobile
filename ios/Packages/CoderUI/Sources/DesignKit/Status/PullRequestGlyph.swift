@@ -75,6 +75,29 @@ public struct PullRequestGlyph: View {
     }
 }
 
+/// The pull request of a chat in a list, as large as the text beside it.
+public struct PullRequestMark: View {
+    let indicator: PullRequestIndicator
+    @ScaledMetric(relativeTo: .footnote) private var size: CGFloat = 14
+
+    public init(_ indicator: PullRequestIndicator) {
+        self.indicator = indicator
+    }
+
+    public var body: some View {
+        HStack(spacing: 2) {
+            if case .count(let n) = indicator { Text(n, format: .number) }
+            Image(indicator == .merged ? "Lucide-git-merge" : "Lucide-git-pull-request", bundle: .module)
+                .resizable()
+                .renderingMode(.template)
+                .frame(width: size, height: size)
+        }
+        .foregroundStyle(indicator.color)
+        .accessibilityElement()
+        .accessibilityLabel(indicator.accessibilityLabel)
+    }
+}
+
 /// "+{additions}" and a minus sign (U+2212) followed by deletions
 /// (docs/06 section 3.3). Signs carry the meaning as well as color.
 /// It never wraps: squeezed, the counts break inside a number ("+31"

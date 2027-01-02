@@ -69,22 +69,13 @@ public enum ChatCostNote: Equatable, Sendable {
 /// A formatted cost with `ChatCostTooltip`'s icon. A tap shows the note in a
 /// popover above, the web's `side="top"`.
 public struct ChatCostValue: View {
-    public enum Style: Sendable {
-        /// Plain text in the surrounding style (Overview).
-        case plain
-        /// The small badge of a project chat row (`ProjectChatCost`).
-        case badge
-    }
-
     let total: String
     let note: ChatCostNote
-    let style: Style
     @State private var showsNote = false
 
-    public init(total: String, note: ChatCostNote, style: Style = .plain) {
+    public init(total: String, note: ChatCostNote) {
         self.total = total
         self.note = note
-        self.style = style
     }
 
     public var body: some View {
@@ -109,26 +100,10 @@ public struct ChatCostValue: View {
         }
     }
 
-    @ViewBuilder private var label: some View {
-        switch style {
-        case .plain:
-            HStack(spacing: 6) {
-                Text(verbatim: total)
-                icon.font(.system(size: 13))
-            }
-        case .badge:
-            HStack(spacing: 4) {
-                Text(verbatim: total)
-                    .coderTextStyle(.caption)
-                    .monospacedDigit()
-                    .foregroundStyle(CoderColor.contentSecondary)
-                icon.font(.system(size: 11))
-            }
-            .padding(.horizontal, 6)
-            .padding(.vertical, 2)
-            // The rows sit on a secondary-surface card, so the badge takes
-            // the web's hover fill to stay visible.
-            .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(CoderColor.surfaceTertiary))
+    private var label: some View {
+        HStack(spacing: 6) {
+            Text(verbatim: total)
+            icon.font(.system(size: 13))
         }
     }
 

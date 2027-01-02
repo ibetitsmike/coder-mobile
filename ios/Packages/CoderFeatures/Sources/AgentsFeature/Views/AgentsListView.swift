@@ -492,6 +492,7 @@ struct SectionHeaderButton: View {
         }
         .buttonStyle(.plain)
         .hoverEffect(.highlight)
+        .listHeadingInsets()
         .accessibilityLabel(L10n.format(isCollapsed ? "section.expand" : "section.collapse", label))
     }
 }

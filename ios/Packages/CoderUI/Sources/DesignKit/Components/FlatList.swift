@@ -24,13 +24,18 @@ extension View {
         modifier(FlatListItem())
     }
 
+    /// For a `ListHeading` inside a button, which keeps the insets to itself.
+    public func listHeadingInsets() -> some View {
+        modifier(ListHeadingInsets())
+    }
+
     /// The list of one of the four places.
     public func placeListStyle() -> some View {
         // Headers that scroll with their rows, and no shape around a section.
         listStyle(.grouped)
             .listSectionSpacing(0)
             .listSectionMargins(.vertical, 0)
-            .contentMargins(.top, 0, for: .scrollContent)
+            .contentMargins(.top, -CoderMetrics.space8, for: .scrollContent)
             .environment(\.defaultMinListRowHeight, 0)
             .environment(\.defaultMinListHeaderHeight, 0)
             .scrollContentBackground(.hidden)
@@ -94,19 +99,26 @@ public struct FlatRowButtonStyle: ButtonStyle {
 /// The label over a group of rows in the four lists.
 public struct ListHeading: View {
     let text: String
-    @Environment(\.shellLayout) private var layout
 
     public init(_ text: String) {
         self.text = text
     }
 
     public var body: some View {
-        let margin = FlatRow.margin(layout)
         ListHeadingText(text)
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.top, CoderMetrics.space20)
             .padding(.bottom, 5)
-            .listRowInsets(EdgeInsets(top: 0, leading: margin, bottom: 0, trailing: margin))
+            .listHeadingInsets()
+    }
+}
+
+private struct ListHeadingInsets: ViewModifier {
+    @Environment(\.shellLayout) private var layout
+
+    func body(content: Content) -> some View {
+        let margin = FlatRow.margin(layout)
+        content.listRowInsets(EdgeInsets(top: 0, leading: margin, bottom: 0, trailing: margin))
     }
 }
 

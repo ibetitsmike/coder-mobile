@@ -142,7 +142,7 @@ public struct ChatRowView: View {
             if let projectName { ProjectTag(name: projectName).rowDetailRank(.name) }
             if content.pullRequest != nil || content.diffStat != nil {
                 HStack(spacing: CoderMetrics.space4) {
-                    if let pullRequest = content.pullRequest { PullRequestGlyph(pullRequest) }
+                    if let pullRequest = content.pullRequest { PullRequestMark(pullRequest) }
                     if let stat = content.diffStat {
                         Text(verbatim: "+\(stat.additions)").foregroundStyle(CoderColor.gitAddedBright)
                         Text(verbatim: "\u{2212}\(stat.deletions)").foregroundStyle(CoderColor.gitDeletedBright)

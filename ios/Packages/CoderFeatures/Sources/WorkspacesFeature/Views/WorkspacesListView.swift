@@ -22,7 +22,6 @@ public struct WorkspacesListView: View {
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.openURL) private var openURL
     @Environment(\.shellLayout) private var layout
-    @Environment(\.isShortCompact) private var isShortCompact
     @Environment(\.sharesBarRowWithStatusBar) private var sharesBarRowWithStatusBar
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.findInSidebar) private var findInSidebar
@@ -465,31 +464,37 @@ public struct WorkspacesListView: View {
         // (`WorkspacesTable.tsx:243-254`).
         let openChat: (() -> Void)? = if let chatID, let onOpenChat { { onOpenChat(chatID) } } else { nil }
         let selected = layout == .regular && workspace.id == selectedWorkspaceID
-        let inline = isShortCompact && workspace.isTemplateAvailable ? actions.inlineAction(for: workspace) : nil
-        return HStack(spacing: 0) {
-            Button {
-                if layout == .regular {
-                    listFocused = true
-                    focusedID = workspace.id
-                }
-                onOpenWorkspace(workspace)
-            } label: {
-                WorkspaceRowView(
-                    workspace: workspace,
-                    isBusy: !model.isOffline && (actions.sequences[workspace.id] != nil || actions.inFlight[workspace.id] != nil),
-                    now: now
-                )
-                .contentShape(Rectangle())
+        return Button {
+            if layout == .regular {
+                listFocused = true
+                focusedID = workspace.id
             }
-            .buttonStyle(FlatRowButtonStyle())
-            // docs/11: the Duo closed row has room for the primary action.
-            if let inline, let command = inline.command {
-                rowButton(inline.label, systemImage: command == .cancel ? "xmark" : command.systemImage) {
-                    actions.perform(command, on: workspace, surface: .list)
-                }
-            }
+            onOpenWorkspace(workspace)
+        } label: {
+            WorkspaceRowView(
+                workspace: workspace,
+                isBusy: !model.isOffline && (actions.sequences[workspace.id] != nil || actions.inFlight[workspace.id] != nil),
+                now: now
+            )
+            .padding(.trailing, openChat == nil ? 0 : 48)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(FlatRowButtonStyle())
+        .overlay(alignment: .trailing) {
             if let openChat {
-                rowButton(L10n.format("row.openChat", workspace.name), systemImage: "bubble.left.and.bubble.right", action: openChat)
+                // 36 with its border at the edge of the row, and 44 to touch.
+                Button(action: openChat) {
+                    Image(systemName: "bubble.left.and.bubble.right")
+                        .font(.system(size: 14))
+                        .foregroundStyle(CoderColor.contentSecondary)
+                        .frame(width: 36, height: 36)
+                        .overlay(RoundedRectangle(cornerRadius: CoderMetrics.tileRadius, style: .continuous).strokeBorder(CoderColor.border))
+                        .frame(width: CoderMetrics.touchTarget, height: CoderMetrics.touchTarget)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(Text(verbatim: L10n.format("row.openChat", workspace.name)))
+                .offset(x: 4)
             }
         }
         .hoverEffect(.highlight)
@@ -503,24 +508,6 @@ public struct WorkspacesListView: View {
         }
         .accessibilityAddTraits(selected ? .isSelected : [])
         .flatRow(isSelected: selected)
-    }
-
-    /// 36 with its border at the edge of the row, and 44 to touch.
-    private func rowButton(_ label: String, systemImage: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Image(systemName: systemImage)
-                .font(.system(size: 14))
-                .foregroundStyle(CoderColor.contentSecondary)
-                .frame(width: 36, height: 36)
-                .overlay(RoundedRectangle(cornerRadius: CoderMetrics.tileRadius, style: .continuous).strokeBorder(CoderColor.border))
-                .frame(width: CoderMetrics.touchTarget, height: CoderMetrics.touchTarget)
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(Text(verbatim: label))
-        .padding(.vertical, -2)
-        .padding(.trailing, -4)
-        .padding(.leading, CoderMetrics.space8)
     }
 
     private func rowWithActions(_ workspace: Workspace, now: Date) -> some View {

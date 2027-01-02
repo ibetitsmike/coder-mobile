@@ -31,7 +31,6 @@ struct WorkspaceOfflineTests {
         actions.isServerUnreachable = { true }
         #expect(actions.items(for: workspace, surface: .list).isEmpty)
         #expect(actions.items(for: workspace, surface: .detail).isEmpty)
-        #expect(actions.inlineAction(for: workspace) == nil)
         #expect(!actions.canDelete(workspace))
     }
 

@@ -13,10 +13,6 @@ public enum CardPosition: Sendable, Equatable {
         }
     }
 
-    public static func positions<ID: Hashable>(of ids: [ID]) -> [ID: CardPosition] {
-        Dictionary(ids.enumerated().map { ($1, CardPosition(index: $0, count: ids.count)) }, uniquingKeysWith: { first, _ in first })
-    }
-
     var isTop: Bool { self == .first || self == .only }
     var isBottom: Bool { self == .last || self == .only }
 }
@@ -24,19 +20,17 @@ public enum CardPosition: Sendable, Equatable {
 /// The part of an outlined card behind one of its rows.
 public struct CardRowBackground: View {
     let position: CardPosition
-    let isSelected: Bool
     let surface: Color
 
     /// `surface` is what the card lies on.
-    public init(_ position: CardPosition, isSelected: Bool = false, on surface: Color = CoderColor.surfacePrimary) {
+    public init(_ position: CardPosition, on surface: Color = CoderColor.surfacePrimary) {
         self.position = position
         self.surface = surface
-        self.isSelected = isSelected
     }
 
     public var body: some View {
         let edge = CardEdge(position: position)
-        CardEdge(position: position, isArea: true).fill(isSelected ? CoderColor.surfaceSecondary : surface)
+        CardEdge(position: position, isArea: true).fill(surface)
             .overlay { edge.stroke(CoderColor.border, lineWidth: 1) }
             .overlay(alignment: .bottom) {
                 if !position.isBottom { CoderColor.border.frame(height: 1) }
