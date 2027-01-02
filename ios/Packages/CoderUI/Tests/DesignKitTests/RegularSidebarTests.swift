@@ -31,4 +31,11 @@ struct RegularSidebarTests {
         #expect(RegularSidebar.width(480, in: 951, besides: 88 + 84, inspector: false) == 419)
         #expect(RegularSidebar.width(480, in: 951, besides: 84, inspector: false) == 480)
     }
+
+    /// The rail moves a chat that fills its pane by its own width, and one in the middle of a wide pane by half of it.
+    @Test(arguments: [(951, 84, 88), (1210, 72, 75), (1800, 72, 44)] as [(CGFloat, CGFloat, CGFloat)])
+    func theDetailStartsBesideTheListOrInTheMiddle(window: CGFloat, column: CGFloat, travel: CGFloat) {
+        let closed = RegularSidebar.detailEdge(360, in: window, trailing: column)
+        #expect(RegularSidebar.detailEdge(88 + 360, in: window, trailing: column) - closed == travel)
+    }
 }

@@ -3892,6 +3892,10 @@ screens 29 and 30). The layout still goes by size class and width, never by devi
   phone, with the same movements and rules. It is gone while the keyboard is open.
 - While the rail is closed, a round button with three lines stands left of the list's title.
   The rail is open at the first start, and the choice is kept on the device.
+- The rail slides in and out in 0.3 s, and the list and the page move with it. Its button stays
+  in place and turns from the three lines into the X. The figure stands up when the user opens
+  the rail and goes down when the user closes it, but not when the panel gives the place back.
+  With Reduce Motion the rail is there at once.
 - The labels keep their size with large text, as in the phone's bar. Holding one shows it
   large. In a low window the places move up, then they scroll.
 
@@ -3921,6 +3925,11 @@ again after it.
 chat its workspace and "Share", and at the bottom a button that creates what the list holds,
 for those who may. The chat's header keeps the title, the status, the workspace with its
 menu, the three dots and the button of the inspector (P137 replaces it while the panel is open).
+
+**Glass:** the round buttons and the pills of the wide layout are the system's glass, in the
+rail, the list's title, the chat's header, the panel's card and the column. Before they had an
+outline only. The button that creates, and the button of the inspector while the panel is open,
+have the light fill of a primary action in the glass. Buttons inside cards keep the web's outline.
 
 On the open Duo the system draws the clock and the signs at the top of this column
 (`toolbarVerticalBehavior`), which O5 had turned off.
@@ -3991,7 +4000,9 @@ The product owner drew the chat with its panel anew (P134 has the rest of the wi
   chat with its draft and the panel as it was, also after folding, and on the phone. If the
   chat was archived meanwhile or another row was chosen, Back leads to the list. The phone's
   sheet has no row for the project. A chat that is opened again from there is gone back to, and
-  a project that is deleted there leaves the chat.
+  a project that is deleted there leaves the chat. In wide windows the way back from a workspace
+  over its chat is in the column, in the place of the workspace's button, and Share is gone
+  meanwhile. Other pages have their own button at the top.
 - **Git** lists the files. A file opens the diffs of all files at its place. This differs from
   the web, which shows all diffs at once. The page closes when its file has no changes any more.
 - **Commit** writes into the message field and focuses it. In wide windows the panel stays and

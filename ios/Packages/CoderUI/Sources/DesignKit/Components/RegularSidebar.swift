@@ -1,7 +1,10 @@
-import CoreGraphics
+import SwiftUI
 
 /// Widths of the regular layout's rail and column. Small windows leave them less.
 public enum SideColumns {
+    /// The rail, the list and the detail move as one.
+    public static let animation = Animation.smooth(duration: 0.3)
+
     public static func rail(in window: CGFloat) -> CGFloat { window < 900 ? 72 : 88 }
 
     public static func column(in window: CGFloat) -> CGFloat { window < 900 ? 64 : 72 }
@@ -10,6 +13,8 @@ public enum SideColumns {
 public enum PaneMetrics {
     /// Of the list, the chat and the panel where they stand side by side.
     public static let minimumPane: CGFloat = 360
+    /// The chat's column, which stands in the middle of a wider pane.
+    public static let chatColumn: CGFloat = 720 + 2 * CoderMetrics.space16
 
     /// The open panel takes the place of the list and the rail in a window without room for all of
     /// them. It counts the rail also while it is closed, so that opening it never hides the list.
@@ -26,6 +31,11 @@ public enum RegularSidebar {
         let inline = inspector && !PaneMetrics.panelReplacesList(in: window)
         let reserved = PaneMetrics.minimumPane * (inline ? 2 : 1)
         return max(minimumWidth, min(preferred, 480, window - columns - reserved))
+    }
+
+    /// Where the detail's column begins in a window with a rail and a list of `leading` points.
+    public static func detailEdge(_ leading: CGFloat, in window: CGFloat, trailing: CGFloat) -> CGFloat {
+        leading + max(0, window - leading - trailing - PaneMetrics.chatColumn) / 2
     }
 }
 

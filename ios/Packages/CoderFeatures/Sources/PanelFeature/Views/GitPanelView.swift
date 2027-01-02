@@ -301,7 +301,7 @@ struct GitRefreshButton: View {
             withAnimation(.easeInOut(duration: 0.6)) { turns += 1 }
         } label: {
             if isInline {
-                PanelRoundIcon(systemImage: "arrow.clockwise").rotationEffect(.degrees(turns * 360))
+                PanelRoundIcon(systemImage: "arrow.clockwise", turns: turns)
             } else {
                 Image(systemName: "arrow.clockwise")
                     .font(.system(size: 17, weight: .medium))

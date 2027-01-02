@@ -109,7 +109,9 @@ struct CoderFigureMotionTests {
         let sleeps = SleepController()
         let motion = CoderFigureMotion(sleep: { try await sleeps.sleep($0) })
         motion.reduceMotion = true
-        motion.standUp()
+        motion.standUp(after: .seconds(0.25))
+        motion.lieDown()
+        #expect(motion.pose.pose == 1)
         motion.look(-1)
         motion.tap()
         motion.needsYou = true
@@ -137,6 +139,51 @@ struct CoderFigureMotionTests {
         #expect(motion.pose.pose == 1)
         #expect(motion.pose.open == 1)
         #expect(motion.pose.press == 0)
+    }
+
+    @Test func itLiesUntilTheRailHasArrived() async {
+        let sleeps = SleepController()
+        let motion = CoderFigureMotion(sleep: { try await sleeps.sleep($0) })
+        motion.stop()
+        motion.standUp(after: .seconds(0.25))
+        #expect(await sleeps.waitForSleeps(1))
+        #expect(sleeps.durations == [.seconds(0.25)])
+        #expect(motion.pose.pose == 0)
+        #expect(await sleeps.drain(motion))
+        #expect(motion.pose.pose == 1)
+        #expect(motion.pose.open == 1)
+    }
+
+    @Test(arguments: [false, true])
+    func itGoesDownWithTheRailAndStandsWhenTheRailComesBack(needsYou: Bool) async {
+        let sleeps = SleepController()
+        let motion = CoderFigureMotion(sleep: { try await sleeps.sleep($0) })
+        motion.needsYou = needsYou
+        #expect(await sleeps.drain(motion))
+        motion.stop()
+        let count = sleeps.durations.count
+        motion.lieDown()
+        #expect(await sleeps.waitForSleeps(count + 1))
+        #expect(motion.pose.pose == 0)
+        #expect(motion.pose.rise == 0)
+        #expect(await sleeps.drain(motion))
+        #expect(motion.pose.pose == 1)
+        #expect(motion.pose.rise == (needsYou ? 1 : 0))
+    }
+
+    @Test func fastTapsOnTheRailEndInTheLastMovement() async {
+        let sleeps = SleepController()
+        let motion = CoderFigureMotion(sleep: { try await sleeps.sleep($0) })
+        motion.standUp(after: .seconds(0.25))
+        #expect(await sleeps.waitForSleeps(1))
+        motion.lieDown()
+        #expect(await sleeps.waitForSleeps(2))
+        motion.standUp(after: .seconds(0.25))
+        #expect(await sleeps.waitForSleeps(3))
+        #expect(motion.pose.pose == 0)
+        #expect(await sleeps.drain(motion))
+        #expect(motion.pose.pose == 1)
+        #expect(motion.pose.open == 1)
     }
 
     @Test func needsYouDuringTheDipStillStands() async {

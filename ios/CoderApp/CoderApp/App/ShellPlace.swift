@@ -58,6 +58,15 @@ struct ShellPlace: Equatable {
         self[keyPath: stack].append(route)
     }
 
+    /// The column of the regular layout then has the way back, in the place of the workspace's button.
+    var hasWorkspaceOverChat: Bool { path.last?.workspace != nil && path.dropLast().last?.chatID != nil }
+
+    /// Back from the workspace, as its page's own button goes.
+    mutating func leaveWorkspaceOverChat() {
+        guard let stack, hasWorkspaceOverChat else { return }
+        self[keyPath: stack].removeLast()
+    }
+
     /// A chat that is open in the stack is gone back to, since its screens would share one model.
     mutating func openChat(_ chatID: String, in stack: Stack) {
         if let index = self[keyPath: stack].firstIndex(of: .chat(chatID)) {

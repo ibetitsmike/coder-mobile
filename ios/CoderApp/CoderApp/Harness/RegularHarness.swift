@@ -111,6 +111,7 @@ struct HarnessRegular: View {
         offersAutomations: Bool = false,
         projectSearch: ProjectsHarness.Search? = nil
     ) {
+        _ = Self.setsRail
         self.variant = variant
         self.offersAutomations = offersAutomations
         self.projectSearch = projectSearch
@@ -183,7 +184,9 @@ struct HarnessRegular: View {
     }
 
     @Environment(\.windowWidth) private var windowWidth
-    @State private var isRailOpen = !UserDefaults.standard.bool(forKey: "CoderRailClosed")
+    /// Stored as in `SignedInShell`, so that the rail moves here as it does in the app.
+    @AppStorage("shell.railOpen") private var isRailOpen = true
+    private static let setsRail: Void = UserDefaults.standard.set(!UserDefaults.standard.bool(forKey: "CoderRailClosed"), forKey: "shell.railOpen")
 
     var body: some View {
         RegularShellFrame(
