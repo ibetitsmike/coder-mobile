@@ -31,6 +31,10 @@ struct ShellPlace: Equatable {
     /// do not know that one. It has the system's Back, which also knows when it may not go.
     private var covered: SignedInShell.AgentsRoute?
 
+    /// A navigation stack keeps the page that lies over its root when the root changes. A new count
+    /// builds the stack again.
+    private(set) var coversLeft = 0
+
     mutating func setCovered(_ route: SignedInShell.AgentsRoute, _ isCovered: Bool) {
         if isCovered { covered = route } else if covered == route { covered = nil }
     }
@@ -39,7 +43,9 @@ struct ShellPlace: Equatable {
     var isCovered: Bool { covered != nil && path.last == covered }
 
     private mutating func dropCovered() {
-        if let covered, !(agents + projects + automations).contains(covered) { self.covered = nil }
+        guard let covered, !(agents + projects + automations).contains(covered) else { return }
+        self.covered = nil
+        coversLeft += 1
     }
 
     typealias Stack = WritableKeyPath<ShellPlace, [SignedInShell.AgentsRoute]>

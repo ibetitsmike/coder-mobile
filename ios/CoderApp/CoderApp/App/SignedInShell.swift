@@ -801,6 +801,7 @@ struct SignedInShell: View {
             }
             .navigationDestination(for: AgentsRoute.self) { agentsDestination($0, in: stack) }
         }
+        .id(place.coversLeft)
     }
 
     /// "settings" in the API keys help leaves the chat or the new chat page

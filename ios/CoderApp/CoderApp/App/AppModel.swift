@@ -79,6 +79,7 @@ final class SignedInSession: Identifiable {
     let workspaceBatch: WorkspaceBatchModel
     let workspaceTemplates: WorkspaceTemplatesModel
     let projectsService: ProjectsService
+    let instructionsDrafts = ProjectInstructionsDrafts()
     let projectsList: ProjectsListModel
     let agentSettings: AgentSettingsModel
     let agentPreferences: AgentPreferencesModel

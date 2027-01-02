@@ -23,6 +23,7 @@ public final class ProjectPageModel {
     public let currentUserID: String
     @ObservationIgnored let service: ProjectsService
     @ObservationIgnored let pins: ProjectPins?
+    @ObservationIgnored private let instructionsDrafts: ProjectInstructionsDrafts
 
     /// The project's skills, built once the project is known.
     public private(set) var skills: SkillsListModel?
@@ -37,8 +38,10 @@ public final class ProjectPageModel {
 
     @ObservationIgnored private let queries: QueryObservations
 
-    public init(projectID: String, cache: QueryCache, service: ProjectsService, currentUserID: String, pins: ProjectPins? = nil) {
+    public init(projectID: String, cache: QueryCache, service: ProjectsService, currentUserID: String, pins: ProjectPins? = nil,
+                instructionsDrafts: ProjectInstructionsDrafts = ProjectInstructionsDrafts()) {
         self.projectID = projectID
+        self.instructionsDrafts = instructionsDrafts
         self.pins = pins
         self.cache = cache
         queries = QueryObservations(cache: cache)
@@ -299,7 +302,9 @@ public final class ProjectPageModel {
 
     public func makeInstructionsEditor() -> ProjectInstructionsModel? {
         guard let project, project.permissions.update else { return nil }
-        return ProjectInstructionsModel(project: project, service: service, cache: cache)
+        return instructionsDrafts.editor(for: project) {
+            ProjectInstructionsModel(project: project, service: service, cache: cache)
+        }
     }
 
     // MARK: Access

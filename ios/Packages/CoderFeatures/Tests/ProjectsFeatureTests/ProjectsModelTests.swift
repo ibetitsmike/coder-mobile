@@ -711,6 +711,44 @@ struct ProjectInstructionsTests {
         #expect(!model.asksBeforeLeaving)
     }
 
+    @Test("The text of a replaced page shows again until it is saved, deleted or discarded")
+    func keptDraft() async throws {
+        let cache = QueryCache(sleep: { _ in })
+        let projects = try [project("p-1", name: "Alpha"), project("p-2", name: "Beta")]
+        cache.setData(.chatProjects, as: [ChatProject].self) { _ in projects }
+        func store(_ text: String, in id: String) {
+            cache.setData(.chatProjectInstructions(projectID: id), as: ChatProjectInstructions.self) { _ in
+                ChatProjectInstructions(projectID: id, instructions: text)
+            }
+        }
+        store("Saved text", in: "p-1")
+        store("Other text", in: "p-2")
+        var service = makeService()
+        service.updateInstructions = { project, text in ChatProjectInstructions(projectID: project.id, instructions: text) }
+        service.deleteInstructions = { _ in }
+        let drafts = ProjectInstructionsDrafts()
+        func open(_ id: String) -> ProjectInstructionsModel {
+            ProjectPageModel(projectID: id, cache: cache, service: service, currentUserID: "user-me", instructionsDrafts: drafts)
+                .makeInstructionsEditor()!
+        }
+
+        open("p-1").draft = "Typed"
+        #expect(open("p-2").draft == "Other text")
+        store("Newer text", in: "p-1")
+        #expect(open("p-1").draft == "Typed")
+        #expect(open("p-1").hasConflict)
+
+        open("p-1").discard()
+        #expect(open("p-1").draft == "Newer text")
+        open("p-1").draft = "Typed again"
+        #expect(await open("p-1").save())
+        #expect(open("p-1").draft == "Typed again")
+        #expect(!open("p-1").hasConflict)
+        open("p-1").draft = "Not saved"
+        #expect(await open("p-1").delete())
+        #expect(open("p-1").draft.isEmpty)
+    }
+
     @Test("A failed save still asks, a deleted text does not")
     func asksAfterAFailure() async {
         let (cache, page, _) = editor(instructions: "Saved text")
