@@ -251,7 +251,7 @@ struct OverviewCards: View {
     private var summary: some View {
         let model = panel.summary
         if model.chat != nil {
-            PlaceSectionLabel(L10n.string("panel.tab.summary"))
+            PlaceSectionLabel(L10n.string("overview.summary"))
                 .padding(.horizontal, 2)
                 .padding(.top, CoderMetrics.space8)
                 .accessibilityAddTraits(.isHeader)

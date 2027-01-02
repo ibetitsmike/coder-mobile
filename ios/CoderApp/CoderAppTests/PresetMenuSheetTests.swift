@@ -18,8 +18,9 @@ private final class PresetMenuSheetFinished: @unchecked Sendable {
     }
 }
 
+extension DemoShellTests {
 @MainActor
-@Suite(.serialized, .oneAtATime)
+@Suite(.serialized)
 struct PresetMenuSheetTests {
     @Test("A preset menu opens in the create workspace sheet")
     func aPresetMenuOpensInTheCreateWorkspaceSheet() async throws {
@@ -102,4 +103,5 @@ struct PresetMenuSheetTests {
         }
         return true
     }
+}
 }

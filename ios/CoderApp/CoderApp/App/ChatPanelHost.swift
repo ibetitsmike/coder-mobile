@@ -64,7 +64,7 @@ func conversationWorkspaceMenu(
     )
 }
 
-/// The Summary tab's attachments, with their own presenter so Quick Look's
+/// Overview's attachments, with their own presenter so Quick Look's
 /// swipe covers the panel's list rather than the transcript's.
 struct PanelAttachments {
     let model: AttachmentsBrowserModel

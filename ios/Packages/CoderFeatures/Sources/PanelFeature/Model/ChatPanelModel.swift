@@ -14,7 +14,7 @@ public enum PanelTab: String, Hashable, Sendable, CaseIterable {
 
     var title: String {
         switch self {
-        case .summary: L10n.string("panel.tab.summary")
+        case .summary: L10n.string("overview.title")
         case .git: L10n.string("panel.tab.git")
         case .terminal: L10n.string("panel.tab.terminal")
         case .preview: L10n.string("panel.tab.preview")

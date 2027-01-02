@@ -5,7 +5,7 @@ import Foundation
 import Observation
 import QueryCache
 
-/// The "Summary" tab (`AP/components/ChatSummary.tsx` and
+/// The summary of Overview (`AP/components/ChatSummary.tsx` and
 /// `ChatSummaryPanel.tsx`, docs/07 section 7.3).
 @MainActor
 @Observable

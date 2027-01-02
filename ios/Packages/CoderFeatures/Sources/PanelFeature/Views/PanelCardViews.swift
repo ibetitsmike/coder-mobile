@@ -55,7 +55,7 @@ struct PanelTabChips: View {
                         .font(.system(size: 12, weight: .semibold))
                         .accessibilityHidden(true)
                 }
-                Text(tab == .summary ? L10n.string("overview.title") : tab.title)
+                Text(tab.title)
                     .coderTextStyle(.callout)
                     .fontWeight(.medium)
                     .lineLimit(1)

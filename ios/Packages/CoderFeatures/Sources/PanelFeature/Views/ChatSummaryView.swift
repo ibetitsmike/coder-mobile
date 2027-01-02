@@ -3,7 +3,7 @@ import DesignKit
 import MarkdownKit
 import SwiftUI
 
-/// The compact Summary tab and the regular inspector share the web's
+/// Overview in the phone's sheet. It shares with the regular layout's card the web's
 /// summary, cost and attachment observers (`AP/components/ChatSummary.tsx`).
 public struct ChatSummaryView: View {
     @Bindable var model: ChatSummaryModel

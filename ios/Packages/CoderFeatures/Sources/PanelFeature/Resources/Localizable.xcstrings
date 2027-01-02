@@ -1255,6 +1255,17 @@
         }
       }
     },
+    "overview.summary": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Summary"
+          }
+        }
+      }
+    },
     "overview.summary.approved": {
       "extractionState": "manual",
       "localizations": {
@@ -1526,17 +1537,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Preview"
-          }
-        }
-      }
-    },
-    "panel.tab.summary": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Summary"
           }
         }
       }

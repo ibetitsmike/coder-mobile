@@ -19,7 +19,7 @@ public struct ChatPanelView: View {
     let closeSheet: (() -> Void)?
 
     /// `openFile` pushes that file's diff, for the design harness.
-    /// `summaryAttachments` renders below the Summary tab's details.
+    /// `summaryAttachments` renders below Overview's details.
     public init(
         model: ChatPanelModel,
         isInline: Bool,
