@@ -92,7 +92,7 @@ internal object WordDiff {
                     val canRemove = remove != null && remove.old + 1 < old.size
                     if (!canAdd && !canRemove) best[offset + diagonal] = null
                     else {
-                        val step = if (!canRemove || canAdd && remove!!.old < add!!.old) add!!.step(Kind.Added, 0) else remove!!.step(Kind.Removed, 1)
+                        val step = if (!canRemove || canAdd && remove.old < add.old) add!!.step(Kind.Added, 0) else remove.step(Kind.Removed, 1)
                         val path = follow(step, diagonal)
                         if (path.ends(diagonal)) return path.parts()
                         best[offset + diagonal] = path

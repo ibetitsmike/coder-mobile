@@ -213,7 +213,7 @@ internal class SignInModel(application: Application) : AndroidViewModel(applicat
         closeActive()
         if (account != null) {
             previewProfiles.clear(previewProfileName(account.origin, account.id))
-            viewModelScope.launch { runCatching { DraftStores.get(app).end(draftsKey(account)) } }
+            viewModelScope.launch { val _ = runCatching { DraftStores.get(app).end(draftsKey(account)) } }
             viewModelScope.launch {
                 withContext(Dispatchers.IO) { discardActiveDraftFiles(app) }
             }
@@ -390,7 +390,7 @@ internal class SignInModel(application: Application) : AndroidViewModel(applicat
         val code = response?.authorizationCode
         val verifier = original.codeVerifier
         if (data?.data?.buildUpon()?.clearQuery()?.build() != callbackUri.toUri() ||
-            !endpoints.acceptsIssuer(data?.data?.getQueryParameters("iss").orEmpty()) ||
+            !endpoints.acceptsIssuer(data.data?.getQueryParameters("iss").orEmpty()) ||
             response?.state != original.state || code.isNullOrBlank() || verifier.isNullOrBlank()
         ) return fail(R.string.sign_in_cancelled)
         viewModelScope.launch {
@@ -399,7 +399,7 @@ internal class SignInModel(application: Application) : AndroidViewModel(applicat
                 try {
                     activate(account, existing = false)
                 } catch (e: Exception) {
-                    runCatching { oauth.revoke(account.revokeUrl, account.clientId, account.tokens) }
+                    val _ = runCatching { oauth.revoke(account.revokeUrl, account.clientId, account.tokens) }
                     throw e
                 }
             } catch (e: CancellationException) {
@@ -461,7 +461,7 @@ internal class SignInModel(application: Application) : AndroidViewModel(applicat
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
-                runCatching { saved.remove(current.account) }
+                val _ = runCatching { saved.remove(current.account) }
                 error = R.string.revoke_failed
             } finally {
                 signedIn = null
@@ -487,7 +487,7 @@ internal class SignInModel(application: Application) : AndroidViewModel(applicat
             } catch (_: SessionExpired) {
                 // A background check ended it first.
             } catch (_: Exception) {
-                runCatching { saved.remove(account) }
+                val _ = runCatching { saved.remove(account) }
                 error = R.string.revoke_failed
             } finally {
                 removing -= account

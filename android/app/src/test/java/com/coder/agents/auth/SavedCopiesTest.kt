@@ -470,7 +470,7 @@ class SavedCopiesTest {
         copies.open()
         copies.write("chat:large", "large".toByteArray())
         val large = dataFiles().single()
-        RandomAccessFile(large, "rw").use { it.setLength(SavedCopies.MAX_ACCOUNT_BYTES.toLong()) }
+        RandomAccessFile(large, "rw").use { it.setLength(SavedCopies.MAX_ACCOUNT_BYTES) }
         large.setLastModified(1_000)
 
         now = 2_000

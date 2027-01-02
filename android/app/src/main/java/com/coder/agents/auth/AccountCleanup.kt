@@ -103,7 +103,7 @@ internal suspend fun cleanupOldAccountFiles(
             // SharedPreferences stores its logical name with an .xml suffix.
             val name = file.name.removeSuffix(".xml")
             if (accountFileName.matches(name) && name !in savedPreferences) {
-                runCatching { context.getSharedPreferences(name, Context.MODE_PRIVATE).keepSettings() }
+                val _ = runCatching { context.getSharedPreferences(name, Context.MODE_PRIVATE).keepSettings() }
             }
         }
 
@@ -112,6 +112,6 @@ internal suspend fun cleanupOldAccountFiles(
         val now = System.currentTimeMillis()
         val fileAges = files.associate { it.name to now - it.lastModified() }
         val remove = credentialFilesToDelete(files.map { it.name }, saved, recentOrigins, fileAges)
-        files.filter { it.isFile && it.name in remove }.forEach { runCatching { it.delete() } }
+        files.filter { it.isFile && it.name in remove }.forEach { val _ = runCatching { it.delete() } }
     }
 }

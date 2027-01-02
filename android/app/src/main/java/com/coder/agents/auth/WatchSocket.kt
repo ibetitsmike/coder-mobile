@@ -114,7 +114,7 @@ private const val waitingFrames = 4
 // when the collector is cancelled meanwhile.
 private fun ProducerScope<SocketFrame>.pass(frame: SocketFrame) {
     if (trySend(frame).isSuccess) return
-    runCatching { runBlocking(coroutineContext.job) { runCatching { send(frame) } } }
+    val _ = runCatching { runBlocking(coroutineContext.job) { runCatching { send(frame) } } }
 }
 
 internal fun WebSocket.Factory.frames(request: Request) = callbackFlow<SocketFrame> {

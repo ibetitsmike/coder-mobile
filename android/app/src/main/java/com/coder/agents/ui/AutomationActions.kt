@@ -126,7 +126,7 @@ internal fun automationActionState(
         else R.string.automations_permissions_checking
         !allowed -> when (act) {
             Act.Run -> when (permissions.run) {
-                RunBlock.NotOwner -> if (automation.ownerId == viewer && access?.run == false) {
+                RunBlock.NotOwner -> if (automation.ownerId == viewer && access.run == false) {
                     R.string.automations_action_no_permission
                 } else R.string.automations_run_not_owner
                 RunBlock.Event -> R.string.automations_run_event
@@ -136,7 +136,7 @@ internal fun automationActionState(
                 null -> null
             }
             Act.Pause, Act.Resume, Act.Delete -> when {
-                act == Act.Resume && automation.kind == AutomationKind.Unknown && access?.update == true ->
+                act == Act.Resume && automation.kind == AutomationKind.Unknown && access.update == true ->
                     R.string.automations_resume_unknown_kind
                 else -> R.string.automations_action_no_permission
             }
@@ -164,7 +164,7 @@ internal fun automationEditState(
             R.string.automations_permissions_failed
         } else R.string.automations_permissions_checking
         !allowed && automation.ownerId != viewer -> R.string.automations_edit_not_owner
-        !allowed && automation.kind == AutomationKind.Unknown && access?.update == true ->
+        !allowed && automation.kind == AutomationKind.Unknown && access.update == true ->
             R.string.automations_resume_unknown_kind
         !allowed -> R.string.automations_action_no_permission
         else -> null

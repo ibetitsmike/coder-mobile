@@ -114,8 +114,7 @@ class AlertReceiver : BroadcastReceiver() {
                     else -> return@withTimeout ActionResult.Failed
                 }
                 perform(action, account.id, account.origin, ready::get) {
-                    ready.request(it)
-                    Unit
+                    val _ = ready.request(it)
                 }
             }
         } catch (_: TimeoutCancellationException) {
@@ -577,8 +576,7 @@ internal class AgentAlerts(
         try {
             val result = withContext(Dispatchers.Default) {
                 perform(action, account.id, account.origin, session::get) {
-                    session.request(it)
-                    Unit
+                    val _ = session.request(it)
                 }
             }
             if (!valid()) return@launch

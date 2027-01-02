@@ -76,7 +76,7 @@ internal fun TokenSheet(
                 enabled = !busy,
                 singleLine = true,
                 isError = error != null,
-                visualTransformation = PasswordVisualTransformation(),
+                visualTransformation = @Suppress("DEPRECATION") PasswordVisualTransformation(),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false, imeAction = ImeAction.Go),
                 keyboardActions = KeyboardActions(onGo = { submit() }),
                 shape = RoundedCornerShape(6.dp),
