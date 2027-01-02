@@ -7,6 +7,7 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -94,7 +95,7 @@ class DesignActivity : ComponentActivity() {
                     LinkQuestions { when (screen) {
                         "02-deployment-url" -> DeploymentScreen(
                             onBack = ::finish,
-                            initialAddress = "coder.example.com",
+                            sheet = true, field = rememberTextFieldState("coder.example.com"),
                             check = {
                                 val url = "https://coder.example.com/".toHttpUrl()
                                 Discovery.Found(it, "v2.35", Endpoints(url, url, url, url, url))
@@ -108,12 +109,12 @@ class DesignActivity : ComponentActivity() {
                                 val now = System.currentTimeMillis()
                                 mutableStateOf(listOf("coder.example.com" to now - 3 * day, "staging.coder.example.com" to now - 35 * day))
                             }
-                            DeploymentScreen(onBack = ::finish, initialAddress = if (failed) "coder.example.com" else "", check = {
+                            DeploymentScreen(onBack = ::finish, sheet = true, field = rememberTextFieldState(if (failed) "coder.example.com" else ""), check = {
                                 Discovery.Failed(Discovery.Failure.Network, it,
                                     attempt = Discovery.Attempt("GET /api/v2/buildinfo", "Unable to resolve host \"$it\""))
                             }, onContinue = {}, recents = recents, onRemoveRecent = { host -> recents = recents.filter { it.first != host } })
                         }
-                        "02-deployment-provider-off" -> DeploymentScreen(onBack = ::finish, initialAddress = "coder.example.com", check = {
+                        "02-deployment-provider-off" -> DeploymentScreen(onBack = ::finish, sheet = true, field = rememberTextFieldState("coder.example.com"), check = {
                             Discovery.Failed(Discovery.Failure.Provider, it, "v2.40.0", Discovery.Attempt("GET /api/v2/buildinfo", "HTTP 200"))
                         }, onContinue = {}, onToken = { _, _, onFailure -> onFailure(R.string.token_rejected) })
                         "02-session-ended" -> SessionEndedScreen("coder.example.com", onSignIn = ::finish, onSwitch = ::finish)
