@@ -3995,11 +3995,15 @@ The product owner drew the chat with its panel anew (P134 has the rest of the wi
   phone. At full size the Reload button has a dot, and VoiceOver reads the words.
 - **Keyboard:** while it is open the bar is gone and the page reaches the keyboard.
 - **Full size** of a preview is the page and a column with only two buttons, smaller and Reload.
-  List, rail, tabs, account and New chat are gone, also in a window with three panes. Git and the
-  terminal keep their full size from P137.
+  List, rail, tabs, account and New chat are gone, also in a window with three panes. Smaller has the unread
+  count of the hidden list. Git and the terminal keep their full size from P137.
 - **Sign-in:** a preview that asks for a sign-in, whose sign-in failed, or that the user has not
   opened yet leaves full size and cannot enter it. The address is always there to read then.
 - **Leaving:** smaller, Escape, a notification, a link, another chat and the list end a preview's
   full size. While the focus is in the page, Escape belongs to the page alone: WKWebView does not
   tell whether the page used the key, and no script is added to the page for it.
+- **Edge swipe:** it first only leaves full size, also of Git and the terminal. This is the swipe of
+  the navigation stack itself, which then works as before. The swipe that starts anywhere on the
+  page waits meanwhile. In wide windows a chat hides the navigation bar, and the system then has no
+  swipe back from it.
 - **Folding** keeps the page, its state and the full size. The phone keeps its sheet.
