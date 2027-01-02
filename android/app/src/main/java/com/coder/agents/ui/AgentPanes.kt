@@ -147,7 +147,7 @@ internal fun AgentPanes(
             paneSplit(width, maxWidth, maxHeight, true, keyboard, hinge, widths[true]) != null)
         SideEffect { onAutoOpenLayout?.invoke(beside, panelKeyboard) }
         KeyShortcuts {
-            if (it != KeyShortcut.ToggleList || !selected || open && !fits || whole || fitted == null) return@KeyShortcuts false
+            if (it != KeyShortcut.ToggleList || !selected || open && (full || !fits) || whole || fitted == null) return@KeyShortcuts false
             widths.toggleList()
             true
         }

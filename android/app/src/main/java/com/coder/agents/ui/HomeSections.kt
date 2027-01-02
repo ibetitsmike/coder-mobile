@@ -93,9 +93,9 @@ internal fun HomeSections(
         val body = width - sides.calculateLeftPadding(LayoutDirection.Ltr) - sides.calculateRightPadding(LayoutDirection.Ltr) -
             (openRail ?: 0.dp) - sideColumnWidth
         val fitsTrio = wide && fold == null && fitsThreePanes(body)
-        val keepsList = fitsTrio && !widths.listHidden
+        val keepsList = fitsTrio && !widths.listHidden && !(panelOpen && widths.panelFull)
         SideEffect { widths.keepsList = keepsList }
-        // In a smaller window the panel takes the place of the list and the rail.
+        // In a smaller window, and at full size, the panel takes the place of the list and the rail.
         val rail = openRail?.takeIf { !panelOpen || keepsList }
         val detail = current == HomeSection.Agents &&
             (selection.creating || selection.chatId != null || selection.managingProjects || selection.projectPage != null)

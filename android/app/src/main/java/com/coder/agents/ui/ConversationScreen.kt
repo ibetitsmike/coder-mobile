@@ -116,7 +116,12 @@ internal fun ConversationRoute(feed: ConversationFeed, onBack: () -> Unit, actio
         focusComposer = true
     }
     val full = place.full && panel?.tab?.takeIf { it in feed.panelTabs(view) }?.hasFullSize == true
-    val replacesList = width >= railThreshold && panelContent != null && !(LocalFitsTrio.current && !LocalPaneWidths.current.listHidden)
+    val widths = LocalPaneWidths.current
+    DisposableEffect(widths, full) {
+        widths.panelFull = full
+        onDispose { widths.panelFull = false }
+    }
+    val replacesList = width >= railThreshold && panelContent != null && !(LocalFitsTrio.current && !widths.listHidden)
     fun togglePanel() {
         focus.clearFocus()
         feed.git.panel.update { if (it == null) GitPanel(tab = feed.panelTab) else null }

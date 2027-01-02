@@ -72,6 +72,9 @@ internal class PaneWidths(private val prefs: SharedPreferences? = null, account:
     /** Whether the list stays beside a chat with its panel. The window decides it. */
     var keepsList = false
 
+    /** Whether the panel has full size, so that it covers the list and the chat. */
+    var panelFull by mutableStateOf(false)
+
     /** Whether the places and the figure show at the side. Belongs to the device. */
     var railOpen by mutableStateOf(prefs?.getBoolean("railOpen", true) != false)
         private set

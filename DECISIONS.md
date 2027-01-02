@@ -801,7 +801,7 @@ an unfolded phone and on a tablet in both directions.
   where each gets 360 dp, from a window of 1248 dp, or 1160 with the bar closed. In a smaller
   window, with a fold between the panes or with the list hidden, the panel takes the place of
   the list and the bar. An arrow in the chat's head closes it, and both come back. A place
-  closes the panel only where it has to show its list.
+  closes the panel only where it has to show its list, which full size covers too.
 - Without a chosen width the chat gets 45 percent beside its panel, at most 380 dp. Both stay
   above the keyboard. While the user types in the chat below 840 dp, a preview opens the panel
   only beside a chat of at least 360 dp.
