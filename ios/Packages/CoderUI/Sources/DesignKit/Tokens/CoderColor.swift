@@ -11,6 +11,9 @@ public enum CoderColor {
     public static let surfaceTertiary = hex(0x27272A, light: 0xE4E4E7)
     public static let surfaceQuaternary = hex(0x3F3F46, light: 0xD4D4D8)
     public static let surfaceInvertPrimary = hex(0xE4E4E7, light: 0x27272A)
+    /// The fill of a field that lies deeper than its page. Not a web token: it is
+    /// `surface-primary` in the dark theme and `surface-secondary` in the light one.
+    public static let surfaceRecessed = hex(0x09090B, light: 0xF4F4F5)
     public static let border = hex(0x27272A, light: 0xE4E4E7)
     public static let borderSecondary = hex(0x3F3F46, light: 0xA1A1AA)
     public static let borderControl = hex(0x71717A, light: 0x71717A)
@@ -61,7 +64,7 @@ public enum CoderColor {
     public static let all: [(name: String, color: Color)] = [
         ("surfacePrimary", surfacePrimary), ("surfaceSecondary", surfaceSecondary),
         ("surfaceTertiary", surfaceTertiary), ("surfaceQuaternary", surfaceQuaternary),
-        ("surfaceInvertPrimary", surfaceInvertPrimary), ("border", border),
+        ("surfaceInvertPrimary", surfaceInvertPrimary), ("surfaceRecessed", surfaceRecessed), ("border", border),
         ("borderSecondary", borderSecondary), ("borderControl", borderControl),
         ("contentPrimary", contentPrimary), ("contentSecondary", contentSecondary),
         ("contentDisabled", contentDisabled), ("contentInvert", contentInvert),
