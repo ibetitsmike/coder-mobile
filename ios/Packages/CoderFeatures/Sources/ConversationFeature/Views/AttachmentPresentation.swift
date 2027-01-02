@@ -1,25 +1,22 @@
 import CoderModels
 import DesignKit
 import ImageIO
-import QuickLook
 import QuickLookThumbnailing
 import SwiftUI
 import UIKit
 import UniformTypeIdentifiers
 
-/// Opens attachments with the system's viewers: Quick Look over every
-/// loaded image of the chat (so a swipe reaches the neighbours), the share
-/// sheet, and Save to Files. Share and Save hand over the local file, never
+/// Opens attachments in the viewer over the files of their list, and hands
+/// them to the share sheet and Save to Files. Share and Save hand over the local file, never
 /// a URL that needs the session token.
 @MainActor
 @Observable
 public final class AttachmentPresenter {
     public let loader: AttachmentLoader
-    /// The chat's raster images, oldest first, for Quick Look's swipe.
-    public var chatImages: [ChatFilePart] = []
+    /// The files previous and next go through, in the order of their list.
+    public var files: [AttachmentViewerFile] = []
 
-    var previewURL: URL?
-    var previewItems: [URL] = []
+    var viewer: AttachmentViewerModel?
     var shareItem: SharedFile?
     var exportItem: AttachmentFile?
     var isExporting = false
@@ -28,16 +25,9 @@ public final class AttachmentPresenter {
         self.loader = loader
     }
 
-    func open(_ file: ChatFilePart) async {
-        guard let url = await loader.url(file) else { return }
-        if isRasterImageMediaType(file.mediaType) {
-            var items = chatImages.compactMap { loader.loadedURL($0) }
-            if !items.contains(url) { items.append(url) }
-            previewItems = items
-        } else {
-            previewItems = [url]
-        }
-        previewURL = url
+    /// - Parameter alone: true for a file in the composer, which the chat's list can also have.
+    public func open(_ file: ChatFilePart, alone: Bool = false) {
+        viewer = AttachmentViewerModel(opening: file, among: alone ? [] : files, loader: loader)
     }
 
     func share(_ file: ChatFilePart) async {
@@ -85,9 +75,13 @@ struct AttachmentFile: Transferable {
 }
 
 extension View {
-    /// Attaches the presenter's Quick Look, share sheet and exporter.
+    /// Attaches the presenter's viewer, share sheet and exporter.
     public func attachmentPresentation(_ presenter: AttachmentPresenter?) -> some View {
         modifier(AttachmentPresentationModifier(presenter: presenter))
+    }
+
+    func attachmentExport(_ presenter: AttachmentPresenter) -> some View {
+        modifier(AttachmentExportModifier(presenter: presenter))
     }
 }
 
@@ -100,23 +94,32 @@ private struct AttachmentPresentationModifier: ViewModifier {
             content
                 .environment(presenter)
                 .environment(presenter.loader)
-                .quickLookPreview($presenter.previewURL, in: presenter.previewItems)
-                .sheet(item: $presenter.shareItem) { item in
-                    ShareSheet(items: [item.url])
-                        .presentationDetents([.medium, .large])
-                        .ignoresSafeArea()
-                }
-                .fileExporter(
-                    isPresented: $presenter.isExporting,
-                    item: presenter.exportItem,
-                    contentTypes: [.data],
-                    defaultFilename: presenter.exportItem?.url.lastPathComponent
-                ) { _ in
-                    presenter.exportItem = nil
-                }
+                .attachmentExport(presenter)
+                .fullScreenCover(item: $presenter.viewer) { AttachmentViewer(model: $0) }
         } else {
             content
         }
+    }
+}
+
+private struct AttachmentExportModifier: ViewModifier {
+    @Bindable var presenter: AttachmentPresenter
+
+    func body(content: Content) -> some View {
+        content
+            .sheet(item: $presenter.shareItem) { item in
+                ShareSheet(items: [item.url])
+                    .presentationDetents([.medium, .large])
+                    .ignoresSafeArea()
+            }
+            .fileExporter(
+                isPresented: $presenter.isExporting,
+                item: presenter.exportItem,
+                contentTypes: [.data],
+                defaultFilename: presenter.exportItem?.url.lastPathComponent
+            ) { _ in
+                presenter.exportItem = nil
+            }
     }
 }
 
@@ -154,7 +157,14 @@ enum AttachmentThumbnails {
     static func image(at url: URL, maxPixelSize: CGFloat) async -> UIImage? {
         let key = imageKey(url, maxPixelSize)
         if let cached = cache.object(forKey: key) { return cached }
-        let image = await Task.detached(priority: .userInitiated) { () -> UIImage? in
+        let image = await decode(url, maxPixelSize: maxPixelSize)
+        if let image { cache.setObject(image, forKey: key, cost: Int(image.size.width * image.size.height * 4)) }
+        return image
+    }
+
+    /// The same without keeping it, for the viewer's large pictures.
+    static func decode(_ url: URL, maxPixelSize: CGFloat) async -> UIImage? {
+        await Task.detached(priority: .userInitiated) { () -> UIImage? in
             let options: [CFString: Any] = [kCGImageSourceShouldCache: false]
             guard let source = CGImageSourceCreateWithURL(url as CFURL, options as CFDictionary) else { return nil }
             let thumbnailOptions: [CFString: Any] = [
@@ -166,8 +176,6 @@ enum AttachmentThumbnails {
             guard let cgImage = CGImageSourceCreateThumbnailAtIndex(source, 0, thumbnailOptions as CFDictionary) else { return nil }
             return UIImage(cgImage: cgImage)
         }.value
-        if let image { cache.setObject(image, forKey: key, cost: Int(image.size.width * image.size.height * 4)) }
-        return image
     }
 
     /// A Quick Look thumbnail of a document, or nil when it has none.

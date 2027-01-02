@@ -25,6 +25,10 @@ public final class AttachmentLoader {
     @ObservationIgnored private let fetchFile: @Sendable (String) async throws -> Data
     private var states: [String: State] = [:]
     @ObservationIgnored private var inFlight: [String: Task<Void, Never>] = [:]
+    /// Views that want a file only while they show it (`hold`).
+    @ObservationIgnored private var holds: [String: Int] = [:]
+    /// Downloads that somebody else asked for, which a `release` leaves alone.
+    @ObservationIgnored private var kept: Set<String> = []
 
     public init(cache: AttachmentCache, fetchFile: @escaping @Sendable (String) async throws -> Data) {
         self.cache = cache
@@ -46,12 +50,38 @@ public final class AttachmentLoader {
         return nil
     }
 
-    /// Starts loading unless the file is loaded, loading or expired.
+    /// Starts loading unless the file is here, loading or expired.
     public func load(_ file: ChatFilePart) {
-        guard let key = cacheKey(file), inFlight[key] == nil else { return }
+        guard let key = cacheKey(file) else { return }
+        start(file, key)
+        if inFlight[key] != nil { kept.insert(key) }
+    }
+
+    /// Loads the file for as long as the caller holds it. A failed one waits for `retry`.
+    func hold(_ file: ChatFilePart) {
+        guard let key = cacheKey(file) else { return }
+        holds[key, default: 0] += 1
+        if case .failed = states[key] { return }
+        start(file, key)
+    }
+
+    /// Ends a download that nobody holds any more and nobody else asked for.
+    func release(_ file: ChatFilePart) {
+        guard let key = cacheKey(file), let count = holds[key] else { return }
+        holds[key] = count > 1 ? count - 1 : nil
+        guard count == 1, !kept.contains(key), let task = inFlight[key] else { return }
+        task.cancel()
+        inFlight[key] = nil
+        states[key] = .idle
+    }
+
+    private func start(_ file: ChatFilePart, _ key: String) {
+        guard inFlight[key] == nil else { return }
         switch states[key] ?? .idle {
         case .idle, .failed: break
-        case .loading, .loaded, .expired: return
+        // The cache drops its oldest files once it is full.
+        case .loaded(let url): if FileManager.default.fileExists(atPath: url.path) { return }
+        case .loading, .expired: return
         }
         states[key] = .loading
         let source = source(file)
@@ -78,8 +108,11 @@ public final class AttachmentLoader {
             } catch {
                 next = .failed((error as? APIError)?.message)
             }
+            // A later download can have this key by now.
+            guard !Task.isCancelled else { return }
             self.states[key] = next
             self.inFlight[key] = nil
+            self.kept.remove(key)
         }
     }
 
@@ -108,7 +141,7 @@ public final class AttachmentLoader {
         return .inline(file.data ?? "")
     }
 
-    private func cacheKey(_ file: ChatFilePart) -> String? {
+    func cacheKey(_ file: ChatFilePart) -> String? {
         if nonEmpty(file.fileID) == nil, nonEmpty(file.data) == nil { return nil }
         return attachmentCacheKey(source(file))
     }

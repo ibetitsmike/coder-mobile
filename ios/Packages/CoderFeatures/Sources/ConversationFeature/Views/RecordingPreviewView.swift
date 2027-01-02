@@ -75,7 +75,7 @@ struct RecordingPreviewView: View {
 
     private var playButton: some View {
         Button {
-            Task { await presenter?.open(video) }
+            presenter?.open(video)
         } label: {
             ZStack {
                 Circle().fill(Color.black.opacity(0.6)).frame(width: 40, height: 40)
