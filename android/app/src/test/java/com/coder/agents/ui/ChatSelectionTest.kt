@@ -723,6 +723,35 @@ class ChatSelectionTest {
         assertEquals(HomeSection.Agents, projectBelow.section)
     }
 
+    @Test fun `a form over a page that covers a chat returns to the page, then to the chat`() {
+        val overWorkspace = wide { open(chat); section = HomeSection.Workspaces; switchTo(HomeTab.Automate); openForm(HomeSection.Settings) }
+        for (selection in listOf(restored(overWorkspace).apply { fit(true) }, overWorkspace)) {
+            assertTrue(selection.isSettled(page = true))
+            selection.settle(page = false)
+            assertEquals(HomeSection.Workspaces, selection.section)
+            assertEquals(HomeTab.Automate, selection.place)
+            assertTrue(selection.isSettled(page = true))
+            selection.settle(page = false)
+            assertEquals(chat, selection.chatId)
+            assertTrue(selection.showsChat)
+        }
+
+        val overAutomation = wide { open(chat); openAutomation(ref); openForm(HomeSection.Workspaces) }
+        overAutomation.settle(page = false)
+        assertEquals(HomeTab.Automate, overAutomation.tab)
+        assertEquals(ref, overAutomation.automation)
+        overAutomation.backFromAutomation()
+        overAutomation.settle(page = false)
+        assertTrue(overAutomation.showsChat)
+    }
+
+    @Test fun `a form that a chat replaced does not lead back to its origin`() {
+        val selection = wide { open(chat); section = HomeSection.Workspaces; openForm(HomeSection.Settings); take(HomeTab.Chats); open(chat) }
+        selection.close()
+        selection.settle(page = false)
+        assertEquals(HomeSection.Agents, selection.section)
+    }
+
     @Test fun `New chat returns to what the right side had`() {
         val workspace = wide { take(HomeTab.Workspaces); create() }
         assertEquals(HomeTab.Workspaces, workspace.place)
