@@ -81,6 +81,6 @@ internal fun CompactionDialog(feed: ConversationFeed, onDismiss: () -> Unit) {
         onDismiss()
     }
     Dialog(onDismissRequest = close, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
-        Surface(Modifier.fillMaxSize(), color = CoderTheme.colors.surfacePrimary) { CompactionSettings(feed.session, close) }
+        Surface(Modifier.fillMaxSize(), color = CoderTheme.colors.surfacePrimary) { CompactionSettings(feed.compaction, feed.writes, close) }
     }
 }
