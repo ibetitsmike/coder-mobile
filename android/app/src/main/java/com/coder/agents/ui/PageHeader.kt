@@ -172,7 +172,7 @@ private fun WideHead(title: String, style: TextStyle, wide: WideHeader, count: I
             val place = modifier.padding(start = titleStart)
             if (exitDemo != null) DemoTitle(title, style, exitDemo, place)
             else Text(title, place.semantics { heading() }, maxLines = 1,
-                style = style.copy(fontSize = style.fontSize * scale, lineHeight = style.lineHeight * scale))
+                style = style.scaled(scale, LocalDensity.current))
         }
         Column {
             Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {

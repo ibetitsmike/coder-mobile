@@ -53,7 +53,7 @@ internal fun railLabelStyle(tabs: List<HomeTab>, width: Dp): TextStyle {
     val type = CoderTheme.type.label
     val scale = ((width - placeGap) / widestLabel(tabs, type)).coerceAtMost(1f)
     // A little less, or rounding could still cut the widest label.
-    return if (scale < 1f) type.copy(fontSize = type.fontSize * scale * 0.99f, lineHeight = type.lineHeight * scale) else type
+    return if (scale < 1f) type.scaled(scale * 0.99f, LocalDensity.current) else type
 }
 
 /** The places at the side of a wide window, until the user closes it. */
