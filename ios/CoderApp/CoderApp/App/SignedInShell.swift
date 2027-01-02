@@ -145,7 +145,7 @@ struct SignedInShell: View {
             if !session.isDemo { await session.usageIndicator.observe(username: session.account.username) }
         }
         .onChange(of: session.offersAutomations) { _, offers in
-            if !offers, place.tab == .automations { place.tab = .agents }
+            if !offers { place.leaveAutomations() }
         }
         .sheet(isPresented: $showsInbox) {
             NavigationStack {
@@ -235,7 +235,12 @@ struct SignedInShell: View {
             .environment(\.openAPIKeysSettings, openAPIKeysSettings)
             .id(newChatGeneration)
         }
-        .sheet(isPresented: $showsNewWorkspace) { CreateWorkspaceView(templates: session.workspaceTemplates, onCreated: openWorkspace) }
+        .sheet(isPresented: $showsNewWorkspace) {
+            CreateWorkspaceView(templates: session.workspaceTemplates) { workspace in
+                place.show(.workspaces)
+                openWorkspace(workspace)
+            }
+        }
         .sheet(isPresented: $showingSwitcher) {
             NavigationStack {
                 AccountSwitcherView(
@@ -1004,7 +1009,10 @@ struct SignedInShell: View {
     private func automationChatOpener(in stack: ShellPlace.Stack) -> (String) -> Void {
         guard stack == \.automations else { return openChat }
         return { id in
-            if place.detail != .automations { place.showPage(of: .automations, in: layout) }
+            if place.detail != .automations {
+                place.automations = []
+                place.showPage(of: .automations, in: layout)
+            }
             place.automations.append(.chat(id))
         }
     }

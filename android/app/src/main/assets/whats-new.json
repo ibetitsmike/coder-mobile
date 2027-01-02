@@ -1,5 +1,17 @@
 [
   {
+    "number": 55,
+    "date": "2027-01-02",
+    "text": "The address of your deployment is a sheet over the start page. It says what it found while you type.",
+    "try": "Sign out and tap Connect to a deployment."
+  },
+  {
+    "number": 54,
+    "date": "2027-01-02",
+    "text": "The places are called Agents, Projects, Automations and Workspaces. The account panel has Help & support.",
+    "try": "Tap your picture, then Help & support."
+  },
+  {
     "number": 53,
     "date": "2027-01-02",
     "text": "A new start page: the figure comes out of its corner, and the ways in are below it.",

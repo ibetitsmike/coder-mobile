@@ -39,10 +39,12 @@ class ChatFeedTest {
         withTimeout(2000) {
             assertEquals(0, offsets.receive())
             assertEquals(50, feed.nextOffset)
+            assertFalse(feed.complete)
             feed.more()
             feed.more()
             assertEquals(50, offsets.receive())
             assertNull(feed.nextOffset)
+            assertTrue(feed.complete)
             assertEquals(51, feed.rows!!.size)
             feed.refresh()
             assertEquals(0, offsets.receive())
@@ -96,6 +98,7 @@ class ChatFeedTest {
         assertEquals(savedKept, feed.kept)
         assertEquals(savedAt, feed.confirmedAt)
         assertTrue(feed.stale)
+        assertFalse(feed.complete)
 
         answer.complete(ChatPage(first.take(1), 1))
         runCurrent()

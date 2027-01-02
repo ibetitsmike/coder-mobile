@@ -1,6 +1,5 @@
 <resources xmlns:tools="http://schemas.android.com/tools">
     <string name="toolbar_search">Search agents</string>
-    <string name="toolbar_title">Agents</string>
     <string name="toolbar_account">Account and deployment: %1$s</string>
     <string name="toolbar_filter_all">All</string>
 </resources>

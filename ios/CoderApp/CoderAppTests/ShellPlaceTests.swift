@@ -84,6 +84,20 @@ struct ShellPlaceTests {
         #expect(place.showsSettings)
     }
 
+    @Test(arguments: [Tab.agents, .projects, .automations, .settings])
+    func withoutAutomationsTheirPageGoes(list: Tab) {
+        var place = ShellPlace()
+        place.show(.automations)
+        place.automations = [.automation(automation)]
+        if list == .settings { place.openSettings(in: .regular) } else { place.showList(list) }
+        place.leaveAutomations()
+        #expect(place.tab == (list == .automations ? .agents : list))
+        #expect(place.detail == place.tab)
+        #expect(place.automations.isEmpty)
+        place.fold(into: .compact, settings: settings)
+        #expect(place.tab == (list == .projects ? .projects : .agents))
+    }
+
     @Test(arguments: [Tab.agents, .projects, .automations, .workspaces])
     func everyTabKeepsItsPagesBothWays(tab: Tab) {
         var place = ShellPlace()

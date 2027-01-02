@@ -110,6 +110,7 @@ internal fun AgentsHome(signedIn: SignedIn, home: Home, savedCount: Int, selecti
         lifecycle.repeatOnStart {
             if (!signedIn.settingsRows.known) launch { signedIn.settingsRows.load() }
             if (!demo) launch { signedIn.loadExperiments() }
+            if (!demo) launch { signedIn.loadSupportLinks() }
             if (signedIn.templates.all == null) launch { signedIn.templates.refresh() }
             if (!signedIn.proxies.state.value.loaded) signedIn.proxies.refetchIfStale()
         }
@@ -160,6 +161,7 @@ internal fun AgentsHome(signedIn: SignedIn, home: Home, savedCount: Int, selecti
     CompositionLocalProvider(
         LocalWorkspaceLogs provides signedIn.workspaceLogs,
         LocalImageOrigin provides origin,
+        LocalExitDemo provides onSignOut.takeIf { demo },
         LocalProjectIcons provides remember(account) { DeploymentIcons(origin) },
         LocalMarkdownEngine provides rememberMarkdownEngine(),
         LocalOpenWindow provides if (LocalConfiguration.current.smallestScreenWidthDp < railThreshold.value) null else { section, id ->
@@ -888,7 +890,7 @@ private fun ChatList(
     }
     Column(Modifier.fillMaxSize().pageInsets()) {
         PageHeader(
-            R.string.home_chats,
+            R.string.home_agents,
             PageSearch(input, onInput, R.string.toolbar_search, searching, onSearching),
             PageFilter(R.string.page_filter_chats, selection.filters.modifiedCount > 0) { filtering = true },
             preview,
@@ -964,6 +966,14 @@ private fun ChatList(
                         LaunchedEffect(feed, feed.nextOffset) { feed.more() }
                         Box(Modifier.fillMaxWidth().padding(horizontal = itemMargin).padding(16.dp),
                             contentAlignment = Alignment.Center) { CoderSpinner() }
+                    }
+                }
+                if (feed.complete) item(key = "archived") {
+                    val archived = query.filters.archived
+                    Box(Modifier.fillMaxWidth().padding(horizontal = itemMargin).padding(top = 8.dp), contentAlignment = Alignment.Center) {
+                        TextButton(onClick = { selection.filters = selection.filters.selectArchived(active = archived) }) {
+                            Text(stringResource(if (archived) R.string.chat_view_active else R.string.chat_view_archived))
+                        }
                     }
                 }
             }

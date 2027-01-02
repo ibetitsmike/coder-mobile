@@ -3,4 +3,5 @@
     <string name="account_panel_title">Account</string>
     <string name="account_panel_deployment">Deployment</string>
     <string name="account_panel_close">Close account panel</string>
+    <string name="account_panel_help">Help &amp; support</string>
 </resources>

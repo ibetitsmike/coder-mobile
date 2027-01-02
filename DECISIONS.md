@@ -89,7 +89,7 @@ it failed.
 
 ### O5 Duo opened: the status bar is inline at the top, like Safari (2026-11-20)
 
-P133 replaces this for the signed-in wide layout. The start page and the closed Duo keep it.
+P134 replaces this for the signed-in wide layout. The start page and the closed Duo keep it.
 
 Do not give the status bar its own trailing column, which is the system
 default (Apple's Settings app does it). As Safari does on the opened Duo, the
@@ -744,7 +744,19 @@ On iOS:
 - Notifications opens the inbox as a sheet, so closing it returns to the page before.
 
 **iPad and the open Duo** have the same places in a rail at the left side since
-2027-01-02 (P133), with the same figure, header parts and panel.
+2027-01-02 (P134), with the same figure, header parts and panel.
+
+On Android, from the product owner's demo (2027-01-02):
+
+- The places and their pages are called Agents, Projects, Automations and Workspaces. Above
+  and below, "Chats" and "Automate" are the first and the third. All four labels shrink
+  together until the longest fits.
+- The end of the chat list has "View archived chats", and the archived list has "Back to
+  active chats". The filter sheet keeps the same choice.
+- The panel has "Help & support" with the support links of the deployment, also those for
+  the web's navbar, because the app has none. Without any it opens the deployment's docs,
+  else coder.com/docs. One link opens at once, more open below the row. The demo opens
+  coder.com/docs.
 
 **Wide windows on Android**, from 600 dp, have the same places in a bar at the left
 side (product owner, 2026-12-31).
@@ -1105,9 +1117,10 @@ handoff's voice for device-only screens. Approved copy:
 | Where | Copy |
 |---|---|
 | Start page | "Try a demo" (P131) |
-| The account badge (replaces the avatar on narrow Android phones) | "Demo" |
+| Android: a badge left of each page's title, which leaves the demo at once (2027-01-02) | "Demo" (spoken "Exit Demo") |
+| Android: the head of the account panel and of Settings, with a picture of a duck | "Demo user"; in the panel also "Signed into Coder demo" |
 | The Settings row that stands in for "Sign Out" | "Exit Demo" |
-| Where a deployment's host shows (the deployment pill, the Settings account row) | "Coder Demo" |
+| Where a deployment's host shows (the deployment pill, the Settings account row) | "Coder Demo" (Android: "Coder demo") |
 | Android, unavailable deployment link or demo startup failure | "Not available in the demo." |
 | The demo account | "Demo User" (`demo`), organization "Demo" |
 | The demo's models | "Demo Fast", "Demo Deep", provider "Demo models" |
@@ -3808,7 +3821,24 @@ into the sheet and back with everything in it.
 - The sheet can be closed at any time. It keeps the address, and a sign-in that runs ends as
   in P127. After the sign-in it closes, and the page with the choices comes.
 
-### P133 iPad and the open Duo: a rail, one right side and a column (2027-01-02)
+### P133 Android: the address form is a sheet over the start page (2027-01-02)
+
+"Connect to a deployment" opens the sheet of the product owner's demo over the start page,
+as on iOS (P132). Add Deployment shows the same form as a page, because there an account is
+open. What the page did before stays:
+
+- The check starts half a second after the last key and needs no tap. It registers nothing:
+  the app registers with the deployment (Q7) after "Continue in browser".
+- "Continue in browser", or Go on the keyboard, works when the check found a deployment. An
+  edit drops the answer.
+- The session token (O18), the other address of a deployment (P95), what to check after a
+  failure and the recent deployments are where they were.
+- A signed-in deployment opens instead of a new sign-in, as before.
+- The sheet can be closed while no sign-in runs, and keeps the address.
+- The demo says "Signs in with your identity provider" and "No client secret is stored". The
+  app cannot know how the deployment signs people in, so it says that the browser does it.
+
+### P134 iPad and the open Duo: a rail, one right side and a column (2027-01-02)
 
 The product owner drew the wide layout anew. It replaces the top bar with the places (O19,
 screens 29 and 30). The layout still goes by size class and width, never by device.
