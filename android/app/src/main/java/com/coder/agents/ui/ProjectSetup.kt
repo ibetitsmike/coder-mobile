@@ -32,6 +32,7 @@ import com.coder.agents.R
 import com.coder.agents.chats.ChatProject
 import com.coder.agents.chats.ChatSource
 import com.coder.agents.chats.ProjectAccessModel
+import com.coder.agents.chats.ProjectInstructionsDrafts
 import com.coder.agents.chats.ProjectInstructionsModel
 import com.coder.agents.ui.theme.CoderTheme
 import kotlinx.coroutines.launch
@@ -66,8 +67,8 @@ internal fun rememberProjectSetup(
 }
 
 @Composable
-internal fun ProjectSetupScreen(screen: SetupScreen, setup: ProjectSetupModels, onBack: () -> Unit) = when (screen) {
-    SetupScreen.Instructions -> ProjectInstructionsScreen(setup.instructions, onBack)
+internal fun ProjectSetupScreen(screen: SetupScreen, setup: ProjectSetupModels, drafts: ProjectInstructionsDrafts, onBack: () -> Unit) = when (screen) {
+    SetupScreen.Instructions -> ProjectInstructionsScreen(setup.instructions, drafts, onBack)
     SetupScreen.Skills -> ProjectSkillsScreen(setup.skills, onBack)
     SetupScreen.Access -> ProjectAccessScreen(setup.access, onBack)
 }

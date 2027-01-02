@@ -14,6 +14,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -32,6 +33,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.coder.agents.R
 import com.coder.agents.auth.HttpFailure
+import com.coder.agents.chats.ProjectInstructionsDrafts
 import com.coder.agents.chats.ProjectInstructionsEditor
 import com.coder.agents.chats.ProjectInstructionsModel
 import com.coder.agents.ui.theme.CoderTheme
@@ -41,11 +43,11 @@ import kotlinx.coroutines.launch
 // The instructions of a project (docs/06 section 7.6): the editor, or the text
 // for people who cannot edit it.
 @Composable
-internal fun ProjectInstructionsScreen(model: ProjectInstructionsModel, onBack: () -> Unit) {
+internal fun ProjectInstructionsScreen(model: ProjectInstructionsModel, drafts: ProjectInstructionsDrafts, onBack: () -> Unit) {
     val scope = rememberCoroutineScope()
     val saved = model.saved
     if (saved != null && model.project.update) {
-        InstructionsEditor(model, onBack)
+        InstructionsEditor(model, drafts, onBack)
         return
     }
     BackHandler(onBack = onBack)
@@ -61,11 +63,16 @@ internal fun ProjectInstructionsScreen(model: ProjectInstructionsModel, onBack: 
 }
 
 @Composable
-private fun InstructionsEditor(model: ProjectInstructionsModel, onBack: () -> Unit) {
+private fun InstructionsEditor(model: ProjectInstructionsModel, drafts: ProjectInstructionsDrafts, onBack: () -> Unit) {
     val colors = CoderTheme.colors
     val type = CoderTheme.type
     val scope = rememberCoroutineScope()
-    val editor = rememberSaveable(model, saver = ProjectInstructionsEditor.saver(model)) { ProjectInstructionsEditor(model) }
+    val editor = rememberSaveable(model, saver = ProjectInstructionsEditor.saver(model)) { drafts.open(model) }
+    DisposableEffect(editor) { onDispose { drafts.keep(model.project.id, editor) } }
+    fun drop() {
+        editor.loadLatest()
+        onBack()
+    }
     var confirmDiscard by rememberSaveable { mutableStateOf(false) }
     var confirmDelete by rememberSaveable { mutableStateOf(false) }
     fun close() {
@@ -118,7 +125,7 @@ private fun InstructionsEditor(model: ProjectInstructionsModel, onBack: () -> Un
                 color = if (editor.canDelete) colors.contentDestructive else colors.contentSecondary)
         }
     }
-    if (confirmDiscard) DiscardDialog(onDiscard = onBack) { confirmDiscard = false }
+    if (confirmDiscard) DiscardDialog(onDiscard = ::drop) { confirmDiscard = false }
     // The confirmation would hide a conflict's warning.
     if (confirmDelete && editor.canDelete) AlertDialog(
         onDismissRequest = { confirmDelete = false },
@@ -127,7 +134,7 @@ private fun InstructionsEditor(model: ProjectInstructionsModel, onBack: () -> Un
         confirmButton = {
             TextButton(onClick = {
                 confirmDelete = false
-                scope.launch { if (editor.delete()) onBack() }
+                scope.launch { if (editor.delete()) drop() }
             }) { Text(stringResource(R.string.project_instructions_delete_confirm), color = colors.contentDestructive) }
         },
         dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text(stringResource(android.R.string.cancel)) } },

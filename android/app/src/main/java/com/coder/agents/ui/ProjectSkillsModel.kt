@@ -291,6 +291,8 @@ internal class ProjectSkillEditor(
 
     val dirty get() = opened.let { it != null && it != values }
     val canSave get() = canEdit && dirty && errors.isEmpty()
+    /** Whether closing loses something, also a pasted file that is not imported yet. */
+    val unsaved get() = !isReadOnly && (dirty || importText.isNotBlank())
 
     suspend fun load() {
         if (editing == null || opened != null) return

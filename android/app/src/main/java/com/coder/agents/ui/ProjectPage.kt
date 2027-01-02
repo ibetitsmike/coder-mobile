@@ -44,6 +44,7 @@ import com.coder.agents.chats.ChatFeed
 import com.coder.agents.chats.ChatProject
 import com.coder.agents.chats.ChatSource
 import com.coder.agents.chats.ChatSummary
+import com.coder.agents.chats.ProjectInstructionsDrafts
 import com.coder.agents.chats.ProjectPins
 import com.coder.agents.chats.ownPins
 import com.coder.agents.conversation.formatCostMicros
@@ -69,6 +70,7 @@ internal fun ProjectPage(
     // Its query has the text of [search] after a short wait.
     feed: ChatFeed?,
     search: PageSearch,
+    instructionsDrafts: ProjectInstructionsDrafts,
     // Null where the deployment has none.
     automations: LinkedAutomations?,
     onOpenAutomation: (AutomationRef) -> Unit,
@@ -91,7 +93,7 @@ internal fun ProjectPage(
     val setup = project?.let { rememberProjectSetup(source, it, onSkillsChanged, refreshProjects) }
     var setupScreen by rememberSaveable(feed?.query?.projectId) { mutableStateOf<SetupScreen?>(null) }
     setupScreen?.takeIf { setup != null }?.let { screen ->
-        ProjectSetupScreen(screen, setup!!) { setupScreen = null }
+        ProjectSetupScreen(screen, setup!!, instructionsDrafts) { setupScreen = null }
         return
     }
     BackHandler(onBack = onBack)

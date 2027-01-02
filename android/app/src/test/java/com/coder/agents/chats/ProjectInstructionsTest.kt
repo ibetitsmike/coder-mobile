@@ -62,6 +62,21 @@ class ProjectInstructionsTest {
         assertEquals("", sanitizePrompt(" \u2003\u2060\n"))
     }
 
+    @Test fun `a draft whose page gave way shows again until it is dropped`() = runBlocking {
+        val drafts = ProjectInstructionsDrafts()
+        val model = model(Source()).apply { load() }
+        drafts.keep("p", drafts.open(model).apply { edit("Typed") })
+        // The page reads the project again, where someone else saved meanwhile.
+        val later = model(Source("Newer")).apply { load() }
+        val editor = drafts.open(later)
+        assertEquals("Typed", editor.draft)
+        assertTrue(editor.conflict)
+        assertEquals("Saved", drafts.open(ProjectInstructionsModel(Source(), project.copy(id = "other")).apply { load() }).draft)
+        editor.loadLatest()
+        drafts.keep("p", editor)
+        assertEquals("Newer", drafts.open(later).draft)
+    }
+
     @Test fun `only a visible change can be saved`() = runBlocking {
         val source = Source()
         val model = model(source)

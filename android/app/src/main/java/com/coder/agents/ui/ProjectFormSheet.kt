@@ -115,10 +115,18 @@ internal fun ProjectFormSheet(
         }
     }
 
-    AgentSheet(onDismiss, Modifier.semantics { paneTitle = title }, canHide = { !model.saving }) {
+    var confirmDiscard by rememberSaveable { mutableStateOf(false) }
+    // Unsaved edits keep the sheet open behind the confirmation.
+    fun canClose(): Boolean {
+        if (model.saving) return false
+        if (model.isDirty) confirmDiscard = true
+        return !confirmDiscard
+    }
+    if (confirmDiscard) DiscardDialog(onDiscard = onDismiss) { confirmDiscard = false }
+    AgentSheet(onDismiss, Modifier.semantics { paneTitle = title }, canHide = ::canClose) {
         SheetForm({
             Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 24.dp), verticalAlignment = Alignment.CenterVertically) {
-                TextButton(onDismiss, enabled = !model.saving) { Text(stringResource(android.R.string.cancel), style = type.button) }
+                TextButton({ if (canClose()) onDismiss() }, enabled = !model.saving) { Text(stringResource(android.R.string.cancel), style = type.button) }
                 Spacer(Modifier.weight(1f))
                 Button(
                     onClick = {
