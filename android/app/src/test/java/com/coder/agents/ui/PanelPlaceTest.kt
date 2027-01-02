@@ -50,6 +50,22 @@ class PanelPlaceTest {
         }
     }
 
+    @Test fun `full size ends with the tab it shows and stays for the same tab`() {
+        for (tab in PanelTab.entries + null) {
+            val place = PanelPlace().apply { full = true }
+            place.shows(tab)
+            assertEquals(tab != null && tab != PanelTab.Summary, place.full)
+        }
+    }
+
+    @Test fun `Back leaves the full size of a preview before the panel`() {
+        val place = PanelPlace().apply { full = true }
+        val panel = GitPanel(tab = PanelTab.Preview)
+        assertTrue(place.back(panel) {})
+        assertFalse(place.full)
+        assertFalse(place.back(panel) {})
+    }
+
     @Test fun `a commit keeps a panel open beside its field and closes a sheet over it`() {
         var closed = 0
         val place = PanelPlace().apply { full = true }

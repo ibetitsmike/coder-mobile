@@ -4,6 +4,7 @@
     <string name="panel_previews">Previews</string>
     <string name="preview_agent_disconnected">The preview will be available once the workspace agent reconnects.</string>
     <string name="preview_loading">Loading preview</string>
+    <string name="preview_options">Preview options</string>
     <string name="preview_reload">Reload preview</string>
     <string name="preview_auto_refresh">Auto-refresh</string>
     <string name="preview_auto_refresh_partial">Auto-refresh (partial)</string>

@@ -40,7 +40,7 @@ internal fun WideGitHead(views: GitViews, selected: GitView?, waiting: Boolean, 
     val place = LocalPanelPlace.current
     PanelHead(name, R.drawable.ic_repository) {
         if (place != null) FullSizeButton(place)
-        PanelButton(R.drawable.ic_git_refresh, stringResource(R.string.git_refresh), onRefresh)
+        PanelButton(R.drawable.ic_git_refresh, stringResource(R.string.git_refresh), onClick = onRefresh)
     }
 }
 

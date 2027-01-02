@@ -355,6 +355,22 @@ struct PreviewTabsTests {
         #expect(try await web.evaluateJavaScript("frames[0].scrollY") as? Int == 1200)
     }
 
+    /// SwiftUI does both during a fold.
+    @Test func aViewThatGoesOrNeverShowsLeavesThePageAlone() {
+        let web = AppPreviewWebView.makeWebView(dataStore: .nonPersistent(), coordinator: AppPreviewWebView.Coordinator())
+        let window = UIWindow()
+        let old = AppPreviewWebView.Container(web), new = AppPreviewWebView.Container(web)
+        window.addSubview(old)
+        #expect(web.superview === old)
+        window.addSubview(new)
+        autoreleasepool { _ = AppPreviewWebView.Container(web) }
+        old.removeFromSuperview()
+        #expect(web.superview === new)
+        new.frame.size = CGSize(width: 300, height: 400)
+        new.layoutIfNeeded()
+        #expect(web.frame.size == new.frame.size)
+    }
+
     @Test func reopeningTheShownPreviewIsObserved() async throws {
         let factory = PreviewFactory()
         let (model, _) = await previewPanel(factory)
