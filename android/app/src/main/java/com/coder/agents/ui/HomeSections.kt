@@ -14,17 +14,11 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
@@ -122,7 +116,6 @@ internal fun HomeSections(
             if (slides) slide.animateTo(end, tween(railSlide, easing = LinearOutSlowInEasing)) else slide.snapTo(end)
         }
         val leaves by remember(slide) { derivedStateOf { slide.value > 0f } }
-        val arrived by remember(slide) { derivedStateOf { slide.value > 0.8f } }
         val moves by remember(slide) { derivedStateOf { slide.value != if (widths.railOpen) 1f else 0f } }
         val moving = slides && moves
         val rail = fullRail?.takeIf { railFits && (widths.railOpen || slides && leaves) }
@@ -134,40 +127,17 @@ internal fun HomeSections(
         val homeBarVisible = !wide && !WindowInsets.isImeVisible &&
             (!detail || projectsShown) && !(hidesTabs && current == HomeSection.Workspaces)
         val railRoom = WindowInsets(top = 8.dp, bottom = 8.dp)
-        val insets = if (wide) WindowInsets.safeDrawing.union(railRoom)
-            else WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom)
-        val bottomBar: @Composable (Boolean) -> Unit = { moves ->
-            if (!WindowInsets.isImeVisible) {
-                HomeBar(
-                    tabs = tabs,
-                    selected = selection.tab,
-                    needsYou = needsYou,
-                    moves = moves,
-                    onSelect = ::select,
-                )
-            }
-        }
+        val previewsBar = !wide && detail && !projectsShown && !WindowInsets.isImeVisible
+        // The bar reaches the window's bottom edge. Without it the page keeps off the system's bar itself.
+        val bottom = WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom)
+        fun aboveBottom(bar: Boolean) = if (wide) Modifier else if (bar) Modifier.consumeWindowInsets(bottom) else Modifier.windowInsetsPadding(bottom)
+        val bottomBar: @Composable () -> Unit = { HomeBar(tabs, selection.tab, needsYou, ::select) }
         val back: (() -> Unit)? = when {
             current != HomeSection.Agents -> ({ selection.backFromSettings() })
             detail -> onDetailBack
             else -> null
         }
-        val railStyle = rail?.let { railLabelStyle(tabs, it) }
-        val figure = if (railStyle == null || WindowInsets.isImeVisible) null else with(LocalDensity.current) {
-            // Without the keyboard, whose every step would compose all of this again.
-            val edges = WindowInsets.systemBars.union(WindowInsets.displayCutout).union(railRoom)
-            railFigure(maxHeight, edges.getTop(this).toDp(), edges.getBottom(this).toDp(),
-                buttons = WindowInsets.tappableElement.getBottom(this).toDp(),
-                content = railContent(tabs.size, railStyle.lineHeight.toDp()), needsYou = needsYou > 0)
-        }
-        // The figure stands up when the user opens the rail, and not when the rail only comes back.
-        var stood by rememberSaveable { mutableStateOf(false) }
-        val stands = widths.railOpen && (arrived || !slides)
-        val motion = if (figure != null) rememberFigureMotion(needsYou > 0, moves = stands, standing = stood) else null
-        SideEffect { if (!widths.railOpen) stood = false else if (figure != null && stands) stood = true }
-        if (motion != null) LaunchedEffect(motion, widths.railOpen) {
-            if (!widths.railOpen) motion.pose.animateTo(0f, tween(railSlide))
-        }
+        val railStyle = rail?.let { tabLabelStyle(tabs, it - placeGap) }
         val place = selection.place.takeIf { wide && selection.tab != null }
         val placeList = place?.let {
             PlaceList(selection.listBeside, { page -> selection.takeRoom(current, page) }, if (place == selection.tab) null else ({
@@ -182,9 +152,9 @@ internal fun HomeSections(
         }
         if (rail != null) Box(Modifier.slideOut(shown).background(CoderTheme.colors.surfaceSecondary)
             .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Start)).width(rail).fillMaxHeight())
-        Row(Modifier.fillMaxSize().windowInsetsPadding(insets)) {
+        Row(Modifier.fillMaxSize().then(if (wide) Modifier.windowInsetsPadding(WindowInsets.safeDrawing.union(railRoom)) else Modifier)) {
             if (rail != null && railStyle != null) {
-                HomeRail(tabs, selection.place, needsYou, railStyle, motion, { if (widths.railOpen) widths.toggleRail() }, ::select,
+                HomeRail(tabs, selection.place, needsYou, railStyle, { if (widths.railOpen) widths.toggleRail() }, ::select,
                     Modifier.railPlace(rail, widths.railOpen, shown))
             }
             Column(Modifier.weight(1f).then(if (moving && rail != null) Modifier.besideRail(rail, widths.railOpen, shown) else Modifier)) {
@@ -206,33 +176,22 @@ internal fun HomeSections(
                         // While the rail moves, the column's edge cuts the page instead.
                         modifier = Modifier.weight(1f).then(frame).then(if (moving) Modifier else Modifier.clipToBounds()), destination = {
                             Column(Modifier.fillMaxSize()) {
-                                Box(Modifier.weight(1f)) { previewChats(width) }
-                                if (!wide && detail && !projectsShown) bottomBar(false)
+                                Box(Modifier.weight(1f).then(aboveBottom(homeBarVisible || previewsBar))) { previewChats(width) }
+                                if (previewsBar) bottomBar()
                             }
                         }) { foreground ->
-                        Box(foreground) {
+                        Box(foreground.then(aboveBottom(homeBarVisible))) {
                             when (current) {
                                 HomeSection.Workspaces -> workspaces?.invoke(workspaceList, width)
                                 HomeSection.Settings -> settings?.invoke(settingsScroll, width)
                                 HomeSection.Agents -> agents(width)
                             }
-                            if (homeBarVisible) {
-                                Box(
-                                    Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(12.dp)
-                                        .background(Brush.verticalGradient(
-                                            listOf(Color.Transparent, CoderTheme.colors.surfacePrimary),
-                                        )),
-                                )
-                            }
                         }
                     }
                 }
-                if (homeBarVisible) bottomBar(true)
+                if (homeBarVisible) bottomBar()
             }
             if (wide) column()
-        }
-        if (figure != null && motion != null && rail != null) Box(Modifier.offset { IntOffset(((shown() - 1f) * rail.toPx()).roundToInt(), 0) }) {
-            RailFigure(figure, motion)
         }
     }
 }

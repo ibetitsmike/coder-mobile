@@ -22,30 +22,6 @@ internal fun railWidth(windowWidth: Dp, label: Dp): Dp {
     return desired.coerceAtMost(windowWidth - paneMinWidth * 2 - paneGap - sideColumnWidth).coerceAtLeast(railMinWidth)
 }
 
-// Larger than in the phone's bar. The left side is just past the window's edge, and both eyes are well in view.
-internal const val peekScale = 1.4f
-private val peekStart = (-26).dp
-private val peekSink = 21.dp
-
-/**
- * The figure that looks over the window's bottom edge. [start] is where its frame begins and [sink] how far
- * the frame goes below the edge. The body, the part that shows, begins at [bodyStart] and ends at the edge.
- */
-internal data class FigurePlace(val start: Dp, val sink: Dp, val bodyStart: Dp, val bodyWidth: Dp, val bodyHeight: Dp)
-
-/**
- * Null where the rail's own [content] needs the room. [top] and [bottom] are the rail's insets, and [buttons]
- * is the height of the system's buttons, which the figure stands on because they take the taps.
- */
-internal fun railFigure(windowHeight: Dp, top: Dp, bottom: Dp, buttons: Dp, content: Dp, needsYou: Boolean): FigurePlace? {
-    fun height(risen: Boolean) = (figureFrame.height - figureBody(risen).top.dp) * peekScale - peekSink
-    // Always with the room to rise, or the figure would leave when a chat needs the user.
-    if (windowHeight - top - content < maxOf(bottom, buttons + height(risen = true))) return null
-    val body = figureBody(needsYou)
-    val bodyStart = (peekStart + body.left.dp * peekScale).coerceAtLeast(0.dp)
-    return FigurePlace(peekStart, peekSink, bodyStart, peekStart + body.right.dp * peekScale - bodyStart, height(needsYou))
-}
-
 /** List, chat and panel beside each other. The ranges are those of the two handles. */
 internal data class PaneTrio(val list: Dp, val chat: Dp, val gap: Dp, val listRange: ClosedRange<Dp>, val chatRange: ClosedRange<Dp>)
 
