@@ -3907,6 +3907,11 @@ chat its workspace and "Share", and at the bottom a button that creates what the
 for those who may. The chat's header keeps the title, the status, the workspace with its
 menu, the three dots and the button of the inspector (P137 replaces it while the panel is open).
 
+**Glass:** the round buttons and the pills of the wide layout are the system's glass, in the
+rail, the list's title, the chat's header, the panel's card and the column. Before they had an
+outline only. The button that creates, and the button of the inspector while the panel is open,
+have the light fill of a primary action in the glass. Buttons inside cards keep the web's outline.
+
 On the open Duo the system draws the clock and the signs at the top of this column
 (`toolbarVerticalBehavior`), which O5 had turned off.
 

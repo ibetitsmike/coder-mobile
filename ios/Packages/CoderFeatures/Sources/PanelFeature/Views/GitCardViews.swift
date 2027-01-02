@@ -53,6 +53,7 @@ struct GitFilesCard<Status: View>: View {
             PanelSizeButton()
             GitRefreshButton(model: model, isInline: true)
         }
+        .glassNeighbours()
         .padding(.trailing, -CoderMetrics.space4)
     }
 

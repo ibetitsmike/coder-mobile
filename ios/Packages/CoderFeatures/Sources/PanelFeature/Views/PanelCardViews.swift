@@ -40,6 +40,7 @@ struct PanelTabChips: View {
                 .buttonStyle(.plain)
                 .hoverEffect(.highlight)
         }
+        .glassNeighbours()
         .padding(.trailing, CoderMetrics.space12)
         // At full size beside the controls of an iPad window.
         .containerCornerOffset(expansion?.wrappedValue == true ? .leading : [], sizeToFit: true)
@@ -85,17 +86,19 @@ struct PanelTabChips: View {
     }
 }
 
-/// A round outlined button of the card, smaller than its touch target.
+/// A round glass button of the card, smaller than its touch target.
 struct PanelRoundIcon: View {
     let systemImage: String
     var badge: String?
+    var turns = 0.0
+    /// A menu stretches the glass of its label over the touch target, so it has `glass` behind itself.
+    var isMenu = false
+
+    static var glass: some View { Color.clear.frame(width: size, height: size).buttonGlass().allowsHitTesting(false) }
+    private static let size: CGFloat = 34
 
     var body: some View {
-        Image(systemName: systemImage)
-            .font(.system(size: 14, weight: .medium))
-            .foregroundStyle(CoderColor.contentPrimary)
-            .frame(width: 34, height: 34)
-            .overlay { Circle().strokeBorder(CoderColor.border) }
+        icon
             .overlay(alignment: .topTrailing) {
                 if let badge {
                     UnreadBadge(label: badge).dynamicTypeSize(.large).offset(x: 6, y: -6).accessibilityHidden(true)
@@ -103,6 +106,15 @@ struct PanelRoundIcon: View {
             }
             .frame(width: CoderMetrics.touchTarget, height: CoderMetrics.touchTarget)
             .contentShape([.interaction, .hoverEffect], Circle())
+    }
+
+    @ViewBuilder private var icon: some View {
+        let image = Image(systemName: systemImage)
+            .font(.system(size: 14, weight: .medium))
+            .foregroundStyle(CoderColor.contentPrimary)
+            .rotationEffect(.degrees(turns * 360))
+            .frame(width: Self.size, height: Self.size)
+        if isMenu { image } else { image.buttonGlass() }
     }
 }
 
@@ -151,6 +163,7 @@ struct PanelPageHeader<Trailing: View>: View {
                 .accessibilityAddTraits(.isHeader)
             trailing
         }
+        .glassNeighbours()
         .padding(.horizontal, CoderMetrics.space12)
     }
 }

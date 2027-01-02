@@ -560,6 +560,7 @@ public struct ConversationView: View {
                     }
                     .buttonStyle(.plain)
                     .hoverEffect(.highlight)
+                    .buttonGlass()
                         .accessibilityLabel(L10n.string("conversation.actions"))
                         .help(L10n.string("conversation.actions"))
                 }
@@ -568,6 +569,7 @@ public struct ConversationView: View {
                 }
             }
         }
+        .glassNeighbours()
         .padding(.horizontal, CoderMetrics.space16)
         .padding(.vertical, CoderMetrics.space8)
         .frame(maxWidth: layout.chatColumnWidth)
@@ -587,14 +589,11 @@ public struct ConversationView: View {
                 .font(.system(size: 17, weight: .medium))
                 .foregroundStyle(isOn ? CoderColor.contentInvert : CoderColor.contentPrimary)
                 .frame(width: CoderMetrics.touchTarget, height: CoderMetrics.touchTarget)
-                .background {
-                    if isOn { Circle().fill(CoderColor.surfaceInvertPrimary) }
-                }
-                .overlay { Circle().strokeBorder(CoderColor.border, lineWidth: 1) }
                 .contentShape([.interaction, .hoverEffect], Circle())
         }
         .buttonStyle(.plain)
         .hoverEffect(.highlight)
+        .buttonGlass(isProminent: isOn)
         .accessibilityLabel(L10n.string("conversation.toggleInspector"))
         .help(L10n.string("conversation.toggleInspector.shortcut"))
         .accessibilityAddTraits(isOn ? .isSelected : [])

@@ -119,11 +119,11 @@ struct RegularShellFrame<Column: View, Content: View>: View {
                         .font(.system(size: 18, weight: .medium))
                         .foregroundStyle(CoderColor.contentInvert)
                         .frame(width: 48, height: 48)
-                        .background(Circle().fill(CoderColor.surfaceInvertPrimary))
                         .contentShape([.interaction, .hoverEffect], Circle())
                 }
                 .buttonStyle(.plain)
                 .hoverEffect(.highlight)
+                .buttonGlass(isProminent: true)
                 .disabled(!create.isEnabled)
                 .opacity(create.isEnabled ? 1 : 0.5)
                 .help(Text(create.title))
@@ -292,7 +292,7 @@ struct ChatColumnPill: View {
                     .accessibilityShowsLargeContentViewer { Label("Share chat", systemImage: "square.and.arrow.up") }
                 }
             }
-            .overlay { Capsule().strokeBorder(CoderColor.border, lineWidth: 1) }
+            .buttonGlass(in: Capsule())
         }
     }
 

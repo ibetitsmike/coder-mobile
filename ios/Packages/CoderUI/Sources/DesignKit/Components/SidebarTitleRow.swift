@@ -76,7 +76,7 @@ public struct SidebarTitleRow: View {
                     )
                 }
             }
-            .overlay { Capsule().strokeBorder(CoderColor.border, lineWidth: 1) }
+            .buttonGlass(in: Capsule())
         }
     }
 
@@ -122,7 +122,7 @@ extension View {
     }
 }
 
-/// A round outlined button of the regular layout's rail, lists and column.
+/// A round glass button of the regular layout's rail, lists and column.
 public struct RoundIconButton: View {
     let label: String
     let systemImage: String
@@ -142,16 +142,18 @@ public struct RoundIconButton: View {
                 .font(.system(size: 16, weight: .medium))
                 .foregroundStyle(CoderColor.contentPrimary)
                 .frame(width: CoderMetrics.touchTarget, height: CoderMetrics.touchTarget)
-                .overlay { Circle().strokeBorder(CoderColor.border, lineWidth: 1) }
                 .contentShape([.interaction, .hoverEffect], Circle())
-                .overlay(alignment: .topTrailing) {
-                    if let badge {
-                        UnreadBadge(label: badge).dynamicTypeSize(.large).offset(x: 4, y: -4).accessibilityHidden(true)
-                    }
-                }
         }
         .buttonStyle(.plain)
         .hoverEffect(.highlight)
+        .buttonGlass()
+        .overlay(alignment: .topTrailing) {
+            if let badge {
+                UnreadBadge(label: badge).dynamicTypeSize(.large).offset(x: 4, y: -4)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+            }
+        }
         .help(label)
         .accessibilityLabel(label)
         .accessibilityShowsLargeContentViewer { Label(label, systemImage: systemImage) }
