@@ -1,5 +1,6 @@
 package com.coder.agents.conversation
 
+import androidx.compose.runtime.snapshotFlow
 import com.coder.agents.automations.LinkedAutomations
 import com.coder.agents.auth.HttpFailure
 import com.coder.agents.auth.SavedCopies
@@ -75,6 +76,7 @@ internal class ConversationFeed(
     private val copies: SavedCopies? = null,
     private val onCopied: suspend (JSONObject) -> Unit = {},
     internal val writes: ProviderKeyWrites = ProviderKeyWrites(),
+    internal val compaction: CompactionModel = CompactionModel(session),
     costVisible: suspend () -> Boolean = { false },
     chatCost: suspend (String) -> ChatCost? = { null },
     private val automationOffers: () -> Boolean = { false },
@@ -376,7 +378,13 @@ internal class ConversationFeed(
 
     fun reloadSkills() { skillMenus.trySend(Unit) }
 
-    fun reloadContextSettings() { visitScope?.launch { loadContextSettings() } }
+    fun reloadContextSettings() {
+        visitScope?.launch {
+            // A save goes on after its page has closed.
+            snapshotFlow { compaction.saving }.first { !it }
+            loadContextSettings()
+        }
+    }
 
     fun reloadCatalog() { catalogs.trySend(Unit) }
 

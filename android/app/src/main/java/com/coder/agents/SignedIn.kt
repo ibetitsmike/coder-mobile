@@ -32,6 +32,7 @@ import com.coder.agents.chats.DeploymentChats
 import com.coder.agents.chats.ProjectPins
 import com.coder.agents.chats.SavedChats
 import com.coder.agents.conversation.ChatDraftStore
+import com.coder.agents.conversation.CompactionModel
 import com.coder.agents.conversation.Composer
 import com.coder.agents.conversation.ConversationFeed
 import com.coder.agents.conversation.FavoriteModels
@@ -188,6 +189,7 @@ internal class SignedIn(
     val skills = SkillDirectory(session)
     /** Here, so that text that is not saved stays when another page takes the place of Settings. */
     val instructions = PersonalInstructions(session)
+    val compaction = CompactionModel(session)
     private val pages = WorkspaceRequests(session.account.origin)
     private val terminalFor: ((String, TerminalTarget) -> TerminalHost)? =
         if (session.demo != null) null else { title, target -> TerminalHost(title, target, session, scope, proxies = proxies) }
@@ -318,7 +320,7 @@ internal class SignedIn(
     fun linkedAutomations() = LinkedAutomations(session.account.origin, session::request, online = { session.online.value })
 
     fun conversation(id: String): ConversationFeed = feeds[id] ?: ConversationFeed(session, id, drafts = drafts, preference = read,
-        save = save, proxies = proxies, skillDirectory = skills, savedDrafts = savedDrafts, copies = copies, writes = writes,
+        save = save, proxies = proxies, skillDirectory = skills, savedDrafts = savedDrafts, copies = copies, writes = writes, compaction = compaction,
         onCopied = { savedChats?.opened(it) },
         costVisible = chats::showsCost, chatCost = chats::chatCost, automationOffers = { offersAutomations },
         terminalFor = terminalFor, portProtocol = portProtocol, diffStyle = diffStyle, recentModels = recentModels, favoriteModels = favoriteModels, previewSupport = previewSupport, uploadScope = scope).also {

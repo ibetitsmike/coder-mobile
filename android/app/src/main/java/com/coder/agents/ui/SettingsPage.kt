@@ -92,8 +92,8 @@ internal fun SettingsOrganizations(
 }
 
 @Composable
-internal fun OrganizationChoice(organizations: List<Organization>, content: @Composable (Organization) -> Unit) {
-    var selected by rememberSaveable { mutableStateOf<String?>(null) }
+internal fun OrganizationChoice(organizations: List<Organization>, initial: Organization? = null, content: @Composable (Organization) -> Unit) {
+    var selected by rememberSaveable { mutableStateOf(initial?.id) }
     val current = organizations.firstOrNull { it.id == selected } ?: organizations.firstOrNull() ?: return
     if (organizations.size > 1) ChoiceField(stringResource(R.string.settings_organization), organizations,
         current, { it.name }) { selected = it.id }
