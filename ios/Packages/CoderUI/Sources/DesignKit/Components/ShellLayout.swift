@@ -28,15 +28,36 @@ struct StatusBarRow: Equatable {
     var windowWidth: CGFloat
     var end: CGFloat?
 
-    func end(in width: CGFloat) -> CGFloat? { width == windowWidth ? end : nil }
+    /// The system tells it some frames after a start or a fold. Until then the last end in a window of
+    /// this width counts, so the title does not start in one place and jump to the other.
+    static func end(in width: CGFloat, read: StatusBarRow?, defaults: UserDefaults = .standard) -> CGFloat? {
+        if let read, read.windowWidth == width { return read.end }
+        return (defaults.dictionary(forKey: key)?[name(width)] as? Double).map { CGFloat($0) }
+    }
+
+    func remember(in defaults: UserDefaults = .standard) {
+        var ends = defaults.dictionary(forKey: Self.key) ?? [:]
+        ends[Self.name(windowWidth)] = end.map { Double($0) }
+        defaults.set(ends, forKey: Self.key)
+    }
+
+    private static let key = "statusBarRowEnds"
+    private static func name(_ width: CGFloat) -> String { String(Int(width.rounded())) }
 
     /// 44 pt buttons with 12 pt above and below.
     static let height: CGFloat = 68
 
     /// Where the clock and the signs start, which is where the system ends the buttons of the bar.
     /// `occlusions` are in window coordinates, leading-based (mirrored for right to left).
+    /// Only a region at the top edge is the status bar. The camera has one of its own below it.
     static func end(windowWidth: CGFloat, occlusions: [CGRect]) -> CGFloat? {
-        occlusions.filter { $0.minY < height && $0.midX > windowWidth / 2 }.map(\.minX).min()
+        occlusions.filter { $0.minY < 1 && $0.midX > windowWidth / 2 }.map(\.minX).min()
+    }
+
+    /// False in the first frames after a start, a turn or a fold: there is no region yet, or still the
+    /// tall one of a vertical status bar over a row that is already there.
+    static func isSettled(safeAreaTop: CGFloat, occlusions: [CGRect]) -> Bool {
+        !occlusions.isEmpty && (safeAreaTop < height || !occlusions.contains { $0.minY < 1 && $0.maxY > safeAreaTop * 1.25 })
     }
 }
 
@@ -52,7 +73,11 @@ private struct StatusBarRowReader: UIViewRepresentable {
     }
 
     func updateUIView(_ view: ReaderView, context: Context) {
-        view.onChange = { if row != $0 { row = $0 } }
+        view.onChange = {
+            guard row != $0 else { return }
+            row = $0
+            if $0.end != nil { $0.remember() }
+        }
     }
 
     final class ReaderView: UIView {
@@ -69,7 +94,9 @@ private struct StatusBarRowReader: UIViewRepresentable {
             guard let window, #available(iOS 27.1, *) else { return }
             let width = window.bounds.width
             let isMirrored = window.effectiveUserInterfaceLayoutDirection == .rightToLeft
-            let end = StatusBarRow.end(windowWidth: width, occlusions: window.reservedRegions(kind: .occlusion).map { region in
+            let regions = window.reservedRegions(kind: .occlusion)
+            guard StatusBarRow.isSettled(safeAreaTop: window.safeAreaInsets.top, occlusions: regions.map(\.frame)) else { return }
+            let end = StatusBarRow.end(windowWidth: width, occlusions: regions.map { region in
                 var frame = region.frame
                 if isMirrored { frame.origin.x = width - frame.maxX }
                 return frame
@@ -157,7 +184,7 @@ private struct ShellLayoutReader: ViewModifier {
             } action: { size = $0 }
             .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.top } action: { safeAreaTop = $0 }
             .background { StatusBarRowReader(row: $statusBarRow).ignoresSafeArea().accessibilityHidden(true) }
-            .environment(\.statusBarRowEnd, statusBarRow?.end(in: size.width))
+            .environment(\.statusBarRowEnd, StatusBarRow.end(in: size.width, read: statusBarRow))
             .environment(\.shellLayout, layout)
             .environment(\.isShortCompact, layout == .compact && size.height > 0 && size.height < ShellLayout.shortCompactHeight)
             .environment(\.sharesBarRowWithStatusBar, layout == .compact && safeAreaTop >= StatusBarRow.height)

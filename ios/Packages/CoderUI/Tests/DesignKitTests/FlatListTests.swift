@@ -72,10 +72,29 @@ struct FlatListTests {
         #expect(isBelow(466, []))
     }
 
-    @Test("What was read in another width does not count")
-    func aStaleRowEnd() {
-        let row = StatusBarRow(windowWidth: 669, end: 525)
-        #expect(row.end(in: 669) == 525)
-        #expect(row.end(in: 466) == nil)
+    @Test("In the first frames after a start or a fold nothing is read")
+    func whenTheRowIsSettled() {
+        let camera = CGRect(x: 399.7, y: 29.3, width: 37, height: 37)
+        #expect(!StatusBarRow.isSettled(safeAreaTop: 82, occlusions: []))
+        #expect(!StatusBarRow.isSettled(safeAreaTop: 82, occlusions: [camera, CGRect(x: 382, y: 0, width: 84, height: 174)]))
+        #expect(StatusBarRow.isSettled(safeAreaTop: 82, occlusions: [camera, CGRect(x: 266, y: 0, width: 200, height: 82)]))
+        // The open Duo has the tall one to stay.
+        #expect(StatusBarRow.isSettled(safeAreaTop: 0, occlusions: [CGRect(x: 867, y: 0, width: 84, height: 124)]))
+        #expect(StatusBarRow.end(windowWidth: 466, occlusions: [camera]) == nil)
+    }
+
+    @Test("Until the system tells the end of the row, the last one in this width counts")
+    func theRememberedRowEnd() throws {
+        let name = "StatusBarRow-\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: name))
+        defer { defaults.removePersistentDomain(forName: name) }
+        #expect(StatusBarRow.end(in: 669, read: nil, defaults: defaults) == nil)
+        StatusBarRow(windowWidth: 669, end: 525).remember(in: defaults)
+        StatusBarRow(windowWidth: 466, end: 266).remember(in: defaults)
+        #expect(StatusBarRow.end(in: 669, read: nil, defaults: defaults) == 525)
+        // Just folded: the reading is still the one of the open window.
+        #expect(StatusBarRow.end(in: 466, read: StatusBarRow(windowWidth: 669, end: 525), defaults: defaults) == 266)
+        #expect(StatusBarRow.end(in: 669, read: StatusBarRow(windowWidth: 669, end: 500), defaults: defaults) == 500)
+        #expect(StatusBarRow.end(in: 669, read: StatusBarRow(windowWidth: 669, end: nil), defaults: defaults) == nil)
     }
 }

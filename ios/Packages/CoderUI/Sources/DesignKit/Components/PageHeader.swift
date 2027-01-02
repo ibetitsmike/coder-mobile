@@ -225,10 +225,12 @@ private struct LargeTitleOpener: UIViewControllerRepresentable {
         var width: CGFloat = 0 {
             didSet {
                 guard width != oldValue, width > 0, oldValue > 0 || hasAppeared else { return }
-                // After the bar has its new height.
+                // The bar gets its new height in one of the next frames, and while the Duo moves later.
                 Task { [weak self] in
-                    try? await Task.sleep(for: .milliseconds(600))
-                    self?.open()
+                    for delay in [0, 30, 70, 200, 300] {
+                        try? await Task.sleep(for: .milliseconds(delay))
+                        self?.open()
+                    }
                 }
             }
         }
