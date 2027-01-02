@@ -107,7 +107,6 @@ internal class FigureMotionState(
     val taps = Channel<FigureTap>(Channel.CONFLATED)
 
     suspend fun rest() {
-        pose.snapTo(if (ValueAnimator.areAnimatorsEnabled()) 0f else 1f)
         press.snapTo(0f)
         look.snapTo(0f)
         rise.snapTo(0f)
@@ -116,13 +115,19 @@ internal class FigureMotionState(
 }
 
 @Composable
-internal fun rememberFigureMotion(needsYou: Boolean, moves: Boolean = true): FigureMotionState {
-    val motion = remember { FigureMotionState() }
+internal fun rememberFigureMotion(
+    needsYou: Boolean,
+    moves: Boolean = true,
+    /** The figure comes back in its final pose. */
+    standing: Boolean = false,
+): FigureMotionState {
+    val motion = remember { if (standing) FigureMotionState(1f) else FigureMotionState() }
     val currentNeedsYou = rememberUpdatedState(needsYou)
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(lifecycle, moves) {
         if (!moves) return@LaunchedEffect
-        motion.rest()
+        var stand = !standing
+        if (stand) motion.rest()
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             motion.press.snapTo(0f)
             motion.eyes.withLock { motion.open.snapTo(1f) }
@@ -133,7 +138,9 @@ internal fun rememberFigureMotion(needsYou: Boolean, moves: Boolean = true): Fig
                     motion.look.snapTo(if (needs) lookAtChats else 0f)
                 }
             } else {
-                motion.move { currentNeedsYou.value }
+                val first = stand
+                stand = true
+                motion.move({ currentNeedsYou.value }, first)
             }
         }
     }
@@ -145,9 +152,9 @@ private fun figureSpring(): SpringSpec<Float> = spring(
     stiffness = (2 * PI / 0.65).pow(2).toFloat(),
 )
 
-internal suspend fun FigureMotionState.move(needsYou: () -> Boolean) {
+internal suspend fun FigureMotionState.move(needsYou: () -> Boolean, stand: Boolean = true) {
     coroutineScope {
-        launch { standUp(this@move) }
+        if (stand) launch { standUp(this@move) }
         launch { blinkLoop(this@move) }
         launch {
             taps.receiveAsFlow().collectLatest { tap ->

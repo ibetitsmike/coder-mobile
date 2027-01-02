@@ -120,6 +120,8 @@ internal fun WorkspaceScreen(
     onMade: () -> Unit = {},
     /** Whether Back from the page leads to something else that is open. */
     covers: Boolean = false,
+    /** Whether the column has the button for that, so that the page needs none. */
+    columnBack: Boolean = false,
 ) {
     val listAlone = LocalListAlone.current
     val ownList = LocalPlaceList.current?.content == null
@@ -432,7 +434,7 @@ internal fun WorkspaceScreen(
                     dashboard = { version -> visit { dashboard(shown, version) } },
                     // The list and its selection stay beside the page, and Back ends the selection first.
                     dismiss = { if (split && ownList && batch.selecting) batch.end() else selection.page = null },
-                    selection, asPage = true, beside = split && !covers, onAttach = onAttach, onDebug = onDebug)
+                    selection, asPage = true, beside = columnBack || split && !covers, onAttach = onAttach, onDebug = onDebug)
                 SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
             }
         }
