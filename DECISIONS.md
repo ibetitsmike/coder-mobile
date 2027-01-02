@@ -4118,6 +4118,28 @@ Android has the same in P141.
   opens again. That also holds when another section of Settings takes the place of the personal
   instructions. Before, they stayed beside the newly selected section.
 
+### P144 Android: number keys for the four places, and a way back (2027-01-02)
+
+The number keys follow the order of the bar: 1 Agents, 2 Projects, 3 Automations, 4 Workspaces. The
+numbers are fixed: where a deployment has no automations, 3 does nothing and 4 stays Workspaces. Settings
+has only the comma.
+
+- Control on Android, Command on iOS. Before, the keys were Agents, Workspaces and Settings. The system's
+  list leaves Automations out where there are none.
+- **A number key** does what a tap on the place does: in a wide window only the list changes. Under a sheet,
+  a dialog or the account panel the numbers, the comma and Ctrl [ do nothing.
+- **Ctrl [** and **Escape** in a wide window follow P140, also in the order of their steps. Escape on Android
+  has no step for a pane, because Tab does not choose one. A new chat and a form are left with Back only.
+- **Preview:** Ctrl [ goes to the app also while the page has the focus. Escape goes to the page first, and at
+  full size one that the page does not use makes it smaller, as before.
+- **Space and Shift Space** page down and up while the focus is in the transcript. In a field they type, and
+  on a button they press it. A click does not put the focus there, so in a wide window Escape does: from the
+  message field, and when there is no panel to close. It has no ring there and Tab does not stop at it.
+- **A terminal** keeps every key without Shift, and Escape and Space also with it. Ctrl Shift [ is the app's.
+- **Personal instructions** that are not saved stay in memory when a key, a tap or Back leaves Settings, and
+  show when the page opens again. They are gone once they are saved or cleared, on sign out and when the app is stopped.
+  A save that runs goes on after Settings is left.
+
 ### P145 iOS: Command and a number open the four places (2027-01-02)
 
 Android has the same with Control in P144.

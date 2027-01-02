@@ -226,7 +226,7 @@ private fun TerminalSurface(host: TerminalHost, forward: PortForwardHost?, keybo
                 // The terminal gets every Ctrl key, so Shift makes Ctrl+C and Ctrl+V
                 // the clipboard's, as in desktop terminals, and the rest the app's.
                 onInterceptKey = { event ->
-                    val app = if (event.isShiftPressed) event.nativeKeyEvent.let { KeyShortcut.of(it.keyCode, it.metaState) } else null
+                    val app = if (event.isShiftPressed) event.nativeKeyEvent.let { KeyShortcut.of(it.keyCode, it.metaState)?.takeUnless { key -> key.plain } } else null
                     if (app != null) {
                         if (event.type == KeyEventType.KeyDown && event.nativeKeyEvent.repeatCount == 0) shortcuts.handle(app)
                         return@Terminal true

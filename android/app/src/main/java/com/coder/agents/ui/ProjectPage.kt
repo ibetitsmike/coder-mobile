@@ -81,6 +81,8 @@ internal fun ProjectPage(
     onSkillsChanged: suspend () -> Unit = {},
     onBack: () -> Unit,
     beside: Boolean = false,
+    /** In a wide window, whether Back leads to something else that is open. */
+    covers: Boolean = false,
 ) {
     val colors = CoderTheme.colors
     val type = CoderTheme.type
@@ -96,6 +98,8 @@ internal fun ProjectPage(
         return
     }
     BackHandler(onBack = onBack)
+    // Not on the pages above, which can hold text that is not saved.
+    BackKeys(onBack.takeIf { covers })
     Column(Modifier.fillMaxSize().screenInsets()) {
         if (project != null && search.open) PageHeader(R.string.projects_title, search)
         else Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {

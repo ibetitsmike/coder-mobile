@@ -6,6 +6,8 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.foundation.layout.*
@@ -21,7 +23,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
@@ -135,6 +139,9 @@ internal fun ConversationRoute(feed: ConversationFeed, onBack: () -> Unit, actio
         }
         true
     }
+    val wide = width >= railThreshold
+    BackKeys(onBack.takeIf { wide && fromPage }, chat = true, smaller = { place.full = false }.takeIf { wide && full },
+        closePanel = ::togglePanel.takeIf { wide && panelContent != null })
     val fade = remember { Animatable(if (width >= railThreshold) 0f else 1f) }
     LaunchedEffect(feed) { fade.animateTo(1f, tween(150)) }
     val linked = view.record?.linkedFiles
@@ -498,7 +505,34 @@ private fun BoxScope.ConversationThread(view: ConversationView, history: Convers
     val editingIndex = remember(items, editingId) {
         if (editingId == null) -1 else items.indexOfFirst { it is ThreadItem.Row && it.row.editableId == editingId }
     }
-    LazyColumn(Modifier.fillMaxSize(), state = list,
+    // The thread takes the focus only from Escape, for Space, so Tab does not stop at it.
+    val threadFocus = remember { FocusRequester() }
+    var takesFocus by remember { mutableStateOf(false) }
+    var focused by remember { mutableStateOf(false) }
+    val wide = !compactWindow()
+    val keys = LocalShortcutHandlers.current
+    KeyShortcuts {
+        when (it) {
+            KeyShortcut.Escape -> {
+                // An open panel closes first.
+                if (!wide || !keys.typing() && feed?.git?.panel?.value != null) return@KeyShortcuts false
+                takesFocus = true
+                threadFocus.requestFocus()
+            }
+            KeyShortcut.PageDown, KeyShortcut.PageUp -> {
+                if (!focused) return@KeyShortcuts false
+                stopJump()
+                val page = list.layoutInfo.viewportSize.height.toFloat()
+                scope.launch { list.animateScrollBy(if (it == KeyShortcut.PageDown) page else -page) }
+            }
+            else -> return@KeyShortcuts false
+        }
+        true
+    }
+    LazyColumn(Modifier.fillMaxSize().onFocusChanged {
+        focused = it.hasFocus
+        if (!it.isFocused) takesFocus = false
+    }.focusRequester(threadFocus).focusProperties { canFocus = takesFocus }.focusable(), state = list,
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp)) {
         if (showOlder) item(key = "older") {
             Box(Modifier.fillMaxWidth().padding(bottom = 12.dp), contentAlignment = Alignment.Center) {
