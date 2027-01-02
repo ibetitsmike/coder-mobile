@@ -129,6 +129,8 @@ struct ConversationWithPanel<Conversation: View>: View {
     @SceneStorage(PanelPreference.expandedKey) private var expanded = false
     @Environment(\.panelReplacement) private var replacement
     @Environment(\.chatShift) private var chatShift
+    @Environment(\.isPresented) private var isPresented
+    @Environment(\.dismiss) private var dismiss
     @Environment(\.toggleInspector) private var toggleInspector
     @Environment(\.inspectorFocused) private var inspectorFocused
     /// On compact a saved open state is suppressed until the user toggles.
@@ -200,6 +202,9 @@ struct ConversationWithPanel<Conversation: View>: View {
                 .shifts(chatShift)
                 .opacity(showsPanel && isExpanded ? 0 : 1)
                 .accessibilityHidden(showsPanel && isExpanded)
+                // The hidden navigation bar leaves VoiceOver's scrub without a way back.
+                .accessibilityElement(children: .contain)
+                .accessibilityAction(.escape) { if isPresented { dismiss() } }
             if showsPanel {
                 panelCard
                     .transition(reduceMotion ? .opacity : .move(edge: .trailing))

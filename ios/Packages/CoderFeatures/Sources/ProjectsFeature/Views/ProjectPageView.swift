@@ -15,6 +15,8 @@ public struct ProjectPageView: View {
     /// Opens an automation in its own place. Nil where the deployment has none.
     let onOpenAutomation: ((Automation) -> Void)?
     let isOffline: Bool
+    /// A page of the project, such as its instructions, lies over it.
+    let onCovered: (Bool) -> Void
     /// The project was deleted; the app leaves the page.
     let onDeleted: () -> Void
 
@@ -56,6 +58,7 @@ public struct ProjectPageView: View {
         chatMenu: ((Chat) -> AnyView)? = nil,
         onOpenAutomation: ((Automation) -> Void)? = nil,
         isOffline: Bool = false,
+        onCovered: @escaping (Bool) -> Void = { _ in },
         onDeleted: @escaping () -> Void
     ) {
         self.model = model
@@ -64,6 +67,7 @@ public struct ProjectPageView: View {
         self.chatMenu = chatMenu
         self.onOpenAutomation = onOpenAutomation
         self.isOffline = isOffline
+        self.onCovered = onCovered
         self.onDeleted = onDeleted
     }
 
@@ -110,6 +114,8 @@ public struct ProjectPageView: View {
                 if deleted { onDeleted() }
             }
         }
+        // The first value too, so that a new visit starts without one.
+        .onChange(of: destination != nil, initial: true) { _, isCovered in onCovered(isCovered) }
         .navigationDestination(item: $destination) { destination in
             switch destination {
             case .instructions(let editor):

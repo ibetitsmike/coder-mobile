@@ -4046,6 +4046,28 @@ path kept its stream.
   whether the page used the key, and no script is added to the page for it.
 - **Edge swipe:** it first only leaves full size, also of Git and the terminal. This is the swipe of
   the navigation stack itself, which then works as before. The swipe that starts anywhere on the
-  page waits meanwhile. In wide windows a chat has no swipe back to its project, with or without
-  full size, as before this change.
+  page waits meanwhile. In wide windows no swipe leads back a page (P140).
 - **Folding** keeps the page, its state and the full size. The phone keeps its sheet.
+
+### P140 iPad and the open Duo: the way back from a page over another (2027-01-02)
+
+A workspace, a project, an automation or a chat can lie over another page on the right side.
+
+- **Command [ and VoiceOver's escape** lead back one page. The page below keeps its draft, its
+  place and its panel. Command [ leaves full size first and does not close the panel. It also works
+  while a preview's page has the focus, so the page does not get it. It does nothing while a
+  sheet is open.
+- **Escape** leads back from a workspace, a project and an automation, never from a chat: people
+  press it there to end typing or to close a menu.
+- **A page that the project opens itself,** such as its instructions, skills or access, has the
+  system's Back. While it is open, Command [ does nothing and Escape only ends typing, so that text
+  that is not saved stays. Without that the system's navigation bar would take Command [.
+- **Order of Escape,** one step for each press: a dialog or a menu, what the message field does with
+  it, typing in a field, the pane chosen with Tab, full size, the panel, then the page. Git at full
+  size also leaves full size first. The terminal and a preview's page keep the key, also at full size.
+- **No swipe back.** Measured on an 11 inch iPad: the navigation stack's edge swipe starts only at
+  the window's edge, where the rail is, and not within 25 pt beside the list. So it would work only
+  for a chat whose panel has the list's place. The stack's swipe that starts anywhere works beside
+  the list and leaves a diff alone, but a drag over the panel's tabs left the chat. At full size the
+  edge swipe still leaves full size (P139).
+- Windows with the phone's layout stay as they were.
