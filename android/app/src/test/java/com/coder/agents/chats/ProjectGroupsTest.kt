@@ -35,4 +35,17 @@ class ProjectGroupsTest {
         assertEquals(listOf(ProjectTab.Yours), groups.map { it.first })
         assertEquals(listOf("own"), groups.single().second.map { it.project.id })
     }
+
+    @Test fun `a row has the user's counts only from a server that sends them`() {
+        val projects = listOf(ChatProject("own", "Own", "org", owner = "me"), ChatProject("empty", "Empty", "org", owner = "me"))
+        val summaries = listOf(ProjectSummary("own", ownChatCount = 7, ownUnreadCount = 3, ownNeedsAttention = true))
+
+        val rows = projectGroups(projects, summaries, "me").single().second.associateBy { it.project.id }
+        assertEquals(7, rows.getValue("own").chats)
+        // What needs the user does not hide the unread chats.
+        assertEquals(3, rows.getValue("own").unread)
+        assertEquals(0, rows.getValue("empty").chats)
+
+        assertEquals(listOf(null, null), projectGroups(projects, null, "me").single().second.map { it.chats })
+    }
 }

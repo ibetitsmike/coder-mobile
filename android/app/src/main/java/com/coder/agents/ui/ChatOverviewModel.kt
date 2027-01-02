@@ -104,13 +104,14 @@ internal class ChatOverview(chat: ChatSummary, working: WorkingTree, liveStatus:
 
     // The chat list shows every subagent, so Overview has no "Show more" for them.
     // Children come newest first, so old errors go with the idle ones.
-    val subagents = children.sortedBy {
+    val allSubagents = children.sortedBy {
         when {
             it.shownStatus == ChatStatus.RequiresAction -> 0
             it.shownStatus.ongoing -> 1
             else -> 2
         }
-    }.take(5)
+    }
+    val subagents = allSubagents.take(5)
 
     fun sections(order: List<OverviewSection>?, attachments: Boolean, automations: Boolean = false) =
         (order ?: OverviewSection.entries).filter {

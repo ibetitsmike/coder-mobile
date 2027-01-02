@@ -23,6 +23,7 @@ import com.coder.agents.automations.AutomationFeed
 import com.coder.agents.automations.AutomationPage
 import com.coder.agents.automations.AutomationRef
 import com.coder.agents.automations.AutomationRun
+import com.coder.agents.automations.LinkedAutomations
 import com.coder.agents.automations.decodeAutomations
 import com.coder.agents.chats.ChatProject
 import com.coder.agents.conversation.ChatModel
@@ -109,6 +110,14 @@ private fun sampleRows(): List<JSONObject> {
             "org-two", zone = "UTC", next = next),
     )
 }
+
+internal fun sampleProjectAutomations() = LinkedAutomations("https://coder.example.com".toHttpUrl(), send = {
+    JSONArray(listOf(
+        sampleRow("automation-page", "Nightly endpoint check", "org", targetMode = "new_chat", project = "p"),
+        sampleRow("automation-event", "New issues", "org", kind = "mcp_event", enabled = false, cron = null, zone = null,
+            targetMode = "new_chat", project = "p"),
+    )).toString()
+})
 
 private val automationActionScreens = setOf(
     "automation-sheet", "automation-sheet-off", "automation-run", "automation-delete",

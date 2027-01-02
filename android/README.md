@@ -144,9 +144,11 @@ In a wide window, drag the handle between two panes to resize them, and
 double-tap it to go back to the default width. The app remembers the widths on
 this device. When a fold separates the panes, they keep to the fold.
 
-**Projects** and **Automations** show their list and the chosen page side by side there
-too. Each place keeps what is open in it while you look at another one. Tap
-**Projects** or **Automations** a second time to close the page.
+The bar at the side is a menu with the places, which its X closes and the button with
+three lines opens again. A place changes only the list, and what is open on the right stays
+until you tap something in a list. The column at the right has your picture, the workspace
+of the open chat, **Share**, and the button that creates a chat, project, automation or
+workspace.
 
 On a tablet or an open foldable, hold a chat or a workspace in its list and
 choose **Open in new window**. The same choice later goes back to that window.
@@ -159,7 +161,7 @@ windows close when you sign out, switch deployment or leave the demo.
 On a tablet, foldable or Chromebook with a keyboard, these shortcuts work.
 Android also lists them: press **Meta-/**.
 
-- **Ctrl-K** searches across chats and workspaces. The arrow keys pick a result and Enter opens it. In a wide window, the search button on the left does the same.
+- **Ctrl-K** searches across chats and workspaces. The arrow keys pick a result and Enter opens it. In a wide window, **Search or jump to** in the open search field of a list does the same.
 - **Ctrl-F** searches the current list.
 - **Ctrl-N** starts a chat.
 - **Ctrl-1**, **Ctrl-2** and **Ctrl-3** switch to Agents, Workspaces and Settings. **Ctrl-Comma** opens Settings too.
@@ -291,7 +293,6 @@ chat. If the delete fails, the chat stays archived and a notice says so.
 Search can find archived chats to unarchive. To request a suggested title,
 choose **Rename**, then **Generate**. Nothing changes until you tap **Save**.
 Copy the chat ID or branch and open linked pull requests from the same sheet.
-On a tablet or an open foldable, an open chat also has its pull requests in the header.
 Use **More actions** in an open conversation to manage it without leaving.
 Owners can also **Share** a chat with people or groups in its organization.
 The share sheet lists who already has access, adds or removes readers, and
@@ -364,7 +365,7 @@ build log. Creation and start can also show the bound agent's startup log.
 Scroll back inside a log to pause following new lines, then scroll to the
 bottom to resume. **View workspace** on a creation result opens the dashboard.
 
-At 600 dp and wider, the bar moves to the side. Select a chat to read
+At 600 dp and wider, the places are in a menu at the side. Select a chat to read
 it next to the list. **Open panel** replaces the list with Git, not the
 conversation. Use **Show chat list** or **Close panel** to switch back.
 The panes split at a separating fold when there is room. In medium windows

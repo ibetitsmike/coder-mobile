@@ -224,6 +224,7 @@ class DesignActivity : ComponentActivity() {
                             val pins = samplePins()
                             LaunchedEffect(pins) { pins.load() }
                             AgentsScreen("coder.example.com", SampleSource, selection, pins = pins,
+                                projectAutomations = ::sampleProjectAutomations,
                                 account = { AccountButton("coder.example.com", "JL", onAccount = ::finish) },
                                 onChat = { screen = "04-chats" },
                                 onCreate = { screen = "08-composer-model-picker" })

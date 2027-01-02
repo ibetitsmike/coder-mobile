@@ -38,4 +38,23 @@ class ComposerBarTest {
         assertEquals(TextFieldValue("replace 雪\n\uD83D\uDE00 here", TextRange(12)), pasted)
         assertEquals("replace 雪\n\uD83D\uDE00! here", pasted.insertAtSelection("!").text)
     }
+
+    @Test fun `a short row takes the text of the MCP chip before the model's name, then the meter`() {
+        // The chip with its text and as an icon. The model is 120 wide, and 56 without its name.
+        fun fit(room: Int) = toolbarFit(room, meter = 48, model = 120, bare = 56, chips = listOf(105, 48))
+        assertEquals(ToolbarFit(chip = 0, meter = true), fit(273))
+        assertEquals(ToolbarFit(chip = 1, meter = true), fit(272))
+        // Below 216 the name shortens.
+        assertEquals(ToolbarFit(chip = 1, meter = true), fit(216))
+        assertEquals(ToolbarFit(chip = 1, meter = true), fit(152))
+        assertEquals(ToolbarFit(chip = 1, meter = false), fit(151))
+        assertEquals(ToolbarFit(chip = 1, meter = false), fit(104))
+    }
+
+    @Test fun `a model name shows whole or with a readable part`() {
+        assertEquals(true, showsModelName(room = 40, name = 120, readable = 40))
+        assertEquals(false, showsModelName(room = 39, name = 120, readable = 40))
+        assertEquals(true, showsModelName(room = 18, name = 18, readable = 40))
+        assertEquals(false, showsModelName(room = 17, name = 18, readable = 40))
+    }
 }

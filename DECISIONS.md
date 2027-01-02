@@ -762,45 +762,60 @@ On iOS:
 **iPad and the open Duo** have the same places in a rail at the left side since
 2027-01-02 (P134), with the same figure, header parts and panel.
 
-**Wide windows on Android**, from 600 dp, have the same places in a bar at the left
-side (product owner, 2026-12-31).
+**Wide windows on Android**, from 600 dp, follow the product owner's design of 2027-01-02, on
+an unfolded phone and on a tablet in both directions.
 
-- From the top it has the picture, New chat, search, the places and at the bottom
-  the figure on a small field of the color of the phone's bar. The places have the
-  same height with three and with four, and their labels one size.
-- In a window that is too low the figure is the first to go. Then the places scroll.
-- The figure is the same with the same rules.
-- Projects and Automate have their list on the left and the page of the chosen project
-  or automation on the right, as Chats has its list and the chat. A chat that was
-  opened from a project stands beside the projects, and its arrow leads to the
-  project's page. The form of an automation and a new chat still take the whole room.
-- Workspaces has its list on the left and the page of the chosen workspace on the
-  right (2027-01-01). A terminal, the files of a workspace and the form for a new one
-  take the whole room, and Back leads to the page beside the list. While workspaces
-  are selected beside the page, Back ends the selection first. In a narrow window the
-  page covers the selection, so Back first leads to the list. A link or a chat that
-  opens a workspace uses the same place. When the workspace is deleted, its page
-  closes.
-- While no chat or workspace is open, the right side has a start page (2027-01-01),
-  with the words of iOS. Chats offers New chat and up to two chats that wait for an
-  answer, else the two newest. Workspaces offers the four used last and the search of
-  the list. Both take only what the list has loaded, so the filters of the list apply,
-  and offline they have no chats or workspaces. Unlike iOS there is no message field,
-  and the shortcuts show only with a hardware keyboard.
-- Each place keeps what is open in it while another place shows. A second tap on
-  Projects or Automate closes the page and goes to the list. In a narrow window a tab
-  opens its list, as before.
-- An automation that was opened from a chat keeps its arrow, which leads back to
-  that chat. Another automation, its form or a new one from the list beside it ends
-  that.
-- A chat opened from anywhere but a project's page, such as a notification or a
-  workspace, shows in Chats. Projects stays as it was.
-- Back out of the list of projects goes to Chats with what was open there.
-- While the list is hidden, "Show list" takes the place of every arrow.
-- The header is the one of the phone without the picture. The usage rings, the bell,
-  the quick filters and the project menu are gone here too.
-- The panel is a card beside the picture. It fades in and does not slide.
-- Folding or unfolding keeps the place, the open chat and the draft.
+- A rail at the left has a button that closes it, the places and at its foot the figure. When
+  it is closed, a button with three lines stands left of the list's title. It is open at
+  first, and the device remembers the choice. Where no list shows, such as beside a
+  terminal that has the whole room and in Settings, that button is in the column at the right.
+- The figure stands in the corner, and the window cuts it. It is higher while a chat needs
+  you. Only its body takes taps, and it stands on the system's buttons where there are any. It
+  is gone with the keyboard. In a window that is too low it goes first, then the places scroll.
+- The place and the right side are apart. A place changes only the list. A row of a list
+  replaces what the right side shows: a chat, a new chat, the page of a project, an automation
+  or a workspace. A link inside the right side changes only the right side.
+- Back leads to what the right side was opened from, such as the project of a chat or the chat
+  of a workspace, and else the right side gets empty. Then it shows the start page of the
+  place: for Agents New chat and up to two chats that wait for an answer, else the two newest,
+  for Workspaces the four used last. From another place Back leads to Agents.
+- A terminal, the files of a workspace, a new workspace and the form of an automation take the
+  whole room beside the rail when they open. A tap on a place, also on the one that shows,
+  puts its list beside them. A row replaces them: a terminal keeps running until another
+  workspace is opened, and an unfinished new automation comes back with "New automation".
+- The list has its title and a pill with search and filter. "Search or jump to" is a button in
+  the open search field, because the design has no place for it. Projects has a search by name.
+- A row of a project has its name, its chats, the sign for a shared project, and at the end the
+  unread chats. The pin and the sign for a project that needs you stay, or a wide window would
+  hide what the phone shows. The number of automations from the design is not there, because
+  the list does not get it.
+- The column at the right has the picture with the account panel, a pill with the workspace and
+  Share when the open chat has them, and at its foot the button that creates what the place
+  lists. It is not there for someone who may not create.
+- A tap on the place that shows goes to the top of its list. With the list hidden, "Show list"
+  or a place brings it back.
+- Folding keeps what is open, and Back leads to the list that was beside it. Unfolding shows
+  the list that the open page belongs to. Drafts, searches, filters and scroll positions stay
+  for each place.
+- The open panel is a card beside the chat (2027-01-02). List, chat and panel stand together
+  where each gets 360 dp, from a window of 1248 dp, or 1160 with the bar closed. In a smaller
+  window, with a fold between the panes or with the list hidden, the panel takes the place of
+  the list and the bar. An arrow in the chat's head closes it, and both come back. A place
+  closes the panel only where it has to show its list, which full size covers too.
+- Without a chosen width the chat gets 45 percent beside its panel, at most 380 dp. Both stay
+  above the keyboard. While the user types in the chat below 840 dp, a preview opens the panel
+  only beside a chat of at least 360 dp.
+- The panel's first tab is called Overview on every screen, also in the sheet of a phone.
+- The panel has its tabs as chips and a "+" for terminals, apps and ports. Each section of
+  the overview opens as a page in the card. Git has one button for what it shows. One terminal
+  or preview has its name, several have pills, and the chosen one has the menu to close it.
+- Git and the terminal have full size, which leaves only the column at the end and closes the
+  keyboard. Back leaves a file or a page first, then full size, then the panel.
+- Commit and a comment keep the panel open, leave full size and go to the message field. The
+  sheet of a phone closes for Commit as before.
+- The project in the overview leads to its page, and Back to the chat with its panel. Back
+  from a form, New chat or Settings leads to the page that it covered. A chat that is gone
+  by then is left out.
 
 ## Parity choices
 
@@ -1889,6 +1904,12 @@ The product owner wants the model and the MCP pill to always fit in the composer
   Planning on in a very short row, Planning moves under the model.
 - New chat's message field starts 120 dp tall instead of 52 dp, at most 40
   percent of the window as before.
+- 2027-01-02, for the narrow panes of a wide window and every other short row: with no server
+  on, the pill first loses its text "Add MCPs" and keeps its icon. Then the model's name
+  shortens. Where less than about four letters would be left, the name goes completely, and
+  TalkBack still says it. Where the model and the pill would still lie on each other, the
+  context meter leaves the row, as in a window of 600 dp with the open rail. It comes back
+  when the rail is closed.
 
 ### P49 iOS quick actions, and leaving a locked account (2026-12-24)
 
@@ -3889,7 +3910,7 @@ menu, the three dots and the button of the inspector (P137 replaces it while the
 On the open Duo the system draws the clock and the signs at the top of this column
 (`toolbarVerticalBehavior`), which O5 had turned off.
 
-### P135 iOS: automations and search on a project's page (2027-01-02)
+### P135 Automations and search on a project's page (2027-01-02)
 
 - The page lists the automations that start their chats in the project (`project_id`), as
   P85 has them for a chat: only when there are some, or when they could not be read. An
@@ -3904,6 +3925,8 @@ On the open Duo the system draws the clock and the signs at the top of this colu
   to chats that are not archived. It has no filters. On phones the magnifier in the bar
   opens the field, and the results take the place of the page. In wide windows the field is
   above the chats.
+- Android has both since 2027-01-02. There the magnifier opens the field in wide windows too,
+  as on its other pages, and the results take the place of the page.
 
 ### P136 iOS: one viewer for a chat's attachments (2027-01-02)
 

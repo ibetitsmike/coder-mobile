@@ -16,6 +16,7 @@ import com.coder.agents.alerts.AgentAlerts
 import com.coder.agents.automations.AutomationActs
 import com.coder.agents.automations.AutomationFeed
 import com.coder.agents.automations.AutomationForms
+import com.coder.agents.automations.LinkedAutomations
 import com.coder.agents.auth.SavedCopies
 import com.coder.agents.auth.Session
 import com.coder.agents.auth.coderHttp
@@ -310,6 +311,8 @@ internal class SignedIn(
     fun reportBuildDebug(build: String) {
         scope.launch { optionalRequest { session.request(builds.requests.debugEvent(build)) } }
     }
+
+    fun linkedAutomations() = LinkedAutomations(session.account.origin, session::request, online = { session.online.value })
 
     fun conversation(id: String): ConversationFeed = feeds[id] ?: ConversationFeed(session, id, drafts = drafts, preference = read,
         save = save, proxies = proxies, skillDirectory = skills, savedDrafts = savedDrafts, copies = copies, writes = writes,
