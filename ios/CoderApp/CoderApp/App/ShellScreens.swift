@@ -206,7 +206,7 @@ struct ProjectScreen: View {
             service: session.projectsService,
             currentUserID: session.account.userID,
             pins: session.pins,
-            instructionsDrafts: session.instructionsDrafts
+            drafts: session.formDrafts
         ))
         self.session = session
         actions = session.chatActions

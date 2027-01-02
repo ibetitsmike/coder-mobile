@@ -1,5 +1,6 @@
 import CoderAPI
 import CoderModels
+import DesignKit
 import Foundation
 import Observation
 import QueryCache
@@ -8,7 +9,7 @@ import QueryCache
 /// section 7.4).
 @MainActor
 @Observable
-public final class ProjectFormModel: Identifiable {
+public final class ProjectFormModel: Identifiable, DraftForm {
     public enum Mode {
         case create(organizations: [Organization], defaultOrganizationID: String?)
         case edit(ChatProject)
@@ -34,6 +35,8 @@ public final class ProjectFormModel: Identifiable {
     public var organizationID: String
     public private(set) var touched: Set<Field> = []
     public private(set) var isSaving = false
+    /// Saved or discarded; the sheet closes.
+    public private(set) var isDone = false
     public private(set) var error: (any Error)?
     /// Fields whose server error no longer applies because the user picked
     /// a new value; cleared by the next save.
@@ -58,6 +61,10 @@ public final class ProjectFormModel: Identifiable {
         icon = initial.icon
         organizationID = initial.organizationID
     }
+
+    public var keepsDraft: Bool { !isDone && (isDirty || isSaving) }
+
+    public func discard() { isDone = true }
 
     public var isCreate: Bool { if case .create = mode { true } else { false } }
 
@@ -227,6 +234,7 @@ public final class ProjectFormModel: Identifiable {
                 )
             }
             cache.invalidate(.chatProjectFamily)
+            isDone = true
             return project
         } catch {
             self.error = error

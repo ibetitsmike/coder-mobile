@@ -4106,6 +4106,10 @@ Android has the same in P141.
 - **New project, Edit project and a skill** ask on Cancel and when the sheet is pulled down. A skill
   also asks when a pasted file is not imported yet.
 - **Personal instructions in Settings** ask on Back like those of a project.
+- **When a Duo folds or opens,** New project stays open. Edit project on a project's page, a skill and the
+  personal instructions close. Their input stays in memory in the same way and shows when the same form
+  opens again. That also holds when another section of Settings takes the place of the personal
+  instructions. Before, they stayed beside the newly selected section.
 
 ### P145 iOS: Command and a number open the four places (2027-01-02)
 
@@ -4119,6 +4123,5 @@ Android has the same with Control in P144.
   and it closes Settings.
 - **Under a sheet or a dialog** the numbers and the comma do nothing, and the numbers also do nothing
   under the account panel. Before, the comma closed a project's form and lost what was typed.
-- **Settings keeps what is not saved** in the personal instructions and in Compaction when a number or
-  a tap opens another place. It shows when the page opens again. It is gone once it is saved or
-  discarded, on sign out and when the app is stopped. An API key that is not saved is not kept.
+- **Compaction in Settings** now keeps thresholds that are not saved like the personal instructions
+  (P143). An API key that is not saved is not kept.

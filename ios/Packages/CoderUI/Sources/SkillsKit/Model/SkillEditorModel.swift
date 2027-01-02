@@ -1,5 +1,6 @@
 import CoderAPI
 import CoderModels
+import DesignKit
 import Foundation
 import Observation
 
@@ -8,7 +9,7 @@ import Observation
 /// `ProjectSkillsDialog.tsx`).
 @MainActor
 @Observable
-public final class SkillEditorModel: Identifiable {
+public final class SkillEditorModel: Identifiable, DraftForm {
     public enum Mode: Equatable {
         case create
         case edit(String)
@@ -25,7 +26,8 @@ public final class SkillEditorModel: Identifiable {
 
     public nonisolated let id = UUID()
     public let mode: Mode
-    let list: SkillsListModel
+    /// The list on screen, which a page that is built again replaces.
+    var list: SkillsListModel
     var kind: SkillsKind { list.kind }
 
     public var values: SkillFormValues
@@ -34,6 +36,8 @@ public final class SkillEditorModel: Identifiable {
     public private(set) var isLoading = false
     public private(set) var loadError: SkillErrorDisplay?
     public private(set) var isSubmitting = false
+    /// Saved or discarded; the sheet closes.
+    public private(set) var isDone = false
     public private(set) var submitError: SkillErrorDisplay?
     /// Fields the user changed or that an import filled; errors show for these.
     public private(set) var touched: Set<Field> = []
@@ -133,6 +137,9 @@ public final class SkillEditorModel: Identifiable {
     public var isUnsaved: Bool {
         !isReadOnly && (isDirty || !importText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
     }
+    public var keepsDraft: Bool { !isDone && (isUnsaved || isSubmitting) }
+    public func discard() { isDone = true }
+
     public var canSubmit: Bool { !isReadOnly && !isSubmitting && opened != nil && errors.isEmpty && isDirty }
 
     public func touch(_ field: Field) { touched.insert(field) }
@@ -235,7 +242,8 @@ public final class SkillEditorModel: Identifiable {
 
     // MARK: Save
 
-    /// Saves and returns true when the editor should close.
+    /// Saves, and closes the editor when it is done.
+    @discardableResult
     public func submit() async -> Bool {
         touched.formUnion([.name, .description, .body, .displayName])
         guard canSubmit, let opened else { return false }
@@ -261,10 +269,12 @@ public final class SkillEditorModel: Identifiable {
             case .view:
                 return false
             }
+            isDone = true
             return true
         } catch {
             if case .edit = mode, (error as? APIError)?.status == 404 {
                 await list.editedSkillWasDeleted()
+                isDone = true
                 return true
             }
             let fallback = L10n.format(isCreate ? "error.create" : "error.save", kind.lowerNoun)

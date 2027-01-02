@@ -49,7 +49,7 @@ private struct SkillsSettingsScreen: View {
     @State private var organizations: OrganizationSkillsModel
 
     init(settings: AgentSettingsModel) {
-        _personal = State(initialValue: SkillsListModel(kind: .personal, scope: settings.personalSkills, canEdit: true))
+        _personal = State(initialValue: SkillsListModel(kind: .personal, scope: settings.personalSkills, canEdit: true, drafts: settings.drafts))
         _organizations = State(initialValue: OrganizationSkillsModel(cache: settings.cache, service: settings.service))
     }
 

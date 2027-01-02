@@ -726,9 +726,9 @@ struct ProjectInstructionsTests {
         var service = makeService()
         service.updateInstructions = { project, text in ChatProjectInstructions(projectID: project.id, instructions: text) }
         service.deleteInstructions = { _ in }
-        let drafts = ProjectInstructionsDrafts()
+        let drafts = FormDrafts()
         func open(_ id: String) -> ProjectInstructionsModel {
-            ProjectPageModel(projectID: id, cache: cache, service: service, currentUserID: "user-me", instructionsDrafts: drafts)
+            ProjectPageModel(projectID: id, cache: cache, service: service, currentUserID: "user-me", drafts: drafts)
                 .makeInstructionsEditor()!
         }
 
@@ -747,6 +747,28 @@ struct ProjectInstructionsTests {
         open("p-1").draft = "Not saved"
         #expect(await open("p-1").delete())
         #expect(open("p-1").draft.isEmpty)
+    }
+
+    @Test("Edit project opens with the input of a sheet that closed, until it is saved or discarded")
+    func keptForm() async throws {
+        let cache = QueryCache(sleep: { _ in })
+        let projects = try [project("p-1", name: "Alpha"), project("p-2", name: "Beta")]
+        cache.setData(.chatProjects, as: [ChatProject].self) { _ in projects }
+        var service = makeService()
+        service.update = { project, _ in project }
+        let drafts = FormDrafts()
+        func edit(_ id: String) -> ProjectFormModel {
+            ProjectPageModel(projectID: id, cache: cache, service: service, currentUserID: "user-me", drafts: drafts).makeEditForm()!
+        }
+
+        edit("p-1").name = "Typed"
+        #expect(edit("p-1").name == "Typed")
+        #expect(edit("p-2").name == "Beta")
+        edit("p-1").discard()
+        #expect(edit("p-1").name == "Alpha")
+        edit("p-1").name = "Typed again"
+        #expect(await edit("p-1").submit() != nil)
+        #expect(edit("p-1").name == "Alpha")
     }
 
     @Test("A failed save still asks, a deleted text does not")

@@ -1,5 +1,6 @@
 import CoderAPI
 import CoderModels
+import DesignKit
 import Foundation
 import Testing
 @testable import SkillsKit
@@ -178,6 +179,64 @@ struct SkillsModelTests {
         edit.importFile(Data(count: 64 * 1024 + 1))
         #expect(edit.importStatus?.title == "File is too large")
         #expect(edit.importStatus?.detail == "Choose a file that is 64.0 KiB or smaller.")
+    }
+
+    @Test("An editor that closed with input opens with it again, also in a list that is built again")
+    func keptEditor() async throws {
+        let drafts = FormDrafts()
+        func list(_ owner: String) async -> SkillsListModel {
+            let list = SkillsListModel(kind: .project, scope: scope(SkillsRecorder()), canEdit: true, drafts: drafts, owner: owner)
+            await list.load()
+            return list
+        }
+        try #require(await list("p-1").makeCreateEditor()).importText = "pasted"
+        let again = await list("p-1")
+        let editor = try #require(again.makeCreateEditor())
+        #expect(editor.importText == "pasted")
+        #expect(editor.list === again)
+        #expect(try #require(await list("p-2").makeCreateEditor()).importText.isEmpty)
+        #expect(!again.makeEditor(for: again.skills[0]).keepsDraft)
+        editor.discard()
+        #expect(try #require(again.makeCreateEditor()).importText.isEmpty)
+    }
+
+    @Test("An edited skill keeps its input only for itself and only while it may be edited")
+    func keptEdit() async throws {
+        let drafts = FormDrafts()
+        func list(_ id: String, canEdit: Bool = true) async -> SkillsListModel {
+            var skill = metadata("deploy")
+            skill.id = id
+            let list = SkillsListModel(
+                kind: .project, scope: scope(SkillsRecorder(), skills: [skill]), canEdit: canEdit, drafts: drafts, owner: "p-1"
+            )
+            await list.load()
+            return list
+        }
+        func open(_ list: SkillsListModel) async -> SkillEditorModel {
+            let editor = list.makeEditor(for: list.skills[0])
+            await editor.load()
+            return editor
+        }
+        await open(list("first")).values.description = "Typed"
+        #expect(await open(list("first")).values.description == "Typed")
+        let readOnly = await open(list("first", canEdit: false))
+        #expect(readOnly.isReadOnly && readOnly.values.description != "Typed")
+        // Deleted, and created again with the same name.
+        #expect(await open(list("second")).values.description != "Typed")
+        #expect(await open(list("first")).values.description == "Typed")
+    }
+
+    @Test("The drafts go with their session, also after a skill was open")
+    func draftsAreReleased() async {
+        weak var released: FormDrafts?
+        do {
+            let drafts = FormDrafts()
+            released = drafts
+            let list = SkillsListModel(kind: .personal, scope: scope(SkillsRecorder()), canEdit: true, drafts: drafts)
+            await list.load()
+            _ = list.makeEditor(for: list.skills[0])
+        }
+        #expect(released == nil)
     }
 
     @Test("A personal create import turns automatic use back on before applying the file")

@@ -24,11 +24,11 @@ public final class GeneralSettingsModel {
 
     @ObservationIgnored private let queries: QueryObservations
 
-    @ObservationIgnored private let drafts: SettingsDrafts
+    @ObservationIgnored private let drafts: FormDrafts
 
-    public init(cache: QueryCache, service: AgentSettingsService, drafts: SettingsDrafts = SettingsDrafts()) {
-        self.cache = cache
+    public init(cache: QueryCache, service: AgentSettingsService, drafts: FormDrafts = FormDrafts()) {
         self.drafts = drafts
+        self.cache = cache
         queries = QueryObservations(cache: cache)
         self.service = service
     }
@@ -119,11 +119,10 @@ public final class GeneralSettingsModel {
     public func retryCustomPrompt() { cache.invalidate(.key(.chatUserCustomPrompt)) }
 
     public func makeInstructionsEditor() -> PersonalInstructionsModel? {
-        if let kept = drafts.instructions, kept.isSaving || kept.isDirty { return kept }
         guard let customPrompt else { return nil }
-        let editor = PersonalInstructionsModel(saved: customPrompt, cache: cache, service: service)
-        drafts.instructions = editor
-        return editor
+        return drafts.form("personal instructions") {
+            PersonalInstructionsModel(saved: customPrompt, cache: cache, service: service)
+        }
     }
 }
 
@@ -131,13 +130,14 @@ public final class GeneralSettingsModel {
 /// (`PersonalInstructionsSettings.tsx:51-146`).
 @MainActor
 @Observable
-public final class PersonalInstructionsModel: Identifiable, Hashable {
+public final class PersonalInstructionsModel: Identifiable, Hashable, DraftForm {
     public nonisolated let id = UUID()
     public private(set) var saved: String
     public var draft: String
     public private(set) var isSaving = false
     public private(set) var saveFailed = false
     public private(set) var showsSaved = false
+    public private(set) var isDiscarded = false
     @ObservationIgnored let cache: QueryCache
     @ObservationIgnored let service: AgentSettingsService
     @ObservationIgnored private var savedIndicatorTask: Task<Void, Never>?
@@ -151,12 +151,13 @@ public final class PersonalInstructionsModel: Identifiable, Hashable {
 
     /// Clear and Save show once the text differs from the saved value.
     public var isDirty: Bool { draft != saved }
+    public var keepsDraft: Bool { !isDiscarded && (isDirty || isSaving) }
     public var canClear: Bool { !isSaving && !draft.isEmpty }
     public var canSave: Bool { !isSaving && isDirty }
     public var invisibleCharacterCount: Int { PromptText.countInvisibleCharacters(draft) }
 
+    public func discard() { isDiscarded = true }
     public func clear() { draft = "" }
-    public func discard() { draft = saved }
 
     public func save() async {
         guard canSave else { return }

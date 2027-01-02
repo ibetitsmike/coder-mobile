@@ -1,4 +1,5 @@
 import CoderModels
+import DesignKit
 import Foundation
 import Observation
 import QueryCache
@@ -17,7 +18,6 @@ public final class AgentSettingsModel {
     public let cache: QueryCache
     public let deploymentURL: URL
     @ObservationIgnored let service: AgentSettingsService
-    @ObservationIgnored let drafts = SettingsDrafts()
     public private(set) var permissions: AgentSettingsPermissions?
     @ObservationIgnored private var isStarted = false
     /// O4: the personal skill count, nil while loading or after a failure.
@@ -26,7 +26,10 @@ public final class AgentSettingsModel {
 
     @ObservationIgnored private let queries: QueryObservations
 
-    public init(cache: QueryCache, service: AgentSettingsService, deploymentURL: URL) {
+    @ObservationIgnored let drafts: FormDrafts
+
+    public init(cache: QueryCache, service: AgentSettingsService, deploymentURL: URL, drafts: FormDrafts = FormDrafts()) {
+        self.drafts = drafts
         self.cache = cache
         queries = QueryObservations(cache: cache)
         self.service = service
@@ -177,15 +180,4 @@ public final class AgentSettingsModel {
         let collides = organizations.contains { $0.id != organization.id && displayName($0) == label }
         return collides && organization.name != label ? "\(label) (\(organization.name))" : label
     }
-}
-
-/// What is typed in Settings and not saved when another page takes its place, such as by a number key.
-/// In memory, as long as the account is signed in.
-@MainActor
-@Observable
-public final class SettingsDrafts {
-    @ObservationIgnored var instructions: PersonalInstructionsModel?
-    var thresholds: [String: String] = [:]
-
-    public init() {}
 }

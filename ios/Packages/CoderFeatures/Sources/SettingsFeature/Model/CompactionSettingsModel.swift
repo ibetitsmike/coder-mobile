@@ -1,5 +1,6 @@
 import CoderAPI
 import CoderModels
+import DesignKit
 import Foundation
 import Observation
 import QueryCache
@@ -27,7 +28,7 @@ public final class CompactionSettingsModel {
         get { kept.thresholds }
         set { kept.thresholds = newValue }
     }
-    @ObservationIgnored private let kept: SettingsDrafts
+    @ObservationIgnored private let kept: CompactionDrafts
     /// Per-row failure text, shown under the model name
     /// (`UserCompactionThresholdSettings.tsx:594-641`).
     public private(set) var rowErrors: [String: String] = [:]
@@ -40,9 +41,9 @@ public final class CompactionSettingsModel {
 
     @ObservationIgnored private let queries: QueryObservations
 
-    public init(cache: QueryCache, service: AgentSettingsService, drafts kept: SettingsDrafts = SettingsDrafts()) {
+    public init(cache: QueryCache, service: AgentSettingsService, drafts: FormDrafts = FormDrafts()) {
         self.cache = cache
-        self.kept = kept
+        kept = drafts.form("compaction") { CompactionDrafts() }
         queries = QueryObservations(cache: cache)
         self.service = service
     }
@@ -445,4 +446,13 @@ public final class CompactionSettingsModel {
 struct CompactionProviderInfo: Sendable {
     var provider: String
     var displayName: String
+}
+
+/// The typed thresholds. It stays registered without input too, as each render of the page's parent makes
+/// another model, and all of them have to share it.
+@MainActor
+@Observable
+private final class CompactionDrafts: DraftForm {
+    var thresholds: [String: String] = [:]
+    var keepsDraft: Bool { true }
 }

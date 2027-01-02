@@ -1,4 +1,5 @@
 import CoderModels
+import DesignKit
 import Foundation
 import QueryCache
 import Testing
@@ -134,21 +135,27 @@ struct CompactionSettingsTests {
     // MARK: Validation
 
     @Test("A threshold that is not saved shows again until it is discarded")
-    func keepsUnsavedThresholds() throws {
-        let drafts = SettingsDrafts()
+    func keepsUnsavedThresholds() {
+        var drafts: FormDrafts? = FormDrafts()
+        weak let session = drafts
         func page() -> CompactionSettingsModel {
-            CompactionSettingsModel(cache: QueryCache(sleep: { _ in }), service: makeService { _ in }, drafts: drafts)
+            CompactionSettingsModel(cache: QueryCache(sleep: { _ in }), service: makeService(), drafts: drafts!)
         }
-        page().setDraft("m1", "60")
+        let onScreen = page()
+        // Each render of the parent makes another one, which SwiftUI drops.
+        _ = page()
+        onScreen.setDraft("m1", "60")
         let again = page()
         #expect(again.drafts == ["m1": "60"])
         again.discardDrafts()
         #expect(page().drafts.isEmpty)
+        drafts = nil
+        #expect(session == nil)
     }
 
     @Test("A save that ends after the page opened again keeps what was typed there", arguments: ["70", "60"])
     func lateSaveKeepsNewerThresholds(typed: String) async {
-        let drafts = SettingsDrafts()
+        let drafts = FormDrafts()
         let (gate, open) = AsyncStream<Void>.makeStream()
         func page() -> CompactionSettingsModel {
             CompactionSettingsModel(cache: QueryCache(sleep: { _ in }), service: makeService {

@@ -36,7 +36,17 @@ public final class SkillsListModel {
     /// The "Export all" zip's name without the extension.
     let archiveName: String
 
-    public init(kind: SkillsKind, scope: SkillsScope, canEdit: Bool, archiveName: String = "personal-skills") {
+    /// Weak: the drafts keep the editors, which keep their list.
+    @ObservationIgnored private weak var drafts: FormDrafts?
+    private let owner: String
+
+    /// `owner` names the list in `drafts`. Without drafts a closed editor loses its input.
+    public init(
+        kind: SkillsKind, scope: SkillsScope, canEdit: Bool, archiveName: String = "personal-skills",
+        drafts: FormDrafts? = nil, owner: String = "personal"
+    ) {
+        self.drafts = drafts
+        self.owner = owner
         self.kind = kind
         self.scope = scope
         self.canEdit = canEdit
@@ -150,12 +160,19 @@ public final class SkillsListModel {
     /// The editor for a new skill, or nil at the limit.
     public func makeCreateEditor() -> SkillEditorModel? {
         guard canCreate else { return nil }
-        return SkillEditorModel(mode: .create, list: self)
+        return editor(.create, id: "skill/\(owner)")
     }
 
     /// The editor for an existing skill: edit for editors, view otherwise.
     public func makeEditor(for skill: SkillMetadata) -> SkillEditorModel {
-        SkillEditorModel(mode: canEdit ? .edit(skill.name) : .view(skill.name), list: self)
+        editor(canEdit ? .edit(skill.name) : .view(skill.name), id: "skill/\(owner)/\(skill.id)/\(canEdit)")
+    }
+
+    private func editor(_ mode: SkillEditorModel.Mode, id: String) -> SkillEditorModel {
+        guard let drafts else { return SkillEditorModel(mode: mode, list: self) }
+        let editor = drafts.form(id) { SkillEditorModel(mode: mode, list: self) }
+        editor.list = self
+        return editor
     }
 
     func replace(_ metadata: SkillMetadata) {
