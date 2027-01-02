@@ -3915,7 +3915,13 @@ On the open Duo the system draws the clock and the signs at the top of this colu
   with the system's preview, which keeps every swipe over it. There a swipe works only
   from the 24 pt at the sides. The buttons and the strip always work.
 - Only the shown file and its two neighbours are loaded, and the pictures visible in the
-  strip, because the server has no small versions.
+  strip, because the server has no small versions. A download ends when its file is none
+  of them any more, unless the chat also shows the file.
+- A link in a document always asks first, with the question of P100, because the text on
+  the page need not be the address. Only web links open. This also goes for the system's
+  preview.
+- An animation of more than 8 megapixels shows as a still picture, because the system
+  decodes its frames in full size.
 - The panel's filter stays All, You, Team and Agent. The product owner's demo has no Team,
   but a shared chat can have files of others. It shows only when the files have more than
   one sender.

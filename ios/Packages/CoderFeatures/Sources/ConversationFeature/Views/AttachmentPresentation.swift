@@ -25,8 +25,9 @@ public final class AttachmentPresenter {
         self.loader = loader
     }
 
-    public func open(_ file: ChatFilePart) {
-        viewer = AttachmentViewerModel(opening: file, among: files, loader: loader)
+    /// - Parameter alone: true for a file in the composer, which the chat's list can also have.
+    public func open(_ file: ChatFilePart, alone: Bool = false) {
+        viewer = AttachmentViewerModel(opening: file, among: alone ? [] : files, loader: loader)
     }
 
     func share(_ file: ChatFilePart) async {

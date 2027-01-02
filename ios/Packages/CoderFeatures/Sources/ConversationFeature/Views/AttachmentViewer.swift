@@ -49,6 +49,7 @@ struct AttachmentViewer: View {
             }
         }
         .attachmentExport(actions)
+        .onDisappear { model.close() }
         .onChange(of: model.index) { _, index in
             AccessibilityNotification.Announcement(model.accessibilityLabel(index)).post()
         }
@@ -190,6 +191,7 @@ private struct ViewerStripTile: View {
     let isSelected: Bool
     @Environment(\.displayScale) private var displayScale
     @State private var image: UIImage?
+    @State private var holdsFile = false
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: CoderMetrics.tileSmallRadius, style: .continuous)
@@ -210,11 +212,17 @@ private struct ViewerStripTile: View {
                 guard isRasterImageMediaType(file.mediaType) else { return }
                 if let url {
                     image = await AttachmentThumbnails.image(at: url, maxPixelSize: CoderMetrics.touchTarget * 2 * displayScale)
-                } else if loader.state(file) == .idle {
+                } else {
                     // A tile that only passes by fetches nothing.
                     try? await Task.sleep(for: .milliseconds(200))
-                    if !Task.isCancelled { loader.load(file) }
+                    guard !Task.isCancelled, !holdsFile else { return }
+                    holdsFile = true
+                    loader.hold(file)
                 }
+            }
+            .onDisappear {
+                if holdsFile { loader.release(file) }
+                holdsFile = false
             }
     }
 
@@ -410,7 +418,8 @@ private struct PDFPage: UIViewRepresentable {
     func updateUIView(_ view: PDFView, context: Context) {}
 
     /// Without this the view opens every link of the file by itself, with any scheme.
-    final class Links: NSObject, PDFViewDelegate {
+    @MainActor
+    final class Links: NSObject, @MainActor PDFViewDelegate {
         private let openURL: OpenURLAction
 
         init(openURL: OpenURLAction) { self.openURL = openURL }
@@ -494,7 +503,7 @@ private struct FilePreview: UIViewControllerRepresentable {
 
     func updateUIViewController(_ controller: QLPreviewController, context: Context) {}
 
-    final class Source: NSObject, QLPreviewControllerDataSource, QLPreviewControllerDelegate {
+    final class Source: NSObject, QLPreviewControllerDataSource, @MainActor QLPreviewControllerDelegate {
         private let url: URL
         private let openURL: OpenURLAction
 

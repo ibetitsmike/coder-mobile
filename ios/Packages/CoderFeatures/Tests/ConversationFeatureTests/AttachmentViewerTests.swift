@@ -100,6 +100,57 @@ struct AttachmentViewerTests {
         #expect(requests.all == ["a", "a"])
     }
 
+    @Test("Ends the downloads of files that are no longer near, and all of them when it closes")
+    func obsoleteDownloads() async {
+        let loader = AttachmentLoader(cache: AttachmentCache(root: root)) { [requests] id in
+            do { try await Task.sleep(for: .seconds(60)) } catch { requests.add(id); throw error }
+            return Data()
+        }
+        let ids = ["a", "b", "c", "d", "e", "f"]
+        let model = AttachmentViewerModel(opening: file("a"), among: list(ids), loader: loader)
+        // The transcript shows this one too.
+        loader.load(file("b"))
+        model.show(4)
+        #expect(ids.map { loader.state(file($0)) } == [.idle, .loading, .idle, .loading, .loading, .loading])
+        model.show(3)
+        #expect(ids.map { loader.state(file($0)) } == [.idle, .loading, .loading, .loading, .loading, .idle])
+        model.close()
+        #expect(ids.map { loader.state(file($0)) } == [.idle, .loading, .idle, .idle, .idle, .idle])
+        for _ in 0..<400 where requests.all.count < 5 { try? await Task.sleep(for: .milliseconds(5)) }
+        #expect(!requests.all.contains("b"))
+        #expect(Set(requests.all).isSubset(of: ["a", "c", "d", "e", "f"]))
+    }
+
+    @Test("A file that two views hold loads until both let go")
+    func holds() {
+        let loader = AttachmentLoader(cache: AttachmentCache(root: root)) { _ in
+            try await Task.sleep(for: .seconds(60))
+            return Data()
+        }
+        loader.hold(file("a"))
+        loader.hold(file("a"))
+        loader.release(file("a"))
+        #expect(loader.state(file("a")) == .loading)
+        loader.release(file("a"))
+        #expect(loader.state(file("a")) == .idle)
+    }
+
+    @Test("A file in the composer opens alone, also when the chat has it")
+    func composer() {
+        let presenter = AttachmentPresenter(loader: loader())
+        presenter.files = list(["a", "b"])
+        presenter.open(file("b"), alone: true)
+        #expect(presenter.viewer?.files.map(\.file.fileID) == ["b"])
+        presenter.open(file("b"))
+        #expect(presenter.viewer?.files.count == 2)
+    }
+
+    @Test("A very large animation stays a still picture")
+    func animations() {
+        #expect(PictureDetail.canAnimate(CGSize(width: 1920, height: 1080)))
+        #expect(!PictureDetail.canAnimate(CGSize(width: 12_000, height: 9_000)))
+    }
+
     @Test("Limits the pixels of a zoomed picture")
     func detail() {
         #expect(PictureDetail.longSide(of: CGSize(width: 4000, height: 3000)) == 4000)

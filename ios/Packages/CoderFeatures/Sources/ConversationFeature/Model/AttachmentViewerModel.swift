@@ -16,13 +16,15 @@ public struct AttachmentViewerFile: Hashable, Sendable {
 }
 
 /// The files the viewer pages through and the one it shows. Only that file
-/// and its two neighbours are fetched.
+/// and its two neighbours are fetched, and a download ends when its file is
+/// none of them any more.
 @MainActor
 @Observable
 final class AttachmentViewerModel: Identifiable {
     let files: [AttachmentViewerFile]
     let loader: AttachmentLoader
     private(set) var index: Int
+    @ObservationIgnored private var held: [ChatFilePart] = []
 
     /// Leaves out expired files and repeats of a file. A file the list
     /// lacks, as one in the composer, opens alone.
@@ -54,13 +56,17 @@ final class AttachmentViewerModel: Identifiable {
         loadAround()
     }
 
-    /// A failed file waits for Retry.
     private func loadAround() {
-        for near in [index, index + 1, index - 1] where files.indices.contains(near) {
-            let file = files[near].file
-            if case .failed = loader.state(file) { continue }
-            loader.load(file)
-        }
+        hold([index, index + 1, index - 1].filter(files.indices.contains).map { files[$0].file })
+    }
+
+    /// The viewer has closed.
+    func close() { hold([]) }
+
+    private func hold(_ wanted: [ChatFilePart]) {
+        wanted.forEach(loader.hold)
+        held.forEach(loader.release)
+        held = wanted
     }
 
     func position(_ index: Int) -> String {

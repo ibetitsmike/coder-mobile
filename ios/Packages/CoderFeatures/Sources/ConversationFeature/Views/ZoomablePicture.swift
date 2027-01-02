@@ -9,6 +9,10 @@ import VisionKit
 enum PictureDetail {
     /// About 96 MB once decoded.
     static let maximumPixels: CGFloat = 24_000_000
+    /// About 32 MB for a frame. The system decodes the frames of an animation in full size.
+    static let maximumAnimatedPixels: CGFloat = 8_000_000
+
+    static func canAnimate(_ size: CGSize) -> Bool { size.width * size.height <= maximumAnimatedPixels }
 
     /// The longest side of a decode with all the detail the limit allows.
     static func longSide(of size: CGSize) -> CGFloat {
@@ -114,7 +118,7 @@ final class ZoomablePictureView: UIScrollView, UIScrollViewDelegate {
             screenImage = image
             picture.image = image
             fit()
-            if AccessibilitySettings.animatedImagesEnabled {
+            if AccessibilitySettings.animatedImagesEnabled, PictureDetail.canAnimate(pixels) {
                 animation = PictureAnimation(url: url) { [weak self] in self?.picture.image = $0 }
             }
             guard ImageAnalyzer.isSupported, animation == nil,
