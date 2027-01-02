@@ -997,6 +997,18 @@ class ChatSelectionTest {
         assertEquals("empty", right.shown)
     }
 
+    @Test fun `a rotation keeps Settings over an automation`() {
+        for (wide in listOf(true, false)) {
+            val selection = ChatSelection().apply { fit(wide); openAutomation(ref); openSettingsFromPanel() }
+            val again = restored(selection).apply { fit(wide) }
+            assertEquals(HomeSection.Settings, again.section)
+            assertFalse(again.automations)
+            again.backFromSettings()
+            assertTrue(again.automations)
+            assertEquals(ref, again.automation)
+        }
+    }
+
     @Test fun `Settings below a form or a chat gives way to the page below it`() {
         val wrong = mutableListOf<String>()
         var count = 0

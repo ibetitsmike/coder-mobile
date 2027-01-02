@@ -747,7 +747,7 @@ internal class ChatSelection {
                 val organization = saved.getOrNull(12)?.takeIf(::validResourceId)
                 val id = saved.getOrNull(13)?.takeIf(::validResourceId)
                 automation = if (organization != null && id != null) AutomationRef(organization, id) else null
-                automations = saved.getOrNull(11).toBoolean() || automation != null && saved.getOrNull(18).isNullOrEmpty()
+                automations = saved.getOrNull(11).toBoolean()
                 feedback = saved.getOrNull(14).toBoolean()
                 automationForm = saved.getOrNull(15)?.ifEmpty { null }
                 automationChatId = saved.getOrNull(16)?.takeIf(::validResourceId)
