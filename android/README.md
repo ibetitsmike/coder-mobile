@@ -5,7 +5,7 @@ This is the native Kotlin and Jetpack Compose client. It runs on Android 13
 
 ## Try it offline
 
-Choose **Try the Demo** on Welcome to explore sample chats, send a message,
+Choose **Try a demo** on Welcome to explore sample chats, send a message,
 review a diff, or restart a workspace. Replies are scripted and commands do
 not run. The Demo badge identifies the sample account. **Settings > Exit Demo**
 returns to Welcome. A new demo starts with the original samples.
@@ -302,8 +302,7 @@ marks it read on the deployment. Scroll up to load earlier messages, expand
 reasoning or tool output, and use the down arrow to return to the latest
 message. The conversation follows new replies until you scroll up. Sending a
 message returns you to the latest turn. The stream closes when you leave the
-chat. On reconnect, it resumes from the last applied snapshot. The chats on
-Welcome are examples.
+chat. On reconnect, it resumes from the last applied snapshot.
 
 The newest answer shows when it was finished. For an earlier one, hold the
 buttons under your message.
