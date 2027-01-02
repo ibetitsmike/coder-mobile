@@ -1,28 +1,34 @@
 package com.coder.agents.ui
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.Placeable
+import androidx.compose.ui.layout.layoutId
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import com.coder.agents.R
 import com.coder.agents.chats.ChatStatus
@@ -38,7 +44,9 @@ internal data class ChatRowData(
     val unread: Boolean,
     val lineCounts: AnnotatedString?,
     val openPr: Boolean,
-    // The chat's estimated cost, on screens the deployment prices it (screen 16).
+    val mergedPr: Boolean,
+    val project: String?,
+    // The chat's estimated cost, which only screen readers say here.
     val cost: String? = null,
     // The unpriced request note (ChatCostTooltip) that explains the badge.
     val costNote: String? = null,
@@ -46,118 +54,117 @@ internal data class ChatRowData(
     val shared: Boolean = false,
     val hasOpenQuestion: Boolean = false,
 ) {
-    @Composable
-    fun badge(): String? = if (status == ChatStatus.RequiresAction) shownChatStatus(status) else null
+    private val badge: String? @Composable get() = if (status == ChatStatus.RequiresAction) shownChatStatus(status) else null
+
+    /** The row has "Needs you" in front of its text, unless the text already is the question. */
+    val needsYou: Boolean @Composable get() = status == ChatStatus.RequiresAction &&
+        activity?.startsWith(stringResource(R.string.tool_asked, "").trim()) != true
+
+    val detail: String? get() = activity ?: statusLabel.takeUnless { status == ChatStatus.RequiresAction }
 
     @Composable
     fun description(): String {
-        val label = badge() ?: statusLabel
+        val label = badge ?: statusLabel
         return listOfNotNull(
             title,
             label,
+            project?.let { stringResource(R.string.chat_row_project, it) },
             if (hasOpenQuestion) stringResource(R.string.chat_row_question) else null,
             activity?.takeUnless { it == label || it == statusLabel },
             if (openPr) stringResource(R.string.pull_request_open) else null,
+            if (mergedPr) stringResource(R.string.pull_request_merged) else null,
+            lineCounts?.text,
             time,
             cost,
             costNote,
-            if (unread) stringResource(R.string.chat_row_unread) else lineCounts?.text,
+            if (unread) stringResource(R.string.chat_row_unread) else null,
             if (shared) stringResource(R.string.chat_row_shared) else null,
         ).joinToString(", ")
     }
 }
 
 @Composable
-internal fun ChatRow(row: ChatRowData, pane: Boolean, hasDisclosure: Boolean) {
-    val colors = CoderTheme.colors
+internal fun ChatRow(row: ChatRowData, hasDisclosure: Boolean) {
     val type = CoderTheme.type
     val largeText = LocalDensity.current.fontScale > largeTextScale
-    val errored = row.status == ChatStatus.Error
-    val inset = if (pane) 12.dp else 16.dp
-
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 64.dp)
-            .padding(start = inset, end = if (hasDisclosure) 0.dp else inset, top = 10.dp, bottom = 10.dp),
-        horizontalArrangement = Arrangement.spacedBy(if (pane) 12.dp else 14.dp),
-        verticalAlignment = Alignment.CenterVertically,
+        Modifier.fillMaxWidth().heightIn(min = 61.dp)
+            .padding(start = rowInset, end = if (hasDisclosure) 0.dp else rowInset, top = 10.dp, bottom = 9.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Box(
-            Modifier.size(24.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            ChatStatusSlot(row.status)
+        val line = with(LocalDensity.current) { type.rowTitle.lineHeight.toDp() }
+        Box(Modifier.width(20.dp).height(line), contentAlignment = Alignment.Center) { ChatSymbol(row) }
+        Column(Modifier.weight(1f)) {
+            Text(row.title, style = type.rowTitle, maxLines = if (largeText) Int.MAX_VALUE else 1, overflow = TextOverflow.Ellipsis)
+            if (largeText) FlowRow(horizontalArrangement = Arrangement.spacedBy(detailGap), itemVerticalAlignment = Alignment.CenterVertically) {
+                ChatDetails(row, largeText = true)
+            } else ChatDetailLine { ChatDetails(row, largeText = false) }
         }
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(row.title, style = type.listTitle, maxLines = if (largeText) 2 else 1, overflow = TextOverflow.Ellipsis)
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                if (row.hasOpenQuestion) {
-                    Icon(
-                        painterResource(R.drawable.ic_tool_question),
-                        null,
-                        Modifier.size(14.dp),
-                        colors.contentSecondary,
-                    )
-                }
-                if (row.openPr) {
-                    Icon(
-                        painterResource(R.drawable.ic_pull_request),
-                        null,
-                        Modifier.size(14.dp),
-                        colors.contentSuccess,
-                    )
-                }
-                Text(
-                    row.activity ?: row.statusLabel,
-                    Modifier.weight(1f, fill = false),
-                    style = type.listSupporting,
-                    color = if (errored) colors.contentDestructive else colors.contentSecondary,
-                    maxLines = if (largeText) 2 else 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                if (row.cost != null) {
-                    Text(row.cost, style = type.mono, color = colors.contentSecondary, maxLines = 1)
-                    if (row.costNote != null) Icon(painterResource(R.drawable.ic_error), null, Modifier.size(11.dp), colors.contentWarning)
-                }
-            }
-            if (largeText) Trailing(row, largeText = true)
-        }
-        if (!largeText) Trailing(row)
     }
 }
 
+private val detailGap = 8.dp
+
+private enum class ChatDetail { Project, Text }
+
 @Composable
-private fun Trailing(row: ChatRowData, largeText: Boolean = false) {
+private fun ChatDetails(row: ChatRowData, largeText: Boolean) {
     val colors = CoderTheme.colors
-    val caption = CoderTheme.type.caption
-    val badge = row.badge()
-    Column(horizontalAlignment = if (largeText) Alignment.Start else Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            if (badge != null) RowMarker(row)
-            Text(row.time, style = caption, color = colors.contentSecondary)
+    val style = CoderTheme.type.listSupporting
+    // The text of an error at the largest size could otherwise fill the whole page.
+    val lines = if (largeText) 8 else 1
+    @Composable
+    fun part(icon: Int?, tint: Color, text: AnnotatedString?, modifier: Modifier = Modifier) {
+        Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            if (icon != null) Icon(painterResource(icon), null, Modifier.size(14.dp), tint)
+            if (text != null) Text(text, style = style, color = tint, maxLines = lines, overflow = TextOverflow.Ellipsis)
         }
-        // The shared icon sits beside the marker at the bottom of the right
-        // column (ChatTreeNode.tsx:386-391, docs/06 section 3.6).
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            if (row.shared) {
-                Icon(painterResource(R.drawable.ic_shared), stringResource(R.string.chat_row_shared),
-                    Modifier.size(14.dp), tint = colors.contentSecondary)
-            }
-            if (badge != null) {
-                Surface(shape = RoundedCornerShape(6.dp), color = colors.badgeOrangeSurface,
-                    border = BorderStroke(1.dp, colors.badgeOrangeBorder)) {
-                    Text(badge, style = caption, color = colors.contentWarning,
-                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp))
-                }
-            } else RowMarker(row)
+    }
+    if (row.needsYou) part(null, colors.contentWarning, AnnotatedString(stringResource(R.string.widget_needs_you)))
+    row.project?.let { part(R.drawable.ic_folder, colors.contentSecondary, AnnotatedString(it), Modifier.layoutId(ChatDetail.Project)) }
+    when {
+        row.openPr -> part(R.drawable.ic_pull_request, colors.contentSuccess, row.lineCounts)
+        row.mergedPr -> part(R.drawable.ic_git_merge, colors.gitMerged, row.lineCounts)
+        row.lineCounts != null -> part(null, colors.contentSecondary, row.lineCounts)
+    }
+    if (row.shared) part(R.drawable.ic_shared, colors.contentSecondary, null)
+    if (row.hasOpenQuestion) part(R.drawable.ic_tool_question, colors.contentSecondary, null)
+    row.detail?.let {
+        part(null, if (row.status == ChatStatus.Error) colors.contentDestructive else colors.contentSecondary, AnnotatedString(it),
+            Modifier.layoutId(ChatDetail.Text))
+    }
+}
+
+/** One line in which the text is cut first, then the project. */
+@Composable
+private fun ChatDetailLine(content: @Composable () -> Unit) = Layout(content) { measurables, constraints ->
+    val gap = detailGap.roundToPx()
+    val placed = arrayOfNulls<Placeable>(measurables.size)
+    var room = constraints.maxWidth + gap
+    for ((index, part) in measurables.withIndex().sortedBy { (it.value.layoutId as? ChatDetail)?.ordinal ?: -1 }) {
+        if (room <= gap) break
+        placed[index] = part.measure(Constraints(maxWidth = room - gap)).also { room -= it.width + gap }
+    }
+    val height = placed.maxOfOrNull { it?.height ?: 0 } ?: 0
+    layout(constraints.maxWidth, height) {
+        var x = 0
+        for (part in placed.filterNotNull()) {
+            part.placeRelative(x, (height - part.height) / 2)
+            x += part.width + gap
         }
     }
 }
 
 @Composable
-private fun RowMarker(row: ChatRowData) {
-    when {
-        row.unread -> Box(Modifier.size(8.dp).background(CoderTheme.colors.contentLink, CircleShape))
-        row.lineCounts != null -> Text(row.lineCounts, style = CoderTheme.type.mono)
+private fun ChatSymbol(row: ChatRowData) {
+    val own = row.status.working || row.status == ChatStatus.Error || row.status == ChatStatus.Paused
+    val blue = CoderTheme.colors.contentLink
+    if (row.unread && !own) return Box(Modifier.size(10.dp).background(blue, CircleShape))
+    Box {
+        ChatStatusSlot(row.status)
+        // Nothing else on the row says that it is unread.
+        if (row.unread) Box(Modifier.align(Alignment.TopEnd).offset(3.dp, (-3).dp).size(10.dp)
+            .background(CoderTheme.colors.surfacePrimary, CircleShape).padding(1.dp).background(blue, CircleShape))
     }
 }
 
@@ -182,10 +189,10 @@ internal fun shownChatStatus(status: ChatStatus): String? =
 internal fun ChatStatusSlot(status: ChatStatus) {
     val colors = CoderTheme.colors
     when (status) {
-        ChatStatus.Running, ChatStatus.Interrupting -> CoderSpinner()
+        ChatStatus.Running, ChatStatus.Interrupting -> CoderSpinner(tint = colors.contentSecondary)
         ChatStatus.Error -> Icon(painterResource(R.drawable.ic_error), null, Modifier.size(20.dp), tint = colors.contentDestructive)
-        ChatStatus.Paused -> Icon(painterResource(R.drawable.ic_pause), null, Modifier.size(20.dp), tint = colors.contentSecondary)
-        ChatStatus.RequiresAction -> Icon(painterResource(R.drawable.ic_agents), null, Modifier.size(20.dp), tint = colors.contentPrimary)
+        ChatStatus.Paused -> Icon(painterResource(R.drawable.ic_pause), null, Modifier.size(20.dp), tint = colors.contentWarning)
+        ChatStatus.RequiresAction -> Icon(painterResource(R.drawable.ic_agents), null, Modifier.size(20.dp), tint = colors.contentWarning)
         ChatStatus.Waiting -> Icon(painterResource(R.drawable.ic_check), null, Modifier.size(20.dp), tint = colors.contentSecondary)
         is ChatStatus.Unknown -> Unit
     }

@@ -75,7 +75,7 @@ internal fun WideGitList(views: GitViews, selected: GitView?, result: Result<Lis
                         Modifier.padding(top = 16.dp, bottom = 10.dp).semantics { heading() }, style = type.label, color = colors.contentSecondary)
                 }
                 items(files, key = { it.path }) { file ->
-                    Column(Modifier.listCard(file === files.first(), file === files.last(), 14.dp, filled = false)) {
+                    Column(Modifier.listCard(file === files.first(), file === files.last(), 14.dp)) {
                         if (file !== files.first()) HorizontalDivider(color = colors.borderDefault)
                         WideFileRow(file) { onFile(file.path) }
                     }

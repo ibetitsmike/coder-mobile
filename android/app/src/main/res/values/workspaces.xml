@@ -23,7 +23,7 @@
         <item quantity="one">Show %1$d Workspace</item>
         <item quantity="other">Show %1$d Workspaces</item>
     </plurals>
-    <string name="ws_agent">Agent</string>
+    <string name="ws_open_chat_of">Open chat of %1$s</string>
     <string name="ws_dormant">Dormant</string>
     <string name="ws_create">Create a workspace</string>
     <string name="ws_create_body">A workspace is your personal, customizable development environment.</string>
@@ -31,7 +31,7 @@
     <string name="ws_create_denied">No workspaces</string>
     <string name="ws_create_denied_body">You don\'t have permission to create workspaces. Contact your administrator if you need workspace access.</string>
     <string name="ws_dashboard">Open Dashboard</string>
-    <string name="ws_seconds">%1$ds</string>
+    <string name="ws_hours">%1$dhr</string>
     <string name="ws_never">Never</string>
     <string name="ws_used_now">%1$s · used just now</string>
     <string name="ws_used">%1$s · used %2$s ago</string>

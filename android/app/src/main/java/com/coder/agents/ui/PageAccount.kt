@@ -1,9 +1,9 @@
 package com.coder.agents.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.LocalTextStyle
@@ -58,10 +58,11 @@ internal fun PageAccountButton(
             },
         contentAlignment = Alignment.Center,
     ) {
-        if (demo) DemoPicture(40.dp, radius = 8.dp) else Avatar(host, avatar, 40.dp, initials = initials, radius = 8.dp)
+        Box(Modifier.size(44.dp).background(colors.surfaceRaised, CircleShape).border(1.dp, colors.borderDefault, CircleShape))
+        if (demo) DemoPicture(36.dp, radius = 18.dp) else Avatar(host, avatar, 36.dp, initials = initials, radius = 18.dp)
         if (limited) {
             Box(
-                Modifier.align(Alignment.TopEnd).offset(x = 2.dp, y = (-2).dp)
+                Modifier.align(Alignment.TopEnd)
                     .size(16.dp).background(colors.contentWarning, CircleShape),
                 contentAlignment = Alignment.Center,
             ) {
