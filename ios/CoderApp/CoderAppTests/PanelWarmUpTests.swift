@@ -86,6 +86,29 @@ struct PanelWarmUpTests {
         #expect(window.gestureRecognizers?.contains { $0 is TouchWatch } != true)
     }
 
+    @Test func aFingerCountsAsInputUntilItIsUp() {
+        let watch = TouchWatch()
+        let finger = UITouch()
+        let event = UIEvent()
+        watch.touchesBegan([finger], with: event)
+        #expect(watch.wasTouched)
+        watch.forget()
+        #expect(watch.wasTouched, "It rests on the screen.")
+        watch.touchesEnded([finger], with: event)
+        #expect(watch.wasTouched, "It was down in this moment.")
+        watch.forget()
+        #expect(!watch.wasTouched)
+
+        watch.touchesBegan([finger], with: event)
+        watch.touchesCancelled([finger], with: event)
+        watch.forget()
+        #expect(watch.wasTouched, "A menu took it.")
+        watch.touchesBegan([finger], with: event)
+        watch.touchesEnded([finger], with: event)
+        watch.forget()
+        #expect(!watch.wasTouched)
+    }
+
     // MARK: Effects
 
     private final class Calls: @unchecked Sendable {

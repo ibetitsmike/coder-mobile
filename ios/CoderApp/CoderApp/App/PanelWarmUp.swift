@@ -134,6 +134,8 @@ final class AppActivity {
 /// Sees every touch of a window and takes none.
 final class TouchWatch: UIGestureRecognizer {
     private var down: Set<UITouch> = []
+    /// A menu took the finger, which can still be down. The next touch tells.
+    private var isTaken = false
     private(set) var wasTouched = false
 
     init() {
@@ -142,18 +144,22 @@ final class TouchWatch: UIGestureRecognizer {
         delaysTouchesEnded = false
     }
 
-    func forget() { wasTouched = !down.isEmpty }
+    func forget() { wasTouched = isTaken || !down.isEmpty }
 
     override func canPrevent(_ other: UIGestureRecognizer) -> Bool { false }
     override func canBePrevented(by other: UIGestureRecognizer) -> Bool { false }
 
     override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
         down.formUnion(touches)
+        isTaken = false
         wasTouched = true
     }
 
     override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent) { lift(touches) }
-    override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent) { lift(touches) }
+    override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent) {
+        isTaken = true
+        lift(touches)
+    }
 
     override func reset() {
         super.reset()
