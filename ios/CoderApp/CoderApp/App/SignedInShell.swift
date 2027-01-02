@@ -235,7 +235,12 @@ struct SignedInShell: View {
             .environment(\.openAPIKeysSettings, openAPIKeysSettings)
             .id(newChatGeneration)
         }
-        .sheet(isPresented: $showsNewWorkspace) { CreateWorkspaceView(templates: session.workspaceTemplates, onCreated: openWorkspace) }
+        .sheet(isPresented: $showsNewWorkspace) {
+            CreateWorkspaceView(templates: session.workspaceTemplates) { workspace in
+                place.show(.workspaces)
+                openWorkspace(workspace)
+            }
+        }
         .sheet(isPresented: $showingSwitcher) {
             NavigationStack {
                 AccountSwitcherView(
