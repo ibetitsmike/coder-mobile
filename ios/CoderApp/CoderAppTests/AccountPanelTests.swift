@@ -11,7 +11,8 @@ extension DemoShellTests {
 @Suite("Account panel and Settings over the tabs", .serialized)
 struct AccountPanelTests {
     @Test func panelHidesTheTabs() async throws {
-        let labels = try await labels(argument: "CoderOpenAccountPanel", value: true, until: "Exit Demo")
+        let labels = try await labels(argument: "CoderOpenAccountPanel", value: true, until: "Help & support")
+        #expect(labels.contains("Exit Demo"))
         #expect(labels.contains("Settings"))
         #expect(labels.contains { $0.hasPrefix("Notifications") })
         #expect(!labels.contains("Search chats"))
@@ -26,7 +27,7 @@ struct AccountPanelTests {
 
     @Test func tabsAreReadWithoutThem() async throws {
         let labels = try await labels(argument: "CoderInitialTab", value: "agents", until: "Search chats")
-        #expect(!labels.contains("Exit Demo"))
+        #expect(!labels.contains("Help & support"))
         let read = labels.filter { ["Agents", "Projects", "Workspaces", "New chat"].contains($0) }
         // The first is the page's title.
         #expect(read == ["Agents", "New chat", "Agents", "Projects", "Workspaces"], "\(read)")
@@ -34,9 +35,9 @@ struct AccountPanelTests {
 
     @Test(arguments: [(ShellLayout.compact, CGSize(width: 393, height: 852)), (.regular, CGSize(width: 1000, height: 700))])
     func theBadgeLeavesTheDemoAtOnce(layout: ShellLayout, size: CGSize) async throws {
-        _ = try await labels(argument: "CoderInitialTab", value: "agents", until: "Exit demo", layout: layout, size: size) { window in
+        _ = try await labels(argument: "CoderInitialTab", value: "agents", until: "Exit Demo", layout: layout, size: size) { window in
             var seen: Set<ObjectIdentifier> = []
-            let badge = find("Exit demo", in: window, seen: &seen)
+            let badge = find("Exit Demo", in: window, seen: &seen)
             #expect(badge.map { $0.accessibilityFrame.height >= 44 } == true)
             #expect(badge?.accessibilityActivate() == true)
             var left = false

@@ -322,10 +322,15 @@ public struct AppearanceConfig: Codable, Hashable, Sendable {
         self.supportLinks = supportLinks
     }
 
-    /// The links of the Agents page's account menu: those not meant for the
-    /// navbar (`UserSidebarFooter.tsx:41-45`), else the deployment's docs.
+    /// The first support link of each name, else the deployment's docs. Those
+    /// for the web's navbar are among them, because the app has no navbar.
     public var panelLinks: [LinkConfig] {
-        let links = (supportLinks ?? []).filter { $0.location != "navbar" && $0.url != nil }
+        var names: Set<String> = []
+        let links = (supportLinks ?? []).compactMap { link -> LinkConfig? in
+            var link = link
+            link.name = link.name.trimmingCharacters(in: .whitespacesAndNewlines)
+            return link.url != nil && !link.name.isEmpty && names.insert(link.name).inserted ? link : nil
+        }
         if !links.isEmpty { return links }
         return [LinkConfig(name: "Documentation", target: docsURL ?? "")].filter { $0.url != nil }
     }
@@ -345,9 +350,13 @@ public struct LinkConfig: Codable, Hashable, Sendable {
         self.location = location
     }
 
-    /// Nil for a target the app cannot open, such as a path.
+    /// Nil unless it is a web address. The deployment writes the target, and
+    /// the system would hand any other scheme to an app on the device.
     public var url: URL? {
-        URL(string: target).flatMap { $0.scheme == nil ? nil : $0 }
+        guard let url = URL(string: target), ["http", "https"].contains(url.scheme?.lowercased()),
+              url.host()?.isEmpty == false, url.user() == nil, url.password() == nil
+        else { return nil }
+        return url
     }
 }
 
