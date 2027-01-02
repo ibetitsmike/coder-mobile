@@ -12,6 +12,10 @@ public struct ProjectsService: Sendable {
     /// One page of a project's chats: `GET /api/v2/chats` with `project_id`,
     /// `limit=50` and the list `q` (`queries/chats.ts:1398-1423`).
     public var chats: @Sendable (_ projectID: String, _ q: String, _ offset: Int) async throws -> [Chat]
+    /// The chat search of the chat list, `limit=50` and `q`, with `project_id`.
+    public var search: @Sendable (_ projectID: String, _ q: String) async throws -> [Chat]
+    /// An organization's automations. Empty where the deployment has none.
+    public var automations: @Sendable (_ organizationID: String) async throws -> [Automation]
     /// `getChatCost` for a chat's cost tree.
     public var cost: @Sendable (_ rootChatID: String) async throws -> ChatCost
     public var create: @Sendable (_ organizationID: String, CreateChatProjectRequest) async throws -> ChatProject
@@ -32,6 +36,8 @@ public struct ProjectsService: Sendable {
         organizations: @escaping @Sendable () async throws -> [Organization],
         entitlements: @escaping @Sendable () async throws -> Entitlements = { .unlicensed },
         chats: @escaping @Sendable (String, String, Int) async throws -> [Chat] = { _, _, _ in [] },
+        search: @escaping @Sendable (String, String) async throws -> [Chat] = { _, _ in [] },
+        automations: @escaping @Sendable (String) async throws -> [Automation] = { _ in [] },
         cost: @escaping @Sendable (String) async throws -> ChatCost = { _ in throw URLError(.unsupportedURL) },
         create: @escaping @Sendable (String, CreateChatProjectRequest) async throws -> ChatProject = { _, _ in throw URLError(.unsupportedURL) },
         update: @escaping @Sendable (ChatProject, UpdateChatProjectRequest) async throws -> ChatProject = { _, _ in throw URLError(.unsupportedURL) },
@@ -57,6 +63,8 @@ public struct ProjectsService: Sendable {
         self.organizations = organizations
         self.entitlements = entitlements
         self.chats = chats
+        self.search = search
+        self.automations = automations
         self.cost = cost
         self.create = create
         self.update = update
@@ -78,6 +86,17 @@ public struct ProjectsService: Sendable {
             entitlements: { try await client.getEntitlements() },
             chats: { projectID, q, offset in
                 try await client.send(API.getChats(limit: ChatProjectPageLimit, offset: offset, q: q, projectID: projectID))
+            },
+            search: { projectID, q in
+                try await client.send(API.getChats(limit: ProjectChatSearch.limit, q: q, projectID: projectID))
+            },
+            automations: { organizationID in
+                do {
+                    return try await client.send(API.getAutomations(organizationID: organizationID, filter: AutomationFilter())).automations
+                } catch let error as APIError where error.status == 404 {
+                    // The server is older or has turned the experiment off (DECISIONS P85).
+                    return []
+                }
             },
             cost: { try await client.send(API.getChatCost(chatID: $0)) },
             create: { organizationID, request in
