@@ -127,7 +127,7 @@ internal class MarkdownEngine(private val context: Context) {
             connection.get(3, TimeUnit.SECONDS)
         } catch (e: TimeoutException) {
             // A late bind would otherwise own the process's only connection indefinitely.
-            connection.addListener({ runCatching { connection.get().close() } }, context.mainExecutor)
+            connection.addListener({ val _ = runCatching { connection.get().close() } }, context.mainExecutor)
             throw e
         }
     }

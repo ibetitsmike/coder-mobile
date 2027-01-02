@@ -263,7 +263,7 @@ internal fun ChatEditor(
     val maxHeight = with(LocalDensity.current) { (LocalWindowInfo.current.containerSize.height.toDp() * 0.4f).coerceAtLeast(editorHeight) }
     val style = type.prose.copy(lineHeight = 23.sp)
     val focusManager = LocalFocusManager.current
-    BasicTextField(
+    @Suppress("DEPRECATION") BasicTextField(
         value = field, onValueChange = onChange, enabled = enabled,
         visualTransformation = skillStyles(draft, colors.surfaceQuaternary, colors.contentPrimary),
         textStyle = style.copy(color = if (muted) colors.contentSecondary else colors.contentPrimary),

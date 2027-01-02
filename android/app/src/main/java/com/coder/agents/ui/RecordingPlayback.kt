@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -137,10 +138,12 @@ private fun VideoSurface(player: MediaPlayer, detach: () -> Unit) {
                 Icon(painterResource(if (playing) R.drawable.ic_pause else R.drawable.ic_start), label, Modifier.size(20.dp))
             }
             val seek = stringResource(R.string.video_position)
-            Slider(position.toFloat(), {
+            val slider = remember(duration) { SliderState(position.toFloat(), trackRange = 0f..duration.toFloat()) }
+            slider.value = position.toFloat()
+            Slider(slider, {
                 seeking = true
                 position = it.roundToInt()
-            }, Modifier.weight(1f).sliderName(seek), valueRange = 0f..duration.toFloat(), onValueChangeFinished = {
+            }, Modifier.weight(1f).sliderName(seek), onValueChangeFinished = {
                 player.seekTo(position.toLong(), MediaPlayer.SEEK_CLOSEST)
                 seeking = false
             })

@@ -217,7 +217,7 @@ internal class ChatSharingModel(
                     // and leaves the sheet to Retry.
                     val fresh = runCatching { source.chatAcl(chat.id) }
                     acl = fresh.getOrNull()
-                    fresh.getOrThrow()
+                    val _ = fresh.getOrThrow()
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {

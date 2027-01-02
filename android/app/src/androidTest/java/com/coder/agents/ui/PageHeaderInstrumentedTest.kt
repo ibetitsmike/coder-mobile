@@ -96,7 +96,7 @@ class PageHeaderInstrumentedTest {
 
     private fun setFontScale(scale: Float) {
         val output = automation.executeShellCommand("settings put system font_scale $scale")
-        output.use { descriptor ->
+        val _ = output.use { descriptor ->
             FileInputStream(descriptor.fileDescriptor).bufferedReader().use { it.readText() }
         }
     }

@@ -439,8 +439,7 @@ extension EnvironmentValues {
 struct PaneShift {
     var isRailOpen = false
     var isListOpen = false
-    var railTravel: CGFloat = 0
-    var listTravel: CGFloat = 0
+    var edges = DetailEdges()
 
     /// For what takes its new place at once.
     var still: PaneShift { PaneShift(isRailOpen: isRailOpen, isListOpen: isListOpen) }
@@ -480,7 +479,7 @@ private struct PaneOffset: ViewModifier, Animatable {
 
     func body(content: Content) -> some View {
         content.offset(
-            x: (rail - (shift.isRailOpen ? 1 : 0)) * shift.railTravel + (list - (shift.isListOpen ? 1 : 0)) * shift.listTravel
+            x: shift.edges.edge(rail: rail, list: list) - shift.edges.edge(rail: shift.isRailOpen ? 1 : 0, list: shift.isListOpen ? 1 : 0)
         )
     }
 }
@@ -532,11 +531,10 @@ struct TwoPane<Leading: View, Detail: View>: View {
                 rail + (hasList ? list : 0), in: width, trailing: columnWidth + (movesInside ? PaneMetrics.minimumPane : 0)
             )
         }
-        return PaneShift(
-            isRailOpen: railWidth > 0, isListOpen: showsLeading,
-            railTravel: edge(rail: railTravel, hasList: showsLeading) - edge(rail: 0, hasList: showsLeading),
-            listTravel: edge(rail: railWidth, hasList: true) - edge(rail: railWidth, hasList: false)
-        )
+        return PaneShift(isRailOpen: railWidth > 0, isListOpen: showsLeading, edges: DetailEdges(
+            alone: edge(rail: 0, hasList: false), besideRail: edge(rail: railTravel, hasList: false),
+            besideList: edge(rail: 0, hasList: true), besideBoth: edge(rail: railTravel, hasList: true)
+        ))
     }
 
     @Environment(\.railTravel) private var railTravel

@@ -138,7 +138,7 @@ class PortForwardHostTest {
         assertTrue(view.offersPorts)
         assertFalse(view.copy(region = null).offersPorts)
         assertFalse(view.copy(record = view.record!!.copy(agent = "c")).offersPorts)
-        assertFalse(view.copy(record = view.record!!.copy(agent = "missing")).offersPorts)
+        assertFalse(view.copy(record = view.record.copy(agent = "missing")).offersPorts)
     }
 
     @Test fun `a stopped workspace starts, or updates when the template requires it`() {

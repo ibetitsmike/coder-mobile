@@ -1,9 +1,16 @@
 import Darwin
 import DesignKit
+import ProjectsFeature
+import QueryCache
 import SwiftUI
 import Testing
 import UIKit
 @testable import CoderApp
+
+/// A page over the one below it.
+@MainActor
+@Observable
+private final class PageStack { var path = [1] }
 
 extension DemoShellTests {
 /// What VoiceOver reads on a phone while the account panel or Settings covers the tabs.
@@ -50,6 +57,66 @@ struct AccountPanelTests {
         }
     }
 
+    /// Its page has neither a navigation bar nor its own button there, as the way back is in the column.
+    @Test func voiceOversEscapeLeadsFromAWorkspaceBackToItsChat() async throws {
+        _ = try await labels(
+            argument: "CoderInitialTab", value: "agents", until: "New chat", layout: .regular, size: CGSize(width: 1000, height: 700)
+        ) { window in
+            for label in ["Add rate limiting", "Open workspace"] {
+                let button = await element(label, in: window)
+                #expect(button?.accessibilityActivate() == true, "\(label)")
+            }
+            let row = await element("Startup logs", in: window)
+            #expect(row.map(escapes) == true)
+            let pill = await element("Open workspace", in: window)
+            #expect(pill != nil)
+        }
+    }
+
+    @Test func voiceOversEscapeLeadsFromAProjectBackToItsChat() async throws {
+        buildAccessibilityTree()
+        let pages = PageStack()
+        let model = ProjectPageModel(
+            projectID: ProjectsHarness.platformID, cache: QueryCache(), service: ProjectsHarness.service(search: .results),
+            currentUserID: ProjectsHarness.userID
+        )
+        let scene = try #require(UIApplication.shared.connectedScenes.lazy.compactMap { $0 as? UIWindowScene }.first)
+        let window = UIWindow(windowScene: scene)
+        window.rootViewController = UIHostingController(rootView: NavigationStack(path: Bindable(pages).path) {
+            Text(verbatim: "The chat").navigationDestination(for: Int.self) { _ in
+                ProjectPageView(model: model, onOpenChat: { _ in }, onNewChat: { _ in }, onDeleted: {})
+            }
+        }
+        .environment(\.shellLayout, .regular))
+        window.makeKeyAndVisible()
+        defer { window.isHidden = true }
+        let row = await element("skills", in: window)
+        #expect(row.map(escapes) == true)
+        for _ in 0..<60 where !pages.path.isEmpty { try await Task.sleep(for: .milliseconds(100)) }
+        #expect(pages.path.isEmpty)
+    }
+
+    private func element(_ text: String, in window: UIWindow) async -> NSObject? {
+        for _ in 0..<60 {
+            var seen: Set<ObjectIdentifier> = []
+            if let found = find(in: window, seen: &seen, where: { $0.contains(text) }) { return found }
+            try? await Task.sleep(for: .milliseconds(100))
+        }
+        return nil
+    }
+
+    /// As VoiceOver asks: the element first, then what contains it.
+    private func escapes(from element: NSObject) -> Bool {
+        let container = NSSelectorFromString("accessibilityContainer")
+        var target: NSObject? = element
+        while let current = target {
+            if current.accessibilityPerformEscape() { return true }
+            let next = current.responds(to: container) ? current.perform(container)?.takeUnretainedValue() as? NSObject : nil
+            target = next ?? (current as? UIResponder)?.next
+        }
+        return false
+    }
+
     @Test func theBarKeepsTouchesFromTheRowsBehindIt() async throws {
         _ = try await labels(argument: "CoderInitialTab", value: "agents", until: "Search chats") { window in
             #expect(reachesTheList(196, 400, in: window))
@@ -82,12 +149,7 @@ struct AccountPanelTests {
 
     private func labels(argument: String, value: Any, until expected: String,
                         layout: ShellLayout = .compact, size: CGSize = CGSize(width: 393, height: 852), check: (UIWindow) async -> Void = { _ in }) async throws -> [String] {
-        // SwiftUI builds its accessibility tree only for an assistive
-        // client; this is the switch XCUITest flips.
-        if let lib = dlopen("/usr/lib/libAccessibility.dylib", RTLD_NOW), let sym = dlsym(lib, "_AXSSetAutomationEnabled") {
-            typealias SetEnabled = @convention(c) (Int32) -> Void
-            unsafeBitCast(sym, to: SetEnabled.self)(1)
-        }
+        buildAccessibilityTree()
         UserDefaults.standard.set(value, forKey: argument)
         defer { UserDefaults.standard.removeObject(forKey: argument) }
         let scene = try #require(UIApplication.shared.connectedScenes.lazy.compactMap { $0 as? UIWindowScene }.first)
@@ -114,11 +176,23 @@ struct AccountPanelTests {
         return found
     }
 
+    private func buildAccessibilityTree() {
+        // SwiftUI builds it only for an assistive client; this is the switch XCUITest flips.
+        if let lib = dlopen("/usr/lib/libAccessibility.dylib", RTLD_NOW), let sym = dlsym(lib, "_AXSSetAutomationEnabled") {
+            typealias SetEnabled = @convention(c) (Int32) -> Void
+            unsafeBitCast(sym, to: SetEnabled.self)(1)
+        }
+    }
+
     private func find(_ label: String, in object: Any, seen: inout Set<ObjectIdentifier>) -> NSObject? {
+        find(in: object, seen: &seen) { $0 == label }
+    }
+
+    private func find(in object: Any, seen: inout Set<ObjectIdentifier>, where matches: (String) -> Bool) -> NSObject? {
         guard let object = object as? NSObject, seen.insert(ObjectIdentifier(object)).inserted else { return nil }
-        if object.isAccessibilityElement { return object.accessibilityLabel == label ? object : nil }
+        if object.isAccessibilityElement { return matches(object.accessibilityLabel ?? "") ? object : nil }
         for child in children(of: object) {
-            if let found = find(label, in: child, seen: &seen) { return found }
+            if let found = find(in: child, seen: &seen, where: matches) { return found }
         }
         return nil
     }

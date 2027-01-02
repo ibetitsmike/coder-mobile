@@ -31,7 +31,7 @@ class StaleConnectionTest {
             while (true) {
                 val socket = try { server.accept() } catch (_: IOException) { return@thread }
                 sockets += socket
-                thread(isDaemon = true) { runCatching { socket.use(::serve) } }
+                thread(isDaemon = true) { val _ = runCatching { socket.use(::serve) } }
             }
         }
     }
@@ -42,7 +42,7 @@ class StaleConnectionTest {
         val input = socket.getInputStream().bufferedReader()
         while (true) {
             val request = input.readLine() ?: return
-            while (input.readLine().orEmpty().isNotEmpty()) Unit
+            while (input.readLine().orEmpty().isNotEmpty()) continue
             requests += request.substringBeforeLast(' ')
             if ("/drop" in request) return
             if ("/slow" in request) Thread.sleep(600)

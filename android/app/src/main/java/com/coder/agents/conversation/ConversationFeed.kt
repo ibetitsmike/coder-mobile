@@ -532,7 +532,7 @@ internal class ConversationFeed(
         val chat = JSONObject(server.json.toString())
             .put("title", record.title)
             .put("archived", record.archived)
-            .put("status", (view.status ?: record.status)?.wire)
+            .put("status", (view.status ?: record.status).wire)
         val page = history.encodeCopy(chat, chatCopyBytes)
         if (page == null) copies.delete(copyName)
         else if (copies.write(copyName, page.toString().toByteArray(Charsets.UTF_8),
@@ -711,7 +711,7 @@ internal class ConversationFeed(
                     if (changes.any { (id, name) -> name == "create_workspace" && id !in previous }) refreshChat = true
                     if (after.workspaces != null) reloadWorkspaces()
                 }
-                val arrived = after.history!!.arrived
+                val arrived = after.history.arrived
                 if (arrived.isNotEmpty()) previews?.published?.tryEmit(arrived)
                 if (refreshChat) refresh()
             } catch (_: JSONException) {
@@ -921,7 +921,7 @@ internal class ConversationFeed(
                 state.update {
                     when {
                         history.resetVersion != it.history!!.resetVersion ||
-                            history.historyGeneration != it.history!!.historyGeneration -> it.copy(paging = Paging.Ready)
+                            history.historyGeneration != it.history.historyGeneration -> it.copy(paging = Paging.Ready)
                         page == null -> it.copy(paging = Paging.Failed)
                         else -> it.copy(history = it.history.older(page, history), paging = Paging.Ready)
                     }

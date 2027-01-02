@@ -1,3 +1,5 @@
+import DesignKit
+import SwiftUI
 import Testing
 import UIKit
 @testable import CoderApp
@@ -59,5 +61,22 @@ struct BottomBarTests {
         for index in expected.indices {
             #expect(abs(BottomBar.look(at: index, of: count) - expected[index]) < 0.001)
         }
+    }
+
+    @Test(arguments: [false, true], [false, true])
+    func theFigureStandsUpUnlessOnlyTheLayoutChanges(isChangingLayout: Bool, needsYou: Bool) async throws {
+        // Every movement ends at its first pause.
+        let motion = CoderFigureMotion(sleep: { _ in try await Task.sleep(for: .seconds(60)) })
+        let scene = try #require(UIApplication.shared.connectedScenes.lazy.compactMap { $0 as? UIWindowScene }.first)
+        let window = UIWindow(windowScene: scene)
+        window.rootViewController = UIHostingController(rootView: Color.clear
+            .modifier(FigureLife(motion: motion, needsYou: needsYou))
+            .environment(\.isChangingLayout, isChangingLayout))
+        window.makeKeyAndVisible()
+        defer { window.isHidden = true }
+        for _ in 0..<200 where motion.standing == 0 { try await Task.sleep(for: .milliseconds(10)) }
+        #expect(motion.standing == (isChangingLayout ? 1 : -0.12))
+        try await Task.sleep(for: .milliseconds(200))
+        #expect(motion.standing == (isChangingLayout ? 1 : -0.12))
     }
 }

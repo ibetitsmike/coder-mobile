@@ -39,6 +39,26 @@ public enum RegularSidebar {
     }
 }
 
+/// Where the detail's column begins while the rail and the list are at rest.
+public struct DetailEdges: Equatable, Sendable {
+    public var alone: CGFloat
+    public var besideRail: CGFloat
+    public var besideList: CGFloat
+    public var besideBoth: CGFloat
+
+    public init(alone: CGFloat = 0, besideRail: CGFloat = 0, besideList: CGFloat = 0, besideBoth: CGFloat = 0) {
+        self.alone = alone
+        self.besideRail = besideRail
+        self.besideList = besideList
+        self.besideBoth = besideBoth
+    }
+
+    /// Between them while they move, each from 0, closed, to 1. Both can change in one step, and the edges do not add up.
+    public func edge(rail: CGFloat, list: CGFloat) -> CGFloat {
+        (1 - list) * (alone + (besideRail - alone) * rail) + list * (besideList + (besideBoth - besideList) * rail)
+    }
+}
+
 /// Set in a window where the open panel takes the place of the list and the rail.
 public struct PanelReplacement: Equatable, Sendable {
     /// What the rail and the list take from the window while the panel is closed.

@@ -415,9 +415,9 @@ class DefaultScheduleTest {
             gate = CompletableDeferred()
             started = CompletableDeferred()
             val refreshing = model.refresh()
-            withTimeout(5_000) { started!!.await() }
+            withTimeout(5_000) { started.await() }
             model.flush()
-            gate!!.complete(Unit)
+            gate.complete(Unit)
             withTimeout(5_000) { refreshing.join() }
             val drained = model.refresh()
             withTimeout(5_000) { drained.join() }
@@ -440,10 +440,10 @@ class DefaultScheduleTest {
             gate = CompletableDeferred()
             started = CompletableDeferred()
             val refreshing = model.refresh()
-            withTimeout(5_000) { started!!.await() }
+            withTimeout(5_000) { started.await() }
             model.edit { it.copy(autostop = AutostopForm(true, "6")) }
             val edited = model.form
-            gate!!.complete(Unit)
+            gate.complete(Unit)
             withTimeout(5_000) { refreshing.join() }
             assertEquals(edited, model.form)
             assertEquals("6", model.form!!.autostop.hours)
@@ -464,10 +464,10 @@ class DefaultScheduleTest {
             started = CompletableDeferred()
             model.stopAfter("5")
             writes.launch { model.flush() }
-            withTimeout(5_000) { started!!.await() }
+            withTimeout(5_000) { started.await() }
             model.stopAfter(secondHours)
             model.flush()
-            gate!!.complete(Unit)
+            gate.complete(Unit)
             val drained = model.refresh()
             withTimeout(5_000) { drained.join() }
             val expected = listOf(18_000_000L, secondHours.toLong() * 3_600_000L)
