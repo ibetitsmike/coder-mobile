@@ -50,6 +50,27 @@ struct FullPreviewEscapeTests {
         ))
     }
 
+    @Test(arguments: [true, false])
+    func onAPageOverAChatItGoesBackOnlyWhereItMay(mayGoBack: Bool) async throws {
+        let keys = PaneKeys(), count = Count()
+        let scene = try #require(UIApplication.shared.connectedScenes.lazy.compactMap { $0 as? UIWindowScene }.first)
+        let window = UIWindow(windowScene: scene)
+        let host = UIHostingController(rootView: Text(verbatim: "").modifier(PaneKeyboard(
+            keys: keys, hasChat: false, canCompose: false, hidesContent: false,
+            hasSidebar: true, hasInspector: false, closeInspector: {}, goBack: mayGoBack ? { count.value += 1 } : nil
+        )))
+        window.rootViewController = host
+        window.makeKeyAndVisible()
+        defer { window.isHidden = true }
+        for _ in 0..<20 where receiver(in: host.view)?.isFirstResponder != true { try await Task.sleep(for: .milliseconds(50)) }
+        let receiver = try #require(receiver(in: host.view))
+        #expect(receiver.isFirstResponder == mayGoBack)
+        let press = EscapePress()
+        press.pressed = EscapeKey()
+        receiver.pressesBegan([press], with: nil)
+        #expect(count.value == (mayGoBack ? 1 : 0))
+    }
+
     private func receiver(in view: UIView) -> UIView? {
         if String(describing: type(of: view)) == "Receiver" { return view }
         return view.subviews.lazy.compactMap(receiver).first
