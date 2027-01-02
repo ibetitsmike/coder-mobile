@@ -413,13 +413,13 @@ struct SignedInShell: View {
     private var create: ShellCreate? {
         switch place.tab {
         case .agents where session.canUseAgents != false:
-            .init(title: "New chat", icon: Image(.newChat), action: newChat)
+            .init(title: "New chat", icon: .newChat, action: newChat)
         case .projects where session.projectsList.canCreate:
-            .init(title: "New project", icon: Image(.newProject)) { session.projectsList.presentCreateForm() }
+            .init(title: "New project", icon: .newProject) { session.projectsList.presentCreateForm() }
         case .automations where (layout == .regular || place.automations.isEmpty) && automationForms.canCreate:
-            .init(title: "New automation", icon: Image(.newAutomation), isEnabled: !session.agentsList.isOffline) { automationForms.create() }
+            .init(title: "New automation", icon: .newAutomation, isEnabled: !session.agentsList.isOffline) { automationForms.create() }
         case .workspaces where session.workspaceTemplates.canCreate:
-            .init(title: "New workspace", icon: Image(.newWorkspace)) { showsNewWorkspace = true }
+            .init(title: "New workspace", icon: .newWorkspace) { showsNewWorkspace = true }
         default: nil
         }
     }

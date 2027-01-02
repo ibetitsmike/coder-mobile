@@ -140,7 +140,7 @@ struct RegularShellFrame<Column: View, Content: View>: View {
             Spacer(minLength: 0)
             if let create, !isFullPreview {
                 Button(action: create.action) {
-                    create.icon
+                    Image(create.icon)
                         .font(.system(size: 18, weight: .medium))
                         .foregroundStyle(CoderColor.contentInvert)
                         .frame(width: 48, height: 48)
@@ -153,7 +153,7 @@ struct RegularShellFrame<Column: View, Content: View>: View {
                 .opacity(create.isEnabled ? 1 : 0.5)
                 .help(Text(create.title))
                 .accessibilityLabel(Text(create.title))
-                .accessibilityShowsLargeContentViewer { Label { Text(create.title) } icon: { create.icon } }
+                .accessibilityShowsLargeContentViewer { Label { Text(create.title) } icon: { Image(create.icon) } }
             }
         }
         .padding(.top, statusColumn.trailing > 0 ? statusColumn.height + CoderMetrics.space12 : CoderMetrics.space8)

@@ -5,7 +5,7 @@ import SwiftUI
 extension View {
     /// The shell's bar with this screen in its place. `-CoderBarNeedsYou YES` puts a number on
     /// Agents, `-CoderBarThree YES` leaves Automations out.
-    func harnessBottomBar(_ selection: BottomBarTab, create: LocalizedStringKey, icon: Image) -> some View {
+    func harnessBottomBar(_ selection: BottomBarTab, create: LocalizedStringKey, icon: ImageResource) -> some View {
         modifier(HarnessBottomBar(selection: selection, create: .init(title: create, icon: icon) {}))
     }
 }

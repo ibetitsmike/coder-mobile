@@ -334,7 +334,7 @@ private struct HarnessAutomations: View {
     var body: some View {
         if layout == .compact, let tab {
             NavigationStack { tab() }
-                .harnessBottomBar(.automations, create: "New automation", icon: Image(.newAutomation))
+                .harnessBottomBar(.automations, create: "New automation", icon: .newAutomation)
         } else {
             settings
         }

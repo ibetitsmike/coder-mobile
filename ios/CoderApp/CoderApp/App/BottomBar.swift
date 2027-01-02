@@ -39,7 +39,7 @@ enum BottomBarTab: CaseIterable {
 /// What the button of the bar or the column creates.
 struct ShellCreate {
     let title: LocalizedStringKey
-    let icon: Image
+    let icon: ImageResource
     var isEnabled = true
     let action: () -> Void
 }
@@ -62,6 +62,8 @@ struct PlaceTab<Content: View>: TabContent {
             content
         } label: {
             Label { Text(verbatim: tab.title) } icon: { tab.icon }
+                // The system's bar fills symbols otherwise.
+                .environment(\.symbolVariants, .none)
                 .accessibilityLabel(Text(verbatim: tab.label(needsYou: needsYou)))
         }
         .badge(tab == .chats ? needsYou : 0)
@@ -76,11 +78,22 @@ struct CreateTab: TabContent {
         if #available(iOS 27, *) { .prominent } else { .search }
     }
 
+    /// The bar draws its own circle in glass and has no way to fill it. It also draws every image in one
+    /// color, so the icon is cut out.
+    private var disc: UIImage {
+        let bounds = CGRect(x: 0, y: 0, width: 52, height: 52)
+        return UIGraphicsImageRenderer(bounds: bounds).image { _ in
+            UIBezierPath(ovalIn: bounds).fill()
+            UIImage(resource: create.icon).draw(in: bounds.insetBy(dx: 14, dy: 14), blendMode: .destinationOut, alpha: 1)
+        }
+        .withRenderingMode(.alwaysTemplate)
+    }
+
     var body: some TabContent<BarItem> {
         Tab(value: BarItem.create, role: role) {
             CoderColor.surfacePrimary.ignoresSafeArea()
         } label: {
-            Label { Text(create.title) } icon: { create.icon }
+            Label { Text(create.title) } icon: { Image(uiImage: disc) }
         }
         .disabled(!create.isEnabled)
     }

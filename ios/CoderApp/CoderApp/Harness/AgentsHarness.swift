@@ -314,7 +314,7 @@ struct HarnessAgents: View {
                 ))
             }
         }
-        .harnessBottomBar(.chats, create: "New chat", icon: Image(.newChat))
+        .harnessBottomBar(.chats, create: "New chat", icon: .newChat)
         .onAppear {
             if actions == nil { actions = AgentsHarness.actions(cache: model.cache) }
         }

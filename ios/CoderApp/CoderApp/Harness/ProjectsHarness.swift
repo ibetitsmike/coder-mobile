@@ -266,7 +266,7 @@ struct HarnessProjects: View {
         switch variant {
         case .list:
             NavigationStack { ProjectsListView(model: list) { _ in } }
-                .harnessBottomBar(.projects, create: "New project", icon: Image(.newProject))
+                .harnessBottomBar(.projects, create: "New project", icon: .newProject)
         case .page:
             NavigationStack(path: $path) {
                 Color.clear.navigationDestination(for: Int.self) { _ in page(actions) }

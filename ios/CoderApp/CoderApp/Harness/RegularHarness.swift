@@ -193,7 +193,7 @@ struct HarnessRegular: View {
             tabs: BottomBarTab.allCases, selection: BottomBarTab.allCases.first { $0.id == selection },
             needsYou: HarnessWideList.needsYou, isRailOpen: $isRailOpen, isReplacedByPanel: panelReplacesList || isFullPreview,
             showList: sidebarHidden ? { toggleSidebar() } : nil,
-            create: ShellCreate(title: "New chat", icon: Image(.newChat), action: {}), isFullPreview: isFullPreview, onSelect: { selection = $0.id }
+            create: ShellCreate(title: "New chat", icon: .newChat, action: {}), isFullPreview: isFullPreview, onSelect: { selection = $0.id }
         ) { pill } content: { content }
         .task { await usage?.observe(username: UsageHarness.username) }
         .environment(\.selectedChatID, agents.activeChatID)

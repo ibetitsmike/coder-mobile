@@ -202,7 +202,7 @@ struct HarnessWorkspaces: View {
             }
         }
         .workspaceActionsPresentations(actions)
-        .harnessBottomBar(.workspaces, create: "New workspace", icon: Image(.newWorkspace))
+        .harnessBottomBar(.workspaces, create: "New workspace", icon: .newWorkspace)
         .sheet(isPresented: .constant(isFilter)) {
             if Self.ownerSearch == "page" {
                 NavigationStack { WorkspaceOwnerPicker(model: list) }
