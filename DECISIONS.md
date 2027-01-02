@@ -3839,6 +3839,23 @@ into the sheet and back with everything in it.
 - The sheet can be closed at any time. It keeps the address, and a sign-in that runs ends as
   in P127. After the sign-in it closes, and the page with the choices comes.
 
+### P133 Android: the address form is a sheet over the start page (2027-01-02)
+
+"Connect to a deployment" opens the sheet of the product owner's demo over the start page,
+as on iOS (P132). Add Deployment shows the same form as a page, because there an account is
+open. What the page did before stays:
+
+- The check starts half a second after the last key and needs no tap. It registers nothing:
+  the app registers with the deployment (Q7) after "Continue in browser".
+- "Continue in browser", or Go on the keyboard, works when the check found a deployment. An
+  edit drops the answer.
+- The session token (O18), the other address of a deployment (P95), what to check after a
+  failure and the recent deployments are where they were.
+- A signed-in deployment opens instead of a new sign-in, as before.
+- The sheet can be closed while no sign-in runs, and keeps the address.
+- The demo says "Signs in with your identity provider" and "No client secret is stored". The
+  app cannot know how the deployment signs people in, so it says that the browser does it.
+
 ### P134 iPad and the open Duo: a rail, one right side and a column (2027-01-02)
 
 The product owner drew the wide layout anew. It replaces the top bar with the places (O19,
