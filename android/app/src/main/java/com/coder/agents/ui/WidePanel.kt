@@ -12,7 +12,6 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Badge
-import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
@@ -149,10 +148,12 @@ internal fun FullSizeButton(place: PanelPlace) {
 }
 
 @Composable
-internal fun PanelButton(icon: Int, label: String, unread: Int = 0, onClick: () -> Unit) = IconButton(onClick = onClick, modifier = Modifier.size(48.dp)) {
-    BadgedBox({ UnreadBadge(unread) }) {
+internal fun PanelButton(icon: Int, label: String, unread: Int = 0, onClick: () -> Unit) = Box(Modifier.size(48.dp)) {
+    IconButton(onClick = onClick, modifier = Modifier.fillMaxSize()) {
         Icon(painterResource(icon), label, Modifier.size(20.dp), tint = CoderTheme.colors.contentPrimary)
     }
+    // At the corner of the button, or it would cover the small icon.
+    Box(Modifier.align(Alignment.TopEnd).padding(3.dp)) { UnreadBadge(unread) }
 }
 
 /** Stands on the button that brings the hidden list back. */
