@@ -8,15 +8,12 @@ extension ContainerValues {
 }
 
 struct StepsList<Content: View>: View {
-    /// The tool calls that the closed card shows. The list starts there after a tap.
+    /// The tool calls that the closed card shows.
     var previewIDs: Set<String> = []
-    var opensWithMotion = false
     @ViewBuilder var content: Content
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.stepsWindow) private var window
     @ScaledMetric(relativeTo: .footnote) private var scaledSymbol = StepRowMetrics.symbol
-
-    @State private var progress: CGFloat?
-    @State private var showsAll: Bool?
 
     private var scale: CGFloat { min(22, scaledSymbol) / StepRowMetrics.symbol }
     private var column: CGFloat {
@@ -26,9 +23,8 @@ struct StepsList<Content: View>: View {
     var body: some View {
         Group(subviews: content) { subviews in
             let spacing = StepSpacing.all(for: subviews.map(\.containerValues.stepKind))
-            StepsListLayout(progress: progress ?? (opensWithMotion ? 0 : 1)) {
+            StepsListLayout(window: window) {
                 ForEach(Array(zip(subviews, spacing)), id: \.0.id) { subview, stepSpacing in
-                    let isPreview = !previewIDs.isDisjoint(with: subview.containerValues.stepToolIDs)
                     Group {
                     if subview.containerValues.stepKind == .text {
                         subview
@@ -48,15 +44,8 @@ struct StepsList<Content: View>: View {
                             }
                     }
                     }
-                    .opacity(isPreview || showsAll ?? !opensWithMotion ? 1 : 0)
-                    .layoutValue(key: IsPreviewRow.self, value: isPreview)
+                    .layoutValue(key: IsPreviewRow.self, value: !previewIDs.isDisjoint(with: subview.containerValues.stepToolIDs))
                 }
-            }
-            .onAppear {
-                guard opensWithMotion, progress == nil else { return }
-                let (a, b, c, d) = StepsMotion.curve
-                withAnimation(.timingCurve(a, b, c, d, duration: StepsMotion.opening)) { progress = 1 }
-                withAnimation(.easeOut(duration: 0.18)) { showsAll = true }
             }
         }
     }

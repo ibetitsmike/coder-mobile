@@ -11,9 +11,6 @@ struct WorkingBlockView: View {
     @Environment(\.transcriptLayoutIntent) private var layoutIntent
     @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    /// The tap that opened the card. A card that scrolls back into view does not move.
-    @State private var openedByTap = false
     @RowState("announcedTools") private var announced: Set<String> = []
 
     var body: some View {
@@ -72,7 +69,6 @@ struct WorkingBlockView: View {
     }
 
     private func toggle() {
-        openedByTap = !item.isExpanded
         layoutIntent?(revealEnd: !item.isExpanded)
         onSetExpanded(!item.isExpanded)
     }
@@ -94,7 +90,7 @@ struct WorkingBlockView: View {
     }
 
     private var steps: some View {
-        StepsList(previewIDs: Set(receipt.lines.map(\.id)), opensWithMotion: openedByTap && !reduceMotion) {
+        StepsList(previewIDs: Set(receipt.lines.map(\.id))) {
             ForEach(item.slices, id: \.slice.key) { member in
                 TimelineRowView(row: member.row, pieceRange: member.slice.pieceRange, inWorkingBlock: true,
                                 transcript: transcript, context: context)
@@ -156,9 +152,6 @@ private struct ReceiptLabel<Content: View>: View {
                 }
             }
             .padding(.horizontal, StepRowMetrics.padding)
-            // The list passes under the header while the card opens.
-            .background(expanded ? CoderColor.surfaceSecondary : .clear, in: .rect(topLeadingRadius: 12, topTrailingRadius: 12))
-            .zIndex(1)
             if expanded {
                 content
             } else {

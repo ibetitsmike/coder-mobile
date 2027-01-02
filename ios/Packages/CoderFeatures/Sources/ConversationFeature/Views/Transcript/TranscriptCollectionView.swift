@@ -683,6 +683,7 @@ final class TranscriptViewController: UIViewController, UICollectionViewDelegate
                 .environment(\.markdownImages, markdownImages)
                 .environment(\.markdownPortForward, portForward)
                 .environment(\.transcriptLayoutIntent, environment.layoutIntent)
+                .environment(\.stepsWindow, environment.stepsWindow)
                 .environment(\.transcriptResizeIntent, environment.resizeIntent)
                 .environment(\.userMessageJump, environment.jump)
         }
@@ -692,6 +693,7 @@ final class TranscriptViewController: UIViewController, UICollectionViewDelegate
     private struct CellEnvironment {
         let scope: RowStateScope
         let layoutIntent: TranscriptLayoutIntent
+        let stepsWindow = StepsWindow()
         let resizeIntent: TranscriptResizeIntent
         let jump: UserMessageJump
     }
@@ -769,7 +771,7 @@ final class TranscriptViewController: UIViewController, UICollectionViewDelegate
         }
         toggleMotion?.finish()
         toggleMotion = UIAccessibility.isReduceMotionEnabled || isInSizeTransition ? nil : TranscriptToggleMotion(
-            id: id, opensCard: revealEnd, in: collectionView, itemID: { indexPath in
+            id: id, opens: revealEnd ? cellEnvironment(for: id).stepsWindow : nil, in: collectionView, itemID: { indexPath in
                 self.dataSource.itemIdentifier(for: indexPath)
             }
         )
