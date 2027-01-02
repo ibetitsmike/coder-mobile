@@ -99,11 +99,6 @@ struct PanelRoundIcon: View {
 
     var body: some View {
         icon
-            .overlay(alignment: .topTrailing) {
-                if let badge {
-                    UnreadBadge(label: badge).dynamicTypeSize(.large).offset(x: 6, y: -6).accessibilityHidden(true)
-                }
-            }
             .frame(width: CoderMetrics.touchTarget, height: CoderMetrics.touchTarget)
             .contentShape([.interaction, .hoverEffect], Circle())
     }
@@ -114,6 +109,11 @@ struct PanelRoundIcon: View {
             .foregroundStyle(CoderColor.contentPrimary)
             .rotationEffect(.degrees(turns * 360))
             .frame(width: Self.size, height: Self.size)
+            .overlay(alignment: .topTrailing) {
+                if let badge {
+                    UnreadBadge(label: badge).dynamicTypeSize(.large).offset(x: 6, y: -6).accessibilityHidden(true)
+                }
+            }
         if isMenu { image } else { image.buttonGlass() }
     }
 }

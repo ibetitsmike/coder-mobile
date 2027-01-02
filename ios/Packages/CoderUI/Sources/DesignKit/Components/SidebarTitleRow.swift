@@ -147,17 +147,16 @@ public struct RoundIconButton: View {
                 .contentTransition(reduceMotion ? .identity : .symbolEffect(.replace))
                 .frame(width: CoderMetrics.touchTarget, height: CoderMetrics.touchTarget)
                 .contentShape([.interaction, .hoverEffect], Circle())
+                // Under the glass modifier, as a container draws its glass over what lies around the button.
+                .overlay(alignment: .topTrailing) {
+                    if let badge {
+                        UnreadBadge(label: badge).dynamicTypeSize(.large).offset(x: 4, y: -4).accessibilityHidden(true)
+                    }
+                }
         }
         .buttonStyle(.plain)
         .hoverEffect(.highlight)
         .buttonGlass()
-        .overlay(alignment: .topTrailing) {
-            if let badge {
-                UnreadBadge(label: badge).dynamicTypeSize(.large).offset(x: 4, y: -4)
-                    .allowsHitTesting(false)
-                    .accessibilityHidden(true)
-            }
-        }
         .help(label)
         .accessibilityLabel(label)
         .accessibilityShowsLargeContentViewer { Label(label, systemImage: systemImage) }
