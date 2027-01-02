@@ -9,6 +9,7 @@ public struct AuthService: Sendable {
     public let accounts: AccountDirectory
     public let sessions = SessionRegistry()
     private let transport: any HTTPTransport
+    private let registrationTurns = RegistrationTurns()
 
     public init(store: any SecureStore, accounts: AccountDirectory, transport: any HTTPTransport = URLSessionTransport()) {
         vault = CredentialVault(store: store)
@@ -18,7 +19,7 @@ public struct AuthService: Sendable {
 
     /// A fresh probe per check so its diagnostics describe that check only.
     public func makeProbe() -> DeploymentProbe {
-        DeploymentProbe(http: OAuth2HTTP(transport: transport), vault: vault)
+        DeploymentProbe(http: OAuth2HTTP(transport: transport), vault: vault, turns: registrationTurns)
     }
 
     /// Runs the browser sign-in. It changes nothing on the phone: the caller loads the user with

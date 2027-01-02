@@ -31,7 +31,7 @@ public struct ReadyView: View {
     }
 
     public var body: some View {
-        OnboardingListScaffold(step: 3) {
+        OnboardingListScaffold {
             Section {
                 identityRow.plainListRow(top: CoderMetrics.space8, bottom: CoderMetrics.space8)
             } footer: {

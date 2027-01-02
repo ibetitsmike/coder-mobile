@@ -232,24 +232,35 @@
         }
       }
     },
-    "found.body": {
+    "found.browser": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Check that this is the deployment you expect before you sign in."
+            "value": "You sign in in the browser"
           }
         }
       }
     },
-    "found.change_deployment": {
+    "found.browser.detail": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Change Deployment"
+            "value": "OAuth2 with PKCE, on the page of your deployment"
+          }
+        }
+      }
+    },
+    "found.checking": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Checking address…"
           }
         }
       }
@@ -260,7 +271,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "You sign in on your deployment's own page, in a secure browser sheet. This app never sees your password. It receives a token that you can revoke at any time."
+            "value": "Sign-in opens over this screen. Your saved passwords and passkeys work there. This app never sees your password, only a token that you can revoke at any time."
           }
         }
       }
@@ -271,73 +282,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "CODER %@"
-          }
-        }
-      }
-    },
-    "found.meta.tls": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "CODER %@ · TLS VERIFIED"
-          }
-        }
-      }
-    },
-    "found.row.oauth": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "OAuth2 sign-in is enabled"
-          }
-        }
-      }
-    },
-    "found.row.reachable": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Deployment is reachable"
-          }
-        }
-      }
-    },
-    "found.row.reachable.rtt": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld ms"
-          }
-        }
-      }
-    },
-    "found.row.reachable.tls": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ · TLS verified"
-          }
-        }
-      }
-    },
-    "found.row.version": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Version supports this app"
+            "value": "%@, version %@"
           }
         }
       }
@@ -348,7 +293,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sign In With Coder"
+            "value": "Continue in browser"
           }
         }
       }
@@ -359,29 +304,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Deployment Found"
-          }
-        }
-      }
-    },
-    "found.use_different": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Use a Different Deployment"
-          }
-        }
-      }
-    },
-    "onboarding.step": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "STEP %lld OF %lld"
+            "value": "Deployment found"
           }
         }
       }
@@ -749,17 +672,6 @@
         }
       }
     },
-    "url.continue": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Continue"
-          }
-        }
-      }
-    },
     "url.field.label": {
       "extractionState": "manual",
       "localizations": {
@@ -837,17 +749,6 @@
         }
       }
     },
-    "url.helper": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Works with any Coder deployment your phone can reach, including ones behind a VPN."
-          }
-        }
-      }
-    },
     "url.insecure": {
       "extractionState": "manual",
       "localizations": {
@@ -920,7 +821,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Where Is Your Deployment?"
+            "value": "Connect your deployment"
           }
         }
       }

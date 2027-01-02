@@ -27,11 +27,14 @@ public struct IdentifiedDeployment: Equatable, Sendable {
 public struct DeploymentProbe: Sendable {
     private let http: OAuth2HTTP
     private let vault: CredentialVault
+    private let turns: RegistrationTurns
     private let clock = ContinuousClock()
 
-    public init(http: OAuth2HTTP, vault: CredentialVault) {
+    /// Probes that can run at the same time share `turns`.
+    public init(http: OAuth2HTTP, vault: CredentialVault, turns: RegistrationTurns = RegistrationTurns()) {
         self.http = http
         self.vault = vault
+        self.turns = turns
     }
 
     public var lastRequest: AuthRequestRecord? { http.lastRequest }
@@ -78,7 +81,7 @@ public struct DeploymentProbe: Sendable {
         guard endpoints.areOn(deployment) else {
             throw .otherAddress(DeploymentID(baseURL: endpoints.issuer)?.rawValue ?? endpoints.issuer.absoluteString)
         }
-        let registration = try await ensureRegistration(deployment, endpoints: endpoints, clientURI: reachable)
+        let registration = try await registrationInTurn(deployment, endpoints: endpoints, clientURI: reachable)
         return DeploymentCapabilities(
             deployment: deployment,
             buildInfo: identified.buildInfo,
@@ -110,6 +113,25 @@ public struct DeploymentProbe: Sendable {
         return endpoints
     }
 
+    /// An edit drops a check but not its request. Without turns two checks of
+    /// one deployment could register two clients, and the vault could keep
+    /// another one than the sign-in used.
+    private func registrationInTurn(
+        _ deployment: DeploymentID,
+        endpoints: OAuth2Endpoints,
+        clientURI: (URL) -> URL
+    ) async throws(AuthFailure) -> ClientRegistration {
+        await turns.take(deployment)
+        let result: Result<ClientRegistration, AuthFailure>
+        do {
+            result = .success(try await ensureRegistration(deployment, endpoints: endpoints, clientURI: clientURI))
+        } catch {
+            result = .failure(error)
+        }
+        await turns.pass(deployment)
+        return try result.get()
+    }
+
     /// Reuses the stored client when the server still knows it, otherwise
     /// registers a new one. One client per install and deployment, because
     /// the server keeps one token per client and user (docs/03 section 7).
@@ -124,14 +146,17 @@ public struct DeploymentProbe: Sendable {
             var stored = saved
             stored.registrationClientURI = clientURI(saved.registrationClientURI)
             stored.endpoints = endpoints
-            let (_, response) = try await http.send(OAuth2Requests.clientConfiguration(stored))
+            let (data, response) = try await http.send(OAuth2Requests.clientConfiguration(stored))
             if (200..<300).contains(response.statusCode) {
                 if stored != saved { try save(stored, deployment) }
                 return stored
             }
-            if response.statusCode == 429 { throw .rateLimited }
-            // 401 `Client not found` or `Invalid registration access token`:
-            // the client was deleted on the server. Register again.
+            // Only the server itself can say that it does not know the client any more
+            // (`Client not found`, `registration.go:539-608`). The error page of a proxy
+            // must not cost a session its client.
+            guard [401, 403].contains(response.statusCode),
+                  OAuth2HTTP.oauthError(data)?.error == .unknown("invalid_token")
+            else { throw OAuth2HTTP.failure(status: response.statusCode, data: data) }
             try save(nil, deployment)
         }
 
@@ -162,5 +187,29 @@ public struct DeploymentProbe: Sendable {
 
     private func save(_ registration: ClientRegistration?, _ deployment: DeploymentID) throws(AuthFailure) {
         do { try vault.setRegistration(registration, for: deployment) } catch { throw .storage(String(describing: error)) }
+    }
+}
+
+/// One registration at a time for each deployment, in the order they came.
+public actor RegistrationTurns {
+    /// A deployment with a turn taken, and who waits for the next one.
+    private var waiting: [DeploymentID: [CheckedContinuation<Void, Never>]] = [:]
+
+    public init() {}
+
+    func take(_ deployment: DeploymentID) async {
+        guard waiting[deployment] != nil else {
+            waiting[deployment] = []
+            return
+        }
+        await withCheckedContinuation { waiting[deployment]?.append($0) }
+    }
+
+    func pass(_ deployment: DeploymentID) {
+        guard waiting[deployment]?.isEmpty == false else {
+            waiting[deployment] = nil
+            return
+        }
+        waiting[deployment]?.removeFirst().resume()
     }
 }
