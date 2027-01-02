@@ -127,6 +127,7 @@ struct ChatOverviewTests {
         ])
         #expect(result.rows.map(\.state) == [.detached, .merged, .closed])
         #expect(result.rows.map(\.isSelectable) == [false, true, true])
+        #expect(result.runs.map(\.rows.count) == [1, 1, 1])
         let legacy = diffStatus(origin: nil, branch: nil, extra: ["head_branch": "legacy"])
         let primary = overview(chat: makeChat(diffStatus: legacy, diffStatuses: [legacy])).branches
         #expect(primary.rows.first?.isSelectable == true)

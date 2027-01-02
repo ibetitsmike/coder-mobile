@@ -115,13 +115,13 @@ public struct ChatPanelView: View {
                     return value
                 },
                 onOpenChat: onOpenChat.map(closing),
-                onViewWorkspace: onViewWorkspace.map(closing),
+                onViewWorkspace: onViewWorkspace,
                 attachmentBrowser: summaryAttachments
             )
         )
     }
 
-    /// The sheet covers what the row opens.
+    /// The sheet covers what the row opens. A workspace leads back to the panel, so its opener hides the sheet.
     private func closing<Value>(_ open: @escaping (Value) -> Void) -> (Value) -> Void {
         { value in
             closeSheet?()

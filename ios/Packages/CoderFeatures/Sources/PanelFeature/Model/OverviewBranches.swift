@@ -113,7 +113,7 @@ struct OverviewBranches: Equatable, Sendable {
     /// Neighbours of one repository.
     var runs: [Run] {
         rows.reduce(into: []) { runs, row in
-            if runs.last?.rows[0].repo == row.repo { runs[runs.count - 1].rows.append(row) } else { runs.append(Run(rows: [row])) }
+            if let last = runs.last, last.rows[0].repo == row.repo { runs[runs.count - 1].rows.append(row) } else { runs.append(Run(rows: [row])) }
         }
     }
 
