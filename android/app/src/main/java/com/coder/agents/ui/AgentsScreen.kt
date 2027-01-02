@@ -175,7 +175,8 @@ internal fun AgentsHome(signedIn: SignedIn, home: Home, savedCount: Int, selecti
         HomeSection.Agents -> false
         HomeSection.Workspaces -> home.newWorkspace.shown || !selection.formOpen &&
             (workspace.page != null || home.workspaces.terminal != null || home.workspaces.files != null)
-        HomeSection.Settings -> forms?.open != null && !selection.formHidden
+        // After a restart the saved form opens a moment later than the page below it.
+        HomeSection.Settings -> forms != null && (forms.open != null || selection.automationForm != null) && !selection.formHidden
     }
     fun show(tab: HomeTab) {
         val chat = selection.chatId
