@@ -13,7 +13,11 @@ struct TerminalPanelView: View {
         VStack(spacing: 0) {
             if model.canCreateTerminal || !model.terminals.isEmpty || layout == .regular {
                 HStack(spacing: 0) {
-                    TerminalTabsRow(model: model)
+                    if layout == .regular, model.terminals.count == 1, let item = model.activeTerminal {
+                        PanelTabName(label: item.label, systemImage: "apple.terminal") { model.closeTerminal(item.id) }
+                    } else {
+                        TerminalTabsRow(model: model)
+                    }
                     PanelSizeButton().padding(.trailing, CoderMetrics.space12)
                 }
                     .padding(.bottom, 12)
@@ -80,6 +84,33 @@ private struct TerminalTabsRow: View {
         .scrollIndicators(.hidden)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(L10n.string("panel.terminals"))
+    }
+}
+
+/// The only tab under its segment in the regular layout's card. It closes as the capsules do.
+private struct PanelTabName: View {
+    let label: String
+    let systemImage: String
+    let onClose: () -> Void
+
+    var body: some View {
+        Label {
+            Text(verbatim: label).lineLimit(1, atAccessibilitySizes: 2)
+        } icon: {
+            Image(systemName: systemImage).foregroundStyle(CoderColor.contentSecondary).accessibilityHidden(true)
+        }
+        .coderTextStyle(.rowTitle, size: 15)
+        .foregroundStyle(CoderColor.contentPrimary)
+        .frame(minHeight: CoderMetrics.touchTarget)
+        .contentShape(Rectangle())
+        .contextMenu {
+            Button(role: .destructive, action: onClose) {
+                Label(L10n.format("panel.closeTab", label), systemImage: "xmark")
+            }
+        }
+        .accessibilityAction(named: Text(L10n.format("panel.closeTab", label)), onClose)
+        .padding(.horizontal, CoderMetrics.space16)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 

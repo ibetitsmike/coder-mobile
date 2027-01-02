@@ -76,7 +76,7 @@ struct OverviewRows {
         )
     }
 
-    private func showGit(_ view: GitView) {
+    func showGit(_ view: GitView) {
         if let item = panel.git.items.first(where: { $0.view == view }) { panel.git.select(item) }
         panel.git.openFile = nil
         panel.tab = .git
@@ -190,6 +190,8 @@ struct InspectorOverview: View {
                         return true
                     }
                 )
+                // A section's own identity is not one that the list scrolls to.
+                .id(section)
             }
         }
         .onChange(of: panel.chatID, initial: true) {

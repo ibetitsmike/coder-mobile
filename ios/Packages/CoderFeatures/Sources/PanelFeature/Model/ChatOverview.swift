@@ -25,6 +25,8 @@ public struct ChatOverview: Equatable, Sendable {
         /// Known from before the agent or its Git socket went away, so its
         /// branch and counts may be old.
         public var isLastKnown = false
+        /// `owner/repo` of the origin.
+        var fullName: String?
         public var id: String { root }
     }
 
@@ -61,7 +63,8 @@ public struct ChatOverview: Equatable, Sendable {
                     name: GitViews.repoLabel(root),
                     branch: repo?.branch.trimmingCharacters(in: .whitespacesAndNewlines) ?? "",
                     stats: repo == nil ? .zero : repoStats[root] ?? .zero,
-                    isLastKnown: repo == nil
+                    isLastKnown: repo == nil,
+                    fullName: repo?.remoteOrigin.flatMap { $0.isEmpty ? nil : originRepoLabel($0) }
                 )
             }
             .sorted { $0.root.localizedCompare($1.root) == .orderedAscending }
@@ -94,6 +97,11 @@ public struct ChatOverview: Equatable, Sendable {
         // Children come newest first, so old errors go with the idle ones.
         let history = subagents.filter { !Self.isActive($0.status) }
         return urgent + active + history
+    }
+
+    /// The name of the only repository, else how many there are.
+    var repositoriesSummary: String {
+        repos.count == 1 ? repos[0].fullName ?? repos[0].name : String(repos.count)
     }
 
     var subagentsSummary: String {

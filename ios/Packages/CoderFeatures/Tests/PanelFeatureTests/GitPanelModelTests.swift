@@ -209,7 +209,7 @@ struct GitViewsTests {
         ]
         #expect(items.map { $0.state.pullRequestIndicator } == [.merged, .closed, .draft, .open, nil, nil])
         #expect(items.map(\.itemPrimary) == ["PR #1", "PR #2", "PR #3", "PR #4", "Branch", "Working"])
-        #expect(items.map { GitViewSwitcher.menuDetail($0) } == [
+        #expect(items.map { GitViewChoices.menuDetail($0) } == [
             "Merged", "Closed", "Draft", "Open", "plain", "coder",
         ])
     }

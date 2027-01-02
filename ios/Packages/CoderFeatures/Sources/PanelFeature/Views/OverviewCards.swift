@@ -141,7 +141,7 @@ struct OverviewCards: View {
     private func count(_ section: OverviewSection, overview: ChatOverview) -> String? {
         switch section {
         case .automations: automations?.failed == true ? L10n.string("summary.cost.unavailable") : automations.map { String($0.rows.count) }
-        case .repositories: overview.repos.count == 1 ? overview.repos[0].name : String(overview.repos.count)
+        case .repositories: overview.repositoriesSummary
         case .branches: overview.branches.summary
         case .subagents: overview.subagentsSummary
         case .attachments: nil

@@ -673,6 +673,7 @@ struct GitFileRow: View {
             VStack(alignment: .leading, spacing: 3) {
                 DotBreakingText(file.fileName, breaks: dynamicTypeSize.isAccessibilitySize)
                     .coderTextStyle(.code)
+                    .fontWeight(isInline ? .semibold : nil)
                     .foregroundStyle(CoderColor.contentPrimary)
                     .lineLimit(1, atAccessibilitySizes: 3)
                 if !file.directory.isEmpty {

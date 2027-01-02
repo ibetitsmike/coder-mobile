@@ -34,6 +34,9 @@ final class ComposerPanelBridge: PanelComposer {
         ))
     }
 
+    /// The message field's, which would cover the panel at full size. A terminal keeps its own.
+    func hideKeyboard() { composer.hideKeyboard() }
+
     func focusComposer() {
         willFocus()
         composer.requestFocus()
@@ -249,6 +252,9 @@ struct ConversationWithPanel<Conversation: View>: View {
                 sheet.wrappedValue = false
                 $expanded.wrappedValue = false
             }
+        }
+        .onChange(of: expanded) { _, expands in
+            if expands { bridge.hideKeyboard() }
         }
         // An opened preview shows the panel, the compact sheet at full
         // height even when it was already open at medium.

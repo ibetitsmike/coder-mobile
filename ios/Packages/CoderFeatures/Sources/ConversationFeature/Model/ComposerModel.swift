@@ -487,6 +487,8 @@ public final class ComposerModel {
     /// shows, so a hardware keyboard keeps typing.
     public private(set) var keyboardDismissRequest = 0
 
+    public func hideKeyboard() { keyboardDismissRequest += 1 }
+
     /// A tap on the transcript closes the "/" menu, as an outside click
     /// closes the web's popover (`SkillsTriggerMenu.tsx:262-268`), and
     /// blurs the editor as that click does. Without the menu it hides the

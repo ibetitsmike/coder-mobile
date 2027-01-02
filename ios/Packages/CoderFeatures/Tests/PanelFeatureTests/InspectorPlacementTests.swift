@@ -1,28 +1,36 @@
+import CoreGraphics
 import PanelFeature
 import Testing
 
 struct InspectorPlacementTests {
-    @Test func windowAndDetailMustBothFitBeforeDocking() {
-        let medium = InspectorPlacement(windowWidth: 1100, hostWidth: 900, preferredWidth: 560, expanded: false)
-        #expect(medium.isOverlay)
-        #expect(medium.width == 560)
-        let wideSidebar = InspectorPlacement(windowWidth: 1200, hostWidth: 659, preferredWidth: 340, expanded: false)
-        #expect(wideSidebar.isOverlay)
-        let docked = InspectorPlacement(windowWidth: 1200, hostWidth: 800, preferredWidth: 560, expanded: false)
-        #expect(!docked.isOverlay)
-        #expect(docked.width == 440)
-        let minimum = InspectorPlacement(windowWidth: 1101, hostWidth: 660, preferredWidth: 120, expanded: false)
-        #expect(!minimum.isOverlay)
-        #expect(minimum.width == 300)
+    private func placement(_ host: CGFloat, _ preferred: CGFloat = InspectorPlacement.defaultWidth, expanded: Bool = false) -> InspectorPlacement {
+        InspectorPlacement(hostWidth: host, preferredWidth: preferred, expanded: expanded)
     }
 
-    @Test func expansionCoversOnlyTheHostAndIgnoresTheResizeLimits() {
-        let wide = InspectorPlacement(windowWidth: 1366, hostWidth: 1046, preferredWidth: 560, expanded: true)
-        #expect(wide.isOverlay)
-        #expect(wide.width == 1046)
-        let restored = InspectorPlacement(windowWidth: 1366, hostWidth: 1046, preferredWidth: 720, expanded: false)
-        #expect(restored.width == 560)
-        let narrow = InspectorPlacement(windowWidth: 700, hostWidth: 390, preferredWidth: 560, expanded: false)
-        #expect(narrow.width == 390)
+    @Test func theOpenedDuoShowsTheDesignsWidths() {
+        #expect(placement(867).width == 480)
+        #expect(placement(867).chatWidth == 387)
+        #expect(placement(867).isResizable)
+    }
+
+    @Test func chatAndPanelKeepTheirMinimum() {
+        #expect(placement(867, 700).width == 507)
+        #expect(placement(867, 700).chatWidth == 360)
+        #expect(placement(867, 120).width == 360)
+        #expect(placement(1200, 700).width == 700)
+    }
+
+    @Test(arguments: [636, 719, 720] as [CGFloat])
+    func aNarrowWindowIsHalved(host: CGFloat) {
+        #expect(placement(host).width == host / 2)
+        #expect(placement(host).chatWidth == host / 2)
+        #expect(!placement(host).isResizable)
+    }
+
+    @Test func theChatKeepsItsWidthUnderAnExpandedPanel() {
+        let expanded = placement(867, expanded: true)
+        #expect(expanded.width == 867)
+        #expect(expanded.chatWidth == placement(867).chatWidth)
+        #expect(!expanded.isResizable)
     }
 }

@@ -47,7 +47,9 @@ public struct ChatSummaryView: View {
             .listStyle(.insetGrouped)
             .scrollContentBackground(.hidden)
             .onAppear {
-                if let page = inspector?.panel.overviewPage { scroll.scrollTo(page, anchor: .top) }
+                guard let page = inspector?.panel.overviewPage else { return }
+                // The list knows its sections after its first layout.
+                DispatchQueue.main.async { scroll.scrollTo(page, anchor: .top) }
             }
         }
         .modifier(OverviewLoading(model: model, conversation: inspector?.conversation, usesPreferences: inspector != nil))
