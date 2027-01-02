@@ -1,4 +1,3 @@
-import CoderModels
 import Foundation
 
 /// `SearchFilter` (`ChatSearchInput.tsx:4-7`).

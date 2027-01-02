@@ -798,6 +798,10 @@ struct SignedInShell: View {
                 session: session,
                 projectID: projectID,
                 onOpenChat: { chat in place[keyPath: stack].append(.chat(chat.id)) },
+                onOpenAutomation: { automation in
+                    place.show(.automations)
+                    place.automations = [.automation(automation.ref)]
+                },
                 onNewChat: { project in
                     newChatPage.project = project
                     showsNewChat = true

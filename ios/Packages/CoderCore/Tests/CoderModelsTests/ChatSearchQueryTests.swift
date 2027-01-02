@@ -1,4 +1,4 @@
-import AgentsFeature
+import CoderModels
 import Testing
 
 @Suite("Chat search query (searchQuery.ts port)")
