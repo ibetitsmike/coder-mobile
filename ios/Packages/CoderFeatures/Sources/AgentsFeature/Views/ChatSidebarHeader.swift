@@ -3,16 +3,15 @@ import SwiftUI
 
 struct ChatSidebarHeader: View {
     let model: AgentsListModel
-    let onNewChat: () -> Void
     let search: ChatSearchModel
     let searchFocus: FocusState<Bool>.Binding
+    @Binding var showsSearch: Bool
     /// Set while "Change order" is on, which only this can end.
     let onDoneReordering: (() -> Void)?
     let focusFirstRow: () -> Void
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
-        VStack(alignment: .leading, spacing: CoderMetrics.space8) {
+        VStack(alignment: .leading, spacing: 0) {
             if let onDoneReordering {
                 HStack {
                     Text(L10n.string("actions.changeOrder"))
@@ -31,74 +30,41 @@ struct ChatSidebarHeader: View {
                         .buttonBorderShape(.circle)
                 }
                 .frame(minHeight: CoderMetrics.touchTarget)
+                .padding(.horizontal, CoderMetrics.space16)
+                .padding(.vertical, CoderMetrics.space8)
             } else {
                 SidebarTitleRow(
-                    L10n.string("chats.title"), createLabel: L10n.string("empty.new_chat"), systemImage: "square.and.pencil",
-                    onCreate: onNewChat
+                    L10n.string("chats.title"),
+                    search: .init(label: L10n.string("agents.search"), open: toggleSearch),
+                    filter: .init(
+                        label: L10n.string("agents.filter"), isActive: model.filterCount > 0,
+                        value: model.filterCount > 0 ? "\(model.filterCount)" : ""
+                    ) { model.isFilterPresented = true }
                 )
             }
-            HStack(spacing: CoderMetrics.space8) {
+            if showsSearch || !search.freeText.isEmpty {
                 searchField
-                filterButton
+                    .padding(.horizontal, CoderMetrics.space16)
+                    .padding(.bottom, CoderMetrics.space8)
+                    .modifier(ReorderDimmed(isOn: onDoneReordering != nil))
             }
-            .modifier(ReorderDimmed(isOn: onDoneReordering != nil))
         }
-        .padding(.horizontal, CoderMetrics.space12)
-        .padding(.top, CoderMetrics.space4)
+    }
+
+    private func toggleSearch() {
+        let shows = !(showsSearch || !search.freeText.isEmpty)
+        withAnimation { showsSearch = shows }
+        if shows { searchFocus.wrappedValue = true } else { search.setSidebarText("") }
     }
 
     private var searchField: some View {
-        HStack(spacing: CoderMetrics.space8) {
-            Image(systemName: "magnifyingglass").accessibilityHidden(true)
-            TextField(L10n.string("agents.search"), text: Binding(get: { search.freeText }, set: search.setSidebarText))
-                .textFieldStyle(.plain)
-                .foregroundStyle(CoderColor.contentPrimary)
-                .tint(CoderColor.contentLink)
-                .textInputAutocapitalization(.never)
-                .autocorrectionDisabled()
-                .focused(searchFocus)
-                .submitLabel(.search)
-                .onSubmit(focusFirstRow)
-                .onKeyPress(.downArrow) { focusFirstRow(); return .handled }
-                .onKeyPress(.escape) { searchFocus.wrappedValue = false; return .handled }
-                .frame(minHeight: CoderMetrics.touchTarget)
-            if !search.freeText.isEmpty {
-                Button { search.setSidebarText("") } label: {
-                    Image(systemName: "xmark.circle.fill")
-                        .frame(width: CoderMetrics.touchTarget, height: CoderMetrics.touchTarget)
-                        .contentShape(Rectangle())
-                }
-                .accessibilityLabel(L10n.string("agents.clearSearch"))
-                .buttonStyle(.plain)
-                .hoverEffect(.highlight)
-            } else if dynamicTypeSize <= .large {
-                Text(verbatim: "⌘F").font(.caption.monospaced()).accessibilityHidden(true)
-                    .padding(.trailing, CoderMetrics.space12)
-            }
-        }
-        .coderTextStyle(.callout, size: 14)
-        .foregroundStyle(CoderColor.contentSecondary)
-        .padding(.leading, CoderMetrics.space12)
-        .background(CoderColor.surfaceSecondary, in: RoundedRectangle(cornerRadius: CoderMetrics.tileRadius))
-        .overlay {
-            if searchFocus.wrappedValue {
-                RoundedRectangle(cornerRadius: CoderMetrics.tileRadius).strokeBorder(CoderColor.contentLink, lineWidth: 2)
-            }
-        }
-    }
-
-    private var filterButton: some View {
-        Button { model.isFilterPresented = true } label: {
-            Image(systemName: "line.3.horizontal.decrease")
-                .font(.system(size: 15, weight: .medium))
-                .foregroundStyle(model.filterCount > 0 ? CoderColor.contentInvert : CoderColor.contentPrimary)
-                .frame(width: CoderMetrics.touchTarget, height: CoderMetrics.touchTarget)
-                .background(model.filterCount > 0 ? CoderColor.surfaceInvertPrimary : CoderColor.surfaceSecondary,
-                            in: RoundedRectangle(cornerRadius: CoderMetrics.tileRadius))
-        }
-        .buttonStyle(.plain)
-        .hoverEffect(.highlight)
-        .accessibilityLabel(L10n.string("agents.filter"))
-        .accessibilityValue(model.filterCount > 0 ? Text(verbatim: "\(model.filterCount)") : Text(verbatim: ""))
+        PageSearchField(
+            L10n.string("agents.search"), clearLabel: L10n.string("agents.clearSearch"),
+            text: Binding(get: { search.freeText }, set: search.setSidebarText),
+            isFocused: searchFocus, onSubmit: focusFirstRow, onClear: { search.setSidebarText("") }
+        )
+        .tint(CoderColor.contentLink)
+        .onKeyPress(.downArrow) { focusFirstRow(); return .handled }
+        .onKeyPress(.escape) { searchFocus.wrappedValue = false; return .handled }
     }
 }

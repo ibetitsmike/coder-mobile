@@ -52,7 +52,7 @@ public struct AutomationsListView<Page: View>: View {
             $0.value.name.localizedCaseInsensitiveCompare($1.value.name) == .orderedAscending
         }
         return List {
-            if layout == .compact, showsSearch {
+            if showsSearch {
                 Section {
                     PageSearchField(
                         L10n.string("list.search"), clearLabel: L10n.string("list.search.clear"), text: $query,
@@ -104,29 +104,12 @@ public struct AutomationsListView<Page: View>: View {
                         onRetry: { Task { await feed.refresh() } }
                     )
                 }
-                if layout == .compact {
-                    group("filter.active", rows: feed.rows.filter(\.isEnabled))
-                    group("filter.paused", rows: feed.rows.filter { !$0.isEnabled })
-                } else {
-                    ForEach(feed.shownOrganizations) { organization in
-                        let rows = shown(feed.rows(of: organization.id))
-                        if !rows.isEmpty {
-                            Section {
-                                ForEach(rows) { automation in
-                                    automationRow(automation)
-                                }
-                            } header: {
-                                if feed.organizations.count > 1 {
-                                    SectionLabel(AutomationFeed.label(organization))
-                                }
-                            }
-                        }
-                    }
-                }
-                if shown(feed.rows).isEmpty, !feed.isLoaded, !feed.organizationsFailed, !isOffline {
+                group("filter.active", rows: feed.rows.filter(\.isEnabled))
+                group("filter.paused", rows: feed.rows.filter { !$0.isEnabled })
+                if feed.rows.isEmpty, !feed.isLoaded, !feed.organizationsFailed, !isOffline {
                     ProgressView().frame(maxWidth: .infinity).surfaceListRow()
                 }
-                if feed.isLoaded, shown(feed.rows).isEmpty, feed.failedOrganizations.isEmpty {
+                if feed.isLoaded, feed.rows.isEmpty, feed.failedOrganizations.isEmpty {
                     let hasFilter = !feed.filter.search.isEmpty || hasStateFilter
                     ContentUnavailableView {
                         Label(
@@ -147,12 +130,15 @@ public struct AutomationsListView<Page: View>: View {
                 }
             }
         }
-        .listStyle(.insetGrouped)
+        .placeListStyle()
         .scrollContentBackground(.hidden)
         .environment(\.defaultMinListRowHeight, 0)
         .background(CoderColor.surfacePrimary.ignoresSafeArea())
         .pageHeaderTitle(L10n.string("list.title"))
-        .modifier(WideSearch(isOn: layout == .regular, text: $query))
+        .safeAreaInset(edge: .top, spacing: 0) {
+            if leadsPane { SidebarTitleRow(L10n.string("list.title"), search: searchButton, filter: filterButton) }
+        }
+        .toolbar(leadsPane ? .hidden : .automatic, for: .navigationBar)
         .onAppear {
             query = feed.filter.search
             showsSearch = !query.isEmpty
@@ -179,7 +165,7 @@ public struct AutomationsListView<Page: View>: View {
             isUnsure: question.map { acts.unsureRuns.contains($0.automation.ref) } ?? false
         ))
         .toolbar {
-            if layout == .compact { header } else if !feed.isUnavailable { wideToolbar }
+            if !leadsPane { header }
         }
         .sheet(isPresented: $showsFilter) { AutomationFilterSheet(feed: feed) }
         .navigationDestination(item: $opened) { ref in
@@ -191,56 +177,37 @@ public struct AutomationsListView<Page: View>: View {
     private func group(_ title: String, rows: [Automation]) -> some View {
         if !rows.isEmpty {
             Section {
-                ForEach(rows) { automationRow($0) }
-            } header: {
-                SectionLabel(L10n.string(title))
-            }
-        }
-    }
-
-    @ToolbarContentBuilder
-    private var header: some ToolbarContent {
-        PageHeader(
-            title: L10n.string("list.title"),
-            search: feed.isUnavailable ? nil : .init(label: L10n.string("list.search")) {
-                withAnimation { showsSearch.toggle() }
-                if !showsSearch { query = ""; feed.filter.search = "" }
-            },
-            filter: feed.isUnavailable ? nil : .init(
-                label: L10n.string("list.filter"), isActive: hasStateFilter,
-                value: AutomationFilterSheet.summary(feed)
-            ) { showsFilter = true }
-        )
-    }
-
-    @ToolbarContentBuilder
-    private var wideToolbar: some ToolbarContent {
-        if forms.canCreate {
-            ToolbarItem(placement: .topBarTrailing) {
-                Button(L10n.string("form.new"), systemImage: "plus") { forms.create() }
-                    .disabled(isOffline)
-            }
-        }
-        ToolbarItem(placement: .topBarTrailing) {
-            Menu {
-                Picker(L10n.string("filter.state"), selection: $feed.enabledFilter) {
-                    Text(L10n.string("filter.all")).tag(Bool?.none)
-                    Text(L10n.string("filter.enabled")).tag(Bool?.some(true))
-                    Text(L10n.string("filter.paused")).tag(Bool?.some(false))
+                ForEach(Array(rows.enumerated()), id: \.element.id) { index, automation in
+                    automationRow(automation, card: CardPosition(index: index, count: rows.count))
                 }
-                AutomationScopeFilters(feed: feed)
-            } label: {
-                Label(
-                    L10n.string("list.filter"),
-                    systemImage: hasStateFilter
-                        ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease"
-                )
+            } header: {
+                PlaceSectionLabel(L10n.string(title))
             }
         }
+    }
+
+    /// Beside its page in the regular layout, without a navigation bar.
+    private var leadsPane: Bool { layout == .regular && onOpen != nil }
+
+    private var searchButton: PageHeader.Search? {
+        feed.isUnavailable ? nil : .init(label: L10n.string("list.search")) {
+            withAnimation { showsSearch.toggle() }
+            if !showsSearch { query = ""; feed.filter.search = "" }
+        }
+    }
+
+    private var filterButton: PageHeader.Filter? {
+        feed.isUnavailable ? nil : .init(
+            label: L10n.string("list.filter"), isActive: hasStateFilter, value: AutomationFilterSheet.summary(feed)
+        ) { showsFilter = true }
+    }
+
+    private var header: some ToolbarContent {
+        PageHeader(title: L10n.string("list.title"), search: searchButton, filter: filterButton)
     }
 
     @ViewBuilder
-    private func automationRow(_ automation: Automation) -> some View {
+    private func automationRow(_ automation: Automation, card: CardPosition) -> some View {
         let rows = actionRows(automation)
         let editReason = AutomationActionRow.editReason(
             for: automation, access: feed.access(for: automation), accessFailed: feed.accessFailed,
@@ -265,7 +232,7 @@ public struct AutomationsListView<Page: View>: View {
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(automation.ref == selected ? .isSelected : [])
-        .surfaceListRow(background: automation.ref == selected ? CoderColor.surfaceQuaternary.opacity(0.5) : CoderColor.surfaceSecondary)
+        .listRow(card, isSelected: automation.ref == selected, in: layout)
         .contextMenu {
             AutomationActionButtons(
                 rows: rows, editReason: editReason, onEdit: { forms.edit(automation) }
@@ -303,36 +270,11 @@ public struct AutomationsListView<Page: View>: View {
         }
     }
 
-    private var enabledFilter: Bool? { layout == .regular ? feed.enabledFilter : nil }
-
-    private func shown(_ rows: [Automation]) -> [Automation] {
-        rows.filter { enabledFilter == nil || $0.isEnabled == enabledFilter }
-    }
-
-    private var hasStateFilter: Bool {
-        enabledFilter != nil || feed.filter.isMine || feed.organizationID != nil
-    }
+    private var hasStateFilter: Bool { feed.filter.isMine || feed.organizationID != nil }
 
     private struct Load: Hashable {
         let filter: AutomationFilter
         let organizationID: String?
         let isOffline: Bool
-    }
-}
-
-private struct WideSearch: ViewModifier {
-    let isOn: Bool
-    @Binding var text: String
-
-    func body(content: Content) -> some View {
-        if isOn {
-            content.searchable(
-                text: $text,
-                placement: .navigationBarDrawer(displayMode: .always),
-                prompt: L10n.string("list.search")
-            )
-        } else {
-            content
-        }
     }
 }

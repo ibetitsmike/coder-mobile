@@ -15,9 +15,9 @@ enum BottomBarTab: CaseIterable {
 
     var title: String {
         switch self {
-        case .chats: String(localized: "Chats")
+        case .chats: String(localized: "Agents")
         case .projects: String(localized: "Projects")
-        case .automations: String(localized: "Automate")
+        case .automations: String(localized: "Automations")
         case .workspaces: String(localized: "Workspaces")
         }
     }

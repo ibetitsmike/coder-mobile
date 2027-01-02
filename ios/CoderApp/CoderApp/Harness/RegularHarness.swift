@@ -41,8 +41,8 @@ enum PanelLayoutProbe {
     static var widths: Set<Int> = []
 }
 
-/// Screens 29 to 32, the opened Duo: the regular shell's top bar and panes
-/// (`RegularTopBar`, `TwoPane`) over the same fixtures as the compact
+/// Screens 29 to 32, the opened Duo: the regular shell's frame and panes
+/// (`RegularShellFrame`, `TwoPane`) over the same fixtures as the compact
 /// screens.
 struct HarnessRegular: View {
     enum Variant { case chats, panel, overview, project, workspaces, settings }
@@ -121,7 +121,7 @@ struct HarnessRegular: View {
         case .workspaces: .workspaces
         case .settings: .settings
         case .project: .projects
-        default: .agents
+        default: UserDefaults.standard.string(forKey: "CoderInitialTab").flatMap(SignedInShell.TabID.init) ?? .agents
         }
         _selection = State(initialValue: tab)
         let conversation = conversation ?? voice.map(VoiceModeHarness.conversation) ?? ConversationHarness.model(queued: false)
@@ -173,11 +173,16 @@ struct HarnessRegular: View {
         workspacesService = service
     }
 
+    @State private var isRailOpen = !UserDefaults.standard.bool(forKey: "CoderRailClosed")
+
     var body: some View {
         RegularShellFrame(
             tabs: BottomBarTab.allCases, selection: BottomBarTab.allCases.first { $0.id == selection },
-            needsYou: HarnessWideList.needsYou, onSelect: { selection = $0.id }
-        ) { leading } trailing: { trailing } content: { content }
+            needsYou: HarnessWideList.needsYou, isRailOpen: $isRailOpen,
+            showList: sidebarHidden ? { toggleSidebar() } : nil,
+            create: ShellCreate(title: "New chat", systemImage: "square.and.pencil", action: {}), onSelect: { selection = $0.id }
+        ) { pill } content: { content }
+        .task { await usage?.observe(username: UsageHarness.username) }
         .environment(\.selectedChatID, agents.activeChatID)
         .chatActionsPresentations(chatActions)
         .task { await setUp() }
@@ -224,24 +229,29 @@ struct HarnessRegular: View {
         print("Probe done")
     }
 
-    @ViewBuilder private var leading: some View {
-        SidebarControls(
-            collapsed: sidebarHidden, toggle: toggleSidebar,
-            showsNewChat: selection == .agents, newChat: {}
-        )
-    }
-
-    @ViewBuilder private var trailing: some View {
-        JumpButton(action: {})
-        AccountButton(detail: .picture, drawsGlass: true)
-            .task { await usage?.observe(username: UsageHarness.username) }
+    @ViewBuilder private var pill: some View {
+        if [.chats, .panel, .overview].contains(variant) {
+            ChatColumnPill(
+                workspace: panel.workspacePill.map { status in
+                    .init(name: panel.workspaceName ?? "", systemImage: status.systemImage, statusLabel: status.label,
+                          isRunning: status.kind == .success) {}
+                },
+                share: {}
+            )
+        }
     }
 
     @ViewBuilder private var content: some View {
         switch variant {
         case .chats, .panel, .overview:
-            TwoPane(inspector: prefersPanelOpen, showsLeading: showsSidebar) {
-                NavigationStack { agentsList }
+            TwoPane(inspector: prefersPanelOpen, showsLeading: showsSidebar, hideLeading: { if !sidebarHidden { toggleSidebar() } }) {
+                NavigationStack {
+                    if selection == .projects {
+                        ProjectsListView(model: projects, automationCounts: [ProjectsHarness.platformID: 2]) { _ in }
+                    } else {
+                        agentsList
+                    }
+                }
             } detail: {
                 NavigationStack {
                     ConversationWithPanel(
@@ -265,16 +275,12 @@ struct HarnessRegular: View {
                 }
             }
         case .project:
-            TwoPane(showsLeading: showsSidebar) {
+            TwoPane(showsLeading: showsSidebar, hideLeading: { if !sidebarHidden { toggleSidebar() } }) {
                 NavigationStack {
                     ProjectsListView(model: projects, selectedProjectID: project?.projectID) { opened in
                         project = ProjectPageModel(
                             projectID: opened.id, cache: projectsCache, service: projectsService, currentUserID: ProjectsHarness.userID
                         )
-                    }
-                    // As `SignedInShell.regularProjects` does.
-                    .onChange(of: projects.tab) { _, tab in
-                        if let id = project?.projectID, let projectTab = projects.tab(of: id), projectTab != tab { project = nil }
                     }
                 }
             } detail: {
@@ -294,7 +300,7 @@ struct HarnessRegular: View {
                 }
             }
         case .workspaces:
-            TwoPane(showsLeading: showsSidebar) {
+            TwoPane(showsLeading: showsSidebar, hideLeading: { if !sidebarHidden { toggleSidebar() } }) {
                 NavigationStack {
                     WorkspacesListView(model: workspaces, actions: workspaceActions, onOpenWorkspace: { _ in }, onAttachToChat: { _ in }, batch: workspaceBatch)
                 }
@@ -306,7 +312,7 @@ struct HarnessRegular: View {
             .environment(\.selectedWorkspaceID, workspaces.workspaces?.first { $0.name == "coder-dev-jordan" }?.id)
             .workspaceActionsPresentations(workspaceActions)
         case .settings:
-            TwoPane(showsLeading: showsSidebar) {
+            TwoPane(showsLeading: showsSidebar, hideLeading: { if !sidebarHidden { toggleSidebar() } }) {
                 NavigationStack { settingsView(selection: $settingsRoute) }
             } detail: {
                 NavigationStack {

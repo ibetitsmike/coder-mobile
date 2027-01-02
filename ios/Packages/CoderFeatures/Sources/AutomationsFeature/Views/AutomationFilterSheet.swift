@@ -2,7 +2,7 @@ import CoderModels
 import DesignKit
 import SwiftUI
 
-/// "Mine" and the organization, in the wide layout's menu and the phone's sheet.
+/// "Mine" and the organization, in the filter sheet.
 struct AutomationScopeFilters: View {
     @Bindable var feed: AutomationFeed
 
