@@ -462,7 +462,7 @@ struct SignedInShell: View {
                 }
                 if let create { CreateTab(create: create) }
             }
-            .tabBarMinimizeBehavior(usesTightShell ? .onScrollDown : .never)
+            .bottomTabBar(isTight: usesTightShell)
             .workspaceActionsPresentations(session.workspaceActions)
             .accessibilityHidden(place.showsSettings)
             SettingsLayer(isShown: place.showsSettings, canSwipe: settingsNavigation.compactPath.isEmpty, onClose: { place.closeSettings() }) {
@@ -1201,11 +1201,7 @@ struct SignedInShell: View {
     }
 
     /// A command also comes while a sheet, such as a form of the page, is open over the page.
-    private var isUnderSheet: Bool {
-        // On the phone an open search field is presented too, and the bar stays in reach.
-        sequence(first: windowAnchor.window?.rootViewController) { $0?.presentedViewController }
-            .dropFirst().contains { $0 != nil && !($0 is UISearchController) }
-    }
+    private var isUnderSheet: Bool { windowAnchor.window?.hasSheet == true }
 
     private func perform(_ action: ShellActions.Action) {
         switch action {

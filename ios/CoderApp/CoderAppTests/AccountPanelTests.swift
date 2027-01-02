@@ -84,7 +84,7 @@ struct AccountPanelTests {
         let window = UIWindow(windowScene: scene)
         window.rootViewController = UIHostingController(rootView: NavigationStack(path: Bindable(pages).path) {
             Text(verbatim: "The chat").navigationDestination(for: Int.self) { _ in
-                ProjectPageView(model: model, onOpenChat: { _ in }, onNewChat: { _ in }, onDeleted: {})
+                ProjectPageView(model: model, onOpenChat: { _ in }, onNewChat: { _ in }, chatRow: { _, _ in AnyView(EmptyView()) }, onDeleted: {})
             }
         }
         .environment(\.shellLayout, .regular))

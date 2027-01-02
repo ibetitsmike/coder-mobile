@@ -68,6 +68,25 @@ public struct ChatRowContent: Equatable, Sendable {
         isShared = chat.shared
     }
 
+    public enum UnreadDot: Equatable, Sendable {
+        case replacesSymbol, corner
+    }
+
+    /// Where the row shows that it is unread. Work, a failure and a pause
+    /// keep their symbol.
+    public var unreadDot: UnreadDot? {
+        guard showsUnreadDot else { return nil }
+        return switch status {
+        case .waiting, .requiresAction, .unknown: .replacesSymbol
+        case .running, .interrupting, .error, .paused: .corner
+        }
+    }
+
+    /// The line starts with "Needs you", unless its text is the question, as
+    /// the server writes it ("Asked: Frankfurt or Dublin?").
+    public var saysNeedsYou: Bool {
+        status == .requiresAction && subtitle?.hasPrefix("Asked:") != true
+    }
 }
 
 /// Row model names from one lookup of every organization's models

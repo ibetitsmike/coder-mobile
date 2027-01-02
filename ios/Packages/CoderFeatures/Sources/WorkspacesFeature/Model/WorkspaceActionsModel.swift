@@ -97,16 +97,6 @@ public final class WorkspaceActionsModel {
         WorkspaceAbilities(workspace, canDebug: false, isOwner: isOwner)
     }
 
-    /// The one action a Duo closed row shows inline: cancel, retry, start or
-    /// stop, in that preference (docs/11 "Duo closed versus iPhone").
-    public func inlineAction(for workspace: Workspace) -> WorkspaceActionItem? {
-        let items = items(for: workspace, surface: .list)
-        for command in [WorkspaceCommand.cancel, .retry, .start, .stop] {
-            if let item = items.first(where: { $0.command == command }) { return item }
-        }
-        return nil
-    }
-
     /// The status-derived items in the web's order, then Cancel.
     public func items(
         for workspace: Workspace, surface: WorkspaceActionSurface, excluding: Set<WorkspaceCommand> = []

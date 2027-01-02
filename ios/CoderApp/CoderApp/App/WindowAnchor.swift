@@ -20,6 +20,14 @@ struct WindowAnchorView: UIViewRepresentable {
     func updateUIView(_ view: UIView, context: Context) {}
 }
 
+extension UIWindow {
+    /// An open search field on the phone is presented too, but the bar stays in reach.
+    var hasSheet: Bool {
+        sequence(first: rootViewController) { $0?.presentedViewController }
+            .dropFirst().contains { $0 != nil && !($0 is UISearchController) }
+    }
+}
+
 /// The list of the selected tab goes back to its top, as a second tap on a system tab does.
 @MainActor
 func scrollVisibleListToTop(in window: UIWindow?, animated: Bool) {

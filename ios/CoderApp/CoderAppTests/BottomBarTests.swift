@@ -42,6 +42,23 @@ struct BottomBarTests {
         #expect(created == (isShown && isEnabled ? 1 : 0))
     }
 
+    @Test func theBarStaysAtTheBottomInARegularWindow() async throws {
+        let scene = try #require(UIApplication.shared.connectedScenes.lazy.compactMap { $0 as? UIWindowScene }.first)
+        let window = UIWindow(windowScene: scene)
+        window.traitOverrides.horizontalSizeClass = .regular
+        let host = UIHostingController(rootView: TabView(selection: .constant(BarItem.place(.agents))) {
+            PlaceTab(tab: .chats) { Color.clear }
+            PlaceTab(tab: .workspaces) { Color.clear }
+        }.bottomTabBar(isTight: false))
+        window.rootViewController = host
+        window.makeKeyAndVisible()
+        defer { window.isHidden = true }
+        for _ in 0..<200 where controller(in: host) == nil { try await Task.sleep(for: .milliseconds(10)) }
+        let bar = try #require(controller(in: host))
+        #expect(host.traitCollection.horizontalSizeClass == .regular)
+        #expect(bar.traitCollection.horizontalSizeClass == .compact)
+    }
+
     /// Stands for SwiftUI's delegate.
     private final class Other: NSObject, UITabBarControllerDelegate {
         var selected = 0, asked = 0

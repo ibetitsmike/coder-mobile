@@ -39,7 +39,9 @@ public struct SidebarTitleRow: View {
             pill
         }
         .frame(maxWidth: .infinity, minHeight: CoderMetrics.touchTarget, alignment: .leading)
-        .padding(.horizontal, CoderMetrics.space16)
+        // In line with the rows below.
+        .padding(.leading, hasMenuButton ? CoderMetrics.space16 : FlatRow.margin(.regular))
+        .padding(.trailing, CoderMetrics.space16)
         .padding(.vertical, CoderMetrics.space8)
         // Beside the controls of an iPad window.
         .containerCornerOffset(.leading, sizeToFit: true)

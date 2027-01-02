@@ -6161,17 +6161,6 @@
         }
       }
     },
-    "row.agentChat": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Agent chat"
-          }
-        }
-      }
-    },
     "row.outdated": {
       "extractionState": "manual",
       "localizations": {
@@ -6201,17 +6190,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@ · never used"
-          }
-        }
-      }
-    },
-    "row.viewAgentChat": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "View agent conversation for %@"
           }
         }
       }
@@ -8016,6 +7994,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "Keep editing"
+          }
+        }
+      }
+    },
+    "row.openChat": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open chat of %@"
+          }
+        }
+      }
+    },
+    "row.favorite": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Favorite"
           }
         }
       }

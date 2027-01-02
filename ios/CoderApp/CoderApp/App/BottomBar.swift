@@ -98,6 +98,13 @@ struct CreateTab: TabContent {
 }
 
 extension View {
+    /// Keeps the bar at the bottom. In an iPad window of 667 to 699 pt, which has the compact layout but the
+    /// regular size class, the system put it at the top and cut the button that creates.
+    func bottomTabBar(isTight: Bool) -> some View {
+        tabBarMinimizeBehavior(isTight ? .onScrollDown : .never)
+            .environment(\.horizontalSizeClass, .compact)
+    }
+
     /// Runs the action of the button that creates instead of selecting it, which the system's bar
     /// would do even when the selection of the `TabView` stays. For the page of every tab.
     func createsFromBar(_ create: ShellCreate?) -> some View {

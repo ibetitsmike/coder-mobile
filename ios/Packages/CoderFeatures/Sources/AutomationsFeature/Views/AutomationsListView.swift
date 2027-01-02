@@ -60,13 +60,9 @@ public struct AutomationsListView<Page: View>: View {
                         onClear: { query = ""; feed.filter.search = "" }
                     )
                     .padding(.top, CoderMetrics.space8)
-                    .listRowInsets(EdgeInsets())
-                    .listRowBackground(Color.clear)
-                    .listRowSeparator(.hidden)
+                    .flatListItem()
                     .onAppear { if query.isEmpty { searchFocused = true } }
                 }
-                .listSectionSpacing(CoderMetrics.space8)
-                .listSectionMargins(.top, 0)
             }
             ForEach(reports, id: \.key) { entry in
                 let ref = entry.key
@@ -74,6 +70,7 @@ public struct AutomationsListView<Page: View>: View {
                     report: entry.value,
                     automation: feed.rows.first { $0.ref == ref },
                     showsName: true,
+                    isFlat: true,
                     onOpenChat: onOpenChat,
                     onDismiss: { acts.dismiss(ref) }
                 )
@@ -83,31 +80,32 @@ public struct AutomationsListView<Page: View>: View {
                     L10n.string("list.unavailable"),
                     systemImage: "clock.badge.xmark"
                 )
-                .listRowBackground(Color.clear)
+                .flatListItem()
             } else {
                 if isOffline {
                     Text(L10n.string("list.offline"))
                         .coderTextStyle(.caption)
                         .foregroundStyle(CoderColor.contentSecondary)
-                        .listRowBackground(Color.clear)
-                        .listRowSeparator(.hidden)
+                        .flatListItem()
                 }
                 if feed.organizationsFailed {
                     AutomationFailureRow(
                         text: L10n.string("list.failed"),
+                        isFlat: true,
                         onRetry: { Task { await feed.refresh() } }
                     )
                 }
                 ForEach(feed.failedOrganizations) { organization in
                     AutomationFailureRow(
                         text: L10n.format("list.failedFor", AutomationFeed.label(organization)),
+                        isFlat: true,
                         onRetry: { Task { await feed.refresh() } }
                     )
                 }
                 group("filter.active", rows: feed.rows.filter(\.isEnabled))
                 group("filter.paused", rows: feed.rows.filter { !$0.isEnabled })
                 if feed.rows.isEmpty, !feed.isLoaded, !feed.organizationsFailed, !isOffline {
-                    ProgressView().frame(maxWidth: .infinity).surfaceListRow()
+                    ForEach(0..<3, id: \.self) { _ in FlatRowPlaceholder(markSize: 20) }
                 }
                 if feed.isLoaded, feed.rows.isEmpty, feed.failedOrganizations.isEmpty {
                     let hasFilter = !feed.filter.search.isEmpty || hasStateFilter
@@ -126,13 +124,11 @@ public struct AutomationsListView<Page: View>: View {
                                 .disabled(isOffline)
                         }
                     }
-                    .listRowBackground(Color.clear)
+                    .flatListItem()
                 }
             }
         }
         .placeListStyle()
-        .scrollContentBackground(.hidden)
-        .environment(\.defaultMinListRowHeight, 0)
         .background(CoderColor.surfacePrimary.ignoresSafeArea())
         .pageHeaderTitle(L10n.string("list.title"))
         .safeAreaInset(edge: .top, spacing: 0) {
@@ -177,11 +173,9 @@ public struct AutomationsListView<Page: View>: View {
     private func group(_ title: String, rows: [Automation]) -> some View {
         if !rows.isEmpty {
             Section {
-                ForEach(Array(rows.enumerated()), id: \.element.id) { index, automation in
-                    automationRow(automation, card: CardPosition(index: index, count: rows.count))
-                }
+                ForEach(rows) { automationRow($0) }
             } header: {
-                PlaceSectionLabel(L10n.string(title))
+                ListHeading(L10n.string(title))
             }
         }
     }
@@ -207,7 +201,7 @@ public struct AutomationsListView<Page: View>: View {
     }
 
     @ViewBuilder
-    private func automationRow(_ automation: Automation, card: CardPosition) -> some View {
+    private func automationRow(_ automation: Automation) -> some View {
         let rows = actionRows(automation)
         let editReason = AutomationActionRow.editReason(
             for: automation, access: feed.access(for: automation), accessFailed: feed.accessFailed,
@@ -216,23 +210,12 @@ public struct AutomationsListView<Page: View>: View {
         Button {
             if let onOpen { onOpen(automation.ref) } else { opened = automation.ref }
         } label: {
-            HStack(alignment: .top, spacing: CoderMetrics.space8) {
-                AutomationRowView(automation: automation, userID: userID, now: .now)
-                Spacer(minLength: 0)
-                if let act = acts.running[automation.ref] {
-                    ProgressView()
-                        .accessibilityLabel(texts.progress(act))
-                } else {
-                    Image(systemName: "chevron.right")
-                        .font(.footnote.weight(.semibold))
-                        .foregroundStyle(CoderColor.contentSecondary)
-                }
-            }
-            .contentShape(Rectangle())
+            AutomationRowView(automation: automation, userID: userID, now: .now, running: acts.running[automation.ref])
+                .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(FlatRowButtonStyle())
         .accessibilityAddTraits(automation.ref == selected ? .isSelected : [])
-        .listRow(card, isSelected: automation.ref == selected, in: layout)
+        .flatRow(isSelected: automation.ref == selected)
         .contextMenu {
             AutomationActionButtons(
                 rows: rows, editReason: editReason, onEdit: { forms.edit(automation) }

@@ -69,22 +69,6 @@ struct WorkspaceActionsModelTests {
         #expect(actions.items(for: workspace, surface: .list).map(\.label) == ["Cancel build"])
     }
 
-    @Test("The inline row action prefers cancel, then retry, start and stop")
-    func inlineAction() throws {
-        let running = try Fixture.workspace { $0.outdated = true }
-        let starting = try Fixture.workspace {
-            $0.latestBuild.status = .starting
-            $0.templateAllowUserCancelWorkspaceJobs = true
-        }
-        let stopped = try Fixture.workspace { $0.latestBuild.status = .stopped }
-        let failed = try Fixture.workspace { $0.latestBuild.status = .failed }
-        let actions = model(service(running, log: CallLog()))
-        #expect(actions.inlineAction(for: running)?.command == .stop)
-        #expect(actions.inlineAction(for: starting)?.command == .cancel)
-        #expect(actions.inlineAction(for: stopped)?.command == .start)
-        #expect(actions.inlineAction(for: failed)?.command == .retry)
-    }
-
     // MARK: Confirmations
 
     @Test("The list confirms stop, the page does not")
