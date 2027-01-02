@@ -3900,3 +3900,20 @@ On the open Duo the system draws the clock and the signs at the top of this colu
   to chats that are not archived. It has no filters. On phones the magnifier in the bar
   opens the field, and the results take the place of the page. In wide windows the field is
   above the chats.
+
+### P136 iOS: one viewer for a chat's attachments (2027-01-02)
+
+- Attachments open in one full screen viewer with previous and next, a swipe and a strip
+  of small pictures. It goes through the list it was opened from, in that order: the
+  transcript, a turn's files, the browser, or the panel with its filter. Expired files are
+  left out. A file from the composer opens alone.
+- The app draws pictures, PDFs and text up to 2 MB. CSV, video, SVG and office files stay
+  with the system's preview, which keeps every swipe over it. There a swipe works only
+  from the 24 pt at the sides. The buttons and the strip always work.
+- Only the shown file and its two neighbours are loaded, and the pictures visible in the
+  strip, because the server has no small versions.
+- The panel's filter stays All, You, Team and Agent. The product owner's demo has no Team,
+  but a shared chat can have files of others. It shows only when the files have more than
+  one sender.
+- The demo's Delete is left out: the API has no request that deletes a chat's file.
+- "Quick Look" in a file's menu is now "View".
