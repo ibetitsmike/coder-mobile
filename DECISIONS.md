@@ -4030,6 +4030,6 @@ path kept its stream.
   tell whether the page used the key, and no script is added to the page for it.
 - **Edge swipe:** it first only leaves full size, also of Git and the terminal. This is the swipe of
   the navigation stack itself, which then works as before. The swipe that starts anywhere on the
-  page waits meanwhile. In wide windows a chat hides the navigation bar, and the system then has no
-  swipe back from it.
+  page waits meanwhile. In wide windows a chat has no swipe back to its project, with or without
+  full size, as before this change.
 - **Folding** keeps the page, its state and the full size. The phone keeps its sheet.

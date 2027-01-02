@@ -206,7 +206,7 @@ public struct PreviewColumnControls: View {
                     .accessibilityHint(autoRefresh.isLimited ? autoRefresh.help ?? "" : "")
             }
         }
-        .overlay { Capsule().strokeBorder(CoderColor.border) }
+        .background { Capsule().strokeBorder(CoderColor.border) }
         .accessibilityElement(children: .contain)
         .accessibilityAction(.escape, collapse)
     }
