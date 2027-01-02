@@ -123,4 +123,13 @@ struct AttachmentViewerTests {
         #expect(AttachmentPageKind(mediaType: "text/csv") == .system)
         #expect(AttachmentPageKind(mediaType: "image/svg+xml") == .system)
     }
+
+    @Test("Only web links of a document open", arguments: [
+        ("https://example.com/a", true), ("http://localhost:3000", true), ("tel:112", false), ("coder://chat/1", false),
+        ("coder-ask://link?url=https://example.com", false), ("file:///etc/hosts", false), ("mailto:a@example.com", false),
+        ("javascript:alert(1)", false), ("https://coder.com@example.com", false), ("https:///a", false),
+    ])
+    func links(address: String, opens: Bool) throws {
+        #expect(documentLinkMayOpen(try #require(URL(string: address))) == opens)
+    }
 }

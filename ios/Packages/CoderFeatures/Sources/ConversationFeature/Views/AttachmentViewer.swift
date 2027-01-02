@@ -1,5 +1,6 @@
 import CoderModels
 import DesignKit
+import MarkdownKit
 import PDFKit
 import QuickLook
 import SwiftUI
@@ -12,6 +13,7 @@ struct AttachmentViewer: View {
     /// Its own presenter, since the one below already presents the viewer.
     @State private var actions: AttachmentPresenter
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.openURL) private var openURL
 
     init(model: AttachmentViewerModel) {
         self.model = model
@@ -23,7 +25,7 @@ struct AttachmentViewer: View {
         let state = model.loader.state(file)
         NavigationStack {
             VStack(spacing: 0) {
-                AttachmentPager(model: model, index: model.index) { dismiss() }
+                AttachmentPager(model: model, index: model.index, openURL: openURL) { dismiss() }
                 if model.files.count > 1 { navigation }
             }
             .background(CoderColor.surfacePrimary.ignoresSafeArea())
@@ -235,10 +237,12 @@ private struct ViewerStripTile: View {
 private struct AttachmentPager: UIViewControllerRepresentable {
     let model: AttachmentViewerModel
     let index: Int
+    /// Handed over, because a page is a hosting controller of its own.
+    let openURL: OpenURLAction
     let onClose: () -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    func makeCoordinator() -> Coordinator { Coordinator(model: model, onClose: onClose) }
+    func makeCoordinator() -> Coordinator { Coordinator(model: model, openURL: openURL, onClose: onClose) }
 
     func makeUIViewController(context: Context) -> UIPageViewController {
         let pager = UIPageViewController(
@@ -259,17 +263,19 @@ private struct AttachmentPager: UIViewControllerRepresentable {
     @MainActor
     final class Coordinator: NSObject, UIPageViewControllerDataSource, UIPageViewControllerDelegate {
         private let model: AttachmentViewerModel
+        private let openURL: OpenURLAction
         private let onClose: () -> Void
         var reduceMotion = false
         private var isMoving = false
 
-        init(model: AttachmentViewerModel, onClose: @escaping () -> Void) {
+        init(model: AttachmentViewerModel, openURL: OpenURLAction, onClose: @escaping () -> Void) {
             self.model = model
+            self.openURL = openURL
             self.onClose = onClose
         }
 
         func page(_ index: Int) -> AttachmentPageController {
-            AttachmentPageController(index: index, view: AttachmentPage(file: model.files[index].file, loader: model.loader, onClose: onClose))
+            AttachmentPageController(index: index, view: AttachmentPage(file: model.files[index].file, loader: model.loader, openURL: openURL, onClose: onClose))
         }
 
         /// Goes to the model's file. A move that is under way ends first,
@@ -335,6 +341,7 @@ private final class AttachmentPageController: UIHostingController<AttachmentPage
 private struct AttachmentPage: View {
     let file: ChatFilePart
     let loader: AttachmentLoader
+    let openURL: OpenURLAction
     let onClose: () -> Void
     @State private var isUnreadable = false
 
@@ -348,11 +355,11 @@ private struct AttachmentPage: View {
                     onClose: onClose, onUnreadable: { isUnreadable = true }
                 )
             case .pdf where !isUnreadable:
-                PDFPage(url: url) { isUnreadable = true }
+                PDFPage(url: url, openURL: openURL) { isUnreadable = true }
             case .text where !isUnreadable:
                 TextPage(url: url) { isUnreadable = true }
             default:
-                FilePreview(url: url)
+                FilePreview(url: url, openURL: openURL)
                     .padding(.horizontal, CoderMetrics.space24)
                     .contentShape(Rectangle())
             }
@@ -381,10 +388,14 @@ enum AttachmentPageKind {
 
 private struct PDFPage: UIViewRepresentable {
     let url: URL
+    let openURL: OpenURLAction
     let onUnreadable: () -> Void
+
+    func makeCoordinator() -> Links { Links(openURL: openURL) }
 
     func makeUIView(context: Context) -> PDFView {
         let view = PDFView()
+        view.delegate = context.coordinator
         view.backgroundColor = UIColor(CoderColor.surfaceSecondary)
         view.autoScales = true
         // The system's preview asks for a password.
@@ -397,6 +408,27 @@ private struct PDFPage: UIViewRepresentable {
     }
 
     func updateUIView(_ view: PDFView, context: Context) {}
+
+    /// Without this the view opens every link of the file by itself, with any scheme.
+    final class Links: NSObject, PDFViewDelegate {
+        private let openURL: OpenURLAction
+
+        init(openURL: OpenURLAction) { self.openURL = openURL }
+
+        func pdfViewWillClick(onLink sender: PDFView, with url: URL) {
+            openDocumentLink(url, in: sender.window, openURL: openURL)
+        }
+    }
+}
+
+/// The rule for links in chats (DECISIONS P100), without mail addresses.
+func documentLinkMayOpen(_ url: URL) -> Bool { url.isWebLink && url.user() == nil }
+
+/// Always asks, since what stands on the page need not be the address.
+@MainActor
+private func openDocumentLink(_ url: URL, in window: UIWindow?, openURL: OpenURLAction) {
+    guard documentLinkMayOpen(url) else { return }
+    LinkQuestion.ask(url, in: window) { openURL(url) }
 }
 
 private struct TextPage: View {
@@ -449,21 +481,32 @@ private struct SelectableText: UIViewRepresentable {
 /// The system's preview of one file, which reads it in its own process.
 private struct FilePreview: UIViewControllerRepresentable {
     let url: URL
+    let openURL: OpenURLAction
 
-    func makeCoordinator() -> Source { Source(url: url) }
+    func makeCoordinator() -> Source { Source(url: url, openURL: openURL) }
 
     func makeUIViewController(context: Context) -> QLPreviewController {
         let controller = QLPreviewController()
         controller.dataSource = context.coordinator
+        controller.delegate = context.coordinator
         return controller
     }
 
     func updateUIViewController(_ controller: QLPreviewController, context: Context) {}
 
-    final class Source: NSObject, QLPreviewControllerDataSource {
+    final class Source: NSObject, QLPreviewControllerDataSource, QLPreviewControllerDelegate {
         private let url: URL
+        private let openURL: OpenURLAction
 
-        init(url: URL) { self.url = url }
+        init(url: URL, openURL: OpenURLAction) {
+            self.url = url
+            self.openURL = openURL
+        }
+
+        func previewController(_ controller: QLPreviewController, shouldOpen url: URL, for item: any QLPreviewItem) -> Bool {
+            openDocumentLink(url, in: controller.view.window, openURL: openURL)
+            return false
+        }
 
         func numberOfPreviewItems(in controller: QLPreviewController) -> Int { 1 }
 
