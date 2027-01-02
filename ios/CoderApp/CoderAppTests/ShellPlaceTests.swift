@@ -1,4 +1,5 @@
 import AutomationsFeature
+import DesignKit
 import SettingsFeature
 import Testing
 @testable import CoderApp
@@ -9,6 +10,18 @@ struct ShellPlaceTests {
     typealias Tab = SignedInShell.TabID
     private let settings = SettingsNavigation()
     private let automation = AutomationRef(organizationID: "o", id: "a")
+
+    /// From the panel's Overview. The chat's models stay, and with them the panel's tab and page.
+    @Test(arguments: [ShellLayout.regular, .compact])
+    func aProjectOpenedFromAChatLeadsBackToIt(layout: ShellLayout) {
+        var place = ShellPlace()
+        place.agents = [.chat("c"), .project("p")]
+        place.fold(into: layout, settings: settings)
+        #expect(place.visibleChatID == nil)
+        #expect(place.openChatIDs == ["c"])
+        place.agents.removeLast()
+        #expect(place.visibleChatID == "c")
+    }
 
     @Test func settingsLieOverTheTabOnCompact() {
         var place = ShellPlace()

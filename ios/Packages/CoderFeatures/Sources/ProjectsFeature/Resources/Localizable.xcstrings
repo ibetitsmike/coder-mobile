@@ -1178,6 +1178,17 @@
         }
       }
     },
+    "page.back": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Back"
+          }
+        }
+      }
+    },
     "page.chats": {
       "extractionState": "manual",
       "localizations": {

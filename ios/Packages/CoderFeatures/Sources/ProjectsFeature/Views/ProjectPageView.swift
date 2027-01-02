@@ -16,6 +16,8 @@ public struct ProjectPageView: View {
     let onDeleted: () -> Void
 
     @Environment(\.shellLayout) private var layout
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.isPresented) private var isPresented
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var form: ProjectFormModel?
@@ -72,6 +74,16 @@ public struct ProjectPageView: View {
                     .frame(maxHeight: .infinity, alignment: .top)
             case .loaded(let project):
                 page(project)
+            }
+        }
+        .safeAreaInset(edge: .top, spacing: 0) {
+            // Over a chat. The first page of the right side has nothing to go back to.
+            if layout == .regular, isPresented {
+                RoundIconButton(L10n.string("page.back"), systemImage: "chevron.backward") { dismiss() }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, CoderMetrics.listMargin)
+                    .padding(.vertical, CoderMetrics.space8)
+                    .background(CoderColor.surfacePrimary)
             }
         }
         .background(CoderColor.surfacePrimary.ignoresSafeArea())
