@@ -57,18 +57,7 @@ public final class ProjectPageModel {
         queries.observe(QueryDefinition(key: .entitlements, fetch: service.entitlements))
         queries.observe(QueryDefinition(key: .chatProjects, fetch: service.projects))
         if let pins { queries.observe(pins.query) }
-        let service = service
-        let projectID = projectID
-        let params = Self.chatParams
-        queries.observe(InfiniteQueryDefinition<[Chat]>(
-            key: chatsKey,
-            options: QueryOptions(refetchOnForeground: true),
-            initialPageParam: 0,
-            nextPageParam: { last, pages in ChatListParams.nextPageParam(lastPage: last, pageCount: pages.count) },
-            fetchPage: { pageParam in
-                try await service.chats(projectID, params.queryString, ChatListParams.offset(forPageParam: pageParam))
-            }
-        ))
+        queries.observe(projectChats.query)
         syncProjectQueries()
         search.search()
     }
@@ -216,29 +205,18 @@ public final class ProjectPageModel {
 
     // MARK: Chats
 
-    public var chatsKey: QueryKey { .chatProjectList(projectID: projectID, params: Self.chatParams) }
-    public var chatsState: QueryState { cache.state(chatsKey) }
-
-    /// Loaded rows minus those archived or moved away since
-    /// (`ProjectChatsList.tsx:24-29`). Nil while the first page loads.
-    public var chats: [Chat]? {
-        cache.data(chatsKey, as: ChatPages.self).map { data in
-            data.pages.flatMap { $0 }.filter { Self.shows($0, in: projectID) }
-        }
+    private var projectChats: ProjectChats {
+        ProjectChats(projectID: projectID, cache: cache, service: service, currentUserID: currentUserID)
     }
+
+    public var chatsKey: QueryKey { projectChats.key }
+    public var chatsState: QueryState { projectChats.state }
+    public var chats: [Chat]? { projectChats.loaded }
 
     static func shows(_ chat: Chat, in projectID: String) -> Bool { !chat.archived && chat.projectID == projectID }
 
-    /// The viewer's own pinned chats by `pin_order`; another member's pinned
-    /// chat stays under "Chats" (`ProjectChatsListView.tsx:77-96`).
-    public var pinnedChats: [Chat] {
-        (chats ?? []).filter { $0.pinOrder > 0 && $0.ownerID == currentUserID }.sorted { $0.pinOrder < $1.pinOrder }
-    }
-
-    public var unpinnedChats: [Chat] {
-        let pinned = Set(pinnedChats.map(\.id))
-        return (chats ?? []).filter { !pinned.contains($0.id) }
-    }
+    public var pinnedChats: [Chat] { projectChats.pinned }
+    public var unpinnedChats: [Chat] { projectChats.unpinned }
 
     public func loadMoreChats() { cache.fetchNextPage(chatsKey) }
     public func retryChats() { cache.invalidate(.key(chatsKey)) }
@@ -254,12 +232,7 @@ public final class ProjectPageModel {
         await skills?.load()
     }
 
-    /// "Owned by you" or "Owned by {name}" (`ProjectChatRow.tsx:92-95`).
-    public func ownerLabel(for chat: Chat) -> String {
-        if chat.ownerID == currentUserID { return L10n.string("chat.ownedByYou") }
-        let name = [chat.ownerName, chat.ownerUsername].compactMap { $0 }.first { !$0.isEmpty } ?? ""
-        return L10n.format("chat.ownedBy", name)
-    }
+    public func ownerLabel(for chat: Chat) -> String { projectChats.ownerLabel(for: chat) }
 
     // MARK: Automations
 

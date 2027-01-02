@@ -58,6 +58,7 @@ struct HarnessRegular: View {
     @State private var projects: ProjectsListModel
     /// The project open beside the list; tapping a row opens it.
     @State private var project: ProjectPageModel?
+    @State private var expandedProjects = ExpandedProjects()
     @State private var projectsCache: QueryCache
     @State private var projectsService: ProjectsService
     @State private var workspaces: WorkspacesListModel
@@ -253,6 +254,21 @@ struct HarnessRegular: View {
         }
     }
 
+    private var projectColumn: ProjectColumn {
+        ProjectColumn(
+            expanded: expandedProjects,
+            openItem: project.map { OpenProjectItem(projectID: $0.projectID) },
+            chatRow: { chat, spoken, isExpanded, toggle in
+                AnyView(ChatRowView(
+                    chat: chat, isActive: false, modelName: "Claude Sonnet", now: .now,
+                    isExpanded: isExpanded, onToggleExpanded: toggle, spokenDetails: spoken
+                ))
+            },
+            chatMenu: { [chatActions] chat in AnyView(ChatActionsMenuContent(chat: chat, surface: .projectRow, actions: chatActions)) },
+            onOpenChat: { _ in }
+        )
+    }
+
     @ViewBuilder private var content: some View {
         switch variant {
         case .chats, .panel, .overview:
@@ -293,10 +309,13 @@ struct HarnessRegular: View {
         case .project:
             TwoPane(showsLeading: showsSidebar, hideLeading: { if !sidebarHidden { toggleSidebar() } }) {
                 NavigationStack {
-                    ProjectsListView(model: projects, selectedProjectID: project?.projectID) { opened in
+                    ProjectsListView(model: projects, column: projectColumn) { opened in
                         project = ProjectPageModel(
                             projectID: opened.id, cache: projectsCache, service: projectsService, currentUserID: ProjectsHarness.userID
                         )
+                    }
+                    .onChange(of: project?.projectID, initial: true) { _, id in
+                        expandedProjects.follow(id.map { OpenProjectItem(projectID: $0) })
                     }
                 }
             } detail: {

@@ -9,24 +9,25 @@ public struct ProjectsListView: View {
     let onOpenProject: (ChatProject) -> Void
     /// After a delete from the list, with the project's ID.
     let onDeleted: (String) -> Void
-    /// The project open beside the list on regular.
-    let selectedProjectID: String?
+    /// Only in the wide layout: what is open beside the list, and the chats below the projects.
+    let column: ProjectColumn?
     /// Of the projects that have some, as far as the app knows.
     let automationCounts: [String: Int]
     @State private var query = ""
     @State private var showsSearch = false
     @FocusState private var searchFocused: Bool
     @Environment(\.shellLayout) private var layout
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     public init(
         model: ProjectsListModel,
-        selectedProjectID: String? = nil,
+        column: ProjectColumn? = nil,
         automationCounts: [String: Int] = [:],
         onDeleted: @escaping (String) -> Void = { _ in },
         onOpenProject: @escaping (ChatProject) -> Void
     ) {
         self.model = model
-        self.selectedProjectID = selectedProjectID
+        self.column = column
         self.automationCounts = automationCounts
         self.onDeleted = onDeleted
         self.onOpenProject = onOpenProject
@@ -67,7 +68,18 @@ public struct ProjectsListView: View {
         .toolbar { PageHeader(title: L10n.string("list.title")) }
         // On regular the list draws its own title.
         .toolbar(layout == .regular ? .hidden : .automatic, for: .navigationBar)
-        .refreshable { await model.refresh() }
+        .refreshable {
+            for id in expandedIDs { model.cache.invalidate(.key(chats(of: id).key)) }
+            await model.refresh()
+        }
+        // One task for each open project, so that opening one reads nothing of the others again.
+        .background {
+            ForEach(expandedIDs, id: \.self) { id in
+                Color.clear.task {
+                    await model.cache.observeUntilCancelled { $0.observe(chats(of: id).query) }
+                }
+            }
+        }
         .onAppear { model.start() }
         .onDisappear { model.stop() }
         .sheet(item: $model.form) { form in
@@ -125,6 +137,11 @@ public struct ProjectsListView: View {
                 Section {
                     ForEach(Array(section.rows.enumerated()), id: \.element.id) { index, row in
                         projectRow(row, index: index, of: section)
+                        if let column, column.expanded.ids.contains(row.id) {
+                            ProjectColumnChats(
+                                chats: chats(of: row.id), column: column, chatCount: row.chatCount, showAll: { open(row.project) }
+                            )
+                        }
                     }
                 } header: {
                     if !section.title.isEmpty { ListHeading(section.title) }
@@ -134,12 +151,16 @@ public struct ProjectsListView: View {
     }
 
     private func projectRow(_ row: ProjectsListModel.Row, index: Int, of section: ProjectsListModel.Section) -> some View {
-        Button { onOpenProject(row.project) } label: {
-            ProjectRowView(row: row, automations: automationCounts[row.id] ?? 0)
-                .contentShape(Rectangle())
+        Button { open(row.project) } label: {
+            ProjectRowView(
+                row: row, automations: automationCounts[row.id] ?? 0,
+                isExpanded: column.map { $0.expanded.ids.contains(row.id) },
+                toggle: { withAnimation(reduceMotion ? nil : .default) { column?.expanded.toggle(row.id) } }
+            )
+            .contentShape(Rectangle())
         }
         .buttonStyle(FlatRowButtonStyle())
-        .flatRow(isSelected: row.project.id == selectedProjectID)
+        .flatRow(isSelected: isFilled(row.id))
         // `ProjectActionsMenuItems`: pin, move, edit, then delete.
         .contextMenu {
             if model.canPin {
@@ -167,6 +188,27 @@ public struct ProjectsListView: View {
             if row.project.permissions.delete { deleteButton(row).tint(CoderColor.destructive) }
             if row.project.permissions.update { editButton(row).tint(CoderColor.surfaceQuaternary) }
         }
+    }
+
+    /// Without the projects that are gone.
+    private var expandedIDs: [String] {
+        guard let column else { return [] }
+        return (model.projects ?? []).map(\.id).filter(column.expanded.ids.contains)
+    }
+
+    private func chats(of projectID: String) -> ProjectChats {
+        ProjectChats(projectID: projectID, cache: model.cache, service: model.service, currentUserID: model.currentUserID)
+    }
+
+    private func open(_ project: ChatProject) {
+        withAnimation(reduceMotion ? nil : .default) { column?.expanded.open(project.id) }
+        onOpenProject(project)
+    }
+
+    private func isFilled(_ projectID: String) -> Bool {
+        guard let column, let item = column.openItem, item.projectID == projectID else { return false }
+        guard column.expanded.ids.contains(projectID) else { return true }
+        return item.filledChat(shown: chats(of: projectID).columnIDs(expanded: column.expanded.chatIDs)) == nil
     }
 
     private func pinButton(_ row: ProjectsListModel.Row) -> some View {
@@ -214,6 +256,9 @@ public struct ProjectsListView: View {
 struct ProjectRowView: View {
     let row: ProjectsListModel.Row
     let automations: Int
+    /// Nil for a row without a chevron.
+    var isExpanded: Bool?
+    var toggle: () -> Void = {}
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.isStatusStale) private var isStatusStale
 
@@ -235,13 +280,31 @@ struct ProjectRowView: View {
                     }
                     details
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                if let isExpanded {
+                    // The row keeps its height.
+                    RowDisclosure(isExpanded: isExpanded, toggle: toggle)
+                        .accessibilityLabel(toggleLabel(isExpanded))
+                        .padding(.vertical, -2)
+                }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(Text(verbatim: [row.project.name, row.project.description].filter { !$0.isEmpty }.joined(separator: ", ")))
-            .accessibilityValue(Text(verbatim: counts + ". " + ProjectsListModel.describe(row, now: context.date)))
+            .accessibilityValue(Text(verbatim: expansion + counts + ". " + ProjectsListModel.describe(row, now: context.date)))
             .accessibilityAddTraits(.isButton)
+            .accessibilityActions {
+                if let isExpanded { Button(toggleLabel(isExpanded), action: toggle) }
+            }
         }
+    }
+
+    private func toggleLabel(_ isExpanded: Bool) -> String {
+        L10n.string(isExpanded ? "column.hideChats" : "column.showChats")
+    }
+
+    private var expansion: String {
+        isExpanded.map { L10n.string($0 ? "column.expanded" : "column.collapsed") + ". " } ?? ""
     }
 
     private var counts: String { ProjectsListModel.counts(row, automations: automations) }

@@ -43,6 +43,7 @@ struct SignedInShell: View {
     @State private var newChatGeneration = 0
     /// Bumped to replace the regular layout's inline new chat page.
     @State private var startPageGeneration = 0
+    @State private var expandedProjects = ExpandedProjects()
     /// A debug link waiting for the experiments.
     @State private var pendingLink: NewChatLink?
     /// Open conversations, kept above the layout (docs/11).
@@ -556,6 +557,7 @@ struct SignedInShell: View {
             .environment(\.openWorkspaceWindow, supportsMultipleWindows ? OpenPaneWindow { openInWindow(.workspace($0)) } : nil)
             .environment(\.jumpSearch, JumpSearch(label: String(localized: "Search or jump to")) { showsJump = true })
         }
+        .onChange(of: openProjectItem, initial: true) { _, item in expandedProjects.follow(item) }
         .onChange(of: place.detail) {
             place.closeHiddenPages()
             if ![.workspaces, .settings].contains(place.detail) { workspacesPath = [] }
@@ -605,7 +607,7 @@ struct SignedInShell: View {
         case .projects:
             ProjectsListView(
                 model: session.projectsList,
-                selectedProjectID: selectedProjectID,
+                column: projectColumn,
                 automationCounts: session.offersAutomations ? session.automations.projectCounts : [:],
                 onDeleted: { place.leaveProject($0) }
             ) { project in
@@ -880,11 +882,35 @@ struct SignedInShell: View {
         return ref
     }
 
-    private var selectedProjectID: String? {
-        guard place.detail == .projects else { return nil }
-        return place.projects.lazy.compactMap { route -> String? in
-            if case .project(let id) = route { id } else { nil }
-        }.first
+    /// The last project or chat of the open pages. A workspace or an automation can lie over it.
+    private var openProjectItem: OpenProjectItem? {
+        for route in place.path.reversed() {
+            switch route {
+            case .project(let id): return OpenProjectItem(projectID: id)
+            case .chat(let id): return session.cache.openProjectItem(ofChat: id)
+            case .automation, .workspace: continue
+            }
+        }
+        return nil
+    }
+
+    private var projectColumn: ProjectColumn {
+        let names = session.agentsList.modelNames
+        return ProjectColumn(
+            expanded: expandedProjects,
+            openItem: openProjectItem,
+            isOffline: session.agentsList.isOffline,
+            chatRow: { [session, visibleChatID] chat, spoken, isExpanded, toggle in
+                AnyView(session.projectChatRow(
+                    chat, names: names, isActive: chat.id == visibleChatID, spoken: spoken, isExpanded: isExpanded, onToggleExpanded: toggle
+                ))
+            },
+            chatMenu: { [session] chat in AnyView(session.projectChatMenu(chat)) }
+        ) { chat in
+            guard chat.id != visibleChatID else { return }
+            place.show(.projects)
+            place.projects = [.chat(chat.id)]
+        }
     }
 
     private func toggleSidebar() {
