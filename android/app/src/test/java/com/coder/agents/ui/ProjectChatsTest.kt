@@ -5,6 +5,7 @@ import com.coder.agents.chats.ChatPage
 import com.coder.agents.chats.ChatQuery
 import com.coder.agents.chats.ChatStatus
 import com.coder.agents.chats.ChatSummary
+import java.io.IOException
 import java.time.Instant
 import java.util.UUID
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -92,6 +93,29 @@ class ProjectChatsTest {
         find(3)
         assertEquals(loads, loaded)
         run.cancelAndJoin()
+    }
+
+    @Test fun `a search that failed starts again when the list comes back`() = runTest {
+        for (failing in listOf(0, 50)) {
+            var online = false
+            val feed = ChatFeed(ChatQuery()) { offset ->
+                if (!online && offset == failing) throw IOException()
+                ChatPage((offset + 1..offset + 50).map { chat(it) }, 50)
+            }
+            val run = launch { feed.run() }
+            val expansion = ProjectExpansion()
+            var shown = 0
+            expansion.find(id(70), feed) { shown++ }
+            assertEquals(0, shown)
+            // The same visit does not ask again and again.
+            online = true
+            expansion.find(id(70), feed) { shown++ }
+            assertEquals(0, shown)
+            expansion.found(null)
+            expansion.find(id(70), feed) { shown++ }
+            assertEquals(1, shown)
+            run.cancelAndJoin()
+        }
     }
 
     @Test fun `a project that closes ends the search for good`() = runTest {

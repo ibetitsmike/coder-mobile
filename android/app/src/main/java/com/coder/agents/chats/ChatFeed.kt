@@ -49,6 +49,9 @@ internal class ChatFeed(
     private var inFlight: MutableList<ChatPatch>? = null
     private val sought = MutableStateFlow<String?>(null)
     private var seekLeft = 0
+    /** The last search ended with a failed request, so the chat can still be there. */
+    var seekFailed = false
+        private set
 
     fun viewing(id: String?) {
         activeChat = id
@@ -111,6 +114,8 @@ internal class ChatFeed(
                 seekLeft--
                 load(append = true)
             }
+            // A load that follows at once clears the failure.
+            if (sought.value != null) seekFailed = failed
             sought.value = null
         }
     }

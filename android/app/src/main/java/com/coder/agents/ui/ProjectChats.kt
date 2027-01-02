@@ -78,7 +78,7 @@ internal class ProjectExpansion {
         val loaded = feed.rows?.chat(chat) == null
         // An archived chat is in no list, and each return would load further pages for it.
         if (loaded && chat == missing) return
-        if (feed.seek(chat)) show(loaded) else missing = chat
+        if (feed.seek(chat)) show(loaded) else if (!feed.seekFailed) missing = chat
     }
 }
 
