@@ -128,6 +128,8 @@ public final class ProjectPageModel {
         Task {
             do {
                 if pinning { try await pins.pin(project) } else { try await pins.unpin(project) }
+                // The page itself does not show the pin.
+                toast = CoderToast(style: .success, text: L10n.string(pinning ? "pin.done" : "pin.unpinDone"))
             } catch {
                 toast = CoderToast(style: .error, text: errorMessage(error, fallback: L10n.string(pinning ? "pin.failed" : "pin.unpinFailed")))
             }

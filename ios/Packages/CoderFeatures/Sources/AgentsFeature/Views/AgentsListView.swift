@@ -285,6 +285,25 @@ public struct AgentsListView: View {
                 .listRowBackground(Color.clear)
             }
         }
+        if !searching, !isReordering, !model.listState.hasNextPage {
+            Section {
+                Button { model.setArchived(!model.params.archived) } label: {
+                    // A list gives the icon of a `Label` a column of its own.
+                    HStack(spacing: CoderMetrics.space8) {
+                        Image(systemName: model.params.archived ? "bubble.left.and.bubble.right" : "archivebox").accessibilityHidden(true)
+                        Text(L10n.string(model.params.archived ? "archived.leave" : "archived.view"))
+                    }
+                    .coderTextStyle(.callout)
+                    .foregroundStyle(CoderColor.contentSecondary)
+                    .frame(maxWidth: .infinity, minHeight: CoderMetrics.touchTarget)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .listRowInsets(EdgeInsets())
+                .listRowBackground(Color.clear)
+                .listRowSeparator(.hidden)
+            }
+        }
         if model.isOffline, !searching, model.listState.hasNextPage {
             Section {
                 Text(L10n.string("offline.more"))

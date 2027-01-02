@@ -66,7 +66,7 @@ struct AppRootView: View {
                 .id(ObjectIdentifier(flow))
         case .signedIn(let session):
             SignedInShell(app: model, session: session)
-                .demoSession(session.isDemo)
+                .demoSession(session.isDemo) { model.exitDemo() }
                 .remoteIconStore(session.icons)
                 .environment(\.agentPreferences, session.agentPreferences)
                 .environment(\.isAppLocked, model.isLocked)

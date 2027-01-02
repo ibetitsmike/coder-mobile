@@ -515,6 +515,8 @@ struct SignedInShell: View {
             picture: session.account.picture,
             usage: session.usageIndicator,
             unreadCount: session.inbox.unreadCount,
+            supportLinks: session.supportLinks,
+            loadSupportLinks: { await session.loadSupportLinks() },
             actions: AccountPanel.Actions(
                 close: { place.showsPanel = false },
                 switchDeployment: { place.showsPanel = false; showingSwitcher = true },

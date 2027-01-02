@@ -275,6 +275,9 @@ public final class ChatActionsModel {
                 // `notifyDeleteQueueState` (`agentWorkspaceUtils.ts:188-201`).
                 if let workspace, let matched = build?.matchedProvisioners, matched.count == 0 {
                     show(.warning, L10n.format("actions.delete.queued", workspace.name))
+                } else if let workspace, build != nil {
+                    // Nothing on the page says that the workspace goes too.
+                    show(.success, L10n.string("actions.delete.done"), description: L10n.format("actions.delete.doneDescription", workspace.name))
                 }
                 onArchived?(chat.id)
                 archivedAndDeletedChatID = chat.id

@@ -114,6 +114,12 @@ struct DemoState: Sendable {
             json[name] = try DemoFixtures.value(name, now: now)
         }
         user = try DemoFixtures.decode(User.self, "user", now: now)
+        // `user.json` is shared with Android, which has no picture for it.
+        user.avatarURL = DemoServer.avatarPath
+        if case .object(var me) = json["user"] {
+            me["avatar_url"] = .string(DemoServer.avatarPath)
+            json["user"] = .object(me)
+        }
         workspaces = try DemoFixtures.decode([JSONValue].self, "workspaces", now: now)
         originalWorkspaces = workspaces
         for workspace in workspaces {

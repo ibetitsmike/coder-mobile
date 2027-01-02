@@ -12,12 +12,13 @@ enum DemoLinks {
 }
 
 extension View {
-    /// Marks a demo session with a "Demo" badge beside the account's
-    /// avatar, and keeps every link inside it away from the demo's host.
+    /// Marks a demo session with a "Demo" badge, which leaves it, and keeps
+    /// every link inside it away from the demo's host.
     @ViewBuilder
-    func demoSession(_ isDemo: Bool) -> some View {
+    func demoSession(_ isDemo: Bool, exit: @escaping @MainActor () -> Void) -> some View {
         if isDemo {
             environment(\.accountBadge, String(localized: "Demo"))
+                .environment(\.exitDemo, ExitDemoAction(exit))
                 .environment(\.showsDeploymentLinks, false)
                 .environment(\.openURL, OpenURLAction { DemoLinks.opens($0) ? .systemAction : .discarded })
         } else {

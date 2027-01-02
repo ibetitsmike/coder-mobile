@@ -10,6 +10,7 @@ public final class DemoServer: InProcessTransport {
     /// RFC 2606 reserves `.invalid`: the name never resolves, so a request
     /// that slipped past this server could reach no host.
     public static let baseURL = URL(string: "https://demo.coder.invalid")!
+    static let avatarPath = "/demo/avatar.png"
 
     /// The account every demo session signs in as.
     public let user: User
