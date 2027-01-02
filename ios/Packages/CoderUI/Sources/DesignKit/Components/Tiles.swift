@@ -147,9 +147,8 @@ public struct SectionLabel: View {
     }
 }
 
-/// The label over a group of one of the four places, over its card in the regular layout.
+/// The label over a card in the panel, in the small font of a wide window or as a `SectionLabel`.
 public struct PlaceSectionLabel: View {
-    public static let insets = EdgeInsets(top: 8, leading: 18, bottom: 4, trailing: 18)
     let text: String
     @Environment(\.shellLayout) private var layout
 
@@ -163,7 +162,6 @@ public struct PlaceSectionLabel: View {
                 .coderTextStyle(.callout, size: 14)
                 .foregroundStyle(CoderColor.contentSecondary)
                 .textCase(nil)
-                .listRowInsets(Self.insets)
         } else {
             SectionLabel(text)
         }

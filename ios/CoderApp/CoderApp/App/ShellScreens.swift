@@ -218,10 +218,18 @@ struct ProjectScreen: View {
     }
 
     var body: some View {
+        let list = session.agentsList
+        let names = list.modelNames
         ProjectPageView(
             model: model,
             onOpenChat: onOpenChat,
             onNewChat: onNewChat,
+            chatRow: { chat, spoken in
+                AnyView(ChatRowView(
+                    chat: chat, isActive: false, modelName: names.name(for: chat.lastModelConfigID), now: .now,
+                    isStale: list.isStale, isMissing: list.isMissing(chat), spokenDetails: spoken
+                ))
+            },
             chatMenu: { [actions] chat in AnyView(ChatActionsMenuContent(chat: chat, surface: .projectRow, actions: actions)) },
             onOpenAutomation: session.offersAutomations ? onOpenAutomation : nil,
             isOffline: session.agentsList.isOffline,

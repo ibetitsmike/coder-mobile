@@ -49,12 +49,7 @@ public struct AgentsListView: View {
         TimelineView(.periodic(from: .now, by: 30)) { _ in
             list(now: model.clock())
         }
-        .listStyle(.insetGrouped)
-        .scrollContentBackground(.hidden)
-        // The title starts where the large title did, not a grouped list's
-        // first section gap below the bar.
-        .contentMargins(.top, 0, for: .scrollContent)
-        .environment(\.defaultMinListRowHeight, 0)
+        .placeListStyle()
         .background(CoderColor.surfacePrimary.ignoresSafeArea())
         .pageHeaderTitle(L10n.string("chats.title"))
         .toolbar { toolbar }
@@ -144,11 +139,6 @@ public struct AgentsListView: View {
                 if let content { pin(id, in: content) }
             })
             chatList(now: now, content: content)
-                .listStyle(.plain)
-                .contentMargins(.horizontal, CoderMetrics.space16, for: .scrollContent)
-                .listSectionSpacing(0)
-                .listSectionMargins(.vertical, 0)
-                .environment(\.defaultMinListHeaderHeight, 0)
                 .focusable()
                 .focused($listFocused)
                 .focusEffectDisabled()
@@ -218,26 +208,21 @@ public struct AgentsListView: View {
                     .accessibilityHidden(true)
                     .id(Self.topID)
             }
-            .listSectionSpacing(0)
             if let content {
                 loaded(content, now: now)
             } else if model.isOffline {
                 Section {
                     NeedsConnectionView(onRetry: searching ? search.retry : { model.retry() })
-                        .listRowBackground(Color.clear)
+                        .flatListItem()
                 }
             } else if searching ? search.error != nil : model.listState.status == .error {
                 Section {
                     LoadErrorView(error: searching ? search.error : model.listState.error, onRetry: searching ? search.retry : { model.retry() })
-                        .listRowBackground(Color.clear)
+                        .flatListItem()
                 }
             } else {
                 Section {
-                    ForEach(0..<6, id: \.self) { index in
-                        ChatRowPlaceholder(index: index).surfaceListRow()
-                    }
-                } header: {
-                    SectionLabelPlaceholder()
+                    ForEach(0..<6, id: \.self) { _ in FlatRowPlaceholder(markSize: 20) }
                 }
             }
         }
@@ -251,7 +236,7 @@ public struct AgentsListView: View {
     private func loaded(_ content: ChatListContent, now: Date) -> some View {
         let names = model.modelNames
         if searching, let count = search.resultCountText {
-            Text(count).coderTextStyle(.caption).foregroundStyle(CoderColor.contentSecondary).listRowBackground(Color.clear)
+            Text(count).coderTextStyle(.caption).foregroundStyle(CoderColor.contentSecondary).flatListItem()
         }
         ForEach(content.allSections) { section in
             chatSection(section, content: content, names: names, now: now)
@@ -260,7 +245,7 @@ public struct AgentsListView: View {
             Section {
                 EmptyListView(message: L10n.string("search.noResults"), detail: search.hasSearchText ? L10n.string("search.indexingNote") : nil,
                               showsClearFilters: false, showsNewChat: false, onClearFilters: {}, onNewChat: onNewChat)
-                    .listRowBackground(Color.clear)
+                    .flatListItem()
             }
         } else if content.isEmpty {
             Section {
@@ -271,7 +256,7 @@ public struct AgentsListView: View {
                     onClearFilters: model.clearResultFilters,
                     onNewChat: onNewChat
                 )
-                .listRowBackground(Color.clear)
+                .flatListItem()
             }
         }
         if !model.isOffline, !searching, model.listState.hasNextPage || model.listState.fetchStatus == .fetchingNextPage {
@@ -282,7 +267,7 @@ public struct AgentsListView: View {
                     lastFetchFailed: model.listState.status == .error,
                     onLoadMore: { model.loadMore() }
                 )
-                .listRowBackground(Color.clear)
+                .flatListItem()
             }
         }
         if !searching, !isReordering, !model.listState.hasNextPage {
@@ -299,9 +284,7 @@ public struct AgentsListView: View {
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .listRowInsets(EdgeInsets())
-                .listRowBackground(Color.clear)
-                .listRowSeparator(.hidden)
+                .flatListItem()
             }
         }
         if model.isOffline, !searching, model.listState.hasNextPage {
@@ -311,7 +294,7 @@ public struct AgentsListView: View {
                     .foregroundStyle(CoderColor.contentSecondary)
                     .multilineTextAlignment(.center)
                     .frame(maxWidth: .infinity)
-                    .listRowBackground(Color.clear)
+                    .flatListItem()
             }
         }
     }
@@ -331,14 +314,10 @@ public struct AgentsListView: View {
         let isCollapsed = model.collapsedSections.contains(section.kind)
         // Pinned chats reorder by drag (`ChatsPanel.tsx:244-308`).
         let reorderable = isReordering && section.kind == .pinned
-        let ids = rowIDs(section.chats, content: content)
-        let separated = Self.separatedRowIDs(ids, active: activeChatID)
-        let cards = layout == .regular ? CardPosition.positions(of: ids) : [:]
         return Section {
             if !isCollapsed {
                 ForEach(section.chats) { chat in
-                    chatRows(chat, content: content, names: names, now: now, separated: separated, cards: cards,
-                             pinMoves: pinMoves(chat, in: section))
+                    chatRows(chat, content: content, names: names, now: now, pinMoves: pinMoves(chat, in: section))
                 }
                 .onMove(perform: reorderable ? { source, destination in
                     movePinned(section.chats, from: source, to: destination)
@@ -355,16 +334,6 @@ public struct AgentsListView: View {
             } else {
                 header
             }
-        }
-        .listSectionSeparator(layout == .regular ? .hidden : .automatic)
-    }
-
-    @ViewBuilder
-    private func rowBackground(_ card: CardPosition, isActive: Bool) -> some View {
-        if layout == .regular {
-            CardRowBackground(card, isSelected: isActive)
-        } else {
-            isActive ? CoderColor.surfaceQuaternary.opacity(0.5) : CoderColor.surfaceSecondary
         }
     }
 
@@ -385,30 +354,15 @@ public struct AgentsListView: View {
         actions.movePinned(chats[from], to: chats[newIndex].id)
     }
 
-    private func rowIDs(_ chats: [Chat], content: ChatListContent) -> [String] {
-        chats.flatMap { chat in
-            [chat.id] + (!isReordering && model.expandedChatIDs.contains(chat.id) ? content.tree.children(of: chat.id).map(\.id) : [])
-        }
-    }
-
-    /// Of a section's rows in display order, the ones that draw a separator
-    /// under themselves: not the last row, and none that touches the open
-    /// chat, whose fill covers both edges as a system list selection does.
-    nonisolated static func separatedRowIDs(_ ids: [String], active: String?) -> Set<String> {
-        Set(zip(ids, ids.dropFirst()).filter { $0 != active && $1 != active }.map(\.0))
-    }
-
     @ViewBuilder
     private func chatRows(
-        _ chat: Chat, content: ChatListContent, names: ChatModelNames, now: Date, separated: Set<String>,
-        cards: [String: CardPosition], pinMoves: PinMoves
+        _ chat: Chat, content: ChatListContent, names: ChatModelNames, now: Date, pinMoves: PinMoves
     ) -> some View {
         let children = content.tree.children(of: chat.id)
         // While reordering, every row of Pinned is one pinned chat.
         let isExpanded = !isReordering && model.expandedChatIDs.contains(chat.id)
         let root = row(chat, project: content.project(of: chat), names: names, now: now,
-            isExpanded: children.isEmpty ? nil : isExpanded, childCount: children.count,
-            showsSeparator: separated.contains(chat.id), card: cards[chat.id] ?? .only, pinMoves: pinMoves)
+            isExpanded: children.isEmpty ? nil : isExpanded, childCount: children.count, pinMoves: pinMoves)
         if layout == .regular, chat.pinOrder > 0, chat.ownerID == model.currentUserID {
             root.modifier(ChatPinDrop(list: dragListID) { pin($0, in: content) })
         } else {
@@ -417,10 +371,7 @@ public struct AgentsListView: View {
         if isExpanded {
             ForEach(children) { child in
                 // Sub-agents sit under their tagged parent.
-                row(child, project: nil, names: names, now: now, isExpanded: nil, childCount: 0,
-                    showsSeparator: separated.contains(child.id), card: cards[child.id] ?? .only)
-                    // Children indent one level (`ChatTreeNode.tsx:53`).
-                    .padding(.leading, 26)
+                row(child, project: nil, names: names, now: now, isExpanded: nil, childCount: 0, isChild: true)
             }
         }
     }
@@ -428,14 +379,12 @@ public struct AgentsListView: View {
     @ViewBuilder
     private func row(
         _ chat: Chat, project: ChatProject?, names: ChatModelNames, now: Date, isExpanded: Bool?, childCount: Int,
-        showsSeparator: Bool, card: CardPosition, pinMoves: PinMoves = .none
+        isChild: Bool = false, pinMoves: PinMoves = .none
     ) -> some View {
         let surface = ChatMenuSurface.list(
             isActive: chat.id == activeChatID, subagentCount: childCount, isExpanded: isExpanded == true, pinMoves: pinMoves
         )
         let menu = actions.menu(for: chat, surface: surface)
-        let verticalInset: CGFloat = layout == .regular ? 8 : 10
-        let horizontalInset: CGFloat = layout == .regular ? 12 : 16
         let button = Button {
             if listFocused { cursor = chat.id }
             onOpenChat(chat)
@@ -451,39 +400,24 @@ public struct AgentsListView: View {
                 isStale: model.isStale,
                 isMissing: model.isMissing(chat)
             )
+            // Under the title of its parent.
+            .padding(.leading, isChild ? 32 : 0)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(FlatRowButtonStyle())
         .hoverEffect(.highlight)
         .allowsHitTesting(!isReordering)
         .opacity(isReordering && pinMoves == .none ? ReorderDimmed.opacity : 1)
-        .frame(minHeight: layout == .regular ? CoderMetrics.touchTarget : CoderMetrics.rowMinHeight - 2 * verticalInset)
-        .listRowInsets(EdgeInsets(top: verticalInset, leading: horizontalInset, bottom: verticalInset, trailing: horizontalInset))
-        .listRowBackground(rowBackground(card, isActive: chat.id == activeChatID))
         .overlay {
             if listFocused, cursor == chat.id {
                 RoundedRectangle(cornerRadius: CoderMetrics.tileRadius)
                     .strokeBorder(CoderColor.contentLink, lineWidth: 2)
-                    .padding(layout == .regular ? -3 : -6)
+                    .padding(-6)
                     .allowsHitTesting(false)
             }
         }
         .id(chat.id)
-        // Custom separators let selection changes update visibility without
-        // relying on List to reconfigure the cell.
-        .listRowSeparator(.hidden)
-        .overlay(alignment: .bottom) {
-            if showsSeparator, layout == .compact {
-                Rectangle()
-                    .fill(CoderColor.border)
-                    .frame(height: 1)
-                    .padding(.leading, ChatRowView.titleLeading(for: layout))
-                    .padding(.trailing, 4)
-                    .offset(y: verticalInset)
-                    .allowsHitTesting(false)
-                    .accessibilityHidden(true)
-            }
-        }
+        .flatRow(isSelected: chat.id == activeChatID)
         .contextMenu {
             // An empty menu does not open.
             if !isReordering {
@@ -548,24 +482,16 @@ extension ChatListSection {
 
 /// A section label that collapses its section (`ChatSectionHeader.tsx`).
 struct SectionHeaderButton: View {
-    @Environment(\.shellLayout) private var layout
     let label: String
     let isCollapsed: Bool
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
-            HStack {
-                PlaceSectionLabel(label)
-                Spacer(minLength: 0)
-            }
-            .frame(minHeight: layout == .regular ? 36 : nil)
-            .contentShape(Rectangle())
+            ListHeading(label).contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .hoverEffect(.highlight)
-        .padding(.horizontal, layout == .regular ? 0 : -16)
-        .listRowInsets(layout == .regular ? PlaceSectionLabel.insets : nil)
         .accessibilityLabel(L10n.format(isCollapsed ? "section.expand" : "section.collapse", label))
     }
 }

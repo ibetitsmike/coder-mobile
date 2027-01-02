@@ -1,4 +1,5 @@
 import CoderModels
+import DesignKit
 import Foundation
 
 /// The English and localized texts for automation rows and details.
@@ -47,12 +48,14 @@ public struct AutomationTexts: Sendable {
         }
     }
 
-    public func scheduleLine(_ automation: Automation) -> String {
+    /// `hidesOwnZone` leaves out the time zone of this device.
+    public func scheduleLine(_ automation: Automation, hidesOwnZone: Bool = false) -> String {
         switch automation.kind {
         case .schedule:
             let text = schedule(automation)
             guard let zone = automation.timeZone,
-                  !zone.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return text }
+                  !zone.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+                  !(hidesOwnZone && zone == deviceTimeZone.identifier) else { return text }
             return L10n.format("schedule.withZone", locale: locale, text, zone)
         case .event:
             guard let name = automation.eventName,
@@ -126,6 +129,13 @@ public struct AutomationTexts: Sendable {
         let text = outcome(run)
         guard let at = run?.at else { return text }
         return L10n.format("run.at", locale: locale, text, date(at, of: automation, now: now))
+    }
+
+    /// "Accepted · 6d".
+    public func shortRun(_ run: AutomationRun?, now: Date) -> String {
+        let text = outcome(run)
+        guard let at = run?.at else { return text }
+        return L10n.format("run.at", locale: locale, text, rowAge(at.date, now: now, locale: locale))
     }
 
     public func reason(_ run: AutomationRun?) -> String? {

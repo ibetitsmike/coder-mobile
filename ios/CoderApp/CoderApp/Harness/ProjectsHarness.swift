@@ -279,6 +279,9 @@ struct HarnessProjects: View {
             model: page,
             onOpenChat: { _ in },
             onNewChat: { _ in },
+            chatRow: { chat, spoken in
+                AnyView(ChatRowView(chat: chat, isActive: false, modelName: "Claude Sonnet", now: .now, spokenDetails: spoken))
+            },
             chatMenu: { chat in AnyView(ChatActionsMenuContent(chat: chat, surface: .projectRow, actions: actions)) },
             onOpenAutomation: offersAutomations ? { _ in } : nil,
             isOffline: isOffline,

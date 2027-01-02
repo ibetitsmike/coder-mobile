@@ -142,3 +142,28 @@ public struct AgentStatusDisplay: Equatable, Sendable {
         self.tone = tone
     }
 }
+
+/// The last use in the row of a workspace that does not run.
+func workspaceRowAge(_ workspace: Workspace, now: Date) -> String? {
+    guard workspace.latestBuild.status != .running, !activeBuildStatuses.contains(workspace.latestBuild.status) else { return nil }
+    let used = workspace.lastUsedAt.date
+    // The server has the year 1 for a workspace that nobody used.
+    if used < now.addingTimeInterval(-100 * 31_556_952) { return L10n.string("lastUsed.never") }
+    return rowAge(used, now: now)
+}
+
+/// What a workspace's row says after the status.
+enum WorkspaceRowNote: Equatable {
+    case dormancy(DormancyBadge)
+    case outdated
+
+    init?(_ workspace: Workspace) {
+        if let badge = DormancyBadge(workspace) {
+            self = .dormancy(badge)
+        } else if workspace.outdated {
+            self = .outdated
+        } else {
+            return nil
+        }
+    }
+}

@@ -31,22 +31,3 @@ public struct RetryNotice: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
-
-/// A loading row with a tile and two lines.
-public struct TileRowPlaceholder: View {
-    public init() {}
-
-    public var body: some View {
-        HStack(spacing: CoderMetrics.space12) {
-            RoundedRectangle(cornerRadius: CoderMetrics.tileRadius).fill(CoderColor.surfaceTertiary)
-                .frame(width: CoderMetrics.tileSize, height: CoderMetrics.tileSize)
-            VStack(alignment: .leading, spacing: 6) {
-                Capsule().fill(CoderColor.surfaceTertiary).frame(width: 140, height: 12)
-                Capsule().fill(CoderColor.surfaceTertiary).frame(width: 200, height: 10)
-            }
-            Spacer()
-        }
-        .redacted(reason: .placeholder)
-        .accessibilityHidden(true)
-    }
-}

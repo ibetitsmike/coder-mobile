@@ -3,8 +3,9 @@ import DesignKit
 import SwiftUI
 import UIKit
 
-/// One chat row (docs/10 screen 07 row anatomy, docs/06 section 3).
-struct ChatRowView: View {
+/// One chat row (DECISIONS O19): its symbol, the title, and one line with the
+/// project, the pull request and the last message.
+public struct ChatRowView: View {
     let chat: Chat
     let isActive: Bool
     let modelName: String?
@@ -19,23 +20,24 @@ struct ChatRowView: View {
     let projectName: String?
     let isStale: Bool
     let isMissing: Bool
+    /// What only screen readers say, after the time.
+    let spokenDetails: [String]
 
     @State private var summaryGate: TurnSummaryGate
-    @Environment(\.isShortCompact) private var isShortCompact
-    @Environment(\.shellLayout) private var layout
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @ScaledMetric(relativeTo: .body) private var titleHeight: CGFloat = 20
 
-    init(
+    public init(
         chat: Chat,
         isActive: Bool,
         modelName: String?,
         now: Date,
-        isExpanded: Bool?,
-        onToggleExpanded: @escaping () -> Void,
+        isExpanded: Bool? = nil,
+        onToggleExpanded: @escaping () -> Void = {},
         fixedSubtitle: String? = nil,
         projectName: String? = nil,
         isStale: Bool = false,
-        isMissing: Bool = false
+        isMissing: Bool = false,
+        spokenDetails: [String] = []
     ) {
         self.chat = chat
         self.isActive = isActive
@@ -47,6 +49,7 @@ struct ChatRowView: View {
         self.projectName = projectName
         self.isStale = isStale
         self.isMissing = isMissing
+        self.spokenDetails = spokenDetails
         _summaryGate = State(initialValue: TurnSummaryGate(
             isStreaming: chat.status == .running && !isStale,
             summary: chat.lastTurnSummary
@@ -77,32 +80,21 @@ struct ChatRowView: View {
         return content
     }
 
-    /// Where the title starts: the status glyph and the gap after it.
-    static func titleLeading(for layout: ShellLayout) -> CGFloat {
-        20 + (layout == .regular ? CoderMetrics.space8 : CoderMetrics.space12)
-    }
-
-    var body: some View {
+    public var body: some View {
 #if DEBUG
         let _ = StreamPerfSpans.count("body.ChatRow")
 #endif
         let content = content
-        HStack(spacing: layout == .regular ? CoderMetrics.space8 : CoderMetrics.space12) {
-            ChatStatusGlyph(content.status)
-            if dynamicTypeSize.isAccessibilitySize {
-                accessibilityLines(content)
-            } else if layout == .regular {
-                lines(content)
-            } else {
+        HStack(spacing: CoderMetrics.space12) {
+            HStack(alignment: .top, spacing: CoderMetrics.space12) {
+                ChatRowSymbol(content: content)
+                    .frame(width: ChatRowSymbol.size, height: titleHeight)
                 VStack(alignment: .leading, spacing: 2) {
                     title(content)
-                    subtitleLine(content)
-                    if movesDiffStat(content), let diffStat = content.diffStat {
-                        DiffStatText(additions: diffStat.additions, deletions: diffStat.deletions)
-                    }
+                    details(content)
                 }
-                Spacer(minLength: 0)
-                trailingColumn(content)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(alignment: .bottomTrailing) { spokenOnly }
             }
             if let isExpanded { disclosure(isExpanded) }
         }
@@ -135,159 +127,75 @@ struct ChatRowView: View {
         Text(verbatim: content.title)
             .coderTextStyle(.rowTitle)
             .foregroundStyle(CoderColor.contentPrimary)
-            .lineLimit(1, atAccessibilitySizes: 3)
+            .lineLimit(1, atAccessibilitySizes: nil)
             .accessibilityLabel(content.showsUnreadDot ? "\(content.title) \(L10n.string("row.unread"))" : content.title)
     }
 
-    /// At accessibility sizes the tag takes its own line, so the subtitle
-    /// keeps room to read.
-    @ViewBuilder
-    private func subtitleLine(_ content: ChatRowContent) -> some View {
-        if let projectName, dynamicTypeSize.isAccessibilitySize {
-            VStack(alignment: .leading, spacing: 2) {
-                ProjectTag(name: projectName)
-                subtitleText(content, tag: nil)
+    private func details(_ content: ChatRowContent) -> some View {
+        RowDetails {
+            if content.saysNeedsYou {
+                Text(verbatim: NeedsYouBadge.label)
+                    .foregroundStyle(CoderColor.warning)
+                    // The symbol says it.
+                    .accessibilityHidden(true)
             }
-        } else {
-            subtitleText(content, tag: projectName)
-        }
-    }
-
-    @ViewBuilder
-    private func subtitleText(_ content: ChatRowContent, tag: String?) -> some View {
-        if tag != nil || content.pullRequest != nil || content.subtitle != nil || content.showsQuestion {
-            HStack(spacing: CoderMetrics.space4) {
-                if content.showsQuestion { OpenQuestionGlyph() }
-                if let tag {
-                    // The tag stops at 140 pt, so the subtitle keeps room.
-                    CappedWidth(maxWidth: 140) { ProjectTag(name: tag) }
-                }
-                if let pullRequest = content.pullRequest {
-                    PullRequestGlyph(pullRequest)
-                }
-                if let subtitle = content.subtitle {
-                    Text(verbatim: subtitle)
-                        .coderTextStyle(.caption)
-                        .foregroundStyle(content.subtitleIsError ? CoderColor.destructive : CoderColor.contentSecondary)
-                        .lineLimit(1, atAccessibilitySizes: 2)
-                }
-            }
-        }
-    }
-
-    /// Regular (screen 29): each line keeps its own trailing detail, the
-    /// time beside the title and the diff stat or unread dot beside the
-    /// subtitle, so a narrow sidebar column still shows most of the title.
-    private func lines(_ content: ChatRowContent) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            HStack(alignment: .firstTextBaseline, spacing: CoderMetrics.space8) {
-                title(content)
-                Spacer(minLength: 0)
-                sharedIcon(content)
-                if needsYou(content), content.showsUnreadDot { marker(content) }
-                time
-            }
-            HStack(spacing: CoderMetrics.space8) {
-                subtitleLine(content)
-                Spacer(minLength: 0)
-                if needsYou(content) { NeedsYouBadge() } else { marker(content) }
-            }
-            if movesDiffStat(content), let diffStat = content.diffStat {
-                DiffStatText(additions: diffStat.additions, deletions: diffStat.deletions)
-            }
-        }
-    }
-
-    private func needsYou(_ content: ChatRowContent) -> Bool { content.status == .requiresAction }
-
-    /// At accessibility sizes the title has the row's width, and
-    /// the time and the dot go beside the subtitle. Beside the title they
-    /// left it a column that broke "workspace" inside the word.
-    /// The badge has its own line too.
-    private func accessibilityLines(_ content: ChatRowContent) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            title(content)
-                .frame(maxWidth: .infinity, alignment: .leading)
-            HStack(alignment: .top, spacing: CoderMetrics.space8) {
-                subtitleLine(content)
-                Spacer(minLength: 0)
-                trailingColumn(content)
-            }
-            if needsYou(content) { NeedsYouBadge() }
-            if movesDiffStat(content), let diffStat = content.diffStat {
-                DiffStatText(additions: diffStat.additions, deletions: diffStat.deletions)
-            }
-        }
-    }
-
-    /// At accessibility sizes the diff stat beside the text leaves the title
-    /// or the subtitle a few letters, so it takes its own line under them.
-    private func movesDiffStat(_ content: ChatRowContent) -> Bool {
-        dynamicTypeSize.isAccessibilitySize && !content.showsUnreadDot
-    }
-
-    @ViewBuilder private func marker(_ content: ChatRowContent) -> some View {
-        if content.showsUnreadDot {
-            unreadDot
-        } else if !movesDiffStat(content), let diffStat = content.diffStat {
-            DiffStatText(additions: diffStat.additions, deletions: diffStat.deletions)
-        }
-    }
-
-    /// Time on top; the unread dot or the diff stat under it (docs/12 D5),
-    /// and the shared icon (docs/06 section 3.6).
-    /// On the Duo closed the wider row puts them on one line: the diff stat,
-    /// the time, then the unread dot (docs/11 "Duo closed versus iPhone").
-    @ViewBuilder
-    private func trailingColumn(_ content: ChatRowContent) -> some View {
-        let showsBadge = needsYou(content) && !dynamicTypeSize.isAccessibilitySize
-        if isShortCompact {
-            HStack(spacing: CoderMetrics.space12) {
-                sharedIcon(content)
-                if !content.showsUnreadDot { marker(content) }
-                if showsBadge { NeedsYouBadge() }
-                time
-                if content.showsUnreadDot { unreadDot }
-            }
-        } else {
-            VStack(alignment: .trailing, spacing: 5) {
-                HStack(spacing: 6) {
-                    if showsBadge { marker(content) }
-                    time
-                }
+            if let projectName { ProjectTag(name: projectName).rowDetailRank(.name) }
+            if content.pullRequest != nil || content.diffStat != nil {
                 HStack(spacing: CoderMetrics.space4) {
-                    sharedIcon(content)
-                    if showsBadge { NeedsYouBadge() } else { marker(content) }
+                    if let pullRequest = content.pullRequest { PullRequestGlyph(pullRequest) }
+                    if let stat = content.diffStat {
+                        Text(verbatim: "+\(stat.additions)").foregroundStyle(CoderColor.gitAddedBright)
+                        Text(verbatim: "\u{2212}\(stat.deletions)").foregroundStyle(CoderColor.gitDeletedBright)
+                    }
                 }
-            }
-        }
-    }
-
-    @ViewBuilder private var time: some View {
-        if layout == .regular || !isActive {
-            Text(verbatim: shortRelativeTime(chat.updatedAt.date, now: now))
-                .coderTextStyle(.caption)
-                .foregroundStyle(CoderColor.contentSecondary)
                 .monospacedDigit()
                 .fixedSize()
-                .frame(minWidth: layout == .regular ? 30 : nil, alignment: .trailing)
+            }
+            if content.isShared {
+                Image(systemName: "person.2").imageScale(.small).accessibilityLabel(L10n.string("row.shared"))
+            }
+            if content.showsQuestion { OpenQuestionGlyph() }
+            if let subtitle = content.subtitle {
+                Text(verbatim: subtitle)
+                    .foregroundStyle(content.subtitleIsError ? CoderColor.destructive : CoderColor.contentSecondary)
+                    .rowDetailRank(.text)
+            }
         }
     }
 
-    @ViewBuilder private func sharedIcon(_ content: ChatRowContent) -> some View {
-        if content.isShared {
-            Image(systemName: "person.2")
-                .imageScale(.small)
-                .foregroundStyle(CoderColor.contentSecondary)
-                .accessibilityLabel(L10n.string("row.shared"))
-        }
+    private var spokenOnly: some View {
+        Color.clear
+            .frame(width: 1, height: 1)
+            .accessibilityElement()
+            .accessibilityLabel(Text(verbatim: ([shortRelativeTime(chat.updatedAt.date, now: now)] + spokenDetails).joined(separator: ", ")))
     }
+}
 
-    private var unreadDot: some View {
-        Circle()
-            .fill(CoderColor.contentLink)
-            .frame(width: 8, height: 8)
-            .accessibilityHidden(true)
+/// The start of a row: the blue dot of an unread chat takes the place of the
+/// check mark and of the figure. Any other symbol stays, with the dot at its corner.
+private struct ChatRowSymbol: View {
+    static let size: CGFloat = 20
+    let content: ChatRowContent
+
+    var body: some View {
+        ZStack {
+            if content.unreadDot == .replacesSymbol {
+                Circle().fill(CoderColor.contentLink).frame(width: 10, height: 10)
+            } else {
+                ChatStatusGlyph(content.status, size: Self.size, isInList: true)
+                    .overlay(alignment: .topTrailing) {
+                        if content.unreadDot == .corner {
+                            Circle().fill(CoderColor.contentLink)
+                                .frame(width: 8, height: 8)
+                                .padding(1)
+                                .background(Circle().fill(CoderColor.surfacePrimary))
+                                .offset(x: 3, y: -3)
+                        }
+                    }
+            }
+        }
+        .accessibilityElement()
+        .accessibilityLabel(ChatStatusGlyph.label(content.status))
     }
 }
 
@@ -296,69 +204,11 @@ struct ProjectTag: View {
     let name: String
 
     var body: some View {
-        HStack(spacing: 3) {
-            Image(systemName: "folder")
-                .imageScale(.small)
+        HStack(spacing: CoderMetrics.space4) {
+            Image(systemName: "folder").imageScale(.small)
             Text(verbatim: name)
-                .lineLimit(1, atAccessibilitySizes: 2)
         }
-        .coderTextStyle(.caption)
-        .foregroundStyle(CoderColor.contentSecondary)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(L10n.format("row.project", name))
-    }
-}
-
-/// Proposes at most `maxWidth` and takes the child's own width, where a
-/// `frame(maxWidth:)` would take the whole cap.
-private struct CappedWidth: Layout {
-    let maxWidth: CGFloat
-
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        subviews.first?.sizeThatFits(capped(proposal)) ?? .zero
-    }
-
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        subviews.first?.place(at: bounds.origin, proposal: capped(proposal))
-    }
-
-    private func capped(_ proposal: ProposedViewSize) -> ProposedViewSize {
-        ProposedViewSize(width: min(proposal.width ?? maxWidth, maxWidth), height: proposal.height)
-    }
-}
-
-/// The section label's place above the placeholder rows
-/// (`AgentsSkeletons.tsx`), so they start where the first loaded section's
-/// rows do.
-struct SectionLabelPlaceholder: View {
-    var body: some View {
-        SectionLabel(" ")
-            .hidden()
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .overlay(alignment: .leading) {
-                Capsule().fill(CoderColor.surfaceTertiary).frame(width: 64, height: 12)
-            }
-            .padding(.horizontal, -16)
-            .accessibilityHidden(true)
-    }
-}
-
-/// A redacted placeholder row for the first load (`ChatsPanel.tsx:647-667`).
-struct ChatRowPlaceholder: View {
-    let index: Int
-
-    var body: some View {
-        HStack(spacing: CoderMetrics.space12) {
-            RoundedRectangle(cornerRadius: 6).fill(CoderColor.surfaceTertiary).frame(width: 20, height: 20)
-            VStack(alignment: .leading, spacing: 6) {
-                GeometryReader { proxy in
-                    Capsule().fill(CoderColor.surfaceTertiary)
-                        .frame(width: proxy.size.width * CGFloat(55 + (index * 17) % 35) / 100, height: 12)
-                }
-                .frame(height: 12)
-                Capsule().fill(CoderColor.surfaceTertiary).frame(width: 80, height: 10)
-            }
-        }
-        .accessibilityHidden(true)
     }
 }
