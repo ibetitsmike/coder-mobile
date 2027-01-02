@@ -854,9 +854,31 @@ class ChatSelectionTest {
         assertTrue("${wrong.size} of ${all.size * interruptions.size}\n" + wrong.take(40).joinToString("\n"), wrong.isEmpty())
     }
 
-    @Test fun `New chat over Settings returns to Settings`() {
-        val selection = wide { open(chat); openSettingsFromPanel(); create() }
-        selection.stopCreating()
+    @Test fun `Settings below a form or a chat gives way to the page below it`() {
+        val wrong = mutableListOf<String>()
+        var count = 0
+        for (path in listOf("project", "chat", "workspace", "automation").flatMap { paths(listOf(it)) }) for (at in 1 until path.size) {
+            if (path[at] in listOf("workspace", "automation")) continue // Only the page itself links to these.
+            count++
+            val right = RightSide()
+            path.take(at).forEach(right::open)
+            right.selection.openSettingsFromPanel()
+            right.settle()
+            assertEquals("settings", right.shown)
+            path.drop(at).forEach(right::open)
+            val seen = mutableListOf(right.shown)
+            repeat(path.size) { right.back(); seen += right.shown }
+            // A chat from elsewhere does not lead to the project.
+            val want = (if (path[at] == "chat") path - "project" else path).reversed() + "empty"
+            if (seen.take(want.size) != want) wrong += "$path, Settings before ${path[at]}: $seen"
+        }
+        assertTrue(count > 200)
+        assertTrue("${wrong.size} of $count\n" + wrong.take(30).joinToString("\n"), wrong.isEmpty())
+    }
+
+    @Test fun `a phone returns from a chat to Settings as before`() {
+        val selection = ChatSelection().apply { section = HomeSection.Workspaces; openSettingsFromPanel(); open(chat) }
+        selection.close()
         assertEquals(HomeSection.Settings, selection.section)
         assertFalse(selection.automations)
     }

@@ -444,7 +444,13 @@ internal class ChatSelection {
         from = null
     }
 
+    /** Settings from the account panel gives way, so that Back leads to the page below it. */
+    private fun leavePanelSettings() {
+        if (wide && settingsFrom != null) backFromSettings()
+    }
+
     private fun cover(form: HomeSection) {
+        leavePanelSettings()
         // A chat or a project is found without this, a new chat is not.
         if (section != form && (section != HomeSection.Agents || creating)) coveredByForms = coveredByForms - form - section + section
     }
@@ -553,6 +559,7 @@ internal class ChatSelection {
 
     /** A chat [ofProject] was opened on the page of a project, and Back leads to that page. */
     fun open(id: String, ofProject: Boolean = false) {
+        leavePanelSettings()
         if (wide && !ofProject) {
             projectPage = null
             managingProjects = false
