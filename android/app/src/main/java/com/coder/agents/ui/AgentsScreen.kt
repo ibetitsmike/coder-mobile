@@ -1159,13 +1159,13 @@ internal fun CreateButton(label: Int, modifier: Modifier, onClick: () -> Unit) {
 
 /** A row of a group, which is filled, or has a line around all its rows in a wide window. */
 @Composable
-internal fun Modifier.listCard(first: Boolean, last: Boolean, radius: Dp): Modifier {
+internal fun Modifier.listCard(first: Boolean, last: Boolean, radius: Dp, filled: Boolean = true): Modifier {
     val colors = CoderTheme.colors
     val top = if (first) radius else 0.dp
     val bottom = if (last) radius else 0.dp
     val card = clip(RoundedCornerShape(top, top, bottom, bottom))
     if (LocalWideHeader.current == null) return card.background(colors.surfaceSecondary)
-    return card.background(colors.surfacePrimary).drawWithContent {
+    return (if (filled) card.background(colors.surfacePrimary) else card).drawWithContent {
         drawContent()
         val line = 1.dp.toPx()
         val corner = radius.toPx()

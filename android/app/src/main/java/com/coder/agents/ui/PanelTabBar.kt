@@ -1,6 +1,5 @@
 package com.coder.agents.ui
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.DropdownMenu
@@ -18,7 +17,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -63,13 +61,7 @@ internal fun PanelTabBar(feed: ConversationFeed, view: ConversationView, pane: B
     }
     // Without a terminal, an app or a port the menu would be empty.
     val offers = feed.terminals != null || view.offersPorts || view.boundAgent?.apps.orEmpty().any { !it.hidden }
-    if (pane) Column(Modifier.padding(top = 12.dp)) {
-        tabs(Modifier.fillMaxWidth().padding(horizontal = 16.dp))
-        if (offers) {
-            menu()
-            HorizontalDivider(color = CoderTheme.colors.borderDefault)
-        }
-    } else Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = if (offers) 8.dp else 16.dp),
+    Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = if (pane) 12.dp else if (offers) 8.dp else 16.dp, top = if (pane) 8.dp else 0.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         tabs(Modifier.weight(1f))
         if (offers) menu()
@@ -78,21 +70,24 @@ internal fun PanelTabBar(feed: ConversationFeed, view: ConversationView, pane: B
 
 @Composable
 internal fun PanelTabs(pane: Boolean, tab: PanelTab, tabs: List<PanelTab>, modifier: Modifier = Modifier, onSelect: (PanelTab) -> Unit) {
+    fun label(value: PanelTab) = when (value) {
+        PanelTab.Summary -> if (pane) R.string.overview_title else R.string.overview_summary
+        PanelTab.Git -> R.string.git_title
+        PanelTab.Terminal -> R.string.panel_terminal
+        PanelTab.Preview -> R.string.panel_preview
+    }
+    if (pane) return PanelChips(modifier) {
+        for (value in tabs) PanelChip(stringResource(label(value)), tab == value) { onSelect(value) }
+    }
     SingleChoiceSegmentedButtonRow(modifier) {
         tabs.forEachIndexed { index, value ->
-            val label = when (value) {
-                PanelTab.Summary -> if (pane) R.string.overview_title else R.string.overview_summary
-                PanelTab.Git -> R.string.git_title
-                PanelTab.Terminal -> R.string.panel_terminal
-                PanelTab.Preview -> R.string.panel_preview
-            }
             // Four labels need the width of the check mark.
             SegmentedButton(selected = tab == value, onClick = { onSelect(value) }, icon = {},
                 shape = SegmentedButtonDefaults.itemShape(index, tabs.size), modifier = Modifier.heightIn(min = 48.dp),
                 contentPadding = PaddingValues(horizontal = 6.dp)) {
                 val style = CoderTheme.type.listTitle
                 // Large text on a small phone shrinks to fit.
-                Text(stringResource(label), style = style, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                Text(stringResource(label(value)), style = style, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     autoSize = TextAutoSize.StepBased(minFontSize = 11.sp, maxFontSize = style.fontSize))
             }
         }
@@ -121,11 +116,8 @@ internal fun AddPanelMenu(view: ConversationView, terminals: PanelTerminals?, pa
     }
     val label = stringResource(R.string.panel_add_panel)
     Box {
-        if (pane) Row(Modifier.clickable(role = Role.Button) { open = true }.heightIn(min = 48.dp).padding(horizontal = 16.dp),
-            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Icon(painterResource(R.drawable.ic_plus), null, Modifier.size(18.dp), tint = colors.contentPrimary)
-            Text(label, style = CoderTheme.type.bodySmall)
-        } else IconButton(onClick = { open = true }) {
+        if (pane) RoundButton(R.drawable.ic_plus, label) { open = true }
+        else IconButton(onClick = { open = true }) {
             Icon(painterResource(R.drawable.ic_plus), label, Modifier.size(22.dp), tint = colors.contentPrimary)
         }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }, containerColor = colors.surfaceRaised) {

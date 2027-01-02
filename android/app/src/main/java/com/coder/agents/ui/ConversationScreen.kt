@@ -98,8 +98,10 @@ internal fun ConversationRoute(feed: ConversationFeed, onBack: () -> Unit, actio
     // A focused editor would open the keyboard again when the app returns.
     val imeVisible by rememberUpdatedState(WindowInsets.isImeVisible)
     LifecycleResumeEffect(feed) { onPauseOrDispose { if (!imeVisible) focus.clearFocus() } }
+    val place = rememberSaveable(feed.id, saver = PanelPlace.saver) { PanelPlace() }
+    if (panel == null) LaunchedEffect(place) { place.reset() }
     val panelContent = if (panel == null || chat == null) null else {
-        gitPanelContent(feed, view, chat, panel, onOpenWorkspace) { focusComposer = true }
+        gitPanelContent(feed, view, chat, panel, onOpenWorkspace, place) { focusComposer = true }
     }
     val voice = rememberVoiceHost(feed)
     if (speaking) LaunchedEffect(feed) {

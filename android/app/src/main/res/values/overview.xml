@@ -65,4 +65,7 @@
     <string name="overview_source_you">You</string>
     <string name="overview_source_team">Team</string>
     <string name="overview_source_agent">Agent</string>
+    <string name="overview_project">Project</string>
+    <string name="overview_cost_name">Cost</string>
+    <string name="overview_subagents_active" tools:ignore="PluralsCandidate">%1$d of %2$d active</string>
 </resources>

@@ -12,10 +12,12 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -30,6 +32,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
@@ -55,6 +58,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -81,7 +85,9 @@ import com.coder.agents.conversation.moving
 import com.coder.agents.conversation.rasterImage
 import com.coder.agents.git.GitView
 import com.coder.agents.git.WorkingTree
+import com.coder.agents.git.repoLabel
 import com.coder.agents.ui.theme.CoderTheme
+import com.coder.agents.workspaces.BuildStatus
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -135,7 +141,7 @@ internal class OverviewAttachments(
 
 @Composable
 internal fun ChatOverviewTab(feed: ConversationFeed, view: ConversationView, chat: ChatSummary, working: WorkingTree,
-    onOpenWorkspace: (String) -> Unit, onOpenGit: (GitView) -> Unit) {
+    onOpenWorkspace: (String) -> Unit, place: PanelPlace? = null, onOpenGit: (GitView) -> Unit) {
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val history = view.history
     val oldest = if (history?.hasMore == true) history.messages.firstOrNull()?.id else null
@@ -191,6 +197,7 @@ internal fun ChatOverviewTab(feed: ConversationFeed, view: ConversationView, cha
                 if (!feed.saveOverviewOrder(order)) Toast.makeText(context, R.string.overview_order_failed, Toast.LENGTH_SHORT).show()
             }
         },
+        place = place,
     )
 }
 
@@ -214,11 +221,65 @@ internal fun ChatOverviewView(
     automations: LinkedAutomations? = null,
     onRetryAutomations: () -> Unit = {},
     onOpenAutomation: (AutomationRef) -> Unit = {},
+    // A wide window's panel opens each section as a page.
+    place: PanelPlace? = null,
 ) {
     var chosen by rememberSaveable { mutableStateOf<FileSource?>(null) }
     val source = attachments.active(chosen)
     // Files can be missing only because the earlier ones are still loading.
     LaunchedEffect(source, attachments.complete) { if (attachments.complete) chosen = source }
+    val shown = overview.sections(
+        order, attachments = attachments.files.isNotEmpty() || attachments.failed,
+        automations = linkedAutomationsVisible(automations?.rows, automations?.failed == true),
+    )
+    @Composable
+    fun ColumnScope.rows(section: OverviewSection) = when (section) {
+        OverviewSection.Automations -> Automations(
+            automations?.rows?.map { overviewAutomationRow(it, chat) },
+            failed = automations?.failed == true, loading = automations?.loading == true,
+            onRetry = onRetryAutomations, all = place != null, onOpen = onOpenAutomation,
+        )
+        OverviewSection.Repositories -> Repositories(overview, onOpenGit, all = place != null)
+        OverviewSection.Branches -> Branches(overview, onOpenGit, all = place != null)
+        OverviewSection.Subagents -> Subagents(if (place == null) overview.subagents else overview.allSubagents, onOpenChat)
+        OverviewSection.Attachments -> Attachments(attachments, source, onRetry, all = place != null)
+    }
+    if (place != null) {
+        // A section that is empty now has no page.
+        val page = place.page?.takeIf { it in shown }
+        if (page != null) Column(Modifier.fillMaxSize()) {
+            PanelHead(overview.name(page, attachments), onBack = { place.page = null }) {
+                if (page == OverviewSection.Attachments) SourceFilter(attachments, source) { chosen = it }
+            }
+            key(page) {
+                Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 16.dp)) {
+                    PanelCard { Column(Modifier.padding(horizontal = 14.dp)) { rows(page) } }
+                }
+            }
+        } else Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            PanelCard { WideFacts(chat, workspace, agent, workspaceFailed, cost, onOpenWorkspace) }
+            if (shown.isNotEmpty()) PanelCard {
+                shown.forEachIndexed { index, section ->
+                    if (index > 0) HorizontalDivider(color = CoderTheme.colors.borderDefault)
+                    val moves = listOf(Triple(R.string.action_move_up, R.drawable.ic_up, -1), Triple(R.string.action_move_down, R.drawable.ic_down, 1))
+                        .mapNotNull { (label, icon, by) ->
+                            order?.moving(section, by, shown)?.let { RowAction(stringResource(label), icon) { onOrder(it) } }
+                        }
+                    WideRow(overview.name(section, attachments), overview.count(section, automations?.rows?.size), moves) { place.page = section }
+                }
+            }
+            Text(stringResource(R.string.overview_summary), Modifier.padding(start = 4.dp, top = 8.dp).semantics { heading() },
+                style = CoderTheme.type.label, color = CoderTheme.colors.contentSecondary)
+            PanelCard {
+                Column(Modifier.padding(horizontal = 14.dp, vertical = 4.dp)) {
+                    SummaryText(chat)
+                    Dates(chat)
+                }
+            }
+        }
+        return
+    }
     Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Summary(chat, cost)
@@ -227,10 +288,6 @@ internal fun ChatOverviewView(
             OverviewRow(R.drawable.ic_receipt_monitor, stringResource(R.string.overview_workspace),
                 stringResource(R.string.overview_unavailable))
         }
-        val shown = overview.sections(
-            order, attachments = attachments.files.isNotEmpty() || attachments.failed,
-            automations = linkedAutomationsVisible(automations?.rows, automations?.failed == true),
-        )
         for (section in shown) key(section) {
             Column(Modifier.fillMaxWidth()) {
                 val closed = section in collapsed
@@ -240,19 +297,7 @@ internal fun ChatOverviewView(
                     down = order?.moving(section, 1, shown)?.let { { onOrder(it) } }) {
                         if (section == OverviewSection.Attachments && !closed) SourceFilter(attachments, source) { chosen = it }
                     }
-                if (!closed) SettingsGroup {
-                    when (section) {
-                        OverviewSection.Automations -> Automations(
-                            automations?.rows?.map { overviewAutomationRow(it, chat) },
-                            failed = automations?.failed == true, loading = automations?.loading == true,
-                            onRetry = onRetryAutomations, onOpen = onOpenAutomation,
-                        )
-                        OverviewSection.Repositories -> Repositories(overview, onOpenGit)
-                        OverviewSection.Branches -> Branches(overview, onOpenGit)
-                        OverviewSection.Subagents -> Subagents(overview, onOpenChat)
-                        OverviewSection.Attachments -> Attachments(attachments, source, onRetry)
-                    }
-                }
+                if (!closed) SettingsGroup { rows(section) }
             }
         }
     }
@@ -371,43 +416,153 @@ private fun Summary(chat: ChatSummary, cost: OverviewCostState) {
     val colors = CoderTheme.colors
     val type = CoderTheme.type
     val subagent = chat.parentId != null
+    SettingsGroup { SummaryText(chat) }
     SettingsGroup {
-        Box(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
-            if (chat.summaryText != null) MessageMarkdown(chat.summaryText.trim(), style = type.prose.merge(type.bodySmall))
-            else Text(stringResource(if (subagent) R.string.overview_summary_pending else R.string.overview_summary_empty),
-                style = type.bodySmall, color = colors.contentSecondary)
+        Dates(chat)
+        if (cost != OverviewCostState.Hidden) {
+            HorizontalDivider(color = colors.borderDefault)
+            Detail(R.string.overview_cost) { Cost(cost, type.bodySmall) }
+            for (note in costNotes(cost, subagent)) Text(note, Modifier.padding(bottom = 8.dp), style = type.caption, color = colors.contentSecondary)
         }
     }
+}
+
+@Composable
+private fun SummaryText(chat: ChatSummary) {
+    val type = CoderTheme.type
+    Box(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
+        if (chat.summaryText != null) MessageMarkdown(chat.summaryText.trim(), style = type.prose.merge(type.bodySmall))
+        else Text(stringResource(if (chat.parentId != null) R.string.overview_summary_pending else R.string.overview_summary_empty),
+            style = type.bodySmall, color = CoderTheme.colors.contentSecondary)
+    }
+}
+
+@Composable
+private fun Dates(chat: ChatSummary) {
+    val type = CoderTheme.type
     val locale = LocalConfiguration.current.locales[0]
     val date = remember(locale) {
         DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale).withZone(ZoneId.systemDefault())
     }
-    SettingsGroup {
-        if (chat.createdAt != null) {
-            Detail(R.string.overview_created) { Text(date.format(chat.createdAt), style = type.bodySmall) }
-            HorizontalDivider(color = colors.borderDefault)
-        }
-        Detail(R.string.overview_updated) { Text(date.format(chat.updatedAt), style = type.bodySmall) }
-        if (cost != OverviewCostState.Hidden) {
-            HorizontalDivider(color = colors.borderDefault)
-            val loading = stringResource(R.string.overview_cost_loading)
-            Detail(R.string.overview_cost) {
-                when (cost) {
-                    OverviewCostState.Hidden -> Unit
-                    OverviewCostState.Loading -> Box(Modifier.clearAndSetSemantics { contentDescription = loading }) { CoderSpinner() }
-                    OverviewCostState.Unavailable -> Text(stringResource(R.string.overview_unavailable), style = type.bodySmall,
-                        color = colors.contentSecondary)
-                    OverviewCostState.None -> Text("-", style = type.bodySmall)
-                    is OverviewCostState.Value -> Text(formatCostMicros(cost.cost.totalCostMicros), style = type.bodySmall)
-                }
-            }
-            val notes = listOfNotNull(
-                (cost as? OverviewCostState.Value)?.let { unpricedNote(it.cost) },
-                if (subagent && cost is OverviewCostState.Value) stringResource(R.string.overview_cost_subagent) else null,
-            )
-            for (note in notes) Text(note, Modifier.padding(bottom = 8.dp), style = type.caption, color = colors.contentSecondary)
-        }
+    if (chat.createdAt != null) {
+        Detail(R.string.overview_created) { Text(date.format(chat.createdAt), style = type.bodySmall) }
+        HorizontalDivider(color = CoderTheme.colors.borderDefault)
     }
+    Detail(R.string.overview_updated) { Text(date.format(chat.updatedAt), style = type.bodySmall) }
+}
+
+@Composable
+private fun Cost(cost: OverviewCostState, style: TextStyle) {
+    val loading = stringResource(R.string.overview_cost_loading)
+    when (cost) {
+        OverviewCostState.Hidden -> Unit
+        OverviewCostState.Loading -> Box(Modifier.clearAndSetSemantics { contentDescription = loading }) { CoderSpinner() }
+        OverviewCostState.Unavailable -> Text(stringResource(R.string.overview_unavailable), style = style,
+            color = CoderTheme.colors.contentSecondary)
+        OverviewCostState.None -> Text("-", style = style)
+        is OverviewCostState.Value -> Text(formatCostMicros(cost.cost.totalCostMicros), style = style)
+    }
+}
+
+@Composable
+private fun costNotes(cost: OverviewCostState, subagent: Boolean): List<String> = listOfNotNull(
+    (cost as? OverviewCostState.Value)?.let { unpricedNote(it.cost) },
+    if (subagent && cost is OverviewCostState.Value) stringResource(R.string.overview_cost_subagent) else null,
+)
+
+/** The project of an open chat: its name, and the way to its page. */
+internal class ChatProjectLink(val name: (String) -> String?, val open: (String) -> Unit)
+
+internal val LocalChatProject = compositionLocalOf<ChatProjectLink?> { null }
+
+/** The project, the workspace and the cost of the chat, as in the design. */
+@Composable
+private fun WideFacts(chat: ChatSummary, workspace: BoundWorkspace?, agent: BoundAgent?, workspaceFailed: Boolean, cost: OverviewCostState,
+    onOpenWorkspace: () -> Unit) {
+    val colors = CoderTheme.colors
+    val type = CoderTheme.type
+    val projects = LocalChatProject.current
+    val project = chat.projectId?.let { id -> projects?.name?.invoke(id)?.let { id to it } }
+    if (project != null) {
+        WideFact(R.drawable.ic_folder, stringResource(R.string.overview_project), onClick = { projects?.open?.invoke(project.first) }) {
+            Text(project.second, style = type.listTitle, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        }
+        HorizontalDivider(color = colors.borderDefault)
+    }
+    if (workspace != null || workspaceFailed) {
+        val status = workspace?.let { boundStatus(it, agent) }
+        val running = workspace?.status == BuildStatus.Running && status?.warning != true
+        WideFact(R.drawable.ic_receipt_monitor, stringResource(R.string.overview_workspace),
+            tint = if (running) colors.contentSuccess else colors.contentSecondary,
+            detail = status?.let { { Text(it.text(), style = type.bodySmall, color = when {
+                it.warning -> colors.contentWarning
+                running -> colors.contentSuccess
+                else -> colors.contentSecondary
+            }) } },
+            onClick = if (workspace == null) null else onOpenWorkspace) {
+            Text(workspace?.name ?: stringResource(R.string.overview_unavailable), style = type.listTitle, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        }
+        if (cost != OverviewCostState.Hidden) HorizontalDivider(color = colors.borderDefault)
+    }
+    if (cost != OverviewCostState.Hidden) WideFact(R.drawable.ic_cost, stringResource(R.string.overview_cost_name)) {
+        Cost(cost, type.listTitle)
+        for (note in costNotes(cost, chat.parentId != null)) Text(note, style = type.caption, color = colors.contentSecondary)
+    }
+}
+
+@Composable
+private fun WideFact(icon: Int, label: String, tint: Color = CoderTheme.colors.contentSecondary, detail: (@Composable () -> Unit)? = null,
+    onClick: (() -> Unit)? = null, value: @Composable ColumnScope.() -> Unit) {
+    val colors = CoderTheme.colors
+    Row(Modifier.fillMaxWidth().then(if (onClick == null) Modifier.semantics(mergeDescendants = true) {} else Modifier.clickable(role = Role.Button, onClick = onClick))
+        .heightIn(min = 64.dp).padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Icon(painterResource(icon), null, Modifier.size(16.dp), tint = tint)
+                Text(label, style = CoderTheme.type.caption, color = colors.contentSecondary)
+            }
+            value()
+        }
+        detail?.invoke()
+        if (onClick != null) Chevron(false)
+    }
+}
+
+/** A section of the overview, which opens as a page. A hold moves it. */
+@Composable
+private fun WideRow(label: String, detail: String?, moves: List<RowAction>, onOpen: () -> Unit) {
+    val menu = remember { mutableStateOf(false) }
+    Box {
+        Row(Modifier.fillMaxWidth().then(if (moves.isEmpty()) Modifier.clickable(role = Role.Button, onClick = onOpen) else Modifier.holdFor(moves, menu, onOpen))
+            .heightIn(min = 52.dp).padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(label, Modifier.weight(1f), style = CoderTheme.type.listTitle)
+            if (detail != null) Text(detail, Modifier.widthIn(max = 180.dp), style = CoderTheme.type.bodySmall, color = CoderTheme.colors.contentSecondary,
+                maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Chevron(false)
+        }
+        RowActionMenu(moves, menu)
+    }
+}
+
+/** The name of a section, with its number where that is part of the name. */
+@Composable
+private fun ChatOverview.name(section: OverviewSection, attachments: OverviewAttachments): String = when (section) {
+    OverviewSection.Branches -> if (branches.size == 1) stringResource(R.string.overview_branch_one)
+        else stringResource(R.string.overview_branch_many, branches.size)
+    OverviewSection.Attachments -> title(section, attachments)
+    else -> stringResource(section.label)
+}
+
+/** What the row of a section says at its end. */
+@Composable
+private fun ChatOverview.count(section: OverviewSection, automations: Int?): String? = when (section) {
+    OverviewSection.Repositories -> repositories.singleOrNull()?.let { it.origin?.let(::repoLabel) ?: it.name } ?: repositories.size.toString()
+    OverviewSection.Branches -> branchSummary(branches.map { it.state })
+    OverviewSection.Subagents -> stringResource(R.string.overview_subagents_active, activeSubagents, subagentCount)
+    OverviewSection.Automations -> automations?.toString()
+    OverviewSection.Attachments -> null
 }
 
 @Composable
@@ -437,8 +592,8 @@ private fun BoundWorkspaceRow(workspace: BoundWorkspace, agent: BoundAgent?, onO
 }
 
 @Composable
-private fun ColumnScope.Repositories(overview: ChatOverview, onOpenGit: (GitView) -> Unit) {
-    OverviewRows(overview.repositories) { repo, _ ->
+private fun ColumnScope.Repositories(overview: ChatOverview, onOpenGit: (GitView) -> Unit, all: Boolean) {
+    OverviewRows(overview.repositories, all) { repo, _ ->
         val added = repo.files.sumOf { it.additions }
         val deleted = repo.files.sumOf { it.deletions }
         val changed = added > 0 || deleted > 0
@@ -454,9 +609,9 @@ private fun ColumnScope.Repositories(overview: ChatOverview, onOpenGit: (GitView
 }
 
 @Composable
-private fun ColumnScope.Branches(overview: ChatOverview, onOpenGit: (GitView) -> Unit) {
+private fun ColumnScope.Branches(overview: ChatOverview, onOpenGit: (GitView) -> Unit, all: Boolean) {
     val colors = CoderTheme.colors
-    OverviewRows(overview.branches) { branch, previous ->
+    OverviewRows(overview.branches, all) { branch, previous ->
         if (overview.namesRepos && (previous == null || previous.repo != branch.repo)) {
             Text(branch.repo?.let(overview::label) ?: stringResource(R.string.overview_unknown_repo),
                 Modifier.padding(top = 8.dp), style = CoderTheme.type.caption, color = colors.contentSecondary)
@@ -499,8 +654,8 @@ private fun branchSummary(states: List<OverviewBranchState>): String {
 }
 
 @Composable
-private fun ColumnScope.Subagents(overview: ChatOverview, onOpen: (String) -> Unit) {
-    overview.subagents.forEachIndexed { index, child ->
+private fun ColumnScope.Subagents(subagents: List<ChatSummary>, onOpen: (String) -> Unit) {
+    subagents.forEachIndexed { index, child ->
         if (index > 0) HorizontalDivider(color = CoderTheme.colors.borderDefault)
         val status = shownChatStatus(child.shownStatus)
         Row(Modifier.fillMaxWidth().clickable(role = Role.Button) { onOpen(child.id) }.heightIn(min = 48.dp),
@@ -528,6 +683,7 @@ private fun ColumnScope.Automations(
     failed: Boolean,
     loading: Boolean,
     onRetry: () -> Unit,
+    all: Boolean,
     onOpen: (AutomationRef) -> Unit,
 ) {
     if (rows.isNullOrEmpty()) {
@@ -538,7 +694,7 @@ private fun ColumnScope.Automations(
         }
         return
     }
-    OverviewRows(rows) { row, _ ->
+    OverviewRows(rows, all) { row, _ ->
         OverviewRow(row.icon, row.automation.name,
             subtitle = if (row.created) stringResource(R.string.overview_automation_created) else null,
             detail = if (row.paused) ({
@@ -551,10 +707,11 @@ private fun ColumnScope.Automations(
 }
 
 @Composable
-private fun ColumnScope.Attachments(attachments: OverviewAttachments, source: FileSource?, onRetry: () -> Unit) {
+private fun ColumnScope.Attachments(attachments: OverviewAttachments, source: FileSource?, onRetry: () -> Unit, all: Boolean) {
     val files = rememberStoredFiles(attachments.files.map { it.file }, attachments.files.map { it.messageId })
     val open = rememberFileOpener()
-    var expanded by rememberSaveable { mutableStateOf(false) }
+    var toggled by rememberSaveable { mutableStateOf(false) }
+    val expanded = all || toggled
     val listed = if (files.isEmpty()) emptyList() else attachments.listed(source)
     val (pictures, others) = listed.partition { files[it].media.rasterImage }
     val shown = listed.map { files[it] }
@@ -567,7 +724,7 @@ private fun ColumnScope.Attachments(attachments: OverviewAttachments, source: Fi
             attachments.caption(index), onClick = { open(shown, files[index]) })
     }
     val hidden = maxOf(pictures.size - collapsedPictures, 0) + maxOf(others.size - collapsedRows, 0)
-    ShowMore(expanded, hidden) { expanded = !expanded }
+    if (!all) ShowMore(expanded, hidden) { toggled = !toggled }
     if (attachments.failed) Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(stringResource(R.string.overview_attachments_failed), Modifier.weight(1f), style = CoderTheme.type.bodySmall,
             color = CoderTheme.colors.contentSecondary)
@@ -643,7 +800,8 @@ private fun ShowMore(expanded: Boolean, hidden: Int, onToggle: () -> Unit) {
 }
 
 @Composable
-private fun <T> ColumnScope.OverviewRows(items: List<T>, row: @Composable (item: T, previous: T?) -> Unit) {
+private fun <T> ColumnScope.OverviewRows(items: List<T>, all: Boolean, row: @Composable (item: T, previous: T?) -> Unit) {
+    if (all) return DividedRows(items, row)
     var expanded by rememberSaveable { mutableStateOf(false) }
     val rows = if (expanded) items else items.take(collapsedRows)
     DividedRows(rows, row)

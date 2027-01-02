@@ -41,10 +41,14 @@ internal fun TerminalPanel(feed: ConversationFeed, view: ConversationView, pane:
         if (number == 1) stringResource(R.string.panel_terminal) else stringResource(R.string.panel_terminal_numbered, number)
     }
     Column(Modifier.fillMaxSize().imePadding()) {
-        if (items.isNotEmpty() || terminals.canCreate) {
+        val place = LocalPanelPlace.current
+        if (pane) PanelPages(stringResource(R.string.panel_terminals), R.drawable.ic_tool_terminal, stringResource(R.string.panel_terminal),
+            items.map { PanelCapsule(it.tab.id, it.label) }, terminals.active?.id, terminals::select, { terminals.close(it) }) {
+            if (place != null) FullSizeButton(place)
+        } else if (items.isNotEmpty() || terminals.canCreate) {
             val canCreate = terminals.canCreate
             PanelCapsules(stringResource(R.string.panel_terminals), items.map { PanelCapsule(it.tab.id, it.label) },
-                terminals.active?.id, terminals::select, { terminals.close(it) }) { NewTerminalButton(terminals, canCreate, pane) }
+                terminals.active?.id, terminals::select, { terminals.close(it) }) { NewTerminalButton(terminals, canCreate) }
             HorizontalDivider(color = CoderTheme.colors.borderDefault)
         }
         val tab = terminals.active
@@ -67,7 +71,7 @@ internal fun TerminalPanel(feed: ConversationFeed, view: ConversationView, pane:
 }
 
 @Composable
-private fun NewTerminalButton(terminals: PanelTerminals, enabled: Boolean, pane: Boolean) {
+private fun NewTerminalButton(terminals: PanelTerminals, enabled: Boolean) {
     val colors = CoderTheme.colors
     val label = stringResource(R.string.panel_new_terminal_tab)
     Surface(onClick = terminals::create, enabled = enabled, shape = CircleShape, color = colors.surfaceRaised,
@@ -76,7 +80,6 @@ private fun NewTerminalButton(terminals: PanelTerminals, enabled: Boolean, pane:
         Row(Modifier.padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Icon(painterResource(R.drawable.ic_plus), null, Modifier.size(16.dp))
-            if (pane) Text(stringResource(R.string.panel_new_terminal), style = CoderTheme.type.bodySmall)
         }
     }
 }

@@ -37,13 +37,17 @@ import kotlinx.coroutines.flow.collect
 // The panel's Preview tab (iOS PreviewPanelView). The frame is a slot, so the
 // design harness can show the screen without a web view.
 @Composable
-internal fun PreviewPanel(previews: PanelPreviews, view: ConversationView,
+internal fun PreviewPanel(previews: PanelPreviews, view: ConversationView, pane: Boolean = false,
     frame: @Composable (PreviewModel, PreviewPhase.Frame, String) -> Unit = { model, phase, title -> PreviewFrame(model, phase, title) }) {
     val tab = previews.active ?: return
     Column(Modifier.fillMaxSize()) {
-        PanelCapsules(stringResource(R.string.panel_previews), previews.tabs.map { PanelCapsule(it.id, it.target.title) },
-            tab.id, previews::select, previews::close)
-        HorizontalDivider(color = CoderTheme.colors.borderDefault)
+        val items = previews.tabs.map { PanelCapsule(it.id, it.target.title) }
+        if (pane) PanelPages(stringResource(R.string.panel_previews), R.drawable.ic_receipt_globe, tab.target.title, items, tab.id,
+            previews::select, previews::close)
+        else {
+            PanelCapsules(stringResource(R.string.panel_previews), items, tab.id, previews::select, previews::close)
+            HorizontalDivider(color = CoderTheme.colors.borderDefault)
+        }
         val agent = view.workspace?.agents?.values?.firstOrNull { it.name == tab.target.agentName }
         if (tab.waiting) PreviewNotice(stringResource(R.string.preview_waiting), R.string.preview_open) { previews.select(tab.id) }
         else if (agent?.connected != true) PreviewNotice(stringResource(R.string.preview_agent_disconnected))
