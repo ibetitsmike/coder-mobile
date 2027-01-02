@@ -93,7 +93,7 @@ struct ShellPlaceTests {
         place.goBack()
         #expect(place.path == [.chat("c"), .project("p")])
         place.setCovered(.project("p"), false)
-        #expect(place.escapeGoesBack)
+        #expect(place.escapeGoesBack && place.coversLeft == 0)
         place.goBack()
         #expect(place.path == [.chat("c")])
 
@@ -107,6 +107,7 @@ struct ShellPlaceTests {
         for leave in ways {
             var place = opened()
             leave(&place)
+            #expect(place.coversLeft == 1)
             place.show(.agents)
             place.agents = [.chat("c"), .project("p")]
             #expect(!place.isCovered && place.escapeGoesBack)

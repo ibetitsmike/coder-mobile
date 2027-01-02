@@ -41,7 +41,7 @@ struct GeneralSettingsView: View {
         .onAppear { model.start() }
         .onDisappear { model.stop() }
         .navigationDestination(item: $editor) { editor in
-            PersonalInstructionsView(model: editor).barBackButton()
+            PersonalInstructionsView(model: editor)
         }
         .overlay(alignment: .top) { CoderToastOverlay(toast: $model.toast) }
     }
@@ -150,6 +150,8 @@ struct GeneralSettingsView: View {
 /// The pushed "Personal instructions" editor.
 struct PersonalInstructionsView: View {
     @Bindable var model: PersonalInstructionsModel
+    @State private var showsDiscard = false
+    @Environment(\.dismiss) private var dismiss
     @FocusState private var isFocused: Bool
 
     var body: some View {
@@ -196,6 +198,11 @@ struct PersonalInstructionsView: View {
         .background(CoderColor.surfacePrimary.ignoresSafeArea())
         .navigationTitle(L10n.string("general.instructions.title"))
         .navigationBarTitleDisplayMode(.inline)
+        .barBackButton(isHidden: model.isSaving, action: model.isDirty ? { showsDiscard = true } : nil)
+        .confirmationDialog(L10n.string("general.discard.title"), isPresented: $showsDiscard, titleVisibility: .visible) {
+            Button(L10n.string("general.discard"), role: .destructive) { dismiss() }
+            Button(L10n.string("general.discard.keep"), role: .cancel) {}
+        }
         .toolbar {
             if model.showsSaved {
                 ToolbarItem(placement: .topBarTrailing) {

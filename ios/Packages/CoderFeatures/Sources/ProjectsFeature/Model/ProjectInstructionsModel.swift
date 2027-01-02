@@ -5,7 +5,7 @@ import Observation
 import QueryCache
 
 /// The instructions editor (`ProjectInstructionsDialog.tsx`, docs/06
-/// section 7.6). Rebuilt on every open.
+/// section 7.6). Rebuilt on every open, unless `ProjectInstructionsDrafts` has one.
 @MainActor
 @Observable
 public final class ProjectInstructionsModel: Identifiable {
@@ -17,8 +17,8 @@ public final class ProjectInstructionsModel: Identifiable {
     public var draft: String { didSet { if draft != oldValue { resetErrors() } } }
     public private(set) var isSaving = false
     public private(set) var isDeleting = false
-    /// Saved or deleted; the page closes.
-    private var isDone = false
+    /// Saved, deleted or discarded; the page closes.
+    public private(set) var isDone = false
     public private(set) var saveError: (any Error)?
     public private(set) var deleteError: (any Error)?
 
@@ -79,6 +79,10 @@ public final class ProjectInstructionsModel: Identifiable {
         resetErrors()
     }
 
+    public func discard() {
+        isDone = true
+    }
+
     private func resetErrors() {
         saveError = nil
         deleteError = nil
@@ -86,6 +90,7 @@ public final class ProjectInstructionsModel: Identifiable {
 
     /// Sends the raw draft (`:112-115`). On success the cache takes the
     /// response, after cancelling a refetch that could land the old text.
+    @discardableResult
     public func save() async -> Bool {
         guard canSave else { return false }
         resetErrors()
@@ -105,6 +110,7 @@ public final class ProjectInstructionsModel: Identifiable {
     }
 
     /// `DELETE .../instructions`, then an empty cached value (`queries/chatProjects.ts:171-195`).
+    @discardableResult
     public func delete() async -> Bool {
         guard canDelete else { return false }
         resetErrors()
@@ -124,5 +130,21 @@ public final class ProjectInstructionsModel: Identifiable {
             deleteError = error
             return false
         }
+    }
+}
+
+/// The instructions whose page was replaced before they were saved, such as by another project or when
+/// a Duo folds. In memory, as long as the account is signed in.
+@MainActor
+public final class ProjectInstructionsDrafts {
+    private var editors: [String: ProjectInstructionsModel] = [:]
+
+    public init() {}
+
+    func editor(for project: ChatProject, make: () -> ProjectInstructionsModel) -> ProjectInstructionsModel {
+        if let kept = editors[project.id], kept.isBusy || kept.asksBeforeLeaving { return kept }
+        let editor = make()
+        editors[project.id] = editor
+        return editor
     }
 }

@@ -10,6 +10,7 @@ public struct ProjectFormSheet: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @FocusState private var focused: ProjectFormModel.Field?
     @State private var showsPicker = false
+    @State private var showsDiscard = false
     /// Made on first open, so the form does not read the picker data.
     @State private var picker: EmojiPickerModel?
 
@@ -115,8 +116,10 @@ public struct ProjectFormSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button(L10n.string("dialog.cancel")) { dismiss() }
-                        .disabled(model.isSaving)
+                    Button(L10n.string("dialog.cancel")) {
+                        if model.isDirty { showsDiscard = true } else { dismiss() }
+                    }
+                    .disabled(model.isSaving)
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button {
@@ -134,7 +137,11 @@ public struct ProjectFormSheet: View {
             }
             .onAppear { focused = .name }
         }
-        .interactiveDismissDisabled(model.isSaving)
+        .interactiveDismissDisabled(model.isSaving || model.isDirty) { if !model.isSaving { showsDiscard = true } }
+        .confirmationDialog(L10n.string("instructions.discard.title"), isPresented: $showsDiscard, titleVisibility: .visible) {
+            Button(L10n.string("instructions.discard"), role: .destructive) { dismiss() }
+            Button(L10n.string("instructions.keep"), role: .cancel) {}
+        }
     }
 
     @ViewBuilder private func fieldFooter(_ field: ProjectFormModel.Field) -> some View {

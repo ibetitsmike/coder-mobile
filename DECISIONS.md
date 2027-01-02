@@ -4092,3 +4092,17 @@ A workspace, a project, an automation or a chat can lie over another page on the
 - **Instructions of a project** ask "Discard your changes?" on Back and on VoiceOver's escape while
   there is text that is not saved, as the workspace parameters do. Back is hidden while they are saved.
   On the phone the swipe back does nothing meanwhile.
+
+### P143 iOS: what is typed in a project's forms is not lost (2027-01-02)
+
+Android has the same in P141.
+
+- **Where the instructions give way without Back,** to another project, a notification or a link, or
+  when a Duo folds, nothing asks. The text stays with its project and shows when its instructions open
+  again. It is gone once it is saved, deleted or discarded, on sign out and when the app is stopped. A
+  newer text on the server shows as the conflict.
+- **Another row** now shows that project's page. Before, the row was selected and the first project's
+  instructions stayed beside it.
+- **New project, Edit project and a skill** ask on Cancel and when the sheet is pulled down. A skill
+  also asks when a pasted file is not imported yet.
+- **Personal instructions in Settings** ask on Back like those of a project.

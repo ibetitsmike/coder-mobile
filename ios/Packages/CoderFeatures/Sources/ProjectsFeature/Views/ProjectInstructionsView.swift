@@ -82,7 +82,7 @@ struct ProjectInstructionsView: View {
         .toolbar {
             ToolbarItem(placement: .confirmationAction) {
                 Button {
-                    Task { if await model.save() { onDone() } }
+                    Task { await model.save() }
                 } label: {
                     if model.isSaving { ProgressView() } else { Text(L10n.string("form.save")) }
                 }
@@ -91,19 +91,23 @@ struct ProjectInstructionsView: View {
         }
         .confirmationDialog(L10n.string("instructions.delete.title"), isPresented: $confirmsDelete, titleVisibility: .visible) {
             Button(L10n.string("instructions.delete.confirm"), role: .destructive) {
-                Task { if await model.delete() { onDone() } }
+                Task { await model.delete() }
             }
             Button(L10n.string("dialog.cancel"), role: .cancel) {}
         } message: {
             Text(L10n.string("instructions.delete.message"))
         }
         .confirmationDialog(L10n.string("instructions.discard.title"), isPresented: $showsDiscard, titleVisibility: .visible) {
-            Button(L10n.string("instructions.discard"), role: .destructive, action: onDone)
+            Button(L10n.string("instructions.discard"), role: .destructive, action: model.discard)
             Button(L10n.string("instructions.keep"), role: .cancel) {}
         }
         .onChange(of: model.hasConflict) { _, conflict in
             // The confirmation would hide the conflict warning.
             if conflict { confirmsDelete = false }
+        }
+        // Also where the page opened again while the text was being saved.
+        .onChange(of: model.isDone, initial: true) { _, isDone in
+            if isDone { onDone() }
         }
         .onAppear { focused = true }
     }
