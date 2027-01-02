@@ -1,37 +1,36 @@
 package com.coder.agents.ui
 
+import com.coder.agents.chats.ChatFeed
+import com.coder.agents.chats.ChatPage
+import com.coder.agents.chats.ChatQuery
 import com.coder.agents.chats.ChatStatus
 import com.coder.agents.chats.ChatSummary
 import java.time.Instant
 import java.util.UUID
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class ProjectChatsTest {
     private val me = id(99)
     private fun id(number: Int) = UUID(0, number.toLong()).toString()
     private fun chat(number: Int, pin: Int? = null, owner: String = me, children: List<ChatSummary> = emptyList()) =
         ChatSummary(id(number), "Chat $number", ChatStatus.Waiting, Instant.EPOCH, ownerId = owner, pinOrder = pin, children = children)
-    private fun rows(feed: List<ChatSummary>, more: Boolean = false) = ProjectChatRows(feed, more, me)
-    private fun items(feed: List<ChatSummary>) = projectChatItems(rows(feed), failed = false, online = true)
+    private fun items(feed: List<ChatSummary>?, more: Boolean = false, failed: Boolean = false, online: Boolean = true) =
+        projectChatItems(feed, more, failed, online, me)
+    private fun rows(vararg numbers: Int) = numbers.map { ProjectChatItem.Chat(chat(it)) }
 
     @Test fun `own pins come first in their order and the others stay as the server sent them`() {
         val feed = listOf(chat(1), chat(2, pin = 2), chat(3, pin = 1, owner = id(98)), chat(4, pin = 1), chat(5))
-        assertEquals(listOf(4, 2, 1, 3, 5).map(::id), rows(feed).shown.map { it.id })
-    }
-
-    @Test fun `ten chats show without Show all, and pins and chats with subagents count`() {
-        val feed = (1..8).map { chat(it) } + chat(9, children = listOf(chat(20), chat(21))) + chat(10, pin = 1)
-        assertEquals(10, rows(feed).shown.size)
-        assertFalse(rows(feed).showsAll)
-        assertTrue(rows(feed, more = true).showsAll)
-        val eleven = rows(feed + chat(11))
-        assertEquals(10, eleven.shown.size)
-        assertEquals(id(10), eleven.shown.first().id)
-        assertTrue(eleven.showsAll)
+        assertEquals(listOf(4, 2, 1, 3, 5).map(::id), items(feed).chatIds(SubagentExpansion()))
     }
 
     @Test fun `the open chat has the fill only while its row shows`() {
@@ -39,7 +38,7 @@ class ProjectChatsTest {
         val subagents = SubagentExpansion()
         fun chosen(open: Int?) = items(feed).chosen(open?.let(::id), subagents)
         assertEquals(id(3), chosen(3))
-        assertNull(chosen(11))
+        assertNull(chosen(12))
         assertNull(chosen(null))
         // A closed subagent counts as its chat.
         assertEquals(id(2), chosen(20))
@@ -50,20 +49,57 @@ class ProjectChatsTest {
     @Test fun `the keys go through the rows that show`() {
         val items = items(listOf(chat(1), chat(2, children = listOf(chat(20), chat(21)))) + (3..11).map { chat(it) })
         val subagents = SubagentExpansion()
-        assertEquals((1..10).map(::id), items.chatIds(subagents))
+        assertEquals((1..11).map(::id), items.chatIds(subagents))
         subagents.toggle(id(2))
-        assertEquals((listOf(1, 2, 20, 21) + (3..10)).map(::id), items.chatIds(subagents))
+        assertEquals((listOf(1, 2, 20, 21) + (3..11)).map(::id), items.chatIds(subagents))
     }
 
-    @Test fun `a project without rows loads, fails or is empty`() {
-        val loading = List(3) { ProjectChatItem.Loading(it) }
-        assertEquals(loading, projectChatItems(null, failed = false, online = true))
-        assertEquals(listOf(ProjectChatItem.Failed), projectChatItems(null, failed = true, online = true))
-        assertEquals(listOf(ProjectChatItem.Failed), projectChatItems(null, failed = false, online = false))
+    @Test fun `a project loads, fails, is empty or has a next page`() {
+        assertEquals(List(3) { ProjectChatItem.Loading(it) }, items(null))
+        assertEquals(listOf(ProjectChatItem.Failed), items(null, failed = true))
+        assertEquals(listOf(ProjectChatItem.Failed), items(null, online = false))
         assertEquals(listOf(ProjectChatItem.Empty), items(emptyList()))
-        // A failed refresh keeps the rows.
-        assertEquals(listOf(ProjectChatItem.Chat(chat(1)), ProjectChatItem.Failed),
-            projectChatItems(rows(listOf(chat(1))), failed = true, online = true))
+        assertEquals(rows(1, 2), items(listOf(chat(1), chat(2))))
+        assertEquals(rows(1) + ProjectChatItem.More, items(listOf(chat(1)), more = true))
+        // A failed page keeps the rows, and Retry takes the place of the next one.
+        assertEquals(rows(1) + ProjectChatItem.Failed, items(listOf(chat(1)), more = true, failed = true))
+    }
+
+    @Test fun `the list moves once for a chat that opened elsewhere, and never for a tap`() = runTest {
+        val feed = ChatFeed(ChatQuery()) { ChatPage(listOf(chat(1), chat(2)), 2) }
+        val run = launch { feed.run() }
+        val expansion = ProjectExpansion()
+        val shown = mutableListOf<Pair<String, Boolean>>()
+        suspend fun find(number: Int) = expansion.find(id(number), feed) { shown += id(number) to it }
+        find(1)
+        assertEquals(listOf(id(1) to true), shown)
+        // A refresh, or the user who scrolled away.
+        find(1)
+        assertEquals(1, shown.size)
+        expansion.found(id(2))
+        find(2)
+        assertEquals(1, shown.size)
+        // The list was away in the meantime.
+        expansion.found(null)
+        find(2)
+        assertEquals(id(2) to false, shown.last())
+        find(3)
+        assertEquals(2, shown.size)
+        run.cancelAndJoin()
+    }
+
+    @Test fun `a project that closes ends the search for good`() = runTest {
+        val feed = ChatFeed(ChatQuery()) { ChatPage(listOf(chat(1)), 1) }
+        val expansion = ProjectExpansion()
+        var shown = 0
+        val search = launch { expansion.find(id(1), feed) { shown++ } }
+        runCurrent()
+        search.cancelAndJoin()
+        val run = launch { feed.run() }
+        runCurrent()
+        expansion.find(id(1), feed) { shown++ }
+        assertEquals(0, shown)
+        run.cancelAndJoin()
     }
 
     @Test fun `the project of a new page opens once and stays closed`() {

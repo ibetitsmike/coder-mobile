@@ -7,9 +7,12 @@ import com.coder.agents.auth.deploymentUnreachable
 import java.time.Instant
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
 
 private const val watchWait = 2_000L
+private const val seekPages = 5
 
 private typealias ChatPatch = (List<ChatSummary>) -> List<ChatSummary>
 
@@ -44,6 +47,8 @@ internal class ChatFeed(
     private var reload = false
     private var pageCount = 0
     private var inFlight: MutableList<ChatPatch>? = null
+    private val sought = MutableStateFlow<String?>(null)
+    private var seekLeft = 0
 
     fun viewing(id: String?) {
         activeChat = id
@@ -60,6 +65,26 @@ internal class ChatFeed(
 
     fun more() {
         if (nextOffset != null && inFlight == null && !failed) requests.trySend(Unit)
+    }
+
+    /** Loads further pages, at most [seekPages], until the chat is there. False when it is not, or after a failure. */
+    suspend fun seek(id: String): Boolean {
+        if (rows?.chat(id) != null) return true
+        seekLeft = seekPages
+        sought.value = id
+        // A load that runs goes on with it. Without more pages the chat can only be a new one.
+        if (inFlight == null) if (nextOffset == null) refresh() else requests.trySend(Unit)
+        try {
+            sought.first { it != id }
+        } finally {
+            sought.compareAndSet(id, null)
+        }
+        return rows?.chat(id) != null
+    }
+
+    private fun seeking(): Boolean {
+        val id = sought.value ?: return false
+        return seekLeft > 0 && nextOffset != null && !failed && rows?.chat(id) == null
     }
 
     private suspend fun showSaved() {
@@ -81,7 +106,12 @@ internal class ChatFeed(
         for (request in requests) {
             val append = !reload
             reload = false
-            load(append)
+            if (!append || !seeking()) load(append)
+            while (seeking()) {
+                seekLeft--
+                load(append = true)
+            }
+            sought.value = null
         }
     }
 
@@ -133,6 +163,8 @@ internal class ChatFeed(
 
     fun update(event: ChatWatch) {
         val active = activeChat
+        // Several projects can be open at once, and a chat of another one is no reason to load this one again.
+        val elsewhere = query.projectId != null && event.chat.projectId != query.projectId && rows?.chat(event.chat.id) == null
         apply { patch(it, event, active) }
         val invalidate = when (event.kind) {
             "created", "deleted", "project_change", "status_change" -> event.parentId == null || query.search.isNotBlank()
@@ -140,7 +172,7 @@ internal class ChatFeed(
             "diff_status_change" -> query.filters.prStatuses.isNotEmpty() || query.search.isNotBlank()
             else -> false
         }
-        if (invalidate) refresh()
+        if (invalidate && !elsewhere) refresh()
     }
 
     private fun patch(data: List<ChatSummary>, event: ChatWatch, active: String?): List<ChatSummary> {

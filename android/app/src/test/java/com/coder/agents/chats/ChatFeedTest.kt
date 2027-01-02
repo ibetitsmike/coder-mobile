@@ -76,6 +76,79 @@ class ChatFeedTest {
         again.cancelAndJoin()
     }
 
+    private fun pages(offsets: MutableList<Int>, total: Int = 1_000) = ChatFeed(ChatQuery()) { offset ->
+        offsets += offset
+        val ids = (offset until minOf(offset + 50, total)).map { first[0].copy(id = "$it") }
+        ChatPage(ids, ids.size)
+    }
+
+    @Test fun `a search loads page after page until the chat is there`() = runTest {
+        val offsets = mutableListOf<Int>()
+        val feed = pages(offsets)
+        val run = launch { feed.run() }
+        assertTrue(feed.seek("120"))
+        assertEquals(listOf(0, 50, 100), offsets)
+        assertTrue(feed.seek("3"))
+        runCurrent()
+        assertEquals(3, offsets.size)
+        // Only the end of the list asks for more afterwards.
+        feed.more()
+        runCurrent()
+        assertEquals(listOf(0, 50, 100, 150), offsets)
+        run.cancelAndJoin()
+    }
+
+    @Test fun `a search ends after five more pages, at the end of the list and after a failure`() = runTest {
+        val offsets = mutableListOf<Int>()
+        val long = pages(offsets)
+        val run = launch { long.run() }
+        assertFalse(long.seek("999"))
+        assertEquals(listOf(0, 50, 100, 150, 200, 250), offsets)
+        run.cancelAndJoin()
+        val short = pages(mutableListOf(), total = 60)
+        val shortRun = launch { short.run() }
+        assertFalse(short.seek("999"))
+        assertTrue(short.complete)
+        shortRun.cancelAndJoin()
+        val broken = ChatFeed(ChatQuery()) { if (it == 0) ChatPage(first, 50) else throw IOException() }
+        val brokenRun = launch { broken.run() }
+        assertFalse(broken.seek("999"))
+        assertTrue(broken.failed)
+        assertEquals(50, broken.rows!!.size)
+        brokenRun.cancelAndJoin()
+    }
+
+    @Test fun `a search of a complete list asks once for a new chat`() = runTest {
+        var total = 2
+        var loads = 0
+        val feed = ChatFeed(ChatQuery()) { loads++; ChatPage(first.take(total), total) }
+        val run = launch { feed.run() }
+        runCurrent()
+        total = 3
+        assertTrue(feed.seek("2"))
+        assertEquals(2, loads)
+        run.cancelAndJoin()
+    }
+
+    @Test fun `a list of a project ignores what happens in other projects`() = runTest {
+        var loads = 0
+        val own = first[0].copy(projectId = "p")
+        val feed = ChatFeed(ChatQuery(projectId = "p")) { loads++; ChatPage(listOf(own), 1) }
+        val run = launch { feed.run() }
+        runCurrent()
+        feed.update(ChatWatch("status_change", first[1].copy(projectId = "q"), null, null, null))
+        runCurrent()
+        assertEquals(1, loads)
+        feed.update(ChatWatch("status_change", own, null, null, null))
+        runCurrent()
+        assertEquals(2, loads)
+        // It leaves for another project.
+        feed.update(ChatWatch("project_change", own.copy(projectId = "q"), null, null, null))
+        runCurrent()
+        assertEquals(3, loads)
+        run.cancelAndJoin()
+    }
+
     @Test fun `a return loads once, when the watch opens or after a short wait without it`() = runTest {
         val loads = mutableListOf<Long>()
         val feed = ChatFeed(ChatQuery()) {

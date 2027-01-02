@@ -951,6 +951,8 @@ internal fun AgentsScreen(
     val openFeeds = (projectFeeds.values + listOfNotNull(pageFeed)).distinct()
     val currentProjectFeeds by rememberUpdatedState(openFeeds)
     var showsProjectChats by remember { mutableStateOf(false) }
+    // The list looks for the open chat again each time it comes back.
+    if (compactList || selection.place != HomeTab.Projects) SideEffect { projectExpansion.found(null) }
     LaunchedEffect(lifecycle, source) {
         lifecycle.repeatOnStart {
             launch {
@@ -1093,7 +1095,7 @@ internal fun AgentsScreen(
                 selection.searchesProjects, { selection.searchesProjects = it }),
             selected = (openProject ?: selection.projectPage).takeUnless { selection.creating },
             beside = selection.projectPage != null || selection.chatId != null,
-            chats = if (compactList) null else ProjectChats(host, projectExpansion, projectFeeds,
+            chats = if (compactList) null else ProjectChats(host, projectExpansion, projectFeeds, openProject,
                 selection.chatId.takeUnless { selection.creating }, actions, onProjectRow))
     }
     @Composable

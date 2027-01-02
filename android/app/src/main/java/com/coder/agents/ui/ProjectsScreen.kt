@@ -20,6 +20,7 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -106,15 +107,20 @@ internal fun ProjectsScreen(
     }
     // The rows wait for the projects and, when the server has them, the summaries.
     val loading = projects == null || (pins != null && !pins.routesMissing && failure == null && summaries == null)
+    val below = if (chats == null) emptyMap() else groups.flatMap { it.second }.map { it.project.id }.filter(chats.expansion::isExpanded)
+        .associateWith { key(it) { chats.items(it, online) } }
+    val chosen = chats?.let { below.values.firstNotNullOfOrNull(it::chosen) }
+    // As the list below: headings and projects have a place too.
+    fun places(): ProjectPlaces = groups.flatMap { (_, rows) ->
+        listOf(null) + rows.flatMap { row -> listOf(null) + below[row.project.id].orEmpty().map { row.project.id to it } }
+    }
     KeyShortcuts {
         val next = it == KeyShortcut.NextChat
         if (chats == null || !next && it != KeyShortcut.PreviousChat) return@KeyShortcuts false
-        // As the list below: headings and projects have a place too.
-        chats.step(next, groups.flatMap { (_, rows) ->
-            listOf(null) + rows.flatMap { row -> listOf(null) + chats.items(row.project.id, online).map { item -> row.project.id to item } }
-        }, listState)
+        chats.step(next, places(), listState)
         true
     }
+    if (chats != null && !loading) ShowOpenChat(chats, ::places, listState)
     Column(Modifier.fillMaxSize().pageInsets()) {
         PageHeader(R.string.projects_title, search.takeIf { wide })
         PullToRefreshBox(isRefreshing = false, onRefresh = ::reload, modifier = Modifier.weight(1f)) {
@@ -145,13 +151,11 @@ internal fun ProjectsScreen(
                             val pinnedRows = rows.filter { it.pinned }
                             for (row in rows) {
                                 val id = row.project.id
-                                val below = chats?.items(id, online).orEmpty()
-                                val chosen = chats?.chosen(below)
                                 item(key = "${group.name}-$id") {
                                     ProjectItem(row, pinnedRows, now, id == selected && chosen == null, pins, snackbar, onOpen, onEdit, onDelete,
                                         chats?.expansion?.isExpanded(id)) { chats?.expansion?.toggle(id) }
                                 }
-                                if (chats != null) projectChats(id, chats, below, chosen, online, now) { onOpen(row.project) }
+                                if (chats != null) projectChats(id, chats, below[id].orEmpty(), chosen, online, now)
                             }
                         }
                     }
