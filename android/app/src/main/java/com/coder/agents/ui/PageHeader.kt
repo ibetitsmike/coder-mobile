@@ -166,18 +166,20 @@ internal fun PageHeader(
     }
 }
 
-/** The logo leaves before the title is cut. */
+/** A title without room first loses the logo, and then gets smaller. */
 @Composable
 private fun LogoTitle(title: String, style: TextStyle, modifier: Modifier) {
     val measurer = rememberTextMeasurer()
     BoxWithConstraints(modifier) {
         val text = with(LocalDensity.current) { measurer.measure(title, style, softWrap = false, maxLines = 1).size.width.toDp() }
         val logo = text + logoWidth + logoGap <= maxWidth
+        // A little less, or rounding could still cut the title.
+        val scale = if (text > maxWidth) maxWidth / text * 0.99f else 1f
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(logoGap)) {
             if (logo) {
                 Icon(painterResource(R.drawable.ic_coder_short), null, tint = CoderTheme.colors.contentPrimary)
             }
-            Text(title, Modifier.semantics { heading() }, style = style, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(title, Modifier.semantics { heading() }, style = style.scaled(scale, LocalDensity.current), maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }

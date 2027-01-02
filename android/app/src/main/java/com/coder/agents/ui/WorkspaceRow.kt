@@ -127,19 +127,24 @@ private fun StatusLine(row: WorkspaceRowData, now: Instant) {
     val colors = CoderTheme.colors
     val style = CoderTheme.type.listSupporting
     val badge = badgeColors(workspaceBadge(row.status))
-    FlowRow(itemVerticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(16.dp).background(badge.surface, CircleShape), contentAlignment = Alignment.Center) {
-            val works = !row.stale && row.status.changing && row.status != BuildStatus.Pending && row.status != BuildStatus.Starting
-            if (works) CoderSpinner(size = 10.dp, tint = badge.content, label = null)
-            else Box(Modifier.size(8.dp).background(badge.content, CircleShape))
+    val used = row.lastUsed?.takeIf { row.status != BuildStatus.Running && !row.status.changing }
+    // Each part ends with its dot, so that a line never starts with one.
+    fun dot(more: Boolean) = if (more) " ·" else ""
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), itemVerticalAlignment = Alignment.CenterVertically) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(16.dp).background(badge.surface, CircleShape), contentAlignment = Alignment.Center) {
+                val works = !row.stale && row.status.changing && row.status != BuildStatus.Pending && row.status != BuildStatus.Starting
+                if (works) CoderSpinner(size = 10.dp, tint = badge.content, label = null)
+                else Box(Modifier.size(8.dp).background(badge.content, CircleShape))
+            }
+            Text(row.status.text(), Modifier.padding(start = 6.dp), style = style.copy(fontWeight = FontWeight.Medium), color = badge.content)
+            Text(dot(used != null || row.note != null), style = style, color = colors.contentSecondary, softWrap = false)
         }
-        Text(row.status.text(), Modifier.padding(start = 6.dp), style = style.copy(fontWeight = FontWeight.Medium), color = badge.content)
-        val used = row.lastUsed?.takeIf { row.status != BuildStatus.Running && !row.status.changing }
-        if (used != null) Text(" · " + lastUse(used, now), style = style, color = colors.contentSecondary)
-        val note = row.note ?: return@FlowRow
-        Text(" · " + stringResource(note), style = style, color = colors.contentSecondary)
-        if (note == R.string.ws_filter_outdated) Icon(painterResource(R.drawable.ic_error), null,
-            Modifier.padding(start = 4.dp).size(14.dp), tint = colors.contentSecondary)
+        if (used != null) Text(lastUse(used, now) + dot(row.note != null), style = style, color = colors.contentSecondary)
+        if (row.note != null) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(stringResource(row.note), style = style, color = colors.contentSecondary)
+            if (row.note == R.string.ws_filter_outdated) Icon(painterResource(R.drawable.ic_info), null, Modifier.size(14.dp), tint = colors.contentSecondary)
+        }
     }
 }
 

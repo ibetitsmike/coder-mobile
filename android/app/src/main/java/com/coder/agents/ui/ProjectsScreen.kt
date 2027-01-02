@@ -240,34 +240,39 @@ private fun ProjectRowContent(row: ProjectRow) {
 @Composable
 private fun ProjectDetails(row: ProjectRow) {
     val colors = CoderTheme.colors
+    val activity = row.activity
+    val unread = if (row.chats == null && activity.kind == ProjectActivityKind.Unread) activity.count else row.unread
+    val chats = when {
+        row.chats == 0 -> stringResource(R.string.projects_activity_none)
+        row.chats != null -> pluralStringResource(R.plurals.projects_page_chats_count, row.chats, row.chats)
+        activity.kind == ProjectActivityKind.Read || activity.kind == ProjectActivityKind.NoChats -> activityLabel(activity)
+        else -> null
+    }
     @Composable
-    fun part(text: String, color: Color = colors.contentSecondary, mark: (@Composable () -> Unit)? = null) {
+    fun part(text: String, color: Color = colors.contentSecondary, last: Boolean = false, mark: (@Composable () -> Unit)? = null) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             mark?.invoke()
-            Text(text, style = CoderTheme.type.listSupporting, color = color)
+            Text(text, Modifier.weight(1f, fill = false), style = CoderTheme.type.listSupporting, color = color)
+            if (last && row.project.memberCount > 0 && !row.project.ownerOnly) {
+                Icon(painterResource(R.drawable.ic_shared), null, Modifier.size(14.dp), tint = colors.contentSecondary)
+            }
         }
     }
-    val kind = row.activity.kind
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) {
-        when (kind) {
-            ProjectActivityKind.NeedsAttention -> part(activityLabel(row.activity), colors.contentWarning) {
+        val alone = unread == 0 && chats == null
+        when (activity.kind) {
+            ProjectActivityKind.NeedsAttention -> part(activityLabel(activity), colors.contentWarning, alone) {
                 Icon(painterResource(R.drawable.ic_needs_you), null, Modifier.size(14.dp), tint = colors.contentWarning)
             }
-            ProjectActivityKind.Thinking -> part(activityLabel(row.activity)) { CoderSpinner(size = 12.dp, tint = colors.contentSecondary) }
+            ProjectActivityKind.Thinking -> part(activityLabel(activity), last = alone) {
+                CoderSpinner(size = 12.dp, tint = colors.contentSecondary)
+            }
             else -> Unit
         }
-        val unread = if (row.chats == null && kind == ProjectActivityKind.Unread) row.activity.count else row.unread
-        if (unread > 0) part(pluralStringResource(R.plurals.projects_activity_unread, unread, unread)) {
+        if (unread > 0) part(pluralStringResource(R.plurals.projects_activity_unread, unread, unread), last = chats == null) {
             Box(Modifier.size(8.dp).background(colors.contentLink, CircleShape))
         }
-        when {
-            row.chats == 0 -> part(stringResource(R.string.projects_activity_none))
-            row.chats != null -> part(pluralStringResource(R.plurals.projects_page_chats_count, row.chats, row.chats))
-            kind == ProjectActivityKind.Read || kind == ProjectActivityKind.NoChats -> part(activityLabel(row.activity))
-        }
-        if (row.project.memberCount > 0 && !row.project.ownerOnly) {
-            Icon(painterResource(R.drawable.ic_shared), null, Modifier.size(14.dp), tint = colors.contentSecondary)
-        }
+        if (chats != null) part(chats, last = true)
     }
 }
 
