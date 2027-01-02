@@ -14,12 +14,10 @@ enum L10n {
 }
 
 /// The common layout of an onboarding step: a scrolling body on the ink
-/// background with the step label (`onboardingStepChrome`), and the
-/// actions pinned to the bottom. At accessibility sizes the pinned actions
+/// background, and the actions pinned to the bottom. At accessibility sizes the pinned actions
 /// would take about half the screen and cut the body to a sliver, so they
 /// scroll after it instead.
 struct OnboardingScaffold<Content: View, Actions: View>: View {
-    var step: Int?
     @ViewBuilder var content: Content
     @ViewBuilder var actions: Actions
     @Environment(\.onboardingBranded) private var branded
@@ -55,7 +53,7 @@ struct OnboardingScaffold<Content: View, Actions: View>: View {
             }
         }
         .background(CoderColor.surfacePrimary.ignoresSafeArea())
-        .onboardingStepChrome(step: step, branded: branded)
+        .onboardingChrome(branded: branded)
     }
 }
 
@@ -66,9 +64,10 @@ struct OnboardingScaffold<Content: View, Actions: View>: View {
 /// to the rounded corners even when the row background is clear, so wrapped
 /// free text that ends a section belongs in the section footer.
 struct OnboardingListScaffold<Content: View, Actions: View>: View {
-    var step: Int?
     @ViewBuilder var content: Content
     @ViewBuilder var actions: Actions
+    @State private var contentHeight: CGFloat = 0
+    @State private var actionsHeight: CGFloat = 0
     @Environment(\.onboardingBranded) private var branded
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
@@ -87,6 +86,7 @@ struct OnboardingListScaffold<Content: View, Actions: View>: View {
             }
         }
         .listStyle(.insetGrouped)
+        .onScrollGeometryChange(for: CGFloat.self) { $0.contentSize.height } action: { contentHeight = $1 }
         .scrollContentBackground(.hidden)
         .scrollBounceBehavior(.basedOnSize)
         .listSectionSpacing(CoderMetrics.space24)
@@ -100,16 +100,25 @@ struct OnboardingListScaffold<Content: View, Actions: View>: View {
                 .frame(maxWidth: 560)
                 .padding(.horizontal, CoderMetrics.onboardingMargin)
                 .padding(.vertical, CoderMetrics.space8)
+                .frame(maxWidth: .infinity)
                 .background(CoderColor.surfacePrimary)
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { actionsHeight = $0 }
             }
         }
         .background(CoderColor.surfacePrimary.ignoresSafeArea())
-        .onboardingStepChrome(step: step, branded: branded)
+        .preference(key: OnboardingListHeight.self, value: contentHeight + actionsHeight)
+        .onboardingChrome(branded: branded)
     }
 }
 
 /// The inset grouped list's own margin is 16 pt; onboarding text sits at 24 pt (docs/09).
 let onboardingTextInset = CoderMetrics.onboardingMargin - CoderMetrics.listMargin
+
+/// The height that shows all of an `OnboardingListScaffold`, without the safe area.
+struct OnboardingListHeight: PreferenceKey {
+    static let defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = max(value, nextValue()) }
+}
 
 extension View {
     fileprivate static var plainRowInset: CGFloat { onboardingTextInset }

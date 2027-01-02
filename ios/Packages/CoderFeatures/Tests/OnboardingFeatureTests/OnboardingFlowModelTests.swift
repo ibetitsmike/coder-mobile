@@ -4,12 +4,12 @@ import CoderModels
 import CoderNotifications
 import CoderTestSupport
 import Foundation
-import OnboardingFeature
+@testable import OnboardingFeature
 import Synchronization
 import Testing
 
 @MainActor
-@Suite("Onboarding flow (docs/10 screens 02 to 06)")
+@Suite("Onboarding flow (docs/10)")
 struct OnboardingFlowModelTests {
     @MainActor private final class FinishBox {
         var notifications: NotificationSettings?
@@ -28,7 +28,7 @@ struct OnboardingFlowModelTests {
         var finish: FinishBox
     }
 
-    private func makeFlow(server: StubTransport, store: any SecureStore = InMemorySecureStore(),
+    private func makeFlow(server: StubTransport, startAtURL: Bool = true, store: any SecureStore = InMemorySecureStore(),
         accountDefaults: UserDefaults = UserDefaults(suiteName: "test-\(UUID())")!,
         onSessionEnded: @escaping @MainActor (SavedAccount) -> Void = { _ in },
         onOpenSaved: @escaping @MainActor (DeploymentID) -> Bool = { _ in false }) -> Flow {
@@ -38,7 +38,7 @@ struct OnboardingFlowModelTests {
         let auth = AuthService(store: store, accounts: accounts, transport: server)
         let model = OnboardingFlowModel(
             auth: auth,
-            startAtURL: true,
+            startAtURL: startAtURL,
             onSessionEnded: onSessionEnded,
             onOpenSaved: onOpenSaved,
             onSessionExpired: { _ in },
@@ -92,19 +92,129 @@ struct OnboardingFlowModelTests {
             .value
     }
 
-    @Test func aSuccessfulCheckShowsTheDeploymentWithPassedRows() async throws {
+    @Test func aSuccessfulCheckShowsTheDeployment() async throws {
         let server = StubTransport()
         try scriptHappyDeployment(server)
         let flow = makeFlow(server: server)
 
         await runCheck(flow.model)
 
-        #expect(flow.model.path.last == .found)
-        #expect(flow.model.report?.canSignIn == true)
+        #expect(flow.model.urlModel.phase == .found && flow.model.path.isEmpty)
+        #expect(flow.model.report?.address.displayHost == "127.0.0.1:3000")
+        #expect(flow.model.report?.version.isEmpty == false)
+    }
+
+    /// Nobody signs in to another address than the field shows.
+    @Test func anEditForgetsWhatWasFound() async throws {
+        let server = StubTransport()
+        try scriptHappyDeployment(server)
+        let flow = makeFlow(server: server)
+        await runCheck(flow.model)
+        #expect(flow.model.tokenAddress != nil)
+
+        flow.model.urlModel.input += "1"
         #expect(flow.model.urlModel.phase == .editing)
-        let reachable = try #require(flow.model.report?.rows.first { $0.kind == .reachable })
-        #expect(reachable.state == .passed)
-        #expect(reachable.detail?.hasSuffix(" ms") == true)
+        #expect(flow.model.report == nil && flow.model.tokenAddress == nil)
+        let requests = server.requests.count
+        await signInThroughBrowser(flow.model)
+        flow.model.showToken()
+        #expect(server.requests.count == requests && flow.model.path.isEmpty)
+    }
+
+    /// The answer for the address before the edit comes late.
+    @Test(arguments: [true, false])
+    func anEditDuringTheCheckDropsItsAnswer(fails: Bool) async throws {
+        let failure = ConnectFailureReport(failure: .notCoder(host: "a.example.com"), lastRequest: "", diagnostics: "")
+        var answer: CheckedContinuation<Void, Never>?
+        let model = DeploymentURLModel(check: { address in
+            if address.displayHost == "a.example.com" {
+                await withCheckedContinuation { answer = $0 }
+                return fails ? failure : nil
+            }
+            return fails ? nil : failure
+        })
+        model.input = "a.example.com"
+        let first = Task { await model.submit() }
+        while answer == nil { await Task.yield() }
+        #expect(model.phase == .checking)
+        model.input = "b.example.com"
+        #expect(model.phase == .editing)
+        await model.submit()
+        let second = model.phase
+        answer?.resume()
+        await first.value
+        #expect(model.phase == second && second == (fails ? .found : .failed(failure)))
+    }
+
+    @Test func aPauseChecksTheAddressButOpensNoSession() async throws {
+        var checks = 0, opened = 0
+        let model = DeploymentURLModel(check: { _ in checks += 1; return nil }, openSaved: { _ in opened += 1; return true })
+        model.input = "coder"
+        await model.checkAfterPause()
+        #expect(checks == 0 && !model.showsInvalidInput)
+        model.endEditing()
+        #expect(model.showsInvalidInput)
+
+        model.input = "coder.example.com"
+        #expect(!model.showsInvalidInput)
+        let typing = Task { await model.checkAfterPause() }
+        typing.cancel()
+        await typing.value
+        #expect(checks == 0)
+        await model.checkAfterPause()
+        await model.checkAfterPause()
+        #expect(checks == 1 && opened == 0 && model.phase == .found)
+    }
+
+    @Test func aSavedSessionOpensWhileACheckRuns() async throws {
+        let (stream, answer) = AsyncStream<Void>.makeStream()
+        var checks = 0, opened: [String] = [], isSaved = false
+        let model = DeploymentURLModel(
+            check: { _ in checks += 1; for await _ in stream { break }; return nil },
+            openSaved: { address in
+                if isSaved { opened.append(address.displayHost) }
+                return isSaved
+            }
+        )
+        model.input = "coder.example.com"
+        let check = Task { await model.checkAfterPause() }
+        while model.phase != .checking { try await Task.sleep(for: .milliseconds(5)) }
+        await model.submit()
+        #expect(checks == 1 && opened.isEmpty)
+        isSaved = true
+        await model.submit()
+        let recent = try #require(DeploymentAddress("https://other.example.com"))
+        await model.choose(RecentDeployment(address: recent, lastUsedAt: .now, signedOut: false))
+        #expect(checks == 1 && opened == ["coder.example.com", "other.example.com"])
+        answer.finish()
+        await check.value
+        #expect(model.phase == .editing)
+    }
+
+    @Test func theSheetKeepsTheAddressAndEndsTheSignIn() async throws {
+        let server = StubTransport()
+        try scriptHappyDeployment(server)
+        _ = scriptTokenAndUser(server)
+        let flow = makeFlow(server: server, startAtURL: false)
+        flow.model.keepConnectingInSheet()
+        #expect(!flow.model.isConnecting)
+        flow.model.connect()
+        await runCheck(flow.model)
+        flow.model.showToken()
+        flow.model.closeConnect()
+        #expect(!flow.model.isConnecting && flow.model.path.isEmpty && flow.model.report != nil)
+
+        flow.model.keepConnectingInSheet()
+        #expect(flow.model.isConnecting)
+        await flow.model.signIn(present: { url, _ in
+            flow.model.closeConnect()
+            return URL(string: "coder-ios://oauth2/callback?code=abc&state=\(Self.state(of: url) ?? "")")!
+        })
+        #expect(flow.model.result == nil && flow.accounts.accounts.isEmpty)
+
+        flow.model.connect()
+        await signInThroughBrowser(flow.model)
+        #expect(!flow.model.isConnecting && flow.model.path == [.ready])
     }
 
     @Test(arguments: [true, false])
@@ -116,7 +226,7 @@ struct OnboardingFlowModelTests {
         #expect(checks == (opens ? 0 : 1))
         model.input = "coder.example.com"
         await model.submit()
-        #expect(checks == (opens ? 0 : 2) && model.phase == .editing)
+        #expect(checks == (opens ? 0 : 2) && model.phase == (opens ? .editing : .found))
     }
 
     /// The stored text is what earlier versions wrote.
@@ -155,7 +265,6 @@ struct OnboardingFlowModelTests {
         #expect(report.failure == .oauthDisabled(host: "127.0.0.1:3000"))
         #expect(report.lastRequest.contains("/.well-known/oauth-authorization-server"))
         #expect(report.diagnostics.contains("Deployment: http://127.0.0.1:3000"))
-        // 02 is the root when the flow starts at the URL screen.
         #expect(flow.model.path.isEmpty)
     }
 
@@ -203,7 +312,7 @@ struct OnboardingFlowModelTests {
         await runCheck(flow.model)
 
         flow.model.showToken()
-        #expect(flow.model.path == (oauth ? [.found, .token] : [.token]))
+        #expect(flow.model.path == [.token])
         #expect(flow.model.tokenPageURL?.absoluteString == "http://127.0.0.1:3000/cli-auth")
         await flow.model.signIn(token: " id-secret\n")
 
@@ -254,6 +363,46 @@ struct OnboardingFlowModelTests {
         #expect(server.requests.count == requests && flow.model.result == nil && flow.accounts.accounts.isEmpty)
     }
 
+    /// Typing its address must not cost a session its client, whatever the server answers.
+    @Test(arguments: [200, 401, 404, 502])
+    func aCheckAfterAPauseLeavesALiveSessionAlone(status: Int) async throws {
+        let server = StubTransport(), store = InMemorySecureStore()
+        try scriptHappyDeployment(server)
+        _ = scriptTokenAndUser(server)
+        var opened = 0, opens = false
+        let defaults = try #require(UserDefaults(suiteName: "test-\(UUID())"))
+        let flow = makeFlow(server: server, store: store, accountDefaults: defaults)
+        await runCheck(flow.model)
+        await signInThroughBrowser(flow.model)
+        let session = try #require(flow.model.result?.session)
+        let vault = CredentialVault(store: store), deployment = session.deployment
+        let client = try #require(try vault.registration(for: deployment))
+        let body = #"{"error":"invalid_token","error_description":"Client not found"}"#
+        server.on("GET", client.registrationClientURI.path(), status: status, json: body)
+        let registrations = server.count("POST", "/oauth2/register")
+
+        let again = makeFlow(server: server, store: store, accountDefaults: defaults, onOpenSaved: { _ in
+            if opens { opened += 1 }
+            return opens
+        })
+        again.model.urlModel.input = "http://127.0.0.1:3000"
+        await again.model.urlModel.checkAfterPause()
+        #expect(again.model.urlModel.phase == .found && again.model.report != nil)
+        #expect(try vault.registration(for: deployment) == client)
+        #expect(try await session.accessToken() == "coder_access")
+        #expect(server.count("POST", "/oauth2/register") == registrations)
+        #expect(server.count("GET", client.registrationClientURI.path()) == 0)
+
+        opens = true
+        await signInThroughBrowser(again.model)
+        #expect(opened == 1 && again.model.result == nil)
+        // A session that does not open signs in after the whole check.
+        opens = false
+        await signInThroughBrowser(again.model)
+        #expect((again.model.result != nil) == (status == 200 || status == 401))
+        if status == 404 || status == 502 { #expect(try vault.registration(for: deployment) == client) }
+    }
+
     @Test func textThatIsNoTokenIsNotSent() async throws {
         let server = StubTransport()
         try scriptHappyDeployment(server)
@@ -298,7 +447,7 @@ struct OnboardingFlowModelTests {
         #expect(unreachable.model.tokenAddress == nil)
     }
 
-    @Test func cancellingTheBrowserKeepsTheUserOnTheFoundScreen() async throws {
+    @Test func cancellingTheBrowserKeepsTheFoundDeployment() async throws {
         let server = StubTransport()
         try scriptHappyDeployment(server)
         let flow = makeFlow(server: server)
@@ -307,7 +456,7 @@ struct OnboardingFlowModelTests {
         await flow.model.signIn(present: { _, _ in throw AuthFailure.cancelled })
 
         #expect(flow.model.signInError == nil)
-        #expect(flow.model.path.last == .found)
+        #expect(flow.model.urlModel.phase == .found)
         #expect(flow.model.isSigningIn == false)
     }
 
@@ -323,7 +472,7 @@ struct OnboardingFlowModelTests {
         })
 
         #expect(flow.model.signInError != nil)
-        #expect(flow.model.path.last == .found)
+        #expect(flow.model.urlModel.phase == .found)
     }
 
     @Test func continueEntersWithTheSavedNotificationAndBiometryChoices() async throws {
@@ -422,7 +571,7 @@ struct OnboardingFlowModelTests {
         let signIn = Task { await signInThroughBrowser(flow.model) }
         if failure == .back || failure == .close {
             for await _ in asked.stream { break }
-            if failure == .back { flow.model.useDifferentDeployment() } else { flow.model.leaveSignIn() }
+            if failure == .back { flow.model.closeConnect() } else { flow.model.leaveSignIn() }
         }
         await signIn.value
         for _ in 0..<200 where revoked.withLock({ $0.isEmpty }) { try await Task.sleep(for: .milliseconds(10)) }

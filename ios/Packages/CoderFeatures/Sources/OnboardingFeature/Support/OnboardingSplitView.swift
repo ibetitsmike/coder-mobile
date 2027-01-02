@@ -4,8 +4,7 @@ import UIKit
 
 extension EnvironmentValues {
     /// Set by `OnboardingSplitView`: the brand pane covers Welcome, so each
-    /// step hides the navigation bar and shows its step label inline
-    /// (screen 28).
+    /// step hides the navigation bar.
     @Entry var onboardingBranded = false
 }
 
@@ -42,57 +41,27 @@ enum OnboardingSplitMetrics {
     static let top: CGFloat = 40
 }
 
-/// "STEP 2 OF 3", in the navigation bar on compact and above the title on
-/// the split layout.
-struct OnboardingStepLabel: View {
-    var step: Int
-
-    var body: some View {
-        Text(L10n.format("onboarding.step", step, 3))
-            .coderTextStyle(.label)
-            .foregroundStyle(CoderColor.contentSecondary)
-    }
-}
-
 extension View {
-    /// The step label placement for an onboarding step (screen 28 versus
-    /// screens 02 to 06).
-    func onboardingStepChrome(step: Int?, branded: Bool) -> some View {
-        modifier(OnboardingStepChrome(step: step, branded: branded))
+    /// The title is in the page, and the bar has only its buttons.
+    func onboardingChrome(branded: Bool) -> some View {
+        modifier(OnboardingChrome(branded: branded))
     }
 }
 
-private struct OnboardingStepChrome: ViewModifier {
-    var step: Int?
+private struct OnboardingChrome: ViewModifier {
     var branded: Bool
 
     func body(content: Content) -> some View {
         if branded {
             content
                 .safeAreaInset(edge: .top, spacing: 0) {
-                    if let step {
-                        OnboardingStepLabel(step: step)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .padding(.horizontal, CoderMetrics.onboardingMargin)
-                            .padding(.top, OnboardingSplitMetrics.top)
-                            .background(CoderColor.surfacePrimary)
-                    }
+                    CoderColor.surfacePrimary.frame(height: OnboardingSplitMetrics.top)
                 }
-                // Level with the brand pane's wordmark (screen 28). The
-                // inline status bar (O5) keeps to the trailing corner, clear
-                // of the step label at the leading edge.
+                // Level with the start page's logo.
                 .ignoresSafeArea(.container, edges: .top)
                 .toolbar(.hidden, for: .navigationBar)
         } else {
-            content
-                .toolbar {
-                    if let step {
-                        ToolbarItem(placement: .principal) {
-                            OnboardingStepLabel(step: step)
-                        }
-                    }
-                }
-                .navigationBarTitleDisplayMode(.inline)
+            content.navigationBarTitleDisplayMode(.inline)
         }
     }
 }
