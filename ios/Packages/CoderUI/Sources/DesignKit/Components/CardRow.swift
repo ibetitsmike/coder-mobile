@@ -33,7 +33,7 @@ public struct CardRowBackground: View {
 
     public var body: some View {
         let edge = CardEdge(position: position)
-        edge.fill(isSelected ? CoderColor.surfaceSecondary : CoderColor.surfacePrimary)
+        CardEdge(position: position, isArea: true).fill(isSelected ? CoderColor.surfaceSecondary : CoderColor.surfacePrimary)
             .overlay { edge.stroke(CoderColor.border, lineWidth: 1) }
             .overlay(alignment: .bottom) {
                 if !position.isBottom { CoderColor.border.frame(height: 1) }
@@ -41,16 +41,19 @@ public struct CardRowBackground: View {
     }
 }
 
-/// Open where the card goes on in the next row.
-private struct CardEdge: Shape {
+/// Open where the card goes on in the next row, closed as an area.
+struct CardEdge: Shape {
     static let radius: CGFloat = 14
     let position: CardPosition
+    var isArea = false
 
     func path(in rect: CGRect) -> Path {
         let box = CGRect(
             x: rect.minX + 0.5, y: rect.minY + (position.isTop ? 0.5 : 0),
             width: rect.width - 1, height: rect.height - (position.isTop ? 0.5 : 0) - (position.isBottom ? 0.5 : 0)
         )
+        // Its two sides alone have nothing between them to fill.
+        if isArea, position == .middle { return Path(box) }
         let top = position.isTop ? Self.radius : 0
         let bottom = position.isBottom ? Self.radius : 0
         var path = Path()
