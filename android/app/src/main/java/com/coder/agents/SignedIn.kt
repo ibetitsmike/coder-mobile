@@ -171,6 +171,9 @@ internal class SignedIn(
     val usage = UsageFeed(session)
     val proxies = WorkspaceProxies(session, read, save)
     val settingsRows = SettingsRows(session)
+    /** Null until the deployment has answered. */
+    var supportLinks by mutableStateOf<List<SupportLink>?>(null)
+        private set
     val automations: AutomationFeed? = if (session.demo == null) AutomationFeed(
         session.account.origin,
         send = session::request,
@@ -281,6 +284,10 @@ internal class SignedIn(
             }
             if (experiments != null) save(automationsOfferedKey, offersAutomations.toString())
         }
+    }
+
+    suspend fun loadSupportLinks() {
+        if (supportLinks == null) supportLinks = optionalRequest { decodeSupportLinks(session.get(session.account.origin.appearance())) }
     }
 
     /** What the workspaces offer for chats. */

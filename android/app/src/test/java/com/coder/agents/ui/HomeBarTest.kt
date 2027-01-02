@@ -64,6 +64,17 @@ class HomeBarTest {
         assertTrue(narrow.start >= 76.dp)
     }
 
+    @Test fun `all four names fit at 360 dp`() {
+        // The bar has a margin of 16 dp on each side. Automations measures 6.09 em in Geist SemiBold.
+        val automations = 11.dp * 6.09f
+        for (font in listOf(1f, 2f)) {
+            val result = layout(328, label = automations * font, start = 96.dp, leastStart = 76.dp)
+            assertEquals(76.dp, result.start)
+            assertTrue(automations * font * result.scale + 4.dp <= result.tab + 0.01.dp)
+        }
+        assertTrue(layout(328, label = automations, start = 96.dp, leastStart = 76.dp).scale > 0.84f)
+    }
+
     @Test fun `the figure leaves a rail that is too low for everything`() {
         assertTrue(railShowsFigure(526.dp, places = 4, labelHeight = 16.dp, search = true))
         assertFalse(railShowsFigure(525.dp, places = 4, labelHeight = 16.dp, search = true))
