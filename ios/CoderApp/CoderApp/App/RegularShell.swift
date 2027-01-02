@@ -107,7 +107,8 @@ struct RegularShellFrame<Column: View, Content: View>: View {
 
     private var sideColumn: some View {
         VStack(spacing: CoderMetrics.space12) {
-            AccountButton(detail: .picture)
+            // The badge of the demo is text, and the column does not grow.
+            AccountButton(detail: .picture).dynamicTypeSize(...DynamicTypeSize.large)
             column
             Spacer(minLength: 0)
             if let create {

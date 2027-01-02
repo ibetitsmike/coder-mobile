@@ -224,8 +224,13 @@ struct ProjectCountsRow: View {
     @Environment(\.isStatusStale) private var isStatusStale
 
     var body: some View {
-        TimelineView(.periodic(from: .now, by: 30)) { context in
-            HStack(spacing: CoderMetrics.space12) {
+        // At accessibility sizes the text has the row's width.
+        let isLarge = typeSize.isAccessibilitySize
+        let layout = isLarge
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: CoderMetrics.space8))
+            : AnyLayout(HStackLayout(spacing: CoderMetrics.space12))
+        return TimelineView(.periodic(from: .now, by: 30)) { context in
+            layout {
                 ProjectIcon(name: row.project.name, icon: row.project.icon)
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(spacing: CoderMetrics.space4) {
@@ -250,9 +255,10 @@ struct ProjectCountsRow: View {
                     .coderTextStyle(.caption)
                     .foregroundStyle(CoderColor.contentSecondary)
                 }
-                Spacer(minLength: 0)
+                if !isLarge { Spacer(minLength: 0) }
                 news
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(Text(verbatim: [row.project.name, row.project.description].filter { !$0.isEmpty }.joined(separator: ", ")))
             .accessibilityValue(Text(verbatim: ProjectsListModel.counts(row, automations: automations) + ". " + ProjectsListModel.describe(row, now: context.date)))

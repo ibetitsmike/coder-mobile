@@ -21,6 +21,7 @@ public struct SidebarTitleRow: View {
     let search: PageHeader.Search?
     let filter: PageHeader.Filter?
     @Environment(\.openRail) private var openRail
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     public init(_ title: String, search: PageHeader.Search? = nil, filter: PageHeader.Filter? = nil) {
         self.title = title
@@ -29,16 +30,14 @@ public struct SidebarTitleRow: View {
     }
 
     public var body: some View {
-        ViewThatFits(in: .horizontal) {
-            HStack(spacing: CoderMetrics.space12) {
-                leading.fixedSize()
-                Spacer(minLength: 0)
-                pill
-            }
-            VStack(alignment: .leading, spacing: CoderMetrics.space4) {
-                HStack { leading }
-                pill
-            }
+        // Largest text has no room for both in one row.
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: CoderMetrics.space4))
+            : AnyLayout(HStackLayout(spacing: CoderMetrics.space12))
+        layout {
+            leading
+            if !typeSize.isAccessibilitySize { Spacer(minLength: 0) }
+            pill
         }
         .frame(maxWidth: .infinity, minHeight: CoderMetrics.touchTarget, alignment: .leading)
         .padding(.horizontal, CoderMetrics.space16)
@@ -56,6 +55,8 @@ public struct SidebarTitleRow: View {
             Text(verbatim: title)
                 .coderTextStyle(.rowTitle, size: 26)
                 .foregroundStyle(CoderColor.contentPrimary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.5)
                 .accessibilityAddTraits(.isHeader)
         }
     }
