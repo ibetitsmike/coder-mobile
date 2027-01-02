@@ -677,6 +677,7 @@ Projects has the picture alone.
 **The lists** have no cards since 2027-01-02 (product owner). Rows lie flat on the page,
 without lines, in groups with a label in capitals. A pressed or chosen row gets a soft fill.
 The search sheet, the start page of wide windows and the other cards of a project's page stay.
+The cards of chats on the start page have the row in them.
 
 - A chat has its symbol, the title, and one line: the project, the pull request with its
   lines, then the last message, which is cut first. An error is red. Nothing stands at the
@@ -694,8 +695,8 @@ The search sheet, the start page of wide windows and the other cards of a projec
 - A project has its tile, and one line with what needs the user or works, the unread and all
   chats, and a sign when it is shared. Description, members and last activity are on its page
   and in what screen readers say.
-- An automation has a check for an accepted run, a warning for a failed one, a pause, or else
-  a clock. Its line has the schedule and the last run. The time zone is there only when it is
+- An automation has a check for an accepted run, a red warning for a failed one, a pause, an
+  orange warning when it gets no more events, or else a clock. Its line has the schedule and the last run. The time zone is there only when it is
   not the device's. The rest is on its page and in what screen readers say.
 - The chats on a project's page are the rows of Agents. Their cost is in the chat, and
   screen readers say it with the row.
@@ -749,6 +750,8 @@ On iOS:
 
 - On the closed Duo the header has no room for the title, so it is the large title
   below the header there.
+- An iPad window below 700 pt has the same bar at the bottom as an iPhone (product owner,
+  2027-01-02), also where the system would put the tabs at the top.
 - On the closed Duo the system's bar shrinks while the user scrolls down, to the open tab and
   the button that creates. On other phones it stays whole.
 - Search and filter stand together, and the search field opens below the header.

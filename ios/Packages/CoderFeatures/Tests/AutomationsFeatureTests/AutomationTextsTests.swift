@@ -125,13 +125,17 @@ struct AutomationTextsTests {
 
 @Suite("The row of an automation")
 struct AutomationRowTests {
-    private func automation(enabled: Bool = true, outcome: String? = nil, zone: String = "Europe/Berlin") throws -> Automation {
+    private func automation(enabled: Bool = true, outcome: String? = nil, zone: String = "Europe/Berlin", ended: Bool = false) throws -> Automation {
         var object: [String: Any] = [
             "id": "0f000000-0000-4000-8000-000000000001", "organization_id": "0a000000-0000-4000-8000-000000000001",
             "owner_id": "0b000000-0000-4000-8000-000000000001", "name": "Schedule", "kind": "schedule", "enabled": enabled,
             "schedule_cron": "0 9 * * 1-5", "schedule_time_zone": zone,
         ]
         if let outcome { object["last_run"] = ["outcome": outcome, "at": "2026-06-15T09:00:00Z"] }
+        if ended {
+            object["kind"] = "mcp_event"
+            object["event"] = ["event_name": "issue.created", "state": "terminated"]
+        }
         return try decode(Automation.self, object)
     }
 
@@ -140,6 +144,8 @@ struct AutomationRowTests {
         #expect(AutomationMark(try automation(enabled: false, outcome: "refused"), isRunning: true) == .working)
         #expect(AutomationMark(try automation(enabled: false), isRunning: false) == .paused)
         #expect(AutomationMark(try automation(), isRunning: false) == .waits)
+        #expect(AutomationMark(try automation(outcome: "refused", ended: true), isRunning: false) == .ended)
+        #expect(AutomationMark(try automation(enabled: false, ended: true), isRunning: false) == .paused)
         #expect(AutomationMark(try automation(outcome: "skipped"), isRunning: false) == .waits)
         #expect(AutomationMark(try automation(outcome: "refused"), isRunning: false) == .failed)
         #expect(AutomationMark(try automation(outcome: "accepted"), isRunning: false) == .accepted)

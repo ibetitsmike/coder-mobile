@@ -37,6 +37,7 @@ public struct PageHeader: ToolbarContent {
     let filter: Filter?
     @Environment(\.sharesBarRowWithStatusBar) private var sharesBarRowWithStatusBar
     @Environment(\.exitDemo) private var exitDemo
+    @Environment(\.accountBadge) private var badge
     @Environment(\.windowWidth) private var windowWidth
     @Environment(\.dynamicTypeSize) private var textSize
 
@@ -46,9 +47,9 @@ public struct PageHeader: ToolbarContent {
 
     /// What the buttons leave for the logo and the title. The system's glass
     /// is 52 wide for each button of the pill, 12 from the picture's.
-    static func leadingRoom(windowWidth: CGFloat, buttons: Int) -> CGFloat {
+    static func leadingRoom(windowWidth: CGFloat, buttons: Int, windowControls: CGFloat = 0) -> CGFloat {
         let pill = buttons == 0 ? 0 : CGFloat(buttons) * 52 + CoderMetrics.space12
-        return max(60, windowWidth - 24 - CoderMetrics.space12 - pill - CoderMetrics.topBarControl - CoderMetrics.space16)
+        return max(60, windowWidth - windowControls - 24 - CoderMetrics.space12 - pill - CoderMetrics.topBarControl - CoderMetrics.space16)
     }
 
     /// The logo goes before the title gets smaller (DECISIONS O19).
@@ -57,7 +58,14 @@ public struct PageHeader: ToolbarContent {
     }
 
     private var room: CGFloat {
-        Self.leadingRoom(windowWidth: windowWidth, buttons: (search == nil ? 0 : 1) + (filter == nil ? 0 : 1))
+        Self.leadingRoom(windowWidth: windowWidth, buttons: (search == nil ? 0 : 1) + (filter == nil ? 0 : 1),
+                         windowControls: UIDevice.current.userInterfaceIdiom == .pad ? 56 : 0)
+    }
+
+    /// The badge with its icon and the gap after it.
+    private var badgeWidth: CGFloat {
+        guard let badge, let font = CoderTextStyle.meta.uiFont(min(textSize, .xxxLarge)) else { return 0 }
+        return (badge as NSString).size(withAttributes: [.font: font]).width * 13 / CoderTextStyle.meta.spec.size + 34 + CoderMetrics.space8
     }
 
     private var titleWidth: CGFloat {
@@ -101,7 +109,7 @@ public struct PageHeader: ToolbarContent {
                 }
                 // The bar gives a flexible title no width, and moves its
                 // buttons into a menu for one that is too wide.
-                .frame(width: isDemo ? room : min(room, titleWidth + (showsLogo ? Self.logoWidth : 0)), alignment: .leading)
+                .frame(width: min(room, titleWidth + (isDemo ? badgeWidth : showsLogo ? Self.logoWidth : 0)), alignment: .leading)
                 .padding(.leading, !isDemo ? CoderMetrics.space8 : 0)
             }
             .sharedBackgroundVisibility(.hidden)

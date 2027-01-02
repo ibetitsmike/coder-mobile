@@ -37,6 +37,7 @@ struct AutomationRowView: View {
         switch AutomationMark(automation, isRunning: running != nil) {
         case .working: WorkingSpinner(color: CoderColor.contentSecondary)
         case .paused: PauseGlyph().foregroundStyle(CoderColor.warning)
+        case .ended: image("exclamationmark.triangle", CoderColor.warning)
         case .failed: image("exclamationmark.triangle", CoderColor.destructive)
         case .accepted: image("checkmark", CoderColor.contentSecondary)
         case .waits: image("clock", CoderColor.contentSecondary)
@@ -73,13 +74,15 @@ struct AutomationRowView: View {
 }
 
 enum AutomationMark: Equatable {
-    case working, paused, failed, accepted, waits
+    case working, paused, ended, failed, accepted, waits
 
     init(_ automation: Automation, isRunning: Bool) {
         if isRunning {
             self = .working
         } else if !automation.isEnabled {
             self = .paused
+        } else if automation.detail == .ended {
+            self = .ended
         } else {
             switch automation.lastRun?.outcome {
             case .refused: self = .failed

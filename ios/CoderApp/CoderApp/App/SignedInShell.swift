@@ -462,7 +462,7 @@ struct SignedInShell: View {
                 }
                 if let create { CreateTab(create: create) }
             }
-            .tabBarMinimizeBehavior(usesTightShell ? .onScrollDown : .never)
+            .bottomTabBar(isTight: usesTightShell)
             .workspaceActionsPresentations(session.workspaceActions)
             .accessibilityHidden(place.showsSettings)
             SettingsLayer(isShown: place.showsSettings, canSwipe: settingsNavigation.compactPath.isEmpty, onClose: { place.closeSettings() }) {
