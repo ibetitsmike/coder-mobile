@@ -180,13 +180,16 @@ struct ConversationWithPanel<Conversation: View>: View {
     var body: some View {
         let isRegular = layout == .regular
         let showsPanel = isRegular && prefersOpen
-        PanelSplit(showsPanel: showsPanel, preferredWidth: storedWidth, expanded: expanded) {
+        PanelSplit(
+            showsPanel: showsPanel, replacement: replacement, preferredWidth: preferredWidth, expanded: expanded
+        ) {
             // The chat takes its new width in one layout pass and slides from
             // where it was by an offset; an animated width would lay a long
             // transcript out on every frame.
             conversation(isRegular ? $prefersOpen : compactBinding)
                 .transaction(value: showsPanel) { $0.animation = nil }
                 .offset(x: conversationOffset)
+                .opacity(showsPanel && expanded ? 0 : 1)
                 .accessibilityHidden(showsPanel && expanded)
             if showsPanel {
                 panelCard
@@ -205,7 +208,7 @@ struct ConversationWithPanel<Conversation: View>: View {
             if !open { expanded = false }
             guard isRegular, !reduceMotion else { return }
             let host = replacement?.hostWidth ?? CGFloat(hostWidth)
-            let width = InspectorPlacement(hostWidth: host, preferredWidth: storedWidth, expanded: false).width
+            let width = InspectorPlacement(hostWidth: host, preferredWidth: preferredWidth, expanded: false).width
             // Half of what comes or goes beside it: a centred column starts where it was.
             let shift = (width + (replacement?.leadingWidth ?? 0)) / 2
             var start = Transaction(animation: nil)
@@ -297,8 +300,13 @@ struct ConversationWithPanel<Conversation: View>: View {
         }
     }
 
+    /// A scene also saves a default it never changed. 340 pt was the one before the panel was a card.
+    private var preferredWidth: CGFloat {
+        storedWidth == 340 ? InspectorPlacement.defaultWidth : storedWidth
+    }
+
     private var placement: InspectorPlacement {
-        InspectorPlacement(hostWidth: hostWidth, preferredWidth: storedWidth, expanded: expanded)
+        InspectorPlacement(hostWidth: hostWidth, preferredWidth: preferredWidth, expanded: expanded)
     }
 
     private var panelCard: some View {
@@ -354,6 +362,8 @@ private struct PanelFocusProbeView: UIViewRepresentable {
 /// its width and its place over the chat's edge.
 private struct PanelSplit: Layout {
     var showsPanel: Bool
+    /// The list comes and goes one pass after the panel. This has the width to come.
+    var replacement: PanelReplacement?
     var preferredWidth: CGFloat
     var expanded: Bool
 
@@ -366,12 +376,13 @@ private struct PanelSplit: Layout {
     }
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout CGFloat?) {
-        let placement = InspectorPlacement(hostWidth: bounds.width, preferredWidth: preferredWidth, expanded: expanded)
+        let placement = InspectorPlacement(hostWidth: replacement?.hostWidth ?? bounds.width, preferredWidth: preferredWidth, expanded: expanded)
         if showsPanel { cache = placement.width }
         let panel = cache ?? placement.width
+        let alone = replacement.map { min(bounds.width, $0.hostWidth - $0.leadingWidth) } ?? bounds.width
         subviews.first?.place(
             at: bounds.origin,
-            proposal: ProposedViewSize(width: showsPanel ? placement.chatWidth : bounds.width, height: bounds.height)
+            proposal: ProposedViewSize(width: showsPanel ? placement.chatWidth : alone, height: bounds.height)
         )
         for subview in subviews.dropFirst() {
             subview.place(

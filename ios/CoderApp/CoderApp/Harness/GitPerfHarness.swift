@@ -304,7 +304,6 @@ struct HarnessGitPerf: View {
     @State private var path = [0]
     private let socket: GitPerfHarness.Socket
     private let cache: QueryCache
-    @Environment(\.horizontalSizeClass) private var sizeClass
 
     init() {
         let conversation = ConversationHarness.model()
@@ -404,7 +403,7 @@ struct HarnessGitPerf: View {
         newWindow()
         firstTick.arm("open")
         select(GitPerfHarness.repoB)
-        if sizeClass == .compact { panel.git.openFile = GitPerfHarness.bigFile }
+        panel.git.openFile = GitPerfHarness.bigFile
         try? await Task.sleep(for: .seconds(4))
 
         if stopAfter == phase { return await finish() }
