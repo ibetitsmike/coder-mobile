@@ -114,31 +114,5 @@ struct FullSizeBackSwipeTests {
         a.setFull(false)
         #expect(screen.isTheStacksOwn)
     }
-
-    @Test func aPageOverAnotherGoesBackAndTheFirstPageDoesNot() throws {
-        let screen = try Screen(), chat = Page()
-        defer { screen.window.isHidden = true }
-        func back() -> FullSizeBackSwipe.Holder {
-            let holder = FullSizeBackSwipe.Holder()
-            holder.goesBack = true
-            return holder
-        }
-        let first = back(), over = back()
-        try #require(screen.stack.viewControllers.first).view.addSubview(first)
-        #expect(screen.begins == false)
-        screen.push(chat)
-        chat.controller.view.addSubview(over)
-        #expect(screen.begins == true)
-        #expect(screen.stack.interactiveContentPopGestureRecognizer?.isEnabled == true)
-
-        chat.setFull(true)
-        #expect(screen.begins == false)
-        #expect(chat.left == 1)
-        chat.setFull(false)
-        #expect(screen.begins == true)
-        #expect(chat.left == 1)
-        over.removeFromSuperview()
-        #expect(screen.isTheStacksOwn)
-    }
 }
 }

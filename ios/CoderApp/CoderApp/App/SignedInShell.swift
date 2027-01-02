@@ -799,9 +799,7 @@ struct SignedInShell: View {
                     empty().toolbar(.hidden, for: .navigationBar)
                 }
             }
-            .navigationDestination(for: AgentsRoute.self) { route in
-                agentsDestination(route, in: stack).background { PageBackSwipe() }
-            }
+            .navigationDestination(for: AgentsRoute.self) { agentsDestination($0, in: stack) }
         }
     }
 
