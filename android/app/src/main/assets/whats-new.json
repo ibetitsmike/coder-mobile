@@ -1,5 +1,11 @@
 [
   {
+    "number": 60,
+    "date": "2027-01-02",
+    "text": "In a wide window the side menu slides in and out, and the way from a workspace back to its chat is at the right edge.",
+    "try": "Unfold the phone or use a tablet, open a chat's workspace and tap the arrow under your picture."
+  },
+  {
     "number": 59,
     "date": "2027-01-02",
     "text": "In a wide window a preview has its address at the bottom, and full size shows only the page.",
