@@ -3959,3 +3959,22 @@ The product owner drew the chat with its panel anew (P134 has the rest of the wi
 - **Folding** turns the panel into the phone's sheet and back with its tab and page, and closes
   the keyboard over it. A page of Overview is its open section there.
 - **A project's page** has two columns only where each has 280 pt, more with larger text.
+
+### P138 iPad and the open Duo: the preview has its address at the bottom and a real full size (2027-01-02)
+
+- **Address bar:** round, below the page, with the address, full size and Reload. The page ends
+  above it, so the bar never covers it. The lock shows only for https.
+- **Menu of the address:** the preview's name, Auto-refresh and Close. The capsules show from two
+  previews on.
+- **Auto-refresh** that is reconnecting or partial has a line above the bar, in the words of the
+  phone. At full size the Reload button has a dot, and VoiceOver reads the words.
+- **Keyboard:** while it is open the bar is gone and the page reaches the keyboard.
+- **Full size** of a preview is the page and a column with only two buttons, smaller and Reload.
+  List, rail, tabs, account and New chat are gone, also in a window with three panes. Git and the
+  terminal keep their full size from P137.
+- **Sign-in:** a preview that asks for a sign-in, whose sign-in failed, or that the user has not
+  opened yet leaves full size and cannot enter it. The address is always there to read then.
+- **Leaving:** smaller, Escape, a notification, a link, another chat and the list end a preview's
+  full size. While the focus is in the page, Escape belongs to the page alone: WKWebView does not
+  tell whether the page used the key, and no script is added to the page for it.
+- **Folding** keeps the page, its state and the full size. The phone keeps its sheet.
