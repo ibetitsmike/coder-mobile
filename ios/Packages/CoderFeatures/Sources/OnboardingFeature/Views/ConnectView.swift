@@ -228,11 +228,19 @@ public struct ConnectView: View {
                 Text(L10n.string("found.explanation"))
                     .coderTextStyle(.callout)
                     .foregroundStyle(CoderColor.contentSecondary)
-                Button(L10n.string("url.help")) { showsHelp = true }
-                    .buttonStyle(.borderless)
-                    .coderTextStyle(.callout)
-                    .foregroundStyle(CoderColor.contentLink)
-                    .frame(minHeight: CoderMetrics.touchTarget)
+                Button { showsHelp = true } label: {
+                    HStack(spacing: 6) {
+                        Text(L10n.string("url.help"))
+                        Image(systemName: "arrow.up.right.square")
+                            .font(.system(size: 14))
+                            .foregroundStyle(CoderColor.contentLink)
+                            .accessibilityHidden(true)
+                    }
+                }
+                .buttonStyle(.borderless)
+                .coderTextStyle(.callout)
+                .foregroundStyle(CoderColor.contentLink)
+                .frame(minHeight: CoderMetrics.touchTarget)
             }
             .onboardingSectionText()
         }
