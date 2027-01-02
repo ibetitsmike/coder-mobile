@@ -122,7 +122,7 @@ internal fun HomeSections(
             if (slides) slide.animateTo(end, tween(railSlide, easing = LinearOutSlowInEasing)) else slide.snapTo(end)
         }
         val leaves by remember(slide) { derivedStateOf { slide.value > 0f } }
-        val arrived by remember(slide) { derivedStateOf { slide.value > 0.95f } }
+        val arrived by remember(slide) { derivedStateOf { slide.value > 0.8f } }
         val moves by remember(slide) { derivedStateOf { slide.value != if (widths.railOpen) 1f else 0f } }
         val moving = slides && moves
         val rail = fullRail?.takeIf { railFits && (widths.railOpen || slides && leaves) }
