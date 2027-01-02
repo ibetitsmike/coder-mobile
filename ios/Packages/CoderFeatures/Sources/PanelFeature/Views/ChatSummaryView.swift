@@ -10,6 +10,7 @@ public struct ChatSummaryView: View {
     let attachments: AnyView?
     let inspector: InspectorOverview?
     @Environment(\.showsDeploymentLinks) private var showsDeploymentLinks
+    @State private var findsPage = true
 
     public init(model: ChatSummaryModel, attachments: AnyView? = nil) {
         self.init(model: model, attachments: attachments, inspector: nil)
@@ -46,10 +47,16 @@ public struct ChatSummaryView: View {
             }
             .listStyle(.insetGrouped)
             .scrollContentBackground(.hidden)
-            .onAppear {
-                guard let page = inspector?.panel.overviewPage else { return }
-                // The list knows its sections after its first layout.
-                DispatchQueue.main.async { scroll.scrollTo(page, anchor: .top) }
+            // After a fold the open page is a section, which the list knows only once it has laid out its rows.
+            .onScrollGeometryChange(for: CGFloat.self) { $0.contentSize.height } action: { _, _ in
+                if findsPage, let page = inspector?.panel.overviewPage { scroll.scrollTo(page, anchor: .top) }
+            }
+            .onScrollPhaseChange { _, phase in
+                if phase == .interacting { findsPage = false }
+            }
+            .task {
+                try? await Task.sleep(for: .seconds(1))
+                findsPage = false
             }
         }
         .modifier(OverviewLoading(model: model, conversation: inspector?.conversation, usesPreferences: inspector != nil))
