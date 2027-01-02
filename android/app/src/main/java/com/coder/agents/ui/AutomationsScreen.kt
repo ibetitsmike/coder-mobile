@@ -349,10 +349,12 @@ private fun AutomationRow(
         }, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         val line = with(LocalDensity.current) { type.rowTitle.lineHeight.toDp() }
         val failed = run?.runOutcome == RunOutcome.Failed
+        val ended = automation.detail() == AutomationDetail.Ended
         Box(Modifier.width(20.dp).height(line), contentAlignment = Alignment.Center) {
             when {
                 running != null -> CoderSpinner(tint = colors.contentSecondary, label = stringResource(automationActRunningLabel(running)))
                 !automation.enabled -> Icon(painterResource(R.drawable.ic_pause), null, Modifier.size(20.dp), tint = colors.contentWarning)
+                ended -> Icon(painterResource(R.drawable.ic_warning), null, Modifier.size(20.dp), tint = colors.contentWarning)
                 failed -> Icon(painterResource(R.drawable.ic_error), null, Modifier.size(20.dp), tint = colors.contentDestructive)
                 else -> Icon(painterResource(if (run?.runOutcome == RunOutcome.Accepted) R.drawable.ic_check else R.drawable.ic_clock), null,
                     Modifier.size(20.dp), tint = colors.contentSecondary)
@@ -363,7 +365,8 @@ private fun AutomationRow(
             Text(buildAnnotatedString {
                 append(automationScheduleLine(automation, ownZone = false))
                 append(" · ")
-                withStyle(SpanStyle(color = if (failed) colors.contentDestructive else colors.contentSecondary)) {
+                if (ended) withStyle(SpanStyle(color = colors.contentWarning)) { append(stringResource(R.string.automations_ended)) }
+                else withStyle(SpanStyle(color = if (failed) colors.contentDestructive else colors.contentSecondary)) {
                     append(listOfNotNull(automationOutcomeText(run), run?.at?.let { shortAge(it, now) }).joinToString(" · "))
                 }
             }, style = type.listSupporting, color = colors.contentSecondary, maxLines = if (largeText) Int.MAX_VALUE else 1,
