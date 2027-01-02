@@ -302,11 +302,11 @@ internal fun SettingsScreen(account: SignedIn, savedCount: Int, scroll: ScrollSt
             Text(stringResource(R.string.settings_title), Modifier.semantics { heading() }, style = type.title)
             SettingsGroup {
                 Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    if (demo) DemoBadge()
+                    if (demo) DemoPicture(32.dp, Modifier.padding(8.dp))
                     else AccountButton(host, account.session.account.username.take(2).uppercase(),
                         account.session.account.avatar?.url?.toString(), onSwitch)
                     Column(Modifier.weight(1f).padding(start = 8.dp)) {
-                        Text(account.session.demo?.displayName ?: account.session.account.username, style = type.barTitle)
+                        Text(if (demo) stringResource(R.string.demo_user) else account.session.account.username, style = type.barTitle)
                         Text(host, style = type.mono, color = colors.contentSecondary,
                             maxLines = 1, overflow = TextOverflow.MiddleEllipsis)
                     }

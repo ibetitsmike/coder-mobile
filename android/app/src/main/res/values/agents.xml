@@ -4,6 +4,8 @@
     <string name="chat_no_matches">No chats match</string>
     <string name="chat_search_recent">Message content is indexed periodically, so very recent messages may not be searchable yet.</string>
     <string name="chat_search_first">Showing first 50 results.</string>
+    <string name="chat_view_active">Back to active chats</string>
+    <string name="chat_view_archived">View archived chats</string>
     <string name="chat_clear">Clear filters</string>
     <string name="chat_start_waiting">Waiting for you</string>
     <string name="chat_start_recent">Recent chats</string>

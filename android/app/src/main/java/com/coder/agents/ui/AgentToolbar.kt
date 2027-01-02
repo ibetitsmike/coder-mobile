@@ -2,7 +2,6 @@ package com.coder.agents.ui
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -47,14 +46,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.coder.agents.R
 import com.coder.agents.ui.theme.CoderTheme
-
-@Composable
-internal fun DemoBadge() {
-    val colors = CoderTheme.colors
-    Text(stringResource(R.string.demo_label),
-        Modifier.background(colors.surfaceSecondary, RoundedCornerShape(12.dp)).padding(horizontal = 6.dp, vertical = 2.dp),
-        style = CoderTheme.type.caption, color = colors.contentPrimary, maxLines = 1)
-}
 
 @Composable
 internal fun AccountButton(host: String, initials: String, avatar: String? = null, onAccount: () -> Unit) {

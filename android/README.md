@@ -39,13 +39,13 @@ Keystore protects the key used to encrypt registrations and saved sessions.
 **Use a Session Token** is the backup, also for a deployment without OAuth.
 Open the token page, copy the token and paste it. Signing out revokes it.
 
-The bar at the bottom of a phone, or at the side of a wide window, has **Chats**,
-**Projects**, **Automate** and **Workspaces**. Automate shows only when the deployment has automations. Your
+The bar at the bottom of a phone, or at the side of a wide window, has **Agents**,
+**Projects**, **Automations** and **Workspaces**. Automations shows only when the deployment has automations. Your
 picture at the top opens a panel with your usage,
 notifications, **Settings** and sign out. An orange mark on it says that AI
 spend or the workspace quota is near its limit.
 
-The figure at the bottom left stands higher and looks to Chats while a chat needs
+The figure at the bottom left stands higher and looks to Agents while a chat needs
 you. With Android's setting for less motion it does not move. A side bar that is too
 low for everything leaves it out.
 
@@ -144,9 +144,9 @@ In a wide window, drag the handle between two panes to resize them, and
 double-tap it to go back to the default width. The app remembers the widths on
 this device. When a fold separates the panes, they keep to the fold.
 
-**Projects** and **Automate** show their list and the chosen page side by side there
+**Projects** and **Automations** show their list and the chosen page side by side there
 too. Each place keeps what is open in it while you look at another one. Tap
-**Projects** or **Automate** a second time to close the page.
+**Projects** or **Automations** a second time to close the page.
 
 On a tablet or an open foldable, hold a chat or a workspace in its list and
 choose **Open in new window**. The same choice later goes back to that window.
@@ -162,7 +162,7 @@ Android also lists them: press **Meta-/**.
 - **Ctrl-K** searches across chats and workspaces. The arrow keys pick a result and Enter opens it. In a wide window, the search button on the left does the same.
 - **Ctrl-F** searches the current list.
 - **Ctrl-N** starts a chat.
-- **Ctrl-1**, **Ctrl-2** and **Ctrl-3** switch to Chats, Workspaces and Settings. **Ctrl-Comma** opens Settings too.
+- **Ctrl-1**, **Ctrl-2** and **Ctrl-3** switch to Agents, Workspaces and Settings. **Ctrl-Comma** opens Settings too.
 - **Ctrl-Tab** and **Ctrl-Shift-Tab** open the next and the previous chat of the list, with the subagents it shows.
 - **Ctrl-Up** and **Ctrl-Down** jump to the top of a chat and to its latest message. In a text field they move the cursor.
 - **Ctrl-Alt-S** hides or shows the list beside a chat. Without the list, a button with the unread count brings it back.

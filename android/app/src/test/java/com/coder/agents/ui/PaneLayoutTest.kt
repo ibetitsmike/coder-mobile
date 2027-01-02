@@ -87,6 +87,12 @@ class PaneLayoutTest {
         assertEquals(RailMetrics(116.dp, 16.dp), railLayout(700.dp, 18.dp))
     }
 
+    @Test fun `the rail has room for its widest name`() {
+        for (label in listOf(12.dp, 18.dp, 24.dp, 40.dp)) {
+            assertTrue(label * 5.93f + 4.dp <= railLayout(1200.dp, label).width)
+        }
+    }
+
     @Test fun `tight medium shrinks the end margin then the rail to keep two panes`() {
         assertEquals(RailMetrics(152.dp, 11.dp), railLayout(615.dp, 24.dp))
         assertEquals(RailMetrics(152.dp, 8.dp), railLayout(612.dp, 24.dp))

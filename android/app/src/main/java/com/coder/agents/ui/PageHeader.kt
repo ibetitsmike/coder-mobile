@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
@@ -91,14 +92,17 @@ internal fun PageHeader(
         }
         return
     }
+    val style = CoderTheme.type.heading.copy(fontSize = 24.sp, lineHeight = 30.sp)
+    val exitDemo = LocalExitDemo.current
     Row(
-        Modifier.fillMaxWidth().height(74.dp).padding(end = 15.dp),
+        Modifier.fillMaxWidth().heightIn(min = 74.dp).padding(end = 15.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(
+        if (exitDemo != null) DemoTitle(stringResource(title), style, exitDemo, Modifier.weight(1f).padding(start = 16.dp))
+        else Text(
             stringResource(title),
             Modifier.weight(1f).padding(start = 30.dp).semantics { heading() },
-            style = CoderTheme.type.heading.copy(fontSize = 24.sp, lineHeight = 30.sp),
+            style = style,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )

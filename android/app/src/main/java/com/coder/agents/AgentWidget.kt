@@ -106,7 +106,7 @@ private fun AgentCard(snapshot: AttentionSnapshot?) {
                 Image(ImageProvider(R.drawable.launcher_mark), null, GlanceModifier.size(24.dp).background(inverse).cornerRadius(12.dp),
                     colorFilter = ColorFilter.tint(onInverse))
                 Spacer(GlanceModifier.width(10.dp))
-                Text(context.getString(R.string.toolbar_title), style = TextStyle(foreground, 16.sp, FontWeight.Bold), maxLines = 1)
+                Text(context.getString(R.string.home_agents), style = TextStyle(foreground, 16.sp, FontWeight.Bold), maxLines = 1)
                 if (host != null) AndroidRemoteViews(host, GlanceModifier.defaultWeight().padding(start = 8.dp))
             }
         }

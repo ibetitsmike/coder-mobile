@@ -122,7 +122,7 @@
         </service>
         <property android:name="android.app.appfunctions.app_metadata" android:resource="@xml/app_functions" />
         <receiver android:name=".alerts.AlertReceiver" android:exported="false" />
-        <receiver android:name=".AgentWidgetReceiver" android:exported="false" android:label="@string/toolbar_title">
+        <receiver android:name=".AgentWidgetReceiver" android:exported="false" android:label="@string/home_agents">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
