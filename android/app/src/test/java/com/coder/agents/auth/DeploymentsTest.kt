@@ -4,6 +4,7 @@ import kotlinx.coroutines.runBlocking
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertThrows
 import org.junit.Test
 
@@ -44,5 +45,15 @@ class DeploymentsTest {
             session.signOut()
         }
         assertThrows(SessionExpired::class.java) { runBlocking { session.get(account.origin) } }
+    }
+
+    @Test fun `a session has the same saved state key in the next process but is never another session`() {
+        fun session(port: Int, user: String = "demo") = Session(account(port, user), OAuth()) { error("unexpected write") }
+        val session = session(443)
+        // Literal, because two objects of one process cannot show what the next one gets.
+        assertEquals("https://coder.example.com/demo".hashCode(), session.hashCode())
+        assertNotEquals(session, session(443))
+        assertNotEquals(session.hashCode(), session(443, "other").hashCode())
+        assertNotEquals(session.hashCode(), session(444).hashCode())
     }
 }

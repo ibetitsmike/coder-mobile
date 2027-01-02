@@ -27,10 +27,12 @@ internal fun rememberCameraPicker(remaining: Int, onPhoto: (DraftFile) -> Unit):
     if (!available) return null
     val directory = remember(context) { File(context.cacheDir, "camera") }
     var pending by rememberSaveable { mutableStateOf<String?>(null) }
-    // A killed process may never receive the camera result. Keep only an outstanding capture.
+    // A killed process may never receive the camera result. Keep only an outstanding capture,
+    // also one whose result arrives before this runs and clears pending.
+    val outstanding = remember { pending }
     LaunchedEffect(directory) {
         withContext(Dispatchers.IO) {
-            directory.listFiles()?.forEach { if (it.name != pending) it.delete() }
+            directory.listFiles()?.forEach { if (it.name != outstanding && it.name != pending) it.delete() }
         }
     }
     val scope = rememberCoroutineScope()

@@ -181,6 +181,9 @@ internal class Session(
     val online: StateFlow<Boolean> get() = connection
     internal fun answered(value: Boolean) { connection.value = value }
 
+    // Compose finds saved state by the hash of its keys, which the next process has to get too. Equal is still only the same session.
+    override fun hashCode() = account.preferenceKey.hashCode()
+
     suspend fun get(url: HttpUrl): String = request(Request.Builder().url(url).build())
 
     suspend fun request(request: Request): String = authorized(request.url) { oauth.request(request, it) }
