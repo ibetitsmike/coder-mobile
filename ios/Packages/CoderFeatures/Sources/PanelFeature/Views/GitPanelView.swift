@@ -389,7 +389,6 @@ struct BranchHeaderView: View {
 /// for two or three entries, a menu for more, a label for one.
 struct GitViewSwitcher: View {
     @Bindable var model: GitPanelModel
-    var prefersMenu = false
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
@@ -409,7 +408,7 @@ struct GitViewSwitcher: View {
                 .padding(.vertical, pillVerticalPadding)
                 .frame(minHeight: 36)
                 .background(pill(filled: true))
-        } else if model.usesSegments, !prefersMenu {
+        } else if model.usesSegments {
             Picker(L10n.string("git.switchView"), selection: selection) {
                 ForEach(items) { item in
                     Text(verbatim: model.segmentTitle(item)).tag(item.id)
