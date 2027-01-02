@@ -103,7 +103,7 @@ class ConversationCopyTest : ConversationServer() {
             """[{"type":"message_part","message_part":{"part":{"type":"text","text":"working"}}}]""")
         socket.listener.onMessage(socket,
             """[{"type":"status","snapshot_version":8,"status":{"status":"running"}}]""")
-        feed.view.first { it.history?.version == 8L && it.history?.status == ChatStatus.Running }
+        feed.view.first { it.history?.version == 8L && it.history.status == ChatStatus.Running }
         return socket
     }
 
@@ -222,7 +222,7 @@ class ConversationCopyTest : ConversationServer() {
             val job = launch { feed.run() }
             try {
                 val replaced = feed.view.first {
-                    it.history?.version == 2L && it.history?.messages?.map { message -> message.id } == listOf(10L)
+                    it.history?.version == 2L && it.history.messages.map { message -> message.id } == listOf(10L)
                 }
                 assertEquals(2L, replaced.history?.version)
                 assertEquals(1, pages.get())

@@ -333,11 +333,13 @@ private fun startWorkspaceDownload(
         },
         discard = {
             if (uri.scheme == ContentResolver.SCHEME_CONTENT) {
-                runCatching { DocumentsContract.deleteDocument(context.contentResolver, uri) }
+                val _ = runCatching { DocumentsContract.deleteDocument(context.contentResolver, uri) }
             }
         },
     )
-    if (!started) runCatching { DocumentsContract.deleteDocument(context.contentResolver, uri) }
+    if (!started) {
+        val _ = runCatching { DocumentsContract.deleteDocument(context.contentResolver, uri) }
+    }
 }
 
 private fun openWorkspaceShare(context: Context, transfer: FileTransfer) {

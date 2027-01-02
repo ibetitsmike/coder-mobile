@@ -125,7 +125,7 @@ internal fun SearchField(
             .border(1.dp, if (focused) colors.contentLink else colors.borderDefault, RoundedCornerShape(8.dp)),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        BasicTextField(
+        @Suppress("DEPRECATION") BasicTextField(
             value = value,
             onValueChange = {
                 typed = it

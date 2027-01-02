@@ -44,6 +44,13 @@ abstract class AppWindow : ComponentActivity() {
     override fun onKeyShortcut(keyCode: Int, event: KeyEvent): Boolean =
         KeyShortcut.of(keyCode, event.metaState)?.let(shortcuts::handle) == true || super.onKeyShortcut(keyCode, event)
 
+    override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
+        val escape = shortcuts.onEscape?.takeIf { keyCode == KeyEvent.KEYCODE_ESCAPE && event.hasNoModifiers() }
+            ?: return super.onKeyDown(keyCode, event)
+        escape()
+        return true
+    }
+
     // Public in Activity. Only AndroidX's own override has the restriction.
     @SuppressLint("RestrictedApi")
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {

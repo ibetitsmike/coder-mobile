@@ -8,6 +8,7 @@ import com.coder.agents.auth.Session
 import com.coder.agents.workspaces.Workspace
 import com.coder.agents.workspaces.decodeWorkspace
 import java.io.IOException
+import java.util.Collections
 import kotlinx.coroutines.runBlocking
 import okio.ByteString.Companion.encodeUtf8
 import org.json.JSONObject
@@ -50,7 +51,8 @@ class FilePolicyTest {
     ): TransferBlock? = runBlocking { transferBlock(session, workspace, host(blocked)) }
 
     @Test fun `agent deployment and template reasons have priority order`() {
-        val requests = mutableListOf<String>()
+        // Both requests run at the same time.
+        val requests = Collections.synchronizedList(mutableListOf<String>())
         val session = session(entitlementEnabled = true, templateEnabled = true, requests = requests)
         assertEquals(TransferBlock.Agent, block(session, blocked = true))
         assertTrue(requests.isEmpty())
@@ -70,7 +72,7 @@ class FilePolicyTest {
     }
 
     @Test fun `missing entitlements do not block and the template is still checked`() {
-        val requests = mutableListOf<String>()
+        val requests = Collections.synchronizedList(mutableListOf<String>())
         assertNull(block(session(entitlementStatus = 404, requests = requests)))
         assertTrue(requests.contains("/api/v2/templates/template"))
         assertEquals(TransferBlock.Template,
