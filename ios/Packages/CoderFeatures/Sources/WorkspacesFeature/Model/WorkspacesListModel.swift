@@ -193,6 +193,10 @@ public final class WorkspacesListModel {
         }
     }
 
+    static func inShownOrder(_ workspaces: [Workspace], isGrouped: Bool) -> [Workspace] {
+        isGrouped ? groups(workspaces).flatMap(\.workspaces) : workspaces
+    }
+
     /// The count beside a segment: the response's `count` for the selected
     /// one, else the tally of the last unfiltered load of the same query
     /// (docs/10 screen 19: counts come from the loaded result).
