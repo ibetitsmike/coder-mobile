@@ -4,6 +4,8 @@ import SwiftUI
 /// The start page (DECISIONS P131): the figure, the headline and the ways in.
 public struct WelcomeView: View {
     let animation: StartAnimation
+    /// The address form is over the page, so nothing moves below it.
+    var isCovered: Bool
     /// Nil beside the address form, which is the way in there.
     var onConnect: (() -> Void)?
     /// Nil where the built-in demo is not offered.
@@ -18,8 +20,9 @@ public struct WelcomeView: View {
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
     @Environment(\.accessibilitySwitchControlEnabled) private var switchControl
 
-    public init(animation: StartAnimation, onConnect: (() -> Void)?, onTryDemo: (() -> Void)? = nil) {
+    public init(animation: StartAnimation, isCovered: Bool = false, onConnect: (() -> Void)?, onTryDemo: (() -> Void)? = nil) {
         self.animation = animation
+        self.isCovered = isCovered
         self.onConnect = onConnect
         self.onTryDemo = onTryDemo
     }
@@ -69,7 +72,7 @@ public struct WelcomeView: View {
             isOnScreen = false
             animation.setRunning(false, for: page)
         }
-        .onChange(of: isOnScreen && scenePhase == .active && !reduceMotion, initial: true) { _, runs in
+        .onChange(of: isOnScreen && !isCovered && scenePhase == .active && !reduceMotion, initial: true) { _, runs in
             animation.setRunning(runs, for: page)
         }
     }
@@ -234,24 +237,26 @@ private struct StartFigureView: View {
     }
 }
 
-private struct StartButtonStyle: ButtonStyle {
+/// The demo's buttons of the start page and the address form.
+struct StartButtonStyle: ButtonStyle {
     let isPrimary: Bool
+    @Environment(\.isEnabled) private var isEnabled
 
     func makeBody(configuration: Configuration) -> some View {
         let shape = RoundedRectangle(cornerRadius: isPrimary ? 10 : 6, style: .continuous)
         configuration.label
-            .foregroundStyle(isPrimary ? CoderColor.contentInvert : CoderColor.contentPrimary)
+            .foregroundStyle(!isEnabled ? CoderColor.contentDisabled : isPrimary ? CoderColor.contentInvert : CoderColor.contentPrimary)
             .padding(.horizontal, CoderMetrics.space12)
             .padding(.vertical, CoderMetrics.space8)
             .frame(maxWidth: .infinity, minHeight: isPrimary ? 60 : 48)
             .background(fill(configuration.isPressed), in: shape)
-            .overlay { if !isPrimary { shape.strokeBorder(CoderColor.borderSecondary, lineWidth: 1) } }
+            .overlay { if !isPrimary || !isEnabled { shape.strokeBorder(CoderColor.borderSecondary, lineWidth: 1) } }
             .opacity(isPrimary && configuration.isPressed ? 0.85 : 1)
             .contentShape(shape)
     }
 
     private func fill(_ isPressed: Bool) -> Color {
-        if isPrimary { return CoderColor.surfaceInvertPrimary }
+        if isPrimary { return isEnabled ? CoderColor.surfaceInvertPrimary : .clear }
         return isPressed ? CoderColor.surfaceTertiary : CoderColor.surfacePrimary
     }
 }

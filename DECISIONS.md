@@ -1104,7 +1104,7 @@ handoff's voice for device-only screens. Approved copy:
 
 | Where | Copy |
 |---|---|
-| Start page | "Try a demo" (P131; Android until it follows: "Try the Demo") |
+| Start page | "Try a demo" (P131) |
 | The account badge (replaces the avatar on narrow Android phones) | "Demo" |
 | The Settings row that stands in for "Sign Out" | "Exit Demo" |
 | Where a deployment's host shows (the deployment pill, the Settings account row) | "Coder Demo" |
@@ -3745,7 +3745,7 @@ for any other code.
 The product owner's demo of 2027-01-01 replaces the page of `Onboarding-Welcome`. It has
 the logo, the figure as thin lines, "Start building your autonomous agent workflows",
 "Connect to a deployment", "Try a demo" and "About Coder". The sample rows, the long text
-and the badge are gone. Colors follow O1. iOS has it, and Android gets the same.
+and the badge are gone. Colors follow O1. Both apps have it.
 
 - The lines are the demo's. Both apps test their port against
   `shared/fixtures/contracts/onboarding-figure.json`.
@@ -3768,6 +3768,45 @@ and the badge are gone. Colors follow O1. iOS has it, and Android gets the same.
   scrolls, so every button stays in reach.
 - On the iPad and the open Duo the page stands left of the address form, without
   "Connect to a deployment", because the form is the way in.
+
+On Android (2027-01-02):
+
+- It plays each time the page newly comes up: a cold start, a sign-out, an ended session and
+  the end of the demo. The final picture is there at once after a link or a share, after back
+  from the address, and with the animations of the system off. A rotation, a fold or the
+  background does not start it again.
+- With TalkBack the headline and the buttons are there from the start, and the figure plays.
+- From 752 dp the logo and the figure stand left of the headline and the buttons, also in
+  landscape on a phone. Where there is no room for the eyes the figure goes and the page
+  scrolls.
+- "Switch deployment" stays, below "Connect to a deployment", while other accounts exist.
+
+### P132 iOS: the address form is a sheet, and the address is checked while it is typed (2027-01-01)
+
+"Connect to a deployment" opens the sheet of the product owner's demo over the start page.
+The address, what the check found and "Continue in browser" are on one page. The pages "Where
+Is Your Deployment?" and "Deployment Found" and the step labels are gone. Add Deployment, and
+the page after a sign-out or an ended session, show the same form without the start page below
+it. On the iPad and the open Duo it stays beside the start page (P131), and a fold moves it
+into the sheet and back with everything in it.
+
+- The check starts 0.7 seconds after the last key, or at once with Return. "Continue in
+  browser" works when it found a deployment. An edit drops the answer and everything that was
+  known, so nobody signs in at another address than the field shows.
+- As before, the check registers this app with the deployment once (Q7). Now that happens
+  without a tap on "Continue".
+  An edit drops a check but not its request, so the checks of one deployment register one
+  after the other, and the later one finds the client of the earlier one.
+- The check after a pause never opens a session that is signed in. Return, a recent
+  deployment, "Try Again" and "Continue in browser" do (P127).
+  Return and a recent deployment do so also while a check runs.
+- Typing the address of a deployment that is signed in does not check its client again. The
+  client belongs to the tokens of the session. Only Coder's own "invalid_token" makes the app
+  register a new client. Any other answer is an error and changes nothing.
+- The demo says "Signs in with your identity provider" and "No client secret is stored". The
+  app does not know how the deployment signs people in, so it says that the browser does it.
+- The sheet can be closed at any time. It keeps the address, and a sign-in that runs ends as
+  in P127. After the sign-in it closes, and the page with the choices comes.
 
 ### P133 iPad and the open Duo: a rail, one right side and a column (2027-01-02)
 
