@@ -616,6 +616,7 @@ struct ChangeBadge: View {
     var body: some View {
         Text(verbatim: letter)
             .coderTextStyle(.code)
+            .minimumScaleFactor(0.5)
             .foregroundStyle(color)
             .frame(width: 28, height: 28)
             .background {
