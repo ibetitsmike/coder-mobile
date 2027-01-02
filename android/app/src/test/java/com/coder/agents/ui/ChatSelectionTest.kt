@@ -745,6 +745,122 @@ class ChatSelectionTest {
         assertTrue(overAutomation.showsChat)
     }
 
+    /** The right side of a wide window with the pages that other classes hold, as AgentsHome joins them. */
+    private inner class RightSide {
+        var selection = wide()
+        private var workspace = false
+        private var workspaceForm = false
+        private var automationForm = false
+
+        val shown get() = when (selection.section) {
+            HomeSection.Agents -> when {
+                selection.creating -> "new chat"
+                selection.chatId != null -> "chat"
+                selection.projectPage != null -> "project"
+                else -> "empty"
+            }
+            HomeSection.Workspaces -> if (workspaceForm) "new workspace" else if (workspace) "workspace" else "empty"
+            HomeSection.Settings -> when {
+                !selection.automations -> "settings"
+                automationForm && !selection.formHidden -> "new automation"
+                selection.automation != null -> "automation"
+                else -> "empty"
+            }
+        }
+        private val page get() = when (selection.section) {
+            HomeSection.Agents -> false
+            HomeSection.Workspaces -> workspace || workspaceForm
+            HomeSection.Settings -> automationForm && !selection.formHidden
+        }
+
+        fun settle() {
+            repeat(6) {
+                selection.settle(page)
+                if (selection.section == HomeSection.Agents && !selection.returnsToWorkspaces) workspace = false
+            }
+            assertTrue(selection.isSettled(page))
+        }
+
+        fun open(next: String) {
+            when (next) {
+                "project" -> { selection.take(HomeTab.Projects); workspace = false; selection.openProject(project) }
+                "chat" -> selection.open(chat, ofProject = shown == "project")
+                "workspace" -> {
+                    if (shown == "empty") selection.take(HomeTab.Workspaces)
+                    selection.section = HomeSection.Workspaces
+                    workspace = true
+                }
+                "automation" -> if (shown == "empty") { selection.take(HomeTab.Automate); selection.automation = ref } else selection.openAutomation(ref)
+                "new chat" -> selection.create()
+                "new workspace" -> { selection.openForm(HomeSection.Workspaces); workspaceForm = true }
+                "new automation" -> { selection.openForm(HomeSection.Settings); automationForm = true }
+            }
+            settle()
+            assertEquals(next, shown)
+        }
+
+        fun back() {
+            when (shown) {
+                "new chat" -> selection.stopCreating()
+                "chat" -> selection.close()
+                "project" -> selection.projectPage = null
+                "workspace" -> workspace = false
+                "new workspace" -> workspaceForm = false
+                "automation" -> selection.backFromAutomation()
+                "new automation" -> automationForm = false
+            }
+            settle()
+        }
+    }
+
+    /** What each page of the right side leads to without a row of a list. Forms open from every page through the rail. */
+    private val leadsTo = listOf("new chat", "new workspace", "new automation").let { forms ->
+        mapOf(
+            "project" to forms + "chat", "chat" to forms + "workspace" + "automation", "workspace" to forms + "chat",
+            "automation" to forms + "chat", "new chat" to forms, "new workspace" to forms, "new automation" to forms,
+        )
+    }
+
+    // A section has one page, and its form stands over it. So a form directly follows the page of its own section.
+    private val sectionOf = mapOf("workspace" to 1, "new workspace" to 1, "automation" to 2, "new automation" to 2)
+
+    private fun paths(path: List<String>): List<List<String>> = listOf(path) + leadsTo.getValue(path.last())
+        .filter { next -> next !in path && (sectionOf[next].let { it == null || sectionOf[path.last()] == it || path.none { page -> sectionOf[page] == it } }) }
+        // The chat of a new chat would take the place of the form.
+        .filter { it != "chat" || "new chat" !in path }
+        .flatMap { paths(path + it) }
+
+    @Test fun `Back leads through every page that was open, in order`() {
+        val interruptions = mapOf<String, RightSide.() -> Unit>(
+            "nothing" to {},
+            "a rotation" to { selection = restored(selection).apply { fit(true) } },
+            "folding and unfolding" to { selection.fit(false); selection.fit(true) },
+            "Settings" to { selection.openSettingsFromPanel(); settle(); selection.backFromSettings() },
+            "another place" to { selection.switchTo(HomeTab.Projects) },
+        )
+        val all = listOf("project", "chat", "workspace", "automation").flatMap { paths(listOf(it)) }
+        assertTrue(all.size > 100)
+        val wrong = mutableListOf<String>()
+        for ((name, interrupt) in interruptions) for (path in all) {
+            val right = RightSide()
+            path.forEach(right::open)
+            right.interrupt()
+            right.settle()
+            val seen = mutableListOf(right.shown)
+            repeat(path.size) { right.back(); seen += right.shown }
+            val want = path.reversed() + "empty"
+            if (seen != want) wrong += "$name: $path gave $seen"
+        }
+        assertTrue("${wrong.size} of ${all.size * interruptions.size}\n" + wrong.take(40).joinToString("\n"), wrong.isEmpty())
+    }
+
+    @Test fun `New chat over Settings returns to Settings`() {
+        val selection = wide { open(chat); openSettingsFromPanel(); create() }
+        selection.stopCreating()
+        assertEquals(HomeSection.Settings, selection.section)
+        assertFalse(selection.automations)
+    }
+
     @Test fun `a form that a chat replaced does not lead back to its origin`() {
         val selection = wide { open(chat); section = HomeSection.Workspaces; openForm(HomeSection.Settings); take(HomeTab.Chats); open(chat) }
         selection.close()
