@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.runtime.retain.retain
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
@@ -22,8 +21,7 @@ import kotlinx.coroutines.launch
 import okhttp3.Request
 
 @Composable
-internal fun PersonalSettings(session: Session, onBack: () -> Unit) {
-    val instructions = retain(session) { PersonalInstructions(session) }
+internal fun PersonalSettings(session: Session, instructions: PersonalInstructions, onBack: () -> Unit) {
     val display = remember(session) { DisplaySettings(session) }
     SettingsPage(R.string.personal_settings_title, onBack, R.string.personal_footer) {
         InstructionsEditor(instructions)

@@ -164,11 +164,16 @@ Android also lists them: press **Meta-/**.
 - **Ctrl-K** searches across chats and workspaces. The arrow keys pick a result and Enter opens it. In a wide window, **Search or jump to** in the open search field of a list does the same.
 - **Ctrl-F** searches the current list.
 - **Ctrl-N** starts a chat.
-- **Ctrl-1**, **Ctrl-2** and **Ctrl-3** switch to Agents, Workspaces and Settings. **Ctrl-Comma** opens Settings too.
+- **Ctrl-1**, **Ctrl-2**, **Ctrl-3** and **Ctrl-4** switch to Agents, Projects, Automations and Workspaces, in the order of the bar. Where a deployment has no automations, 3 does nothing and 4 stays Workspaces. **Ctrl-Comma** opens Settings.
 - **Ctrl-Tab** and **Ctrl-Shift-Tab** open the next and the previous chat of the list, with the subagents it shows.
 - **Ctrl-Up** and **Ctrl-Down** jump to the top of a chat and to its latest message. In a text field they move the cursor.
 - **Ctrl-Alt-S** hides or shows the list beside a chat. Without the list, a button with the unread count brings it back.
 - **Ctrl-Alt-I** opens or closes a chat's panel. **Ctrl-Period** stops the agent.
+- **Ctrl-Left bracket** goes back one page in a wide window, when a page lies over another one. It ends full size first and leaves the panel open. It does nothing while the instructions, skills or access of a project are open.
+- **Escape** takes one step in a wide window: it ends typing, then full size, then closes the panel. It also leads back from a workspace, a project and an automation, but never from a chat.
+- **Space** and **Shift-Space** page down and up when the messages of a chat have the focus. In a wide window Escape moves it there, from the message field too.
+
+Under a sheet or a dialog these keys do nothing.
 
 A terminal sends the Ctrl keys to its shell. Hold Shift too for the app's
 shortcut there, such as **Ctrl-Shift-K**.

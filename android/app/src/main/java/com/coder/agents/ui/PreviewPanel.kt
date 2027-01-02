@@ -57,15 +57,10 @@ internal fun PreviewPanel(previews: PanelPreviews, view: ConversationView, pane:
     val full = place?.full == true
     if (place != null && full) {
         val widths = LocalPaneWidths.current
-        val keys = LocalShortcutHandlers.current
-        DisposableEffect(widths, keys, place, previews, tab, ready) {
+        DisposableEffect(widths, place, previews, tab, ready) {
             val model = if (ready) previews.model(tab) else null
             widths.fullPreview = FullPreview(place, previews.autoRefresh(tab), model?.let { it::reload })
-            keys.onEscape = { place.full = false }
-            onDispose {
-                widths.fullPreview = null
-                keys.onEscape = null
-            }
+            onDispose { widths.fullPreview = null }
         }
     }
     Column(Modifier.fillMaxSize()) {

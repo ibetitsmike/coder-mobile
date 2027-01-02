@@ -44,19 +44,17 @@ abstract class AppWindow : ComponentActivity() {
     override fun onKeyShortcut(keyCode: Int, event: KeyEvent): Boolean =
         KeyShortcut.of(keyCode, event.metaState)?.let(shortcuts::handle) == true || super.onKeyShortcut(keyCode, event)
 
-    override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
-        val escape = shortcuts.onEscape?.takeIf { keyCode == KeyEvent.KEYCODE_ESCAPE && event.hasNoModifiers() }
-            ?: return super.onKeyDown(keyCode, event)
-        escape()
-        return true
-    }
+    // Here only what nothing with focus used arrives. One press is one step.
+    override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean =
+        event.repeatCount == 0 && KeyShortcut.of(keyCode, event.metaState)?.takeIf { it.plain }?.let(shortcuts::handle) == true ||
+            super.onKeyDown(keyCode, event)
 
     // Public in Activity. Only AndroidX's own override has the restriction.
     @SuppressLint("RestrictedApi")
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
-        val shortcut = KeyShortcut.of(event.keyCode, event.metaState)?.takeIf { it.movesFocus }
+        val shortcut = KeyShortcut.of(event.keyCode, event.metaState)?.takeIf { it.goesFirst }
         if (shortcut != null && event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0 && !shortcuts.inTerminal &&
-            !(shortcut.scrolls && getSystemService(InputMethodManager::class.java).isAcceptingText) && shortcuts.handle(shortcut)
+            !(shortcut.scrolls && shortcuts.typing()) && shortcuts.handle(shortcut)
         ) return true
         return super.dispatchKeyEvent(event)
     }
@@ -78,6 +76,7 @@ abstract class AppWindow : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        shortcuts.typing = { getSystemService(InputMethodManager::class.java).isAcceptingText }
         enableEdgeToEdge()
         setRecentsScreenshotEnabled(false)
         setContent {

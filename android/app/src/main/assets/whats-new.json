@@ -1,5 +1,11 @@
 [
   {
+    "number": 61,
+    "date": "2027-01-02",
+    "text": "With a keyboard, Ctrl-1 to Ctrl-4 open the places in the order of the bar, and Ctrl-Comma opens Settings. In a wide window Ctrl-[ and Escape lead back.",
+    "try": "With a keyboard connected, press Ctrl-2 for Projects, then Meta-/ to see all shortcuts."
+  },
+  {
     "number": 60,
     "date": "2027-01-02",
     "text": "In a wide window the side menu slides in and out, and the way from a workspace back to its chat is at the right edge.",
