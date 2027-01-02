@@ -167,16 +167,21 @@ public struct WorkspacesListView: View {
         }
     }
 
+    /// In the order on screen, for the arrow keys.
+    private var shownWorkspaces: [Workspace] {
+        WorkspacesListModel.inShownOrder(model.workspaces ?? [], isGrouped: isGrouped)
+    }
+
     private func focusList() {
         guard layout == .regular, !isSelecting else { return }
         listFocused = true
-        let rows = model.workspaces ?? []
+        let rows = shownWorkspaces
         focusedID = rows.first { $0.id == selectedWorkspaceID }?.id ?? rows.first?.id
     }
 
     private func navigate(_ press: KeyPress) -> KeyPress.Result {
         guard listFocused, !isSelecting, press.modifiers.isDisjoint(with: [.command, .control, .option, .shift]),
-              let rows = model.workspaces, let index = rows.firstIndex(where: { $0.id == focusedID }) else { return .ignored }
+              case let rows = shownWorkspaces, let index = rows.firstIndex(where: { $0.id == focusedID }) else { return .ignored }
         if press.key == .return {
             onOpenWorkspace(rows[index])
         } else {

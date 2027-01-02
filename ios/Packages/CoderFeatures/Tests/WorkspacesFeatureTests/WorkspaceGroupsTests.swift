@@ -23,5 +23,8 @@ struct WorkspaceGroupsTests {
             ["running", "starting", "pending"], ["failed"], ["stopped", "deleting", "canceled", "stopping"],
         ])
         #expect(WorkspacesListModel.groups([workspaces[3]]).map(\.segment) == [.failed])
+        // The arrow keys follow the groups on screen, and the answer's order without them.
+        #expect(WorkspacesListModel.inShownOrder(workspaces, isGrouped: true).map(\.id) == groups.flatMap { $0.workspaces.map(\.id) })
+        #expect(WorkspacesListModel.inShownOrder(workspaces, isGrouped: false).map(\.id) == workspaces.map(\.id))
     }
 }
