@@ -414,6 +414,8 @@ internal fun WorkspaceScreen(
         } else if (form != null) Box(Modifier.fillMaxSize()) {
             CreateWorkspacePage(form, openLink = { link -> visit { link.toHttpUrl() } }, onCreated = { row ->
                 form.close()
+                controller.closeTerminal()
+                controller.closeFiles()
                 linked = row
                 selection.page = row.id
             })
