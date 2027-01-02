@@ -203,7 +203,8 @@ internal fun HomeSections(
                     BackReveal(listOf(selection.section, selection.chatId, selection.creating,
                         selection.managingProjects, selection.projectPage), back,
                         animate = selection.backToChats && (!wide || !detail),
-                        modifier = Modifier.weight(1f).then(frame).clipToBounds(), destination = {
+                        // While the rail moves, the column's edge cuts the page instead.
+                        modifier = Modifier.weight(1f).then(frame).then(if (moving) Modifier else Modifier.clipToBounds()), destination = {
                             Column(Modifier.fillMaxSize()) {
                                 Box(Modifier.weight(1f)) { previewChats(width) }
                                 if (!wide && detail && !projectsShown) bottomBar(false)

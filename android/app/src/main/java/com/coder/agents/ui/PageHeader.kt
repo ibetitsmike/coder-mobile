@@ -171,7 +171,7 @@ private fun WideHead(title: String, style: TextStyle, wide: WideHeader, count: I
     BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 13.dp)) {
         val text = with(LocalDensity.current) { measurer.measure(title, style, softWrap = false, maxLines = 1).size.width.toDp() }
         val room = maxWidth - titleStart
-        val below = text > room - 48.dp * count - if (wide.onRail != null) 48.dp else 0.dp
+        val below = text > room - 48.dp * count - if (wide.onRail != null) 48.dp * wide.railButton() else 0.dp
         // A little less, or rounding could still cut the title.
         val scale = if (text > room) room / text * 0.99f else 1f
         val name: @Composable (Modifier) -> Unit = { modifier ->
