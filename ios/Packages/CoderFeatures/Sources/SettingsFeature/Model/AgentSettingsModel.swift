@@ -182,8 +182,9 @@ public final class AgentSettingsModel {
 /// What is typed in Settings and not saved when another page takes its place, such as by a number key.
 /// In memory, as long as the account is signed in.
 @MainActor
+@Observable
 public final class SettingsDrafts {
-    var instructions: PersonalInstructionsModel?
+    @ObservationIgnored var instructions: PersonalInstructionsModel?
     var thresholds: [String: String] = [:]
 
     public init() {}

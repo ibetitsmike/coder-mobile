@@ -146,6 +146,26 @@ struct CompactionSettingsTests {
         #expect(page().drafts.isEmpty)
     }
 
+    @Test("A save that ends after the page opened again keeps what was typed there", arguments: ["70", "60"])
+    func lateSaveKeepsNewerThresholds(typed: String) async {
+        let drafts = SettingsDrafts()
+        let (gate, open) = AsyncStream<Void>.makeStream()
+        func page() -> CompactionSettingsModel {
+            CompactionSettingsModel(cache: QueryCache(sleep: { _ in }), service: makeService {
+                $0.updateCompactionThreshold = { _, _ in for await _ in gate { break } }
+            }, drafts: drafts)
+        }
+        let first = page()
+        first.setDraft("m1", "60")
+        first.save("m1")
+        let again = page()
+        again.setDraft("m1", typed)
+        again.setDraft("m2", "40")
+        open.yield()
+        await until { first.mutatingModels.isEmpty }
+        #expect(again.drafts == (typed == "60" ? ["m2": "40"] : ["m1": "70", "m2": "40"]))
+    }
+
     @Test("A threshold draft accepts whole numbers from 0 to 100 and holds 3 characters")
     func validation() async throws {
         let model = makeCompactionModel(orgModels: [try chatModel(id: "m1", organizationID: orgA)])

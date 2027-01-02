@@ -23,7 +23,10 @@ public final class CompactionSettingsModel {
     @ObservationIgnored let service: AgentSettingsService
     /// Typed drafts by model config ID; absent means the field shows the
     /// saved override, else the model default.
-    public private(set) var drafts: [String: String] { didSet { kept.thresholds = drafts } }
+    public private(set) var drafts: [String: String] {
+        get { kept.thresholds }
+        set { kept.thresholds = newValue }
+    }
     @ObservationIgnored private let kept: SettingsDrafts
     /// Per-row failure text, shown under the model name
     /// (`UserCompactionThresholdSettings.tsx:594-641`).
@@ -40,7 +43,6 @@ public final class CompactionSettingsModel {
     public init(cache: QueryCache, service: AgentSettingsService, drafts kept: SettingsDrafts = SettingsDrafts()) {
         self.cache = cache
         self.kept = kept
-        drafts = kept.thresholds
         queries = QueryObservations(cache: cache)
         self.service = service
     }
@@ -362,13 +364,14 @@ public final class CompactionSettingsModel {
         guard let percent = parsedDraft(modelID), canSave(modelID) else { return }
         mutatingModels.insert(modelID)
         rowErrors[modelID] = nil
+        let draft = drafts[modelID]
         let update = service.updateCompactionThreshold
         Task {
             defer { mutatingModels.remove(modelID) }
             do {
                 try await update(modelID, percent)
                 cache.invalidate(.key(.userCompactionThresholds))
-                drafts[modelID] = nil
+                finish(modelID, draft)
                 rowErrors[modelID] = nil
                 showSavedIndicator(modelID)
             } catch {
@@ -383,18 +386,24 @@ public final class CompactionSettingsModel {
         guard existingOverride(modelID) != nil, !mutatingModels.contains(modelID) else { return }
         mutatingModels.insert(modelID)
         rowErrors[modelID] = nil
+        let draft = drafts[modelID]
         let delete = service.deleteCompactionThreshold
         Task {
             defer { mutatingModels.remove(modelID) }
             do {
                 try await delete(modelID)
                 cache.invalidate(.key(.userCompactionThresholds))
-                drafts[modelID] = nil
+                finish(modelID, draft)
                 rowErrors[modelID] = nil
             } catch {
                 rowErrors[modelID] = errorMessage(error, fallback: L10n.string("compaction.reset.failed"))
             }
         }
+    }
+
+    /// The page can have opened again meanwhile, with a newer draft.
+    private func finish(_ modelID: String, _ draft: String?) {
+        if drafts[modelID] == draft { drafts[modelID] = nil }
     }
 
     /// Whether the pushed screen must ask before leaving
