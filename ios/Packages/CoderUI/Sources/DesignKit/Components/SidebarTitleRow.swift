@@ -104,9 +104,20 @@ private struct PageBackButton: ViewModifier {
     @Environment(\.hasBackInColumn) private var hasBackInColumn
 
     func body(content: Content) -> some View {
+        if layout == .regular {
+            withButton(content)
+                // The hidden navigation bar leaves VoiceOver's scrub without a way back.
+                .accessibilityElement(children: .contain)
+                .accessibilityAction(.escape) { if isPresented { dismiss() } }
+        } else {
+            content
+        }
+    }
+
+    private func withButton(_ content: Content) -> some View {
         content.safeAreaInset(edge: .top, spacing: 0) {
             // The first page of the right side has nothing to go back to.
-            if layout == .regular, isPresented, !hasBackInColumn {
+            if isPresented, !hasBackInColumn {
                 RoundIconButton(DK.string("page.back"), systemImage: "chevron.backward") { dismiss() }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.horizontal, CoderMetrics.space16)
