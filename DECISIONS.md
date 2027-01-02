@@ -3961,3 +3961,14 @@ The product owner drew the chat with its panel anew (P134 has the rest of the wi
 - **Folding** turns the panel into the phone's sheet and back with its tab and page, and closes
   the keyboard over it. A page of Overview is its open section there.
 - **A project's page** has two columns only where each has 280 pt, more with larger text.
+
+### P138 iOS: a chat streams only while it is on screen (2027-01-02)
+
+The server marks a chat read when its stream opens and when it closes. So a chat under
+another page, in another tab or under Settings closes its stream, and what comes in
+meanwhile stays unread. Back opens it again from the version that the app has. Before, every chat on a
+path kept its stream.
+
+- The panel beside or over the chat counts as on screen, also at full size.
+- The draft, the scroll position, the panel with its terminals and a message that is being
+  sent stay as they are. None of them needs the stream.

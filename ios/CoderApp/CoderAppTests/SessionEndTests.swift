@@ -153,6 +153,32 @@ struct SessionEndTests {
         await app.signOut()
     }
 
+    @Test func onlyTheChatOnScreenStreams() async throws {
+        let suite = "session-end-tests-\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let sockets = try SocketCounter()
+        let auth = AuthService(store: MemoryStore(), accounts: AccountDirectory(defaults: defaults), transport: sockets)
+        let app = AppModel(auth: auth, defaults: defaults)
+        app.select(try account("one.test", sockets.userID, in: auth))
+        let session = try #require(app.currentSession)
+        let chat = try #require(try await session.client.send(API.getChats(limit: 1, offset: 0, q: "archived:false")).first)
+        let screens = ChatScreenStore(session: session)
+        screens.retain(only: [chat.id])
+        let models = screens.models(for: chat.id, isOnPath: true)
+        models.composer.text = "Half written"
+        screens.show(chat.id)
+        await eventually("the stream") { sockets.openSockets("one.test") == 1 }
+
+        screens.show(nil)
+        await eventually("the end of the covered stream") { sockets.openSockets("one.test") == 0 }
+        screens.show(chat.id)
+        await eventually("the stream after Back") { sockets.openSockets("one.test") == 1 }
+        #expect(screens.existing(chat.id) === models)
+        #expect(models.composer.text == "Half written")
+        await app.signOut()
+    }
+
     enum Parting: CaseIterable { case switching, signingOut, closingTheWindow }
 
     /// As in the app, nothing but the shell holds the store, and the shell goes.

@@ -105,6 +105,14 @@ final class ChatScreenModels {
         }
     }
 
+    /// The stream runs only for the chat on screen. The composer and the panel stay as they are.
+    func setOnScreen(_ value: Bool) {
+        guard conversation.isOnScreen != value else { return }
+        conversation.isOnScreen = value
+        // Ends the visit, so that a later stop does not mark read what came in since.
+        if !value { agentsList?.chatScreenStopped(chatID) }
+    }
+
     func stop() {
         guard task != nil else { return }
         task?.cancel()
@@ -177,6 +185,11 @@ final class ChatScreenStore {
     func showFirstMessage(_ message: CreatedFirstMessage) {
         guard models[message.chatID] == nil else { return }
         pendingFirstMessages[message.chatID] = message
+    }
+
+    /// The chat on screen, if any.
+    func show(_ chatID: String?) {
+        for (id, model) in models { model.setOnScreen(id == chatID) }
     }
 
     func existing(_ chatID: String) -> ChatScreenModels? { models[chatID] }

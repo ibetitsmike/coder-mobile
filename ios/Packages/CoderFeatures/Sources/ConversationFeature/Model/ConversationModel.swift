@@ -343,6 +343,8 @@ public final class ConversationModel {
     @ObservationIgnored private var isInFront = true
     @ObservationIgnored private var lastStatus: ChatStatus?
     @ObservationIgnored private var hasSaved = false
+    /// False while another page covers the chat.
+    public var isOnScreen = true
     /// The stream stopped after updates that do not decode (`streamFailure`).
     public private(set) var isStreamStopped = false
     /// Page state for collapsed steps (`ConversationTimeline.tsx:433-441`).
@@ -791,7 +793,7 @@ public final class ConversationModel {
         await waitUntil { self.store != nil }
         if let store {
             if entitlements == nil {
-                await stream(into: store)
+                await streamWhileOnScreen(into: store)
             } else {
                 await streamWhileAIGatewayEnabled(into: store)
             }
@@ -957,7 +959,7 @@ public final class ConversationModel {
             }
             let closedForGateway = await withTaskGroup(of: Bool.self) { group in
                 group.addTask {
-                    await self.stream(into: store)
+                    await self.streamWhileOnScreen(into: store)
                     return false
                 }
                 group.addTask {
@@ -986,6 +988,28 @@ public final class ConversationModel {
     public func recheckAIGatewayOnForeground() async {
         guard service.entitlements != nil, isAIGatewayDisabled else { return }
         await cache.refetch(.entitlements)
+    }
+
+    /// The open and the close of a stream mark the chat read on the server, so a chat under another page has none.
+    private func streamWhileOnScreen(into store: ChatStore) async {
+        while !Task.isCancelled {
+            await waitUntil { self.isOnScreen }
+            guard !Task.isCancelled else { return }
+            let left = await withTaskGroup(of: Bool.self) { group in
+                group.addTask {
+                    await self.stream(into: store)
+                    return false
+                }
+                group.addTask {
+                    await waitUntil { !self.isOnScreen }
+                    return true
+                }
+                let first = await group.next() ?? false
+                group.cancelAll()
+                return first
+            }
+            if !left { return }
+        }
     }
 
     private func stream(into store: ChatStore) async {

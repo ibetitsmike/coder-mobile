@@ -294,6 +294,7 @@ struct SignedInShell: View {
         }
         .onChange(of: visibleChatID, initial: true) { _, chatID in
             session.agentsList.showChat(chatID)
+            chatScreens.show(chatID)
             if let chatID { showCoveredPanel(of: chatID) }
             if layout == .regular, chatID != nil, keys.pane == .content, !hidesChat {
                 Task { @MainActor in

@@ -246,6 +246,26 @@ struct UnreadSyncTests {
         #expect(row("k1")?.hasUnread == false)
     }
 
+    @Test("A reply to a chat under another page stays unread, also once the chat closes")
+    func replyWhileCovered() async throws {
+        try await start(unread: [])
+        model.showChat("c1")
+        model.chatStreamStarted("c1")
+        model.chatStream("c1", isOpen: true)
+        model.showChat(nil)
+        model.chatScreenStopped("c1") // another page covers it
+        model.chatStream("c1", isOpen: false) // the socket closes after that
+        try await settle()
+        #expect(server.readPatches == ["c1"])
+        server.unread.insert("c1")
+        apply(frame("status_change", "c1", at: "2026-06-15T12:00:01Z"))
+        try await settle()
+        model.chatScreenStopped("c1") // another row was chosen
+        try await settle()
+        #expect(server.readPatches == ["c1"])
+        #expect(row("c1")?.hasUnread == true)
+    }
+
     // MARK: Replies during a short visit (m1 1)
 
     @Test("A reply that lands during a short visit shows once the visit ends, though another frame follows it")
