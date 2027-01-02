@@ -3883,3 +3883,20 @@ menu, the three dots and the button of the inspector.
 
 On the open Duo the system draws the clock and the signs at the top of this column
 (`toolbarVerticalBehavior`), which O5 had turned off.
+
+### P135 iOS: automations and search on a project's page (2027-01-02)
+
+- The page lists the automations that start their chats in the project (`project_id`), as
+  P85 has them for a chat: only when there are some, or when they could not be read. An
+  automation that sends to one existing chat of the project is not listed, because its
+  answer does not name the project.
+- The server lists automations for an organization and cannot filter by project, so the app
+  reads that list and keeps those of the project. It is read when the page opens, comes
+  back or is pulled down, not every 30 seconds.
+- A row opens the automation in Automations. On phones the way back leads to the list of
+  automations, and Projects keeps the project open. In wide windows the automation takes
+  the place of the project on the right side, and the list beside it stays (P134).
+- Search asks the server as the search of the chat list does, limited to the project and
+  to chats that are not archived. It has no filters. On phones the magnifier in the bar
+  opens the field, and the results take the place of the page. In wide windows the field is
+  above the chats.
