@@ -6,12 +6,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -119,9 +117,7 @@ private fun RailPlace(tab: HomeTab, selected: Boolean, style: TextStyle, descrip
     val color = selectionColor(selected, colors.contentPrimary, colors.contentSecondary)
     Column(Modifier.fillMaxWidth().selectable(selected, role = Role.Tab, onClick = onSelect),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(placeGap)) {
-        Surface(Modifier.size(56.dp, placeIcon), RoundedCornerShape(8.dp), color = selectionColor(selected, colors.surfaceSelected)) {
-            Icon(painterResource(tab.icon), null, Modifier.padding(vertical = 5.dp), tint = color)
-        }
+        Icon(painterResource(tab.icon), null, Modifier.height(placeIcon).padding(vertical = 5.dp), tint = color)
         Text(stringResource(tab.label), if (description == null) Modifier else Modifier.semantics { contentDescription = description },
             color = color, style = style, textAlign = TextAlign.Center, maxLines = 1, softWrap = false, overflow = TextOverflow.Visible)
     }
