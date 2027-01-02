@@ -135,11 +135,12 @@ public struct ProjectFormSheet: View {
             .onChange(of: focused) { old, _ in
                 if let old { model.touch(old) }
             }
+            .onChange(of: model.isDone) { _, isDone in if isDone { dismiss() } }
             .onAppear { focused = .name }
         }
         .interactiveDismissDisabled(model.isSaving || model.isDirty) { if !model.isSaving { showsDiscard = true } }
         .confirmationDialog(L10n.string("instructions.discard.title"), isPresented: $showsDiscard, titleVisibility: .visible) {
-            Button(L10n.string("instructions.discard"), role: .destructive) { dismiss() }
+            Button(L10n.string("instructions.discard"), role: .destructive, action: model.discard)
             Button(L10n.string("instructions.keep"), role: .cancel) {}
         }
     }

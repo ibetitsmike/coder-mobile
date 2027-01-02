@@ -1,14 +1,15 @@
 import CoderAPI
 import CoderModels
+import DesignKit
 import Foundation
 import Observation
 import QueryCache
 
 /// The instructions editor (`ProjectInstructionsDialog.tsx`, docs/06
-/// section 7.6). Rebuilt on every open, unless `ProjectInstructionsDrafts` has one.
+/// section 7.6). Rebuilt on every open, unless `FormDrafts` has one.
 @MainActor
 @Observable
-public final class ProjectInstructionsModel: Identifiable {
+public final class ProjectInstructionsModel: Identifiable, DraftForm {
     public nonisolated let id = UUID()
     public let project: ChatProject
     /// The saved text the draft started from; moves only when the user
@@ -54,6 +55,8 @@ public final class ProjectInstructionsModel: Identifiable {
     public var asksBeforeLeaving: Bool {
         !isDone && !isBusy && PromptText.sanitize(draft) != PromptText.sanitize(baseInstructions)
     }
+
+    public var keepsDraft: Bool { isBusy || asksBeforeLeaving }
 
     public var canDelete: Bool { isEditing && !isBusy && !hasConflict }
 
@@ -130,21 +133,5 @@ public final class ProjectInstructionsModel: Identifiable {
             deleteError = error
             return false
         }
-    }
-}
-
-/// The instructions whose page was replaced before they were saved, such as by another project or when
-/// a Duo folds. In memory, as long as the account is signed in.
-@MainActor
-public final class ProjectInstructionsDrafts {
-    private var editors: [String: ProjectInstructionsModel] = [:]
-
-    public init() {}
-
-    func editor(for project: ChatProject, make: () -> ProjectInstructionsModel) -> ProjectInstructionsModel {
-        if let kept = editors[project.id], kept.isBusy || kept.asksBeforeLeaving { return kept }
-        let editor = make()
-        editors[project.id] = editor
-        return editor
     }
 }

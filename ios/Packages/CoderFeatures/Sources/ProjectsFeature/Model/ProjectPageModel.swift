@@ -23,7 +23,7 @@ public final class ProjectPageModel {
     public let currentUserID: String
     @ObservationIgnored let service: ProjectsService
     @ObservationIgnored let pins: ProjectPins?
-    @ObservationIgnored private let instructionsDrafts: ProjectInstructionsDrafts
+    @ObservationIgnored private let drafts: FormDrafts
 
     /// The project's skills, built once the project is known.
     public private(set) var skills: SkillsListModel?
@@ -39,9 +39,9 @@ public final class ProjectPageModel {
     @ObservationIgnored private let queries: QueryObservations
 
     public init(projectID: String, cache: QueryCache, service: ProjectsService, currentUserID: String, pins: ProjectPins? = nil,
-                instructionsDrafts: ProjectInstructionsDrafts = ProjectInstructionsDrafts()) {
+                drafts: FormDrafts = FormDrafts()) {
         self.projectID = projectID
-        self.instructionsDrafts = instructionsDrafts
+        self.drafts = drafts
         self.pins = pins
         self.cache = cache
         queries = QueryObservations(cache: cache)
@@ -90,7 +90,7 @@ public final class ProjectPageModel {
             let scope = service.skills(project).refreshing(create: .settled, update: .settled, remove: .settled) {
                 cache.invalidate(.key(key))
             }
-            let skills = SkillsListModel(kind: .project, scope: scope, canEdit: project.permissions.update)
+            let skills = SkillsListModel(kind: .project, scope: scope, canEdit: project.permissions.update, drafts: drafts, owner: projectID)
             self.skills = skills
             Task { await skills.load() }
         } else {
@@ -203,7 +203,9 @@ public final class ProjectPageModel {
 
     public func makeEditForm() -> ProjectFormModel? {
         guard let project, project.permissions.update else { return nil }
-        return ProjectFormModel(mode: .edit(project), service: service, cache: cache)
+        return drafts.form("project/\(projectID)") {
+            ProjectFormModel(mode: .edit(project), service: service, cache: cache)
+        }
     }
 
     // MARK: Chats
@@ -302,7 +304,7 @@ public final class ProjectPageModel {
 
     public func makeInstructionsEditor() -> ProjectInstructionsModel? {
         guard let project, project.permissions.update else { return nil }
-        return instructionsDrafts.editor(for: project) {
+        return drafts.form("instructions/\(projectID)") {
             ProjectInstructionsModel(project: project, service: service, cache: cache)
         }
     }
