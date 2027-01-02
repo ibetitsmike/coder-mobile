@@ -21,10 +21,10 @@ internal fun railWidth(windowWidth: Dp, label: Dp): Dp {
     return desired.coerceAtMost(windowWidth - paneMinWidth * 2 - paneGap - sideColumnWidth).coerceAtLeast(railMinWidth)
 }
 
-// As the figure of the closed Duo when its bar stepped aside (BottomBar.swift).
-internal const val peekScale = 1.05f
-private val peekStart = 2.dp
-private val peekSink = 26.dp
+// Larger than in the phone's bar. The left side is just past the window's edge, and both eyes are well in view.
+internal const val peekScale = 1.4f
+private val peekStart = (-26).dp
+private val peekSink = 21.dp
 
 /**
  * The figure that looks over the window's bottom edge. [start] is where its frame begins and [sink] how far
@@ -41,7 +41,8 @@ internal fun railFigure(windowHeight: Dp, top: Dp, bottom: Dp, buttons: Dp, cont
     // Always with the room to rise, or the figure would leave when a chat needs the user.
     if (windowHeight - top - content < maxOf(bottom, buttons + height(risen = true))) return null
     val body = figureBody(needsYou)
-    return FigurePlace(peekStart, peekSink, peekStart + body.left.dp * peekScale, body.width.dp * peekScale, height(needsYou))
+    val bodyStart = (peekStart + body.left.dp * peekScale).coerceAtLeast(0.dp)
+    return FigurePlace(peekStart, peekSink, bodyStart, peekStart + body.right.dp * peekScale - bodyStart, height(needsYou))
 }
 
 internal fun paneSplit(

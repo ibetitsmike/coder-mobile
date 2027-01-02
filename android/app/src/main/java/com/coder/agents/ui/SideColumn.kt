@@ -52,7 +52,7 @@ internal fun SideColumn(
                     }
                 }
                 if (onShare != null) IconButton(onClick = onShare, modifier = Modifier.size(48.dp)) {
-                    Icon(painterResource(R.drawable.ic_action_share), stringResource(R.string.action_share),
+                    Icon(painterResource(R.drawable.ic_share_nodes), stringResource(R.string.action_share),
                         Modifier.size(20.dp), tint = colors.contentSecondary)
                 }
             }

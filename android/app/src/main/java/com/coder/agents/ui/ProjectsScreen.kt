@@ -209,9 +209,17 @@ private fun ProjectItem(
         row.project.name,
         row.project.description.ifBlank { null },
     ).joinToString(", ")
+    val wide = LocalWideHeader.current != null
     val value = buildString {
         if (row.pinned) append(stringResource(R.string.projects_pinned)).append(". ")
         append(activityLabel(row.activity, spoken = true)).append(". ")
+        // The row shows these beside what needs the user.
+        if (wide && row.activity.kind != ProjectActivityKind.Unread && row.unread > 0) {
+            append(pluralStringResource(R.plurals.projects_a11y_unread, row.unread, row.unread)).append(". ")
+        }
+        if (wide && row.chats != null && row.chats > 0) {
+            append(pluralStringResource(R.plurals.projects_page_chats_count, row.chats, row.chats)).append(". ")
+        }
         membersText(row.project)?.let { append(it).append(". ") }
         row.lastActivityAt?.let {
             append(stringResource(R.string.projects_last_activity, relativeTime(it, now))).append(". ")
@@ -224,7 +232,8 @@ private fun ProjectItem(
             contentDescription = "${summary.trimEnd('.')}. $description"
             if (current) selected = true
         }) {
-        Row(Modifier.fillMaxWidth().heightIn(min = 72.dp).padding(start = 16.dp, end = 12.dp, top = 12.dp, bottom = 12.dp),
+        if (LocalWideHeader.current != null) WideProjectRow(row)
+        else Row(Modifier.fillMaxWidth().heightIn(min = 72.dp).padding(start = 16.dp, end = 12.dp, top = 12.dp, bottom = 12.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
             IconTile(row.project.name, row.project.icon, size = 40.dp)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -256,6 +265,48 @@ private fun ProjectItem(
                         else scope.launch { action.run(pins, row, rows.map { it.project.id }, message, snackbar) }
                     })
             }
+        }
+    }
+}
+
+/** The name and the counts. The description is on the project's page. */
+@Composable
+private fun WideProjectRow(row: ProjectRow) {
+    val colors = CoderTheme.colors
+    val type = CoderTheme.type
+    Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(start = 12.dp, end = 16.dp, top = 8.dp, bottom = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+        IconTile(row.project.name, row.project.icon, size = 24.dp)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(row.project.name, style = type.listTitle, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false))
+                if (row.pinned) Icon(painterResource(R.drawable.ic_action_pin), null, Modifier.size(12.dp),
+                    tint = colors.contentSecondary)
+            }
+            val chats = when (row.chats) {
+                null -> null
+                0 -> stringResource(R.string.projects_activity_none)
+                else -> pluralStringResource(R.plurals.projects_page_chats_count, row.chats, row.chats)
+            }
+            val shared = row.project.memberCount > 0 && !row.project.ownerOnly
+            if (chats != null || shared) Row(verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                if (chats != null) Text(if (shared) "$chats ·" else chats, Modifier.weight(1f, fill = false), style = type.caption, color = colors.contentSecondary,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (shared) Icon(painterResource(R.drawable.ic_shared), null, Modifier.size(12.dp), tint = colors.contentSecondary)
+            }
+        }
+        when (row.activity.kind) {
+            ProjectActivityKind.NeedsAttention ->
+                Icon(painterResource(R.drawable.ic_needs_you), null, Modifier.size(16.dp), tint = colors.contentWarning)
+            ProjectActivityKind.Thinking -> CoderSpinner(size = 14.dp)
+            else -> {}
+        }
+        val unread = if (row.chats == null && row.activity.kind == ProjectActivityKind.Unread) row.activity.count else row.unread
+        if (unread > 0) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(unread.toString(), style = type.listTitle)
+            Box(Modifier.size(8.dp).background(colors.contentLink, CircleShape))
         }
     }
 }

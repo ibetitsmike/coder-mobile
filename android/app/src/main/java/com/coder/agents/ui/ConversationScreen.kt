@@ -216,19 +216,17 @@ internal fun ConversationScreen(view: ConversationView, onBack: (() -> Unit)?, o
                 } else if (onBack != null) BackButton(onBack)
             },
             actions = {
-                val panel = @Composable {
-                    if (onPanel != null) IconButton(onClick = { onPanel() },
-                        colors = if (panelOpen) IconButtonDefaults.iconButtonColors(containerColor = colors.surfaceSelected,
-                            contentColor = colors.contentPrimary) else IconButtonDefaults.iconButtonColors()) {
-                        Icon(painterResource(R.drawable.ic_git_panel), stringResource(if (panelOpen) R.string.git_close else R.string.git_open))
-                    }
-                }
                 val wide = LocalWideHeader.current != null
-                if (!wide) panel()
+                val panelLabel = stringResource(if (panelOpen) R.string.git_close else R.string.git_open)
+                if (!wide && onPanel != null) IconButton(onClick = { onPanel() },
+                    colors = if (panelOpen) IconButtonDefaults.iconButtonColors(containerColor = colors.surfaceSelected,
+                        contentColor = colors.contentPrimary) else IconButtonDefaults.iconButtonColors()) {
+                    Icon(painterResource(R.drawable.ic_git_panel), panelLabel)
+                }
                 if (onActions != null) IconButton(onClick = onActions) {
                     Icon(painterResource(R.drawable.ic_more), stringResource(R.string.action_more))
                 }
-                if (wide) panel()
+                if (wide && onPanel != null) RoundButton(R.drawable.ic_git_panel, panelLabel, onClick = onPanel)
             },
             title = {
                 Column {

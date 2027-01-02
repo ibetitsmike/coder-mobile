@@ -1079,7 +1079,8 @@ private fun ChatList(
                 }
                 fun section(heading: Int, rows: List<ChatSummary>) {
                     item(key = heading) {
-                        Text(stringResource(heading).uppercase(), style = type.mono, color = colors.contentSecondary,
+                        val wide = LocalWideHeader.current != null
+                        Text(stringResource(heading).let { if (wide) it else it.uppercase() }, style = if (wide) type.label else type.mono, color = colors.contentSecondary,
                             modifier = Modifier.padding(horizontal = itemMargin).padding(start = 12.dp, top = 18.dp, bottom = 8.dp)
                                 .semantics { heading() })
                     }

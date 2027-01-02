@@ -37,7 +37,9 @@ import androidx.compose.ui.unit.dp
 import com.coder.agents.R
 import com.coder.agents.ui.theme.CoderTheme
 
-private val railGap = 14.dp
+private val railGap = 12.dp
+// Between the close button and the first place. It scrolls away with the places.
+private val railStart = 44.dp
 private val railTarget = 48.dp
 private val placeIcon = 32.dp
 private val placeGap = 4.dp
@@ -46,7 +48,7 @@ private val railBottom = 8.dp
 
 /** The height of everything in the rail. In a lower window the places scroll. */
 internal fun railContent(places: Int, labelHeight: Dp): Dp =
-    railTop + railTarget + (railGap + placeIcon + placeGap + labelHeight) * places + railBottom
+    railTop + railTarget + railStart + (placeIcon + placeGap + labelHeight) * places + railGap * (places - 1) + railBottom
 
 @Composable
 internal fun railLabelStyle(tabs: List<HomeTab>, width: Dp): TextStyle {
@@ -68,10 +70,9 @@ internal fun HomeRail(
     onSelect: (HomeTab) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Column(modifier.fillMaxHeight().padding(top = railTop, bottom = railBottom), horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(railGap)) {
+    Column(modifier.fillMaxHeight().padding(top = railTop, bottom = railBottom), horizontalAlignment = Alignment.CenterHorizontally) {
         RoundButton(R.drawable.ic_cross, stringResource(R.string.rail_close), onClick = onClose)
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).selectableGroup(),
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(top = railStart).selectableGroup(),
             verticalArrangement = Arrangement.spacedBy(railGap)) {
             tabs.forEachIndexed { index, tab ->
                 RailPlace(tab, tab == selected, style, tab.needsYouLabel(needsYou)) {
