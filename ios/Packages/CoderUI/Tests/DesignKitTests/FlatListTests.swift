@@ -1,5 +1,6 @@
 @testable import DesignKit
 import Foundation
+import SwiftUI
 import Testing
 
 @Suite("Flat lists")
@@ -36,11 +37,45 @@ struct FlatListTests {
     }
 
     @Test("The logo goes when the title needs its room, and for the demo's badge")
-    func theLogoGoesFirst() {
-        let room = PageHeader.leadingRoom(windowWidth: 390, buttons: 2)
-        #expect(PageHeader.showsLogo(titleWidth: 112, room: room, isDemo: false))
-        #expect(!PageHeader.showsLogo(titleWidth: 112, room: room, isDemo: true))
-        #expect(!PageHeader.showsLogo(titleWidth: 112, room: PageHeader.leadingRoom(windowWidth: 320, buttons: 2), isDemo: false))
-        #expect(PageHeader.leadingRoom(windowWidth: 320, buttons: 0) > PageHeader.leadingRoom(windowWidth: 320, buttons: 1))
+    @MainActor func theLogoGoesFirst() {
+        let room = HeaderRow.leadingRoom(windowWidth: 390, buttons: 2)
+        #expect(HeaderRow.showsLogo(titleWidth: 112, room: room, isDemo: false))
+        #expect(!HeaderRow.showsLogo(titleWidth: 112, room: room, isDemo: true))
+        #expect(!HeaderRow.showsLogo(titleWidth: 112, room: HeaderRow.leadingRoom(windowWidth: 320, buttons: 2), isDemo: false))
+        #expect(HeaderRow.leadingRoom(windowWidth: 320, buttons: 0) > HeaderRow.leadingRoom(windowWidth: 320, buttons: 1))
+    }
+
+    // The regions are what a Duo reports for its clock and signs.
+    @Test("Beside the status bar the title stands in the row only where the longest one fits")
+    @MainActor func theTitleBesideTheStatusBar() {
+        let places = ["Agents", "Projects", "Automations", "Workspaces"]
+        func isBelow(_ width: CGFloat, _ occlusions: [CGRect], badge: CGFloat = 0, text: DynamicTypeSize = .large) -> Bool {
+            HeaderRow.titleIsBelow(
+                longestTitle: places.map { HeaderRow.width(of: $0, textSize: text) }.max() ?? 0, badge: badge,
+                statusBarRowEnd: StatusBarRow.end(windowWidth: width, occlusions: occlusions)
+            )
+        }
+        let upright = [CGRect(x: 525, y: 0, width: 144, height: 82)]
+        let closed = [CGRect(x: 399.7, y: 29.3, width: 37, height: 37), CGRect(x: 266, y: 0, width: 200, height: 82)]
+        #expect(!isBelow(669, upright))
+        #expect(!isBelow(669, upright, badge: 80))
+        #expect(!isBelow(669, upright, text: .accessibility5))
+        #expect(isBelow(466, closed))
+        #expect(isBelow(466, closed, text: .accessibility5))
+        // A row that ends where the title alone fits, but not with the badge or larger text.
+        let between = [CGRect(x: 340, y: 0, width: 126, height: 82)]
+        #expect(!isBelow(466, between))
+        #expect(isBelow(466, between, badge: 80))
+        #expect(isBelow(466, between, text: .accessibility5))
+        // Turned to its side, the closed Duo has the camera at the start of the row.
+        #expect(isBelow(678, [CGRect(x: 0, y: 0, width: 84, height: 82)]))
+        #expect(isBelow(466, []))
+    }
+
+    @Test("What was read in another width does not count")
+    func aStaleRowEnd() {
+        let row = StatusBarRow(windowWidth: 669, end: 525)
+        #expect(row.end(in: 669) == 525)
+        #expect(row.end(in: 466) == nil)
     }
 }

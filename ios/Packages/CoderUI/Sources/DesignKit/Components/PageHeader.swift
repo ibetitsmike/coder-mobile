@@ -35,44 +35,7 @@ public struct PageHeader: ToolbarContent {
     let title: String
     let search: Search?
     let filter: Filter?
-    @Environment(\.sharesBarRowWithStatusBar) private var sharesBarRowWithStatusBar
-    @Environment(\.exitDemo) private var exitDemo
-    @Environment(\.accountBadge) private var badge
-    @Environment(\.windowWidth) private var windowWidth
-    @Environment(\.dynamicTypeSize) private var textSize
-
-    private static let titleSize: CGFloat = 20
-    private static let logoGap: CGFloat = 14
-    private static let logoWidth = CoderLogoMark.size.width + logoGap
-
-    /// What the buttons leave for the logo and the title. The system's glass
-    /// is 52 wide for each button of the pill, 12 from the picture's.
-    static func leadingRoom(windowWidth: CGFloat, buttons: Int, windowControls: CGFloat = 0) -> CGFloat {
-        let pill = buttons == 0 ? 0 : CGFloat(buttons) * 52 + CoderMetrics.space12
-        return max(60, windowWidth - windowControls - 24 - CoderMetrics.space12 - pill - CoderMetrics.topBarControl - CoderMetrics.space16)
-    }
-
-    /// The logo goes before the title gets smaller (DECISIONS O19).
-    static func showsLogo(titleWidth: CGFloat, room: CGFloat, isDemo: Bool) -> Bool {
-        !isDemo && logoWidth + titleWidth <= room
-    }
-
-    private var room: CGFloat {
-        Self.leadingRoom(windowWidth: windowWidth, buttons: (search == nil ? 0 : 1) + (filter == nil ? 0 : 1),
-                         windowControls: UIDevice.current.userInterfaceIdiom == .pad ? 56 : 0)
-    }
-
-    /// The badge with its icon and the gap after it.
-    private var badgeWidth: CGFloat {
-        guard let badge, let font = CoderTextStyle.meta.uiFont(min(textSize, .xxxLarge)) else { return 0 }
-        return (badge as NSString).size(withAttributes: [.font: font]).width * 13 / CoderTextStyle.meta.spec.size + 34 + CoderMetrics.space8
-    }
-
-    private var titleWidth: CGFloat {
-        guard let font = CoderTextStyle.rowTitle.uiFont(min(textSize, .xxxLarge)) else { return 0 }
-        // The header's weight is a little wider.
-        return (title as NSString).size(withAttributes: [.font: font]).width * 1.03 * Self.titleSize / CoderTextStyle.rowTitle.spec.size
-    }
+    private let row = HeaderRow()
 
     public init(title: String, search: Search? = nil, filter: Filter? = nil) {
         self.title = title
@@ -85,21 +48,22 @@ public struct PageHeader: ToolbarContent {
         ToolbarItem(placement: .principal) {
             Color.clear.frame(width: 1, height: 1).accessibilityHidden(true)
         }
-        if sharesBarRowWithStatusBar {
-            // The closed Duo has the title below the bar.
-            if exitDemo != nil {
+        if row.titleIsBelow(title) {
+            if row.isDemo {
                 ToolbarItem(placement: .topBarLeading) { ExitDemoBadge(showsIcon: false) }
                     .sharedBackgroundVisibility(.hidden)
             }
         } else {
             ToolbarItem(placement: .topBarLeading) {
-                let isDemo = exitDemo != nil
-                let showsLogo = Self.showsLogo(titleWidth: titleWidth, room: room, isDemo: isDemo)
-                HStack(spacing: isDemo ? CoderMetrics.space8 : Self.logoGap) {
+                let isDemo = row.isDemo
+                let room = row.room(buttons: (search == nil ? 0 : 1) + (filter == nil ? 0 : 1))
+                let titleWidth = row.width(of: title)
+                let showsLogo = HeaderRow.showsLogo(titleWidth: titleWidth, room: room, isDemo: isDemo)
+                HStack(spacing: isDemo ? CoderMetrics.space8 : HeaderRow.logoGap) {
                     if showsLogo { CoderLogoMark() }
                     ExitDemoBadge()
                     Text(verbatim: title)
-                        .font(.custom(CoderFonts.Face.uiSemibold.name, size: Self.titleSize, relativeTo: .body))
+                        .font(.custom(CoderFonts.Face.uiSemibold.name, size: HeaderRow.titleSize, relativeTo: .body))
                         .foregroundStyle(CoderColor.contentPrimary)
                         .lineLimit(1)
                         .minimumScaleFactor(0.6)
@@ -109,7 +73,7 @@ public struct PageHeader: ToolbarContent {
                 }
                 // The bar gives a flexible title no width, and moves its
                 // buttons into a menu for one that is too wide.
-                .frame(width: min(room, titleWidth + (isDemo ? badgeWidth : showsLogo ? Self.logoWidth : 0)), alignment: .leading)
+                .frame(width: min(room, titleWidth + (isDemo ? row.badgeWidth : showsLogo ? HeaderRow.logoWidth : 0)), alignment: .leading)
                 .padding(.leading, !isDemo ? CoderMetrics.space8 : 0)
             }
             .sharedBackgroundVisibility(.hidden)
@@ -138,6 +102,84 @@ public struct PageHeader: ToolbarContent {
     }
 }
 
+extension EnvironmentValues {
+    /// The titles of the places of the bar. Their headers decide together where the title stands, so it
+    /// does not jump from one place to the next.
+    @Entry public var placeTitles: [String] = []
+}
+
+/// What fits beside the buttons of a `PageHeader`.
+@MainActor
+struct HeaderRow: DynamicProperty {
+    @Environment(\.sharesBarRowWithStatusBar) private var sharesBarRowWithStatusBar
+    @Environment(\.statusBarRowEnd) private var statusBarRowEnd
+    @Environment(\.placeTitles) private var placeTitles
+    @Environment(\.exitDemo) private var exitDemo
+    @Environment(\.accountBadge) private var badge
+    @Environment(\.windowWidth) private var windowWidth
+    @Environment(\.dynamicTypeSize) private var textSize
+
+    static let titleSize: CGFloat = 20
+    static let logoGap: CGFloat = 14
+    static let logoWidth = CoderLogoMark.size.width + logoGap
+
+    var isDemo: Bool { exitDemo != nil }
+
+    /// What the buttons leave for the logo and the title. The system's glass
+    /// is 52 wide for each button of the pill, 12 from the picture's.
+    static func leadingRoom(windowWidth: CGFloat, buttons: Int, windowControls: CGFloat = 0) -> CGFloat {
+        let pill = buttons == 0 ? 0 : CGFloat(buttons) * 52 + CoderMetrics.space12
+        return max(60, windowWidth - windowControls - 24 - CoderMetrics.space12 - pill - CoderMetrics.topBarControl - CoderMetrics.space16)
+    }
+
+    /// The same where the status bar starts at `end`. The buttons end there without a margin.
+    static func leadingRoom(statusBarRowEnd end: CGFloat, buttons: Int) -> CGFloat {
+        leadingRoom(windowWidth: end + CoderMetrics.space12, buttons: buttons)
+    }
+
+    /// The logo goes before the title gets smaller (DECISIONS O19).
+    static func showsLogo(titleWidth: CGFloat, room: CGFloat, isDemo: Bool) -> Bool {
+        !isDemo && logoWidth + titleWidth <= room
+    }
+
+    /// Beside the status bar the title stands in the row only where the longest one fits whole.
+    static func titleIsBelow(longestTitle: CGFloat, badge: CGFloat, statusBarRowEnd: CGFloat?) -> Bool {
+        guard let statusBarRowEnd else { return true }
+        return badge + longestTitle > leadingRoom(statusBarRowEnd: statusBarRowEnd, buttons: 2)
+    }
+
+    /// The title is the system's large one below the bar.
+    func titleIsBelow(_ title: String) -> Bool {
+        sharesBarRowWithStatusBar && Self.titleIsBelow(
+            longestTitle: (placeTitles + [title]).map(width(of:)).max() ?? 0, badge: isDemo ? badgeWidth : 0,
+            statusBarRowEnd: statusBarRowEnd
+        )
+    }
+
+    func room(buttons: Int) -> CGFloat {
+        if sharesBarRowWithStatusBar, let statusBarRowEnd {
+            return Self.leadingRoom(statusBarRowEnd: statusBarRowEnd, buttons: buttons)
+        }
+        return Self.leadingRoom(
+            windowWidth: windowWidth, buttons: buttons, windowControls: UIDevice.current.userInterfaceIdiom == .pad ? 56 : 0
+        )
+    }
+
+    /// The badge with its icon and the gap after it.
+    var badgeWidth: CGFloat {
+        guard let badge, let font = CoderTextStyle.meta.uiFont(min(textSize, .xxxLarge)) else { return 0 }
+        return (badge as NSString).size(withAttributes: [.font: font]).width * 13 / CoderTextStyle.meta.spec.size + 34 + CoderMetrics.space8
+    }
+
+    func width(of title: String) -> CGFloat { Self.width(of: title, textSize: textSize) }
+
+    static func width(of title: String, textSize: DynamicTypeSize) -> CGFloat {
+        guard let font = CoderTextStyle.rowTitle.uiFont(min(textSize, .xxxLarge)) else { return 0 }
+        // The header's weight is a little wider.
+        return (title as NSString).size(withAttributes: [.font: font]).width * 1.03 * titleSize / CoderTextStyle.rowTitle.spec.size
+    }
+}
+
 extension View {
     /// The title of a page with `PageHeader`, the system's large title where
     /// the bar has no room for it.
@@ -149,12 +191,61 @@ extension View {
 private struct PageHeaderTitle: ViewModifier {
     let title: String
     let isInline: Bool
-    @Environment(\.sharesBarRowWithStatusBar) private var sharesBarRowWithStatusBar
+    private let row = HeaderRow()
+    @Environment(\.windowWidth) private var windowWidth
+
+    init(title: String, isInline: Bool) {
+        self.title = title
+        self.isInline = isInline
+    }
 
     func body(content: Content) -> some View {
+        let isLarge = row.titleIsBelow(title) && !isInline
         content
             .navigationTitle(title)
-            .navigationBarTitleDisplayMode(sharesBarRowWithStatusBar && !isInline ? .large : .inline)
+            .navigationBarTitleDisplayMode(isLarge ? .large : .inline)
+            .background { LargeTitleOpener(width: isLarge ? windowWidth : 0).accessibilityHidden(true) }
+    }
+}
+
+/// Opens the large title again after a Duo was folded or turned. The system leaves it closed over a list
+/// that stands at its top, so the page had no title until the user pulled the list down.
+private struct LargeTitleOpener: UIViewControllerRepresentable {
+    /// The window's width, 0 without a large title.
+    let width: CGFloat
+
+    func makeUIViewController(context: Context) -> Controller { Controller() }
+
+    func updateUIViewController(_ controller: Controller, context: Context) { controller.width = width }
+
+    final class Controller: UIViewController {
+        var width: CGFloat = 0 {
+            didSet {
+                guard width != oldValue, width > 0, oldValue > 0 || hasAppeared else { return }
+                // After the bar has its new height.
+                Task { [weak self] in
+                    try? await Task.sleep(for: .milliseconds(600))
+                    self?.open()
+                }
+            }
+        }
+        private var hasAppeared = false
+
+        override func viewDidAppear(_ animated: Bool) {
+            super.viewDidAppear(animated)
+            hasAppeared = true
+        }
+
+        private func open() {
+            guard width > 0, viewIfLoaded?.window != nil, let navigation = navigationController,
+                  let page = navigation.topViewController?.viewIfLoaded, let list = Self.list(in: page),
+                  list.contentOffset.y <= -list.adjustedContentInset.top + 1 else { return }
+            navigation.navigationBar.sizeToFit()
+        }
+
+        private static func list(in view: UIView) -> UIScrollView? {
+            view as? UICollectionView ?? view.subviews.lazy.compactMap(list(in:)).first
+        }
     }
 }
 

@@ -748,8 +748,10 @@ switcher (O9).
 
 On iOS:
 
-- On the closed Duo the header has no room for the title, so it is the large title
-  below the header there.
+- On a Duo the clock and the signs can stand in the row of the header. The system tells where
+  they start, and the buttons end there. The title stands in the row where the longest title of
+  the four pages fits beside search and filter, as on the open Duo held upright (product owner,
+  2027-01-02). Otherwise, as on the closed Duo, it is the large title below on all four.
 - An iPad window below 700 pt has the same bar at the bottom as an iPhone (product owner,
   2027-01-02), also where the system would put the tabs at the top.
 - On the closed Duo the system's bar shrinks while the user scrolls down, to the open tab and
