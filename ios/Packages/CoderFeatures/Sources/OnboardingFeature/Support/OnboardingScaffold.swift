@@ -64,6 +64,9 @@ struct OnboardingScaffold<Content: View, Actions: View>: View {
 /// to the rounded corners even when the row background is clear, so wrapped
 /// free text that ends a section belongs in the section footer.
 struct OnboardingListScaffold<Content: View, Actions: View>: View {
+    /// The cards are outlines that the rows draw with `outlinedCardRow`. Then everything
+    /// is a row: a plain list keeps section headers and footers in sight while it scrolls.
+    var outlinesCards = false
     @ViewBuilder var content: Content
     @ViewBuilder var actions: Actions
     @State private var contentHeight: CGFloat = 0
@@ -75,7 +78,13 @@ struct OnboardingListScaffold<Content: View, Actions: View>: View {
         let scrollsActions = dynamicTypeSize.isAccessibilitySize
         List {
             content
-            if scrollsActions {
+            if scrollsActions, outlinesCards {
+                // Each action is a row of its own: a row with two buttons runs both.
+                Group { actions }
+                    .frame(maxWidth: 560)
+                    .frame(maxWidth: .infinity)
+                    .plainListRow(top: CoderMetrics.space12)
+            } else if scrollsActions {
                 // A footer, not a row: a row with two buttons runs both.
                 Section {} footer: {
                     VStack(spacing: CoderMetrics.space12) { actions }
@@ -85,11 +94,10 @@ struct OnboardingListScaffold<Content: View, Actions: View>: View {
                 }
             }
         }
-        .listStyle(.insetGrouped)
+        .modifier(OnboardingListStyle(outlinesCards: outlinesCards))
         .onScrollGeometryChange(for: CGFloat.self) { $0.contentSize.height } action: { contentHeight = $1 }
         .scrollContentBackground(.hidden)
         .scrollBounceBehavior(.basedOnSize)
-        .listSectionSpacing(CoderMetrics.space24)
         .contentMargins(.top, 0, for: .scrollContent)
         .environment(\.defaultMinListRowHeight, 0)
         .safeAreaInset(edge: .bottom) {
@@ -114,6 +122,22 @@ struct OnboardingListScaffold<Content: View, Actions: View>: View {
 /// The inset grouped list's own margin is 16 pt; onboarding text sits at 24 pt (docs/09).
 let onboardingTextInset = CoderMetrics.onboardingMargin - CoderMetrics.listMargin
 
+private struct OnboardingListStyle: ViewModifier {
+    let outlinesCards: Bool
+
+    func body(content: Content) -> some View {
+        if outlinesCards {
+            // A grouped list would clip the outlines. The margin is the grouped list's.
+            content.listStyle(.plain)
+                .contentMargins(.horizontal, CoderMetrics.listMargin, for: .scrollContent)
+                .listSectionMargins(.vertical, 0)
+        } else {
+            content.listStyle(.insetGrouped)
+                .listSectionSpacing(CoderMetrics.space24)
+        }
+    }
+}
+
 /// The height that shows all of an `OnboardingListScaffold`, without the safe area.
 struct OnboardingListHeight: PreferenceKey {
     static let defaultValue: CGFloat = 0
@@ -129,6 +153,24 @@ extension View {
             .listRowBackground(Color.clear)
             .listRowSeparator(.hidden)
             .listRowInsets(EdgeInsets(top: top, leading: Self.plainRowInset, bottom: bottom, trailing: Self.plainRowInset))
+    }
+
+    /// A row of an outlined card, as wide as the text around it. `top` is the space over the card.
+    func outlinedCardRow(_ position: CardPosition, top: CGFloat = 0) -> some View {
+        let verticalInset: CGFloat = 10
+        let horizontalInset = onboardingTextInset + CoderMetrics.space16
+        return self
+            .frame(minHeight: CoderMetrics.rowMinHeight - 2 * verticalInset)
+            .listRowInsets(EdgeInsets(
+                top: top + verticalInset, leading: horizontalInset,
+                bottom: verticalInset, trailing: horizontalInset
+            ))
+            .listRowBackground(
+                CardRowBackground(position, cornerRadius: 10)
+                    .padding(.top, top)
+                    .padding(.horizontal, onboardingTextInset)
+            )
+            .listRowSeparator(.hidden)
     }
 
     /// Section header or footer text, moved from the system's 20 pt text

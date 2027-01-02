@@ -26,17 +26,21 @@ public struct CardRowBackground: View {
     let position: CardPosition
     let isSelected: Bool
     let surface: Color
+    let cornerRadius: CGFloat
 
     /// `surface` is what the card lies on.
-    public init(_ position: CardPosition, isSelected: Bool = false, on surface: Color = CoderColor.surfacePrimary) {
+    public init(
+        _ position: CardPosition, isSelected: Bool = false, on surface: Color = CoderColor.surfacePrimary, cornerRadius: CGFloat = 14
+    ) {
         self.position = position
         self.surface = surface
         self.isSelected = isSelected
+        self.cornerRadius = cornerRadius
     }
 
     public var body: some View {
-        let edge = CardEdge(position: position)
-        CardEdge(position: position, isArea: true).fill(isSelected ? CoderColor.surfaceSecondary : surface)
+        let edge = CardEdge(position: position, radius: cornerRadius)
+        CardEdge(position: position, radius: cornerRadius, isArea: true).fill(isSelected ? CoderColor.surfaceSecondary : surface)
             .overlay { edge.stroke(CoderColor.border, lineWidth: 1) }
             .overlay(alignment: .bottom) {
                 if !position.isBottom { CoderColor.border.frame(height: 1) }
@@ -46,8 +50,8 @@ public struct CardRowBackground: View {
 
 /// Open where the card goes on in the next row, closed as an area.
 struct CardEdge: Shape {
-    static let radius: CGFloat = 14
     let position: CardPosition
+    var radius: CGFloat = 14
     var isArea = false
 
     func path(in rect: CGRect) -> Path {
@@ -57,10 +61,10 @@ struct CardEdge: Shape {
         )
         // Its two sides alone have nothing between them to fill.
         if isArea, position == .middle { return Path(box) }
-        let top = position.isTop ? Self.radius : 0
-        let bottom = position.isBottom ? Self.radius : 0
+        let top = position.isTop ? radius : 0
+        let bottom = position.isBottom ? radius : 0
         var path = Path()
-        if position == .only { return Path(roundedRect: box, cornerRadius: Self.radius) }
+        if position == .only { return Path(roundedRect: box, cornerRadius: radius) }
         if position.isBottom {
             path.move(to: CGPoint(x: box.maxX, y: box.minY))
             path.addArc(tangent1End: CGPoint(x: box.maxX, y: box.maxY), tangent2End: CGPoint(x: box.minX, y: box.maxY), radius: bottom)
