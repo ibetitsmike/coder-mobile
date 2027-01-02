@@ -46,6 +46,8 @@ struct RegularShellFrame<Column: View, Content: View>: View {
     var showList: (() -> Void)?
     var listBadge: String?
     var create: ShellCreate?
+    /// A preview at full size leaves only its own buttons in the column.
+    var isFullPreview = false
     let onSelect: (BottomBarTab) -> Void
     /// Between the picture and the button that creates.
     @ViewBuilder var column: Column
@@ -105,15 +107,17 @@ struct RegularShellFrame<Column: View, Content: View>: View {
 
     private var sideColumn: some View {
         VStack(spacing: CoderMetrics.space12) {
-            VStack(spacing: 0) {
-                AccountButton(detail: .picture)
-                // Without its symbol it fits the column, which does not grow with the text.
-                ExitDemoBadge(showsIcon: false)
+            if !isFullPreview {
+                VStack(spacing: 0) {
+                    AccountButton(detail: .picture)
+                    // Without its symbol it fits the column, which does not grow with the text.
+                    ExitDemoBadge(showsIcon: false)
+                }
+                .dynamicTypeSize(...DynamicTypeSize.large)
             }
-            .dynamicTypeSize(...DynamicTypeSize.large)
             column
             Spacer(minLength: 0)
-            if let create {
+            if let create, !isFullPreview {
                 Button(action: create.action) {
                     Image(systemName: create.systemImage)
                         .font(.system(size: 18, weight: .medium))

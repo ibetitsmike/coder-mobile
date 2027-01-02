@@ -6,10 +6,10 @@ import UIKit
 /// two apart in the simulator, where a keyboard is always connected.
 @MainActor
 @Observable
-final class SoftwareKeyboard {
-    static let shared = SoftwareKeyboard()
+public final class SoftwareKeyboard {
+    public static let shared = SoftwareKeyboard()
 
-    private(set) var isShown = false
+    public private(set) var isShown = false
     @ObservationIgnored private var observers: [any NSObjectProtocol] = []
 
     /// Taller than the shortcuts bar, shorter than any software keyboard.

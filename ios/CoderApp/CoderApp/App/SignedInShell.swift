@@ -312,6 +312,9 @@ struct SignedInShell: View {
                 }
             }
         }
+        .onChange(of: FullPreviewPlace(chatID: visibleChatID, isFull: isFullPreview)) { old, new in
+            if old.mustEnd(before: new) { isPanelExpanded = false }
+        }
         // A dialog's "Go to workspace parameters": the workspace's detail
         // takes the request and opens the form.
         .onChange(of: session.workspaceActions.parametersRequest) { _, request in
@@ -564,13 +567,14 @@ struct SignedInShell: View {
     private var regularShell: some View {
         RegularShellFrame(
             tabs: barTabs, selection: barTabs.first { $0.id == place.tab },
-            needsYou: session.agentsList.needsYouCount, showsFigure: !showsKeyboard, isRailOpen: $isRailOpen, isReplacedByPanel: panelReplacesList,
-            showList: listCollapsed ? { toggleSidebar() } : nil, listBadge: sidebarBadge, create: create, onSelect: selectRegular
+            needsYou: session.agentsList.needsYouCount, showsFigure: !showsKeyboard, isRailOpen: $isRailOpen, isReplacedByPanel: panelCoversList,
+            showList: listCollapsed ? { toggleSidebar() } : nil, listBadge: sidebarBadge, create: create,
+            isFullPreview: isFullPreview, onSelect: selectRegular
         ) {
             chatColumnPill
         } content: {
             TwoPane(
-                inspector: showsInspector, isReplacedByPanel: panelReplacesList, badge: unreadBadge,
+                inspector: showsInspector, isReplacedByPanel: panelCoversList, badge: unreadBadge,
                 showsLeading: !listCollapsed, hideLeading: { if !listCollapsed { toggleSidebar() } }
             ) {
                 NavigationStack { regularList }
@@ -580,9 +584,9 @@ struct SignedInShell: View {
             .workspaceActionsPresentations(session.workspaceActions)
             .modifier(PaneKeyboard(keys: keys, hasChat: visibleChatID != nil,
                                    canCompose: place.detail == .agents || visibleChatID != nil,
-                                   hidesContent: showsInspector && isPanelExpanded,
-                                   hasSidebar: !listCollapsed && !panelReplacesList, hasInspector: showsInspector,
-                                   closeInspector: { prefersPanelOpen = false }))
+                                   hidesContent: showsInspector && isPanelExpanded, isFullPreview: isFullPreview,
+                                   hasSidebar: !listCollapsed && !panelCoversList, hasInspector: showsInspector,
+                                   closeInspector: { if isFullPreview { endFullPreview() } else { prefersPanelOpen = false } }))
             .environment(\.selectedChatID, visibleChatID)
             .environment(\.selectedWorkspaceID, workspaceID(shownWorkspace))
             .environment(\.openChatWindow, supportsMultipleWindows ? OpenPaneWindow { openInWindow(.chat($0)) } : nil)
@@ -597,7 +601,9 @@ struct SignedInShell: View {
 
     @ViewBuilder
     private var chatColumnPill: some View {
-        if let id = visibleChatID, let models = chatScreens.existing(id) {
+        if isFullPreview, let visiblePanel {
+            PreviewColumnControls(model: visiblePanel, collapse: endFullPreview)
+        } else if let id = visibleChatID, let models = chatScreens.existing(id) {
             let panel = models.panel
             let chat = models.conversation.chat
             ChatColumnPill(
@@ -714,6 +720,7 @@ struct SignedInShell: View {
 
     /// An inbox link to one of the app's own screens.
     private func openInboxLink(_ link: InboxLink) {
+        endFullPreview()
         showsInbox = false
         switch link {
         case .workspace(let owner, let name):
@@ -759,6 +766,16 @@ struct SignedInShell: View {
     private var showsInspector: Bool { prefersPanelOpen && visibleChatID != nil }
 
     private var panelReplacesList: Bool { showsInspector && PaneMetrics.panelReplacesList(in: windowWidth) }
+
+    private var visiblePanel: ChatPanelModel? { visibleChatID.flatMap(chatScreens.existing)?.panel }
+
+    private var isFullPreview: Bool { showsInspector && visiblePanel?.showsFullPreview(isExpanded: isPanelExpanded) == true }
+
+    private var panelCoversList: Bool { panelReplacesList || isFullPreview }
+
+    private func endFullPreview() {
+        if isFullPreview { isPanelExpanded = false }
+    }
 
     /// The first open page of a tab is the root beside the list, without a back button.
     private func detail(_ stack: ShellPlace.Stack, @ViewBuilder empty: () -> some View) -> some View {
@@ -899,11 +916,12 @@ struct SignedInShell: View {
     }
 
     private func toggleSidebar() {
-        guard !panelReplacesList else { return showList() }
+        guard !panelCoversList else { return showList() }
         withAnimation { listCollapsed.toggle() }
     }
 
     private func showList() {
+        endFullPreview()
         if panelReplacesList { prefersPanelOpen = false }
         listCollapsed = false
     }
@@ -1050,6 +1068,7 @@ struct SignedInShell: View {
     }
 
     private func openChat(_ id: String) {
+        endFullPreview()
         place.show(.agents)
         place.agents = [.chat(id)]
     }
@@ -1117,6 +1136,7 @@ struct SignedInShell: View {
         default: true
         }
         guard !needsAgents || session.canUseAgents != false else { return }
+        endFullPreview()
         closeLists()
         switch route {
         case .chat(let id, let voiceMode):
@@ -1233,6 +1253,7 @@ struct SignedInShell: View {
 
     private func showPlace(_ tab: TabID) {
         guard layout == .regular else { return place.show(tab) }
+        endFullPreview()
         if panelReplacesList { prefersPanelOpen = false }
         place.showList(tab)
     }

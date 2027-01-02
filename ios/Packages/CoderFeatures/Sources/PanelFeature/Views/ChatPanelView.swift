@@ -16,6 +16,7 @@ public struct ChatPanelView: View {
     let onViewWorkspace: ((Workspace) -> Void)?
     let onOpenChat: ((String) -> Void)?
     let expanded: Binding<Bool>?
+    let isTyping: Bool
     let closeSheet: (() -> Void)?
 
     /// `openFile` pushes that file's diff, for the design harness.
@@ -31,6 +32,7 @@ public struct ChatPanelView: View {
         onOpenChat: ((String) -> Void)? = nil,
         onViewWorkspace: ((Workspace) -> Void)? = nil,
         expanded: Binding<Bool>? = nil,
+        isTyping: Bool = false,
         closeSheet: (() -> Void)? = nil,
         onReview: @escaping @MainActor () -> Void
     ) {
@@ -44,6 +46,7 @@ public struct ChatPanelView: View {
         self.onOpenChat = onOpenChat
         self.onViewWorkspace = onViewWorkspace
         self.expanded = expanded
+        self.isTyping = isTyping
         self.closeSheet = closeSheet
         if let openFile { model.git.openFile = openFile }
     }
@@ -77,9 +80,11 @@ public struct ChatPanelView: View {
         .onAppear { model.git.reviewComments = onReview }
     }
 
+    private var isFullPreview: Bool { model.showsFullPreview(isExpanded: expanded?.wrappedValue == true) }
+
     private var content: some View {
         VStack(spacing: 8) {
-            if isInline { PanelTabChips(model: model) } else { tabBar }
+            if !isInline { tabBar } else if !isFullPreview { PanelTabChips(model: model) }
             switch model.effectiveTab {
             case .summary:
                 if isInline {
@@ -95,7 +100,7 @@ public struct ChatPanelView: View {
             case .terminal:
                 TerminalPanelView(model: model)
             case .preview:
-                PreviewPanelView(model: model)
+                PreviewPanelView(model: model, isInline: isInline, isFull: isFullPreview, isTyping: isTyping)
             }
         }
         .environment(\.panelExpansion, expanded)
@@ -201,6 +206,7 @@ struct AddPanelMenu: View {
                         systemImage: PanelSizeButton.systemImage(isExpanded: expansion.wrappedValue)
                     )
                 }
+                .disabled(model.previewNeedsAddress)
             }
         } label: {
             if isInline {

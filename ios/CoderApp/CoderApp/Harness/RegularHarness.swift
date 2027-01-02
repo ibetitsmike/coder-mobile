@@ -75,6 +75,7 @@ struct HarnessRegular: View {
     @State private var voiceMode: VoiceModeModel?
     @State private var sidebarHidden = false
     @SceneStorage(PanelPreference.openKey) private var prefersPanelOpen = false
+    @SceneStorage(PanelPreference.expandedKey) private var isPanelExpanded = false
     private let usage: UsageIndicatorModel?
     private let startupLogs: HarnessStartupLogs?
     private let sharing: HarnessSharing?
@@ -187,9 +188,9 @@ struct HarnessRegular: View {
     var body: some View {
         RegularShellFrame(
             tabs: BottomBarTab.allCases, selection: BottomBarTab.allCases.first { $0.id == selection },
-            needsYou: HarnessWideList.needsYou, isRailOpen: $isRailOpen, isReplacedByPanel: panelReplacesList,
+            needsYou: HarnessWideList.needsYou, isRailOpen: $isRailOpen, isReplacedByPanel: panelReplacesList || isFullPreview,
             showList: sidebarHidden ? { toggleSidebar() } : nil,
-            create: ShellCreate(title: "New chat", systemImage: "square.and.pencil", action: {}), onSelect: { selection = $0.id }
+            create: ShellCreate(title: "New chat", systemImage: "square.and.pencil", action: {}), isFullPreview: isFullPreview, onSelect: { selection = $0.id }
         ) { pill } content: { content }
         .task { await usage?.observe(username: UsageHarness.username) }
         .environment(\.selectedChatID, agents.activeChatID)
@@ -236,7 +237,9 @@ struct HarnessRegular: View {
     }
 
     @ViewBuilder private var pill: some View {
-        if [.chats, .panel, .overview].contains(variant) {
+        if isFullPreview {
+            PreviewColumnControls(model: panel) { isPanelExpanded = false }
+        } else if [.chats, .panel, .overview].contains(variant) {
             ChatColumnPill(
                 workspace: panel.workspacePill.map { status in
                     .init(name: panel.workspaceName ?? "", systemImage: status.systemImage, statusLabel: status.label,
@@ -251,7 +254,7 @@ struct HarnessRegular: View {
         switch variant {
         case .chats, .panel, .overview:
             TwoPane(
-                inspector: prefersPanelOpen, isReplacedByPanel: panelReplacesList,
+                inspector: prefersPanelOpen, isReplacedByPanel: panelReplacesList || isFullPreview,
                 showsLeading: showsSidebar, hideLeading: { if !sidebarHidden { toggleSidebar() } }
             ) {
                 NavigationStack {
@@ -337,6 +340,10 @@ struct HarnessRegular: View {
     }
 
     private var showsSidebar: Bool { !sidebarHidden }
+
+    private var isFullPreview: Bool {
+        prefersPanelOpen && [.chats, .panel, .overview].contains(variant) && panel.showsFullPreview(isExpanded: isPanelExpanded)
+    }
 
     private var panelReplacesList: Bool {
         prefersPanelOpen && [.chats, .panel, .overview].contains(variant) && PaneMetrics.panelReplacesList(in: windowWidth)

@@ -135,6 +135,7 @@ struct ConversationWithPanel<Conversation: View>: View {
     @State private var detent: PresentationDetent
     @State private var layoutBox = LayoutBox()
     @State private var hostWidth = 0.0
+    @State private var safeBottom: CGFloat = 0
     @State private var conversationOffset = 0.0
     @State private var isVisible = false
     @Environment(\.scenePhase) private var scenePhase
@@ -184,7 +185,7 @@ struct ConversationWithPanel<Conversation: View>: View {
         let isRegular = layout == .regular
         let showsPanel = isRegular && prefersOpen
         PanelSplit(
-            showsPanel: showsPanel, replacement: replacement, preferredWidth: preferredWidth, expanded: expanded
+            showsPanel: showsPanel, replacement: replacement, preferredWidth: preferredWidth, expanded: isExpanded
         ) {
             // The chat takes its new width in one layout pass and slides from
             // where it was by an offset; an animated width would lay a long
@@ -192,8 +193,8 @@ struct ConversationWithPanel<Conversation: View>: View {
             conversation(isRegular ? $prefersOpen : compactBinding)
                 .transaction(value: showsPanel) { $0.animation = nil }
                 .offset(x: conversationOffset)
-                .opacity(showsPanel && expanded ? 0 : 1)
-                .accessibilityHidden(showsPanel && expanded)
+                .opacity(showsPanel && isExpanded ? 0 : 1)
+                .accessibilityHidden(showsPanel && isExpanded)
             if showsPanel {
                 panelCard
                     .transition(reduceMotion ? .opacity : .move(edge: .trailing))
@@ -202,8 +203,10 @@ struct ConversationWithPanel<Conversation: View>: View {
             }
         }
         .animation(.default, value: showsPanel)
-        .animation(reduceMotion ? nil : .default, value: expanded)
+        .animation(reduceMotion ? nil : .default, value: isExpanded)
+        .animation(reduceMotion ? nil : .default, value: isTypingBesidePreview)
         .onGeometryChange(for: Double.self) { $0.size.width } action: { hostWidth = $0 }
+        .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.bottom } action: { safeBottom = $0 }
         .onChange(of: toggleInspector) {
             if isRegular { prefersOpen.toggle() } else { compactBinding.wrappedValue.toggle() }
         }
@@ -256,6 +259,9 @@ struct ConversationWithPanel<Conversation: View>: View {
         .onChange(of: expanded) { _, expands in
             if expands { bridge.endTyping() }
         }
+        .onChange(of: expanded && panel.previewNeedsAddress, initial: true) { _, ends in
+            if ends { expanded = false }
+        }
         // An opened preview shows the panel, the compact sheet at full
         // height even when it was already open at medium.
         .onChange(of: panel.focusRequest) {
@@ -282,6 +288,11 @@ struct ConversationWithPanel<Conversation: View>: View {
             if runsWatchers { await panel.runGitWatcher() }
         }
     }
+
+    private var isExpanded: Bool { expanded && !panel.previewNeedsAddress }
+    private var isFullPreview: Bool { panel.showsFullPreview(isExpanded: expanded) }
+    /// The preview then reaches the keyboard.
+    private var isTypingBesidePreview: Bool { panel.effectiveTab == .preview && SoftwareKeyboard.shared.isShown }
 
     private var showsSheet: Binding<Bool> { sheetBinding ?? $localSheet }
 
@@ -314,15 +325,25 @@ struct ConversationWithPanel<Conversation: View>: View {
     }
 
     private var placement: InspectorPlacement {
-        InspectorPlacement(hostWidth: hostWidth, preferredWidth: preferredWidth, expanded: expanded)
+        InspectorPlacement(hostWidth: hostWidth, preferredWidth: preferredWidth, expanded: isExpanded)
+    }
+
+    /// A page that reached into the safe area would leave a strip free there.
+    private var cardBottom: CGFloat {
+        if isTypingBesidePreview { return 0 }
+        return isFullPreview ? max(0, CoderMetrics.space12 - safeBottom) : CoderMetrics.space12
     }
 
     private var panelCard: some View {
-        let card = RoundedRectangle(cornerRadius: 24, style: .continuous)
+        let foot: CGFloat = isTypingBesidePreview ? 0 : 24
+        let card = UnevenRoundedRectangle(
+            topLeadingRadius: 24, bottomLeadingRadius: foot, bottomTrailingRadius: foot, topTrailingRadius: 24, style: .continuous
+        )
         return ChatPanelView(
             model: panel, isInline: true, summaryAttachments: summaryAttachments,
             overview: overview, automations: automations, project: project,
-            onOpenChat: onOpenChat, onViewWorkspace: onViewWorkspace, expanded: $expanded
+            onOpenChat: onOpenChat, onViewWorkspace: onViewWorkspace, expanded: $expanded,
+            isTyping: isTypingBesidePreview
         ) { bridge.focusComposer() }
             .background(PanelFocusProbeView(box: layoutBox))
             .attachmentPresentation(attachments?.presenter)
@@ -333,9 +354,10 @@ struct ConversationWithPanel<Conversation: View>: View {
                 card.strokeBorder(inspectorFocused ? CoderColor.contentLink : CoderColor.border, lineWidth: inspectorFocused ? 2 : 1)
                     .allowsHitTesting(false)
             }
-            .padding(.vertical, CoderMetrics.space12)
-            .padding(.leading, CoderMetrics.space4)
-            .ignoresSafeArea(.container, edges: .bottom)
+            .padding(.top, CoderMetrics.space12)
+            .padding(.bottom, cardBottom)
+            .padding(.leading, isFullPreview ? CoderMetrics.space12 : CoderMetrics.space4)
+            .ignoresSafeArea(.container, edges: isFullPreview ? [] : .bottom)
             .overlay(alignment: .leading) {
                 if placement.isResizable {
                     PaneDivider(showsLine: false, reset: { storedWidth = InspectorPlacement.defaultWidth }) { delta in
@@ -375,22 +397,29 @@ private struct PanelSplit: Layout {
     var preferredWidth: CGFloat
     var expanded: Bool
 
-    /// The panel's width when it was last open.
-    func makeCache(subviews: Subviews) -> CGFloat? { nil }
-    func updateCache(_ cache: inout CGFloat?, subviews: Subviews) {}
+    struct Widths {
+        /// The panel's when it was last open.
+        var panel: CGFloat?
+        /// The chat's beside the panel. It keeps it where full size also takes the list's place.
+        var chat: CGFloat?
+    }
 
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout CGFloat?) -> CGSize {
+    func makeCache(subviews: Subviews) -> Widths { Widths() }
+    func updateCache(_ cache: inout Widths, subviews: Subviews) {}
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout Widths) -> CGSize {
         proposal.replacingUnspecifiedDimensions()
     }
 
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout CGFloat?) {
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout Widths) {
         let placement = InspectorPlacement(hostWidth: replacement?.hostWidth ?? bounds.width, preferredWidth: preferredWidth, expanded: expanded)
-        if showsPanel { cache = placement.width }
-        let panel = cache ?? placement.width
+        if showsPanel { cache.panel = placement.width }
+        if showsPanel, !expanded || cache.chat == nil { cache.chat = placement.chatWidth }
+        let panel = cache.panel ?? placement.width
         let alone = replacement.map { min(bounds.width, $0.hostWidth - $0.leadingWidth) } ?? bounds.width
         subviews.first?.place(
             at: bounds.origin,
-            proposal: ProposedViewSize(width: showsPanel ? placement.chatWidth : alone, height: bounds.height)
+            proposal: ProposedViewSize(width: showsPanel ? cache.chat : alone, height: bounds.height)
         )
         for subview in subviews.dropFirst() {
             subview.place(
@@ -428,4 +457,14 @@ enum PanelPreference {
     static let openKey = "agents.right-panel-open"
     static let widthKey = "agents.right-panel-width"
     static let expandedKey = "agents.right-panel-expanded"
+}
+
+/// Another chat never opens under a preview at full size, neither the last chat's nor its own.
+struct FullPreviewPlace: Equatable {
+    var chatID: String?
+    var isFull: Bool
+
+    func mustEnd(before next: FullPreviewPlace) -> Bool {
+        chatID != next.chatID && (isFull || next.isFull)
+    }
 }

@@ -151,6 +151,11 @@ public final class AppPreviewModel: Identifiable {
         return url.port.map { "\(host):\($0)" } ?? host
     }
 
+    var isSecure: Bool { address.flatMap { URL(string: $0.origin) }?.scheme == "https" }
+
+    /// The preview asked for its sign-in, which still runs or failed.
+    var isAtSignIn: Bool { isSigningIn || signInError != nil }
+
     public func load() async {
         guard address == nil, !isFetchingAddress else { return }
         isFetchingAddress = true
