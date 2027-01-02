@@ -1431,6 +1431,17 @@
         }
       }
     },
+    "panel.collapse.unread": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Collapse inspector, %@ unread"
+          }
+        }
+      }
+    },
     "panel.expand": {
       "extractionState": "manual",
       "localizations": {

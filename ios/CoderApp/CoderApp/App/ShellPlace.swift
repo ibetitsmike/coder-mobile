@@ -47,12 +47,35 @@ struct ShellPlace: Equatable {
     /// draft and scroll position but gets unread dots and notifications.
     var visibleChatID: String? { showsSettings ? nil : path.last?.chatID }
 
+    /// A chat or the new chat page, not a page that lies over a chat.
+    var showsMessageField: Bool { visibleChatID != nil || (detail == .agents && agents.isEmpty) }
+
     var openChatIDs: Set<String> { Set((agents + projects + automations).compactMap(\.chatID)) }
 
     /// Opens a page over the chat on screen.
     mutating func open(_ route: SignedInShell.AgentsRoute, over chatID: String) {
         guard let stack, self[keyPath: stack].last?.chatID == chatID else { return }
         self[keyPath: stack].append(route)
+    }
+
+    /// A chat that is open in the stack is gone back to, since its screens would share one model.
+    mutating func openChat(_ chatID: String, in stack: Stack) {
+        if let index = self[keyPath: stack].firstIndex(of: .chat(chatID)) {
+            self[keyPath: stack].removeSubrange((index + 1)...)
+        } else {
+            self[keyPath: stack].append(.chat(chatID))
+        }
+    }
+
+    /// Opens a new chat over its project, if that is the page on screen.
+    mutating func openChat(_ chatID: String, overProject projectID: String) -> Bool {
+        guard let stack, self[keyPath: stack].last == .project(projectID) else { return false }
+        openChat(chatID, in: stack)
+        return true
+    }
+
+    mutating func leaveProject(_ projectID: String) {
+        for stack in Self.stacks { self[keyPath: stack].removeAll { $0 == .project(projectID) } }
     }
 
     mutating func leaveWorkspace(_ route: SignedInShell.WorkspaceRoute) {

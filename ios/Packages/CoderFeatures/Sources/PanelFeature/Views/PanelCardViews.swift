@@ -41,6 +41,8 @@ struct PanelTabChips: View {
                 .hoverEffect(.highlight)
         }
         .padding(.trailing, CoderMetrics.space12)
+        // At full size beside the controls of an iPad window.
+        .containerCornerOffset(expansion?.wrappedValue == true ? .leading : [], sizeToFit: true)
         .padding(.top, CoderMetrics.space8)
         .onChange(of: inspectorFocused) { isFocused = inspectorFocused }
         .onChange(of: model.terminalPickerFocusRequest) { isFocused = true }
@@ -86,6 +88,7 @@ struct PanelTabChips: View {
 /// A round outlined button of the card, smaller than its touch target.
 struct PanelRoundIcon: View {
     let systemImage: String
+    var badge: String?
 
     var body: some View {
         Image(systemName: systemImage)
@@ -93,6 +96,11 @@ struct PanelRoundIcon: View {
             .foregroundStyle(CoderColor.contentPrimary)
             .frame(width: 34, height: 34)
             .overlay { Circle().strokeBorder(CoderColor.border) }
+            .overlay(alignment: .topTrailing) {
+                if let badge {
+                    UnreadBadge(label: badge).dynamicTypeSize(.large).offset(x: 6, y: -6).accessibilityHidden(true)
+                }
+            }
             .frame(width: CoderMetrics.touchTarget, height: CoderMetrics.touchTarget)
             .contentShape([.interaction, .hoverEffect], Circle())
     }
@@ -100,17 +108,20 @@ struct PanelRoundIcon: View {
 
 struct PanelSizeButton: View {
     @Environment(\.panelExpansion) private var expansion
+    /// At full size the chat's arrow with the unread count of the hidden list is covered.
+    @Environment(\.panelReplacement) private var replacement
 
     var body: some View {
         if let expansion {
+            let badge = expansion.wrappedValue ? replacement?.badge : nil
             let title = L10n.string(expansion.wrappedValue ? "panel.collapse" : "panel.expand")
             Button { expansion.wrappedValue.toggle() } label: {
-                PanelRoundIcon(systemImage: Self.systemImage(isExpanded: expansion.wrappedValue))
+                PanelRoundIcon(systemImage: Self.systemImage(isExpanded: expansion.wrappedValue), badge: badge)
             }
             .buttonStyle(.plain)
             .hoverEffect(.highlight)
             .help(title)
-            .accessibilityLabel(title)
+            .accessibilityLabel(badge.map { L10n.format("panel.collapse.unread", $0) } ?? title)
         }
     }
 

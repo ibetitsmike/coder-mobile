@@ -1200,9 +1200,9 @@ the pull requests. A phone's navigation bar has no room for two titles, so
 a compact sub-agent chat keeps its own title in the bar and shows a "Parent
 chat" strip under it that names the parent and opens it. The strip shows
 once the parent has loaded and not when the fetch fails, as the web hides
-the link. Opening the parent goes back when the parent chat is the screen
-under this one, so the stack does not grow on a round trip, and pushes the
-parent otherwise (from search, a link or the list).
+the link. Opening the parent goes back when the parent chat is open under
+this one (on iOS at any depth), so the stack does not grow on a round trip,
+and pushes the parent otherwise (from search, a link or the list).
 
 A phone shows no pull request pill. The bar was measured on an iPhone 17e
 with a capsule beside the title: the title kept 17 characters with one pull
@@ -3941,7 +3941,8 @@ The product owner drew the chat with its panel anew (P134 has the rest of the wi
 - **Width:** the user can drag the edge while chat and panel keep 360 pt each. In a smaller
   window each has half. Nothing lies dimmed under the panel any more.
 - **Full size** covers the chat, ends typing in the message field and takes the chat out of
-  the Tab key. A terminal keeps its keyboard.
+  the Tab key. A terminal keeps its keyboard. The button that makes the panel smaller then
+  has the unread count of the hidden list.
 - **Tabs** are chips: Overview, Git, Terminal, Preview. The round + has more terminals, apps,
   ports and full size. The first tab is called Overview on the phone too. One terminal shows
   its name, from two on there are capsules.
@@ -3951,7 +3952,8 @@ The product owner drew the chat with its panel anew (P134 has the rest of the wi
 - **Back:** a project or a workspace opened from a chat lies over the chat. Back leads to the
   chat with its draft and the panel as it was, also after folding, and on the phone. If the
   chat was archived meanwhile or another row was chosen, Back leads to the list. The phone's
-  sheet has no row for the project.
+  sheet has no row for the project. A chat that is opened again from there is gone back to, and
+  a project that is deleted there leaves the chat.
 - **Git** lists the files. A file opens the diffs of all files at its place. This differs from
   the web, which shows all diffs at once. The page closes when its file has no changes any more.
 - **Commit** writes into the message field and focuses it. In wide windows the panel stays and
