@@ -128,6 +128,8 @@ struct ConversationWithPanel<Conversation: View>: View {
     @SceneStorage(PanelPreference.expandedKey) private var expanded = false
     @Environment(\.panelReplacement) private var replacement
     @Environment(\.chatShift) private var chatShift
+    @Environment(\.isPresented) private var isPresented
+    @Environment(\.dismiss) private var dismiss
     @Environment(\.toggleInspector) private var toggleInspector
     @Environment(\.inspectorFocused) private var inspectorFocused
     /// On compact a saved open state is suppressed until the user toggles.
@@ -197,6 +199,9 @@ struct ConversationWithPanel<Conversation: View>: View {
                 .shifts(chatShift)
                 .opacity(showsPanel && isExpanded ? 0 : 1)
                 .accessibilityHidden(showsPanel && isExpanded)
+                // The hidden navigation bar leaves VoiceOver's scrub without a way back.
+                .accessibilityElement(children: .contain)
+                .accessibilityAction(.escape) { if isPresented { dismiss() } }
             if showsPanel {
                 panelCard
                     .transition(reduceMotion ? .opacity : .move(edge: .trailing))
@@ -210,7 +215,7 @@ struct ConversationWithPanel<Conversation: View>: View {
         .onGeometryChange(for: Double.self) { $0.size.width } action: { hostWidth = $0 }
         // At full size the chat is hidden, and the navigation stack is black in dark mode.
         .background(CoderColor.surfacePrimary.ignoresSafeArea())
-        .background { FullSizeBackSwipe(isFull: showsPanel && isExpanded) { expanded = false } }
+        .background { BackSwipe(step: showsPanel && isExpanded ? .leavesFullSize { expanded = false } : nil) }
         .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.bottom } action: { safeBottom = $0 }
         .onChange(of: toggleInspector) {
             if isRegular { prefersOpen.toggle() } else { compactBinding.wrappedValue.toggle() }

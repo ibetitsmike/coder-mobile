@@ -1,6 +1,7 @@
 import DesignKit
 import SwiftUI
 import UIKit
+import WebKit
 
 struct WindowTarget: Hashable, Codable {
     enum Destination: Hashable, Codable { case chat(String), workspace(String) }
@@ -16,8 +17,9 @@ extension EnvironmentValues {
 struct ShellActions {
     enum Action {
         case newChat, jump, find, agents, workspaces, settings, sidebar, inspector
-        case previousChat, nextChat, top, latest
+        case previousChat, nextChat, top, latest, back
     }
+    var canGoBack = false
     let perform: @MainActor (Action) -> Void
 }
 
@@ -49,6 +51,7 @@ struct ShellCommandButtons: View {
             command("Toggle sidebar", .sidebar, "s", [.control, .command])
             command("Toggle inspector", .inspector, "i", [.option, .command])
             Divider()
+            command("Back", .back, "[").disabled(shell?.canGoBack != true)
             command("Next chat", .nextChat, .tab, .control)
             command("Previous chat", .previousChat, .tab, [.control, .shift])
             command("Jump to top", .top, .upArrow)
@@ -108,11 +111,12 @@ struct PaneKeyboard: ViewModifier {
     let canCompose: Bool
     /// The panel at full size covers the chat, which then takes no keys.
     let hidesContent: Bool
-    /// Escape then leaves full size, unless the page has the keyboard.
-    var isFullPreview = false
     let hasSidebar: Bool
     let hasInspector: Bool
+    /// Full size first, then the panel.
     let closeInspector: () -> Void
+    /// From a page that Escape may leave.
+    let goBack: (() -> Void)?
 
     func body(content: Content) -> some View {
         content
@@ -126,7 +130,7 @@ struct PaneKeyboard: ViewModifier {
             .environment(\.cycleChat, keys.cycle)
             .environment(\.toggleInspector, keys.inspector)
             .background {
-                IdleKeyboard(keys: keys, canCompose: canCompose && !hidesContent, hasChat: hasChat && !hidesContent, isFullPreview: isFullPreview, closeInspector: hasInspector ? closeInspector : nil)
+                IdleKeyboard(keys: keys, canCompose: canCompose && !hidesContent, hasChat: hasChat && !hidesContent, isFullSize: hidesContent, closeInspector: hasInspector ? closeInspector : nil, goBack: goBack)
                 if hasSidebar || hasInspector {
                     ZStack {
                         Button("Next pane") { movePane(step: 1) }.keyboardShortcut(.tab, modifiers: [])
@@ -138,8 +142,14 @@ struct PaneKeyboard: ViewModifier {
                 }
             }
             .onKeyPress(.escape) {
-                guard keys.responder?.accessibilityIdentifier != PaneInput.terminal else { return .ignored }
-                if keys.pane != nil { keys.pane = nil } else if hasInspector { closeInspector() }
+                switch EscapeStep(focus: .init(keys.responder), hasPane: keys.pane != nil, hasInspector: hasInspector, canGoBack: goBack != nil) {
+                case .passesOn: return .ignored
+                case .endsEditing: keys.responder?.resignFirstResponder()
+                case .leavesPane: keys.pane = nil
+                case .closesInspector: closeInspector()
+                case .goesBack: goBack?()
+                case .nothing: break
+                }
                 return .handled
             }
             .onChange(of: hasSidebar) { _, open in
@@ -147,6 +157,10 @@ struct PaneKeyboard: ViewModifier {
             }
             .onChange(of: hasInspector) { _, open in
                 if !open && keys.pane == .inspector { keys.focus(.content) }
+            }
+            .onChange(of: goBack != nil) { _, canGoBack in
+                // The message field of the chat below no longer has the keys.
+                if canGoBack && keys.pane != .sidebar { keys.pane = nil }
             }
     }
 
@@ -161,6 +175,33 @@ struct PaneKeyboard: ViewModifier {
     }
 }
 
+/// What one press of Escape does where neither a dialog nor the message field took it.
+enum EscapeStep {
+    case passesOn, endsEditing, leavesPane, closesInspector, goesBack, nothing
+
+    enum Focus {
+        /// The terminal and a preview's page keep the key.
+        case ownsKeys
+        case textField, other
+
+        @MainActor
+        init(_ responder: UIView?) {
+            let isInPage = sequence(first: responder, next: { $0?.superview }).contains { $0 is WKWebView }
+            self = if isInPage || responder?.accessibilityIdentifier == PaneInput.terminal { .ownsKeys }
+                else if responder is UITextInput { .textField } else { .other }
+        }
+    }
+
+    init(focus: Focus, hasPane: Bool, hasInspector: Bool, canGoBack: Bool) {
+        self = switch focus {
+        case .ownsKeys: .passesOn
+        // Only then, since it would leave the page while the user types in it.
+        case .textField where canGoBack: .endsEditing
+        default: hasPane ? .leavesPane : hasInspector ? .closesInspector : canGoBack ? .goesBack : .nothing
+        }
+    }
+}
+
 /// Receives plain keys only when there is no editor or list with focus.
 /// A UIKit first responder also receives the first keystroke on iPadOS
 /// when Full Keyboard Access is off and SwiftUI has no focused control.
@@ -168,10 +209,11 @@ private struct IdleKeyboard: UIViewRepresentable {
     let keys: PaneKeys
     let canCompose: Bool
     let hasChat: Bool
-    let isFullPreview: Bool
+    let isFullSize: Bool
     let closeInspector: (() -> Void)?
+    let goBack: (() -> Void)?
 
-    private var takesKeys: Bool { canCompose || isFullPreview }
+    private var takesKeys: Bool { canCompose || isFullSize || goBack != nil }
 
     func makeUIView(context: Context) -> Receiver { Receiver() }
 
@@ -223,7 +265,7 @@ private struct IdleKeyboard: UIViewRepresentable {
                 super.pressesBegan(presses, with: event)
                 return
             }
-            if key.keyCode == .keyboardEscape, let close = owner.closeInspector {
+            if key.keyCode == .keyboardEscape, let close = owner.closeInspector ?? owner.goBack {
                 close()
             } else if !owner.canCompose {
                 super.pressesBegan(presses, with: event)

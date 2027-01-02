@@ -163,11 +163,11 @@ struct SignedInShell: View {
         // Here and not on the tabs, because a keyboard can close after the layout changed.
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in showsKeyboard = windowAnchor.isEditing }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in showsKeyboard = false }
-        .focusedSceneValue(\.shellCommands, ShellActions(perform: perform))
+        .focusedSceneValue(\.shellCommands, shellActions)
         // iPadOS routes view shortcuts even when a UIKit editor has focus
         // and the scene menu has no focused SwiftUI value.
         .background {
-            ZStack { ShellCommandButtons(shell: ShellActions(perform: perform)) }
+            ZStack { ShellCommandButtons(shell: shellActions) }
                 .opacity(0)
                 .accessibilityHidden(true)
                 .allowsHitTesting(false)
@@ -584,9 +584,10 @@ struct SignedInShell: View {
             .workspaceActionsPresentations(session.workspaceActions)
             .modifier(PaneKeyboard(keys: keys, hasChat: visibleChatID != nil,
                                    canCompose: place.showsMessageField,
-                                   hidesContent: hidesChat, isFullPreview: isFullPreview,
+                                   hidesContent: hidesChat,
                                    hasSidebar: !listCollapsed && !panelCoversList, hasInspector: showsInspector,
-                                   closeInspector: { if isFullPreview { endFullPreview() } else { prefersPanelOpen = false } }))
+                                   closeInspector: { if hidesChat { isPanelExpanded = false } else { prefersPanelOpen = false } },
+                                   goBack: place.escapeGoesBack ? { place.goBack() } : nil))
             .environment(\.hasBackInColumn, place.hasWorkspaceOverChat)
             .environment(\.selectedChatID, visibleChatID)
             .environment(\.selectedWorkspaceID, workspaceID(shownWorkspace))
@@ -797,7 +798,9 @@ struct SignedInShell: View {
                     empty().toolbar(.hidden, for: .navigationBar)
                 }
             }
-            .navigationDestination(for: AgentsRoute.self) { agentsDestination($0, in: stack) }
+            .navigationDestination(for: AgentsRoute.self) { route in
+                agentsDestination(route, in: stack).background { BackSwipe(step: .goesBack) }
+            }
         }
     }
 
@@ -1230,8 +1233,13 @@ struct SignedInShell: View {
         }
     }
 
+    private var shellActions: ShellActions {
+        ShellActions(canGoBack: layout == .regular && !place.showsPanel && (hidesChat || place.canGoBack), perform: perform)
+    }
+
     private func perform(_ action: ShellActions.Action) {
         switch action {
+        case .back: if hidesChat { isPanelExpanded = false } else { place.goBack() }
         case .newChat: newChat()
         case .jump:
             place.showsPanel = false

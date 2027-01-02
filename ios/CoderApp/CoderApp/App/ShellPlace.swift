@@ -67,6 +67,17 @@ struct ShellPlace: Equatable {
         self[keyPath: stack].removeLast()
     }
 
+    /// A page lies over another one on the right side.
+    var canGoBack: Bool { path.count > 1 }
+
+    /// Escape never leaves a chat: people press it there to end typing or to close a menu.
+    var escapeGoesBack: Bool { canGoBack && path.last?.chatID == nil }
+
+    mutating func goBack() {
+        guard let stack, canGoBack else { return }
+        self[keyPath: stack].removeLast()
+    }
+
     /// A chat that is open in the stack is gone back to, since its screens would share one model.
     mutating func openChat(_ chatID: String, in stack: Stack) {
         if let index = self[keyPath: stack].firstIndex(of: .chat(chatID)) {

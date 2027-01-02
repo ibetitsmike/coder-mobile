@@ -5,6 +5,20 @@ import UIKit
 
 @MainActor
 struct PaneKeysTests {
+    @Test(arguments: [
+        (.ownsKeys, true, true, true, .passesOn),
+        (.textField, true, true, true, .endsEditing),
+        // In a chat the message field ends typing itself.
+        (.textField, true, true, false, .leavesPane),
+        (.other, true, true, true, .leavesPane),
+        (.other, false, true, true, .closesInspector),
+        (.other, false, false, true, .goesBack),
+        (.other, false, false, false, .nothing),
+    ] as [(EscapeStep.Focus, Bool, Bool, Bool, EscapeStep)])
+    func escapeTakesOneStep(focus: EscapeStep.Focus, hasPane: Bool, hasInspector: Bool, canGoBack: Bool, step: EscapeStep) {
+        #expect(EscapeStep(focus: focus, hasPane: hasPane, hasInspector: hasInspector, canGoBack: canGoBack) == step)
+    }
+
     @Test func aPanelAtFullSizeLeavesTheChatOutOfTheTabKey() {
         #expect(PaneKeys.panes(hasSidebar: true, hasContent: true, hasInspector: true) == [.sidebar, .content, .inspector])
         #expect(PaneKeys.panes(hasSidebar: true, hasContent: false, hasInspector: true) == [.sidebar, .inspector])
@@ -31,8 +45,8 @@ struct FullPreviewEscapeTests {
 
     private func content(_ keys: PaneKeys, _ count: Count, title: String = "") -> some View {
         Text(title).modifier(PaneKeyboard(
-            keys: keys, hasChat: true, canCompose: true, hidesContent: true, isFullPreview: true,
-            hasSidebar: false, hasInspector: true, closeInspector: { count.value += 1 }
+            keys: keys, hasChat: true, canCompose: true, hidesContent: true,
+            hasSidebar: false, hasInspector: true, closeInspector: { count.value += 1 }, goBack: nil
         ))
     }
 

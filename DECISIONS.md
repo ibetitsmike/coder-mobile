@@ -4041,6 +4041,20 @@ path kept its stream.
   tell whether the page used the key, and no script is added to the page for it.
 - **Edge swipe:** it first only leaves full size, also of Git and the terminal. This is the swipe of
   the navigation stack itself, which then works as before. The swipe that starts anywhere on the
-  page waits meanwhile. In wide windows a chat has no swipe back to its project, with or without
-  full size, as before this change.
+  page waits meanwhile. P140 has what the next swipe does.
 - **Folding** keeps the page, its state and the full size. The phone keeps its sheet.
+
+### P140 iPad and the open Duo: the way back from a page over another (2027-01-02)
+
+A workspace, a project, an automation or a chat can lie over another page on the right side.
+
+- **Edge swipe, Command [ and VoiceOver's escape** lead back one page. The page below keeps its
+  draft, its place and its panel. The swipe is the navigation stack's own.
+- **Escape** leads back from a workspace, a project and an automation, never from a chat: people
+  press it there to end typing or to close a menu.
+- **Order of Escape,** one step for each press: a dialog or a menu, what the message field does with
+  it, typing in a field, the pane chosen with Tab, full size, the panel, then the page. Git at full
+  size also leaves full size first. The terminal and a preview's page keep the key.
+- **Command [** and the swipe leave full size first, then go back a page. They do not close the
+  panel. Command [ also works while a preview's page has the focus, so the page does not get it.
+- Windows with the phone's layout stay as they were.

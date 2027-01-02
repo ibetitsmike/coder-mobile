@@ -59,6 +59,26 @@ struct ShellPlaceTests {
         #expect(place.visibleChatID == "c")
     }
 
+    @Test func escapeLeavesAPageOverAnotherButNeverAChat() {
+        var place = ShellPlace()
+        place.show(.projects)
+        place.projects = [.project("p")]
+        #expect(!place.canGoBack && !place.escapeGoesBack)
+        place.projects.append(.chat("c"))
+        #expect(place.canGoBack && !place.escapeGoesBack)
+        for page in [SignedInShell.AgentsRoute.workspace(workspace), .project("q"), .automation(automation)] {
+            place.open(page, over: "c")
+            #expect(place.canGoBack && place.escapeGoesBack)
+            place.goBack()
+            #expect(place.path == [.project("p"), .chat("c")])
+        }
+        place.goBack()
+        place.goBack()
+        #expect(place.path == [.project("p")])
+        place.show(.settings)
+        #expect(!place.canGoBack)
+    }
+
     @Test func otherPagesKeepTheirOwnWayBack() {
         var place = ShellPlace()
         for page in [SignedInShell.AgentsRoute.project("p"), .automation(automation), .chat("d")] {
