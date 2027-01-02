@@ -270,11 +270,11 @@ internal fun LineCounts(added: Int, deleted: Int) {
 }
 
 @Composable
-internal fun lineCountsText(added: Int, deleted: Int): AnnotatedString {
+internal fun lineCountsText(added: Int, deleted: Int, bright: Boolean = false): AnnotatedString {
     val colors = CoderTheme.colors
     return buildAnnotatedString {
-        withStyle(SpanStyle(color = colors.gitAdded)) { append("+$added") }
+        withStyle(SpanStyle(color = if (bright) colors.contentSuccess else colors.gitAdded)) { append("+$added") }
         append(" ")
-        withStyle(SpanStyle(color = colors.gitDeleted)) { append("−$deleted") }
+        withStyle(SpanStyle(color = if (bright) colors.badgeRedContent else colors.gitDeleted)) { append("−$deleted") }
     }
 }

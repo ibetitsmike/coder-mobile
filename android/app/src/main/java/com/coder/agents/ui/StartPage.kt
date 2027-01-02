@@ -10,6 +10,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -54,7 +55,12 @@ private fun <T> StartCards(heading: Int, rows: List<T>, card: @Composable (T) ->
     Column(Modifier.fillMaxWidth()) {
         Text(stringResource(heading), Modifier.padding(start = 12.dp, bottom = 8.dp).semantics { heading() },
             style = CoderTheme.type.label, color = CoderTheme.colors.contentSecondary)
-        rows.forEachIndexed { index, row -> ChatCardRow(index, rows.size, pane = true) { card(row) } }
+        rows.forEachIndexed { index, row ->
+            Column(Modifier.listCard(index == 0, index == rows.lastIndex, 14.dp)) {
+                if (index > 0) HorizontalDivider(color = CoderTheme.colors.borderDefault)
+                card(row)
+            }
+        }
     }
 }
 
@@ -64,9 +70,7 @@ internal fun WorkspaceStartPage(rows: List<Workspace>, userId: String, now: Inst
     onOpen: (Workspace) -> Unit, onFind: (() -> Unit)?) {
     StartPage(R.string.ws_choose, R.string.ws_choose_detail) {
         StartCards(R.string.ws_recent, recentlyUsed(rows)) { row ->
-            BoxWithConstraints {
-                WorkspaceRow(row.rowData(userId, icon(row)), now, Modifier.clickable { onOpen(row) }, narrow = maxWidth < narrowWorkspaceRow)
-            }
+            WorkspaceRow(row.rowData(userId, icon(row)), now, Modifier.clickable { onOpen(row) })
         }
         if (onFind != null) OutlinedButton(onClick = onFind) {
             Icon(painterResource(R.drawable.ic_search), null, Modifier.size(18.dp))

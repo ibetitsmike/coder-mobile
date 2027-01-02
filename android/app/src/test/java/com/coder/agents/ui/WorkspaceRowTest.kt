@@ -1,14 +1,13 @@
 package com.coder.agents.ui
 
+import com.coder.agents.R
 import com.coder.agents.workspaces.BuildStatus
 import com.coder.agents.workspaces.Workspace
 import com.coder.agents.workspaces.WorkspaceBuild
 import java.time.Instant
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class WorkspaceRowTest {
@@ -18,38 +17,25 @@ class WorkspaceRowTest {
         build = WorkspaceBuild(id = "b", status = status, transition = "start", version = null, jobStatus = null,
             error = error, initiator = initiator, created = created), lastUsed = lastUsed)
 
-    @Test fun `per second clock covers only a build under a minute old`() {
-        val created = Instant.EPOCH
-        assertTrue(startupClockWindow(created, created.plusSeconds(59)))
-        assertFalse(startupClockWindow(created, created.plusSeconds(60)))
-        assertTrue(startupClockWindow(created, created.minusSeconds(59)))
-        assertFalse(startupClockWindow(created, created.minusSeconds(60)))
-    }
-
-    @Test fun `only the displayed timestamp changes the fade target`() {
+    @Test fun `a start has a time only for the user who started it`() {
         val start = Instant.EPOCH
-        val later = start.plusSeconds(30)
-        val building = workspace(BuildStatus.Starting, created = start)
-        val row = building.rowData("user", null)
-        assertEquals(start, row.subtitleDate)
-        assertEquals(row, building.copy(lastUsed = later).rowData("user", null))
-        assertNotEquals(row, workspace(BuildStatus.Starting, created = later).rowData("user", null))
-        assertEquals(later, building.copy(lastUsed = later).rowData("other", null).subtitleDate)
-        assertEquals(later, workspace(BuildStatus.Starting, lastUsed = later).rowData("user", null).subtitleDate)
-        assertNull(workspace(BuildStatus.Failed, lastUsed = later).rowData("user", null).subtitleDate)
+        assertEquals(start, workspace(BuildStatus.Starting, created = start).rowData("user", null).started)
+        assertNull(workspace(BuildStatus.Starting, created = start, initiator = "someone").rowData("user", null).started)
+        assertNull(workspace(BuildStatus.Starting, created = start, initiator = null).rowData("user", null).started)
+        assertNull(workspace(BuildStatus.Running, created = start).rowData("user", null).started)
     }
 
-    @Test fun `seconds clock only applies to the initiating user's own starting build`() {
-        assertTrue(workspace(BuildStatus.Starting, created = Instant.EPOCH).rowData("user", null).starting)
-        assertFalse(workspace(BuildStatus.Starting, created = Instant.EPOCH, initiator = "someone").rowData("user", null).starting)
-        assertFalse(workspace(BuildStatus.Starting, created = Instant.EPOCH, initiator = null).rowData("user", null).starting)
-        assertFalse(workspace(BuildStatus.Running, created = Instant.EPOCH).rowData("user", null).starting)
+    @Test fun `dormant comes before outdated`() {
+        val row = workspace(BuildStatus.Stopped)
+        assertNull(row.rowData("user", null).note)
+        assertEquals(R.string.ws_filter_outdated, row.copy(outdated = true).rowData("user", null).note)
+        assertEquals(R.string.ws_dormant, row.copy(outdated = true, dormant = true).rowData("user", null).note)
     }
 
     @Test fun `stale starting workspace is not live`() {
         val workspace = workspace(BuildStatus.Starting, created = Instant.EPOCH)
-        assertTrue(workspace.rowData("user", null).starting)
-        assertFalse(workspace.rowData("user", null, stale = true).starting)
+        assertNotNull(workspace.rowData("user", null).started)
+        assertNull(workspace.rowData("user", null, stale = true).started)
     }
 
     @Test fun `row data keeps owner naming, error and template label sources`() {

@@ -47,6 +47,7 @@ internal data class ChatSummary(
     val additions = sole?.additions ?: 0
     val deletions = sole?.deletions ?: 0
     val openPr = diffs.any { it.state == "open" }
+    val mergedPr = !openPr && diffs.any { it.state == "merged" }
     // A chat's cost covers its whole tree (chatHelpers.ts getChatCostTreeID).
     val costTreeId = rootChatId ?: parentId ?: id
 }

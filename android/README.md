@@ -242,6 +242,9 @@ require the same signed-in session and a fresh check of the turn. With app lock 
 details and require opening the app to act.
 
 In the chat list, use the search and filter icons at the top.
+A blue dot is a chat with something new, a check mark one that is done. The line
+below the title has the project, the pull request with its changed lines, and the
+last message. **Needs you** in orange is a chat that waits for your answer.
 The list always shows all chats, and **Projects** in the bar has the projects.
 Scroll to load older pages, expand subagents and pull to refresh. The foreground
 watch updates rows and reloads the pages you viewed after a reconnect. Search uses
@@ -252,9 +255,8 @@ Choose **Projects** in the bar to browse projects. Each row shows
 your own activity in the project and opens its page with the project's chats;
 you can pin favorites to the top of the list and start a new chat that keeps
 the project and its organization locked. On the page, chats load page by page
-with a Retry when a page fails, a long press opens the chat's action sheet, and
-where the deployment prices chats each row shows its cost while it is on
-screen.
+with a Retry when a page fails, and a long press opens the chat's action sheet.
+Where the deployment prices chats, TalkBack also says the cost of a row.
 
 **New project** in the same menu, or the plus button under **Manage projects**,
 creates a project with a name, description, organization and icon. Pick the
@@ -657,7 +659,8 @@ and the workspace is attached to it. For another owner, or a parameter the app c
 show, **Create in dashboard** opens the web's form.
 
 Active builds stream their output here. Use **History** for past builds, or
-long press a list row for quick actions. Favorite a workspace you own with the
+long press a list row for quick actions. The button with two bubbles opens the
+agent chat of a workspace. Favorite a workspace you own with the
 star on its page or from the quick actions. Favorites come first in the list.
 **Attach to a new chat** in both places opens New chat with your workspace
 selected, in the workspace's organization. It needs permission to create chats.
