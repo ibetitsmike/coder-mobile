@@ -23,14 +23,28 @@ struct BootstrapRequestTests {
         #expect(request.requiresAuth)
     }
 
-    @Test("the account panel's links leave out the navbar's and fall back to the docs (UserSidebarFooter.tsx:41-45)")
+    @Test("the account panel has the first link of each name, the navbar's too, and falls back to the docs")
     func panelLinks() throws {
-        let json = #"{"docs_url":"https://docs.example.com","support_links":[{"name":"Bar","target":"https://a.example.com","icon":"bug","location":"navbar"},{"name":"Chat","target":"https://b.example.com","icon":"chat"}]}"#
+        let json = #"{"docs_url":"https://docs.example.com","support_links":[{"name":"Bar","target":"https://a.example.com","icon":"bug","location":"navbar"},{"name":"Chat","target":"https://b.example.com","icon":"chat"},{"name":" Chat ","target":"https://c.example.com","icon":"chat"},{"name":" ","target":"https://d.example.com","icon":"chat"}]}"#
         var appearance = try WireJSON.decoder.decode(AppearanceConfig.self, from: Data(json.utf8))
-        #expect(appearance.panelLinks.map(\.name) == ["Chat"])
-        appearance.supportLinks?.removeLast()
+        #expect(appearance.panelLinks.map(\.target) == ["https://a.example.com", "https://b.example.com"])
+        appearance.supportLinks = []
         #expect(appearance.panelLinks.map(\.target) == ["https://docs.example.com"])
         #expect(AppearanceConfig(docsURL: "").panelLinks.isEmpty)
+    }
+
+    @Test("only web addresses open", arguments: [
+        "myapp://open", "javascript:alert(1)", "file:///etc/hosts", "tel:112", "/docs", "https:", "https:///docs", "https://coder.com@evil.example.com", "",
+    ])
+    func refusedLinks(target: String) {
+        let link = LinkConfig(name: "Link", target: target)
+        #expect(link.url == nil)
+        #expect(AppearanceConfig(docsURL: target, supportLinks: [link]).panelLinks.isEmpty)
+    }
+
+    @Test(arguments: ["https://docs.example.com/a?b=c#d", "http://localhost:3000", "HTTPS://docs.example.com"])
+    func webLinks(target: String) {
+        #expect(LinkConfig(name: "Link", target: target).url?.absoluteString == target)
     }
 
     @Test("getUsers sends the search and the limit (api.ts:619-630)")
