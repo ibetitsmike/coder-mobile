@@ -68,6 +68,7 @@ struct SignedInShell: View {
     @State private var showsInbox = false
     @SceneStorage(PanelPreference.openKey) private var prefersPanelOpen = false
     @SceneStorage(PanelPreference.expandedKey) private var isPanelExpanded = false
+    @State private var fullSizeChat = FullSizeChat()
     /// The chat whose open panel another page covers on compact.
     @State private var coveredPanelChatID: String?
     @Environment(\.scenePhase) private var scenePhase
@@ -138,8 +139,8 @@ struct SignedInShell: View {
             }
             .accessibilityHidden(place.showsPanel)
             // Here because the chain below is at the limit of what the compiler checks as one expression.
-            .onChange(of: FullPreviewPlace(chatID: visibleChatID, isFull: isFullPreview)) { old, new in
-                if old.mustEnd(before: new) { isPanelExpanded = false }
+            .onChange(of: visibleChatID, initial: true) { _, chatID in
+                if fullSizeChat.isReplaced(by: chatID) { isPanelExpanded = false }
             }
             accountPanel
         }
@@ -799,7 +800,7 @@ struct SignedInShell: View {
                 }
             }
             .navigationDestination(for: AgentsRoute.self) { route in
-                agentsDestination(route, in: stack).background { BackSwipe(step: .goesBack) }
+                agentsDestination(route, in: stack).background { PageBackSwipe() }
             }
         }
     }
@@ -1219,6 +1220,7 @@ struct SignedInShell: View {
         guard !restored else { return }
         restored = true
         guard place.agents.isEmpty, workspacesPath.isEmpty, session.externalRoute == nil else { return }
+        fullSizeChat.id = savedChatID
         if let target = windowTarget, target.deployment == session.account.deployment.rawValue,
            target.userID == session.account.userID {
             switch target.destination {
