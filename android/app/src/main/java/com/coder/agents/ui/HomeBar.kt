@@ -11,6 +11,7 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
@@ -23,13 +24,14 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.coder.agents.R
 import com.coder.agents.ui.theme.CoderTheme
 
-// What Material puts between two items.
-private val itemGap = 8.dp
+// Material's gap between two items, and the room that a label leaves in its item.
+private val labelGap = 8.dp
 
 internal enum class HomeTab(val label: Int, val icon: Int) {
     Chats(R.string.home_agents, R.drawable.ic_tab_chats),
@@ -69,7 +71,10 @@ private fun HomeTab.needsYouLabel(count: Int): String? =
 internal fun TabIcon(tab: HomeTab, needsYou: Int, modifier: Modifier = Modifier) {
     BadgedBox(badge = {
         // The label says the number.
-        if (tab == HomeTab.Chats && needsYou > 0) Badge(Modifier.clearAndSetSemantics {}) { Text("$needsYou") }
+        if (tab == HomeTab.Chats && needsYou > 0) Badge(Modifier.clearAndSetSemantics {}) {
+            // The badge does not grow with large text, so the number must not either.
+            CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density)) { Text("$needsYou") }
+        }
     }, modifier) { Icon(painterResource(tab.icon), null, Modifier.size(22.dp)) }
 }
 
@@ -84,7 +89,7 @@ internal fun TabLabel(tab: HomeTab, needsYou: Int, style: TextStyle) {
 internal fun HomeBar(tabs: List<HomeTab>, selected: HomeTab?, needsYou: Int, onSelect: (HomeTab) -> Unit) {
     BoxWithConstraints(Modifier.fillMaxWidth().background(NavigationBarDefaults.containerColor)
         .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom))) {
-        val style = tabLabelStyle(tabs, (maxWidth - itemGap * (tabs.size - 1)) / tabs.size)
+        val style = tabLabelStyle(tabs, maxWidth / tabs.size - labelGap * 2)
         NavigationBar(windowInsets = WindowInsets(0)) {
             tabs.forEach { tab ->
                 NavigationBarItem(
