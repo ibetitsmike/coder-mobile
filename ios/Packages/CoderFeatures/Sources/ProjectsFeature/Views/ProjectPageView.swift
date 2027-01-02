@@ -19,13 +19,14 @@ public struct ProjectPageView: View {
     let onDeleted: () -> Void
 
     @Environment(\.shellLayout) private var layout
-    @Environment(\.dismiss) private var dismiss
-    @Environment(\.isPresented) private var isPresented
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var form: ProjectFormModel?
     @State private var destination: Destination?
     @State private var confirmsDelete = false
+    @State private var pageWidth: CGFloat = 0
+    /// Keeps the words of the setup rows and the costs of the chats whole. It grows with the text.
+    @ScaledMetric(relativeTo: .body) private var narrowestColumn: CGFloat = 280
     @State private var showsSearch = false
     @FocusState private var searchFocused: Bool
 
@@ -85,16 +86,8 @@ public struct ProjectPageView: View {
                 page(project)
             }
         }
-        .safeAreaInset(edge: .top, spacing: 0) {
-            // Over a chat. The first page of the right side has nothing to go back to.
-            if layout == .regular, isPresented {
-                RoundIconButton(L10n.string("page.back"), systemImage: "chevron.backward") { dismiss() }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, CoderMetrics.listMargin)
-                    .padding(.vertical, CoderMetrics.space8)
-                    .background(CoderColor.surfacePrimary)
-            }
-        }
+        .pageBackButton()
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { pageWidth = $0 }
         .background(CoderColor.surfacePrimary.ignoresSafeArea())
         .navigationBarTitleDisplayMode(.inline)
         .toolbarVisibility(.hidden, for: .tabBar)
@@ -219,7 +212,7 @@ public struct ProjectPageView: View {
             VStack(alignment: .leading, spacing: CoderMetrics.space24) {
                 // The results need the room above the keyboard.
                 if !showsOnlyResults { header(project) }
-                if layout == .regular, !stacksActions {
+                if layout == .regular, !stacksActions, Self.fitsTwoColumns(pageWidth, narrowest: narrowestColumn) {
                     HStack(alignment: .top, spacing: CoderMetrics.space20) {
                         searchableChats.frame(maxWidth: .infinity)
                         VStack(alignment: .leading, spacing: CoderMetrics.space24) {
@@ -319,6 +312,10 @@ public struct ProjectPageView: View {
             .primaryActionStyle(controlSize: .large)
             .fixedSize(horizontal: !stacksActions, vertical: !stacksActions)
         }
+    }
+
+    nonisolated static func fitsTwoColumns(_ width: CGFloat, narrowest: CGFloat) -> Bool {
+        width >= 2 * narrowest + CoderMetrics.space20 + 2 * CoderMetrics.listMargin
     }
 
     /// At accessibility sizes a regular pane takes the compact page's one

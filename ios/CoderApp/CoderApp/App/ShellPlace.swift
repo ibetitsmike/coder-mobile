@@ -29,6 +29,8 @@ struct ShellPlace: Equatable {
 
     typealias Stack = WritableKeyPath<ShellPlace, [SignedInShell.AgentsRoute]>
 
+    private static var stacks: [Stack] { [\.agents, \.projects, \.automations] }
+
     private var stack: Stack? {
         switch detail {
         case .agents: \.agents
@@ -47,11 +49,23 @@ struct ShellPlace: Equatable {
 
     var openChatIDs: Set<String> { Set((agents + projects + automations).compactMap(\.chatID)) }
 
-    /// Leaves the open chats that `isGone` names. A project or an automation below stays open.
+    /// Opens a page over the chat on screen.
+    mutating func open(_ route: SignedInShell.AgentsRoute, over chatID: String) {
+        guard let stack, self[keyPath: stack].last?.chatID == chatID else { return }
+        self[keyPath: stack].append(route)
+    }
+
+    mutating func leaveWorkspace(_ route: SignedInShell.WorkspaceRoute) {
+        for stack in Self.stacks { self[keyPath: stack].removeAll { $0.workspace == route } }
+    }
+
+    /// Leaves the open chats that `isGone` names. A project or an automation below stays open, and so
+    /// does a page over the chat.
     mutating func leaveChats(where isGone: (String) -> Bool) {
         if let id = agents.last?.chatID, isGone(id) { agents = [] }
         if let id = projects.last?.chatID, isGone(id) { projects = Array(projects.prefix { $0.chatID == nil }) }
         if let id = automations.last?.chatID, isGone(id) { automations = Array(automations.prefix { $0.chatID == nil }) }
+        for stack in Self.stacks { self[keyPath: stack].removeAll { $0.chatID.map(isGone) ?? false } }
     }
 
     mutating func show(_ tab: SignedInShell.TabID) {

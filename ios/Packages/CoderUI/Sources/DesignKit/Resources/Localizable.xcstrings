@@ -584,6 +584,17 @@
         }
       }
     },
+    "page.back": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Back"
+          }
+        }
+      }
+    },
     "pane.reset": {
       "extractionState": "manual",
       "localizations": {

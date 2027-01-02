@@ -9,18 +9,45 @@ import Testing
 struct ShellPlaceTests {
     typealias Tab = SignedInShell.TabID
     private let settings = SettingsNavigation()
+    private let workspace = SignedInShell.WorkspaceRoute(owner: "me", name: "dev")
     private let automation = AutomationRef(organizationID: "o", id: "a")
 
     /// From the panel's Overview. The chat's models stay, and with them the panel's tab and page.
     @Test(arguments: [ShellLayout.regular, .compact])
-    func aProjectOpenedFromAChatLeadsBackToIt(layout: ShellLayout) {
+    func aPageOpenedFromAChatLeadsBackToIt(layout: ShellLayout) {
+        for page in [SignedInShell.AgentsRoute.project("p"), .workspace(workspace)] {
+            var place = ShellPlace()
+            place.show(.projects)
+            place.projects = [.project("q"), .chat("c")]
+            place.open(page, over: "c")
+            #expect(place.visibleChatID == nil)
+            #expect(place.openChatIDs == ["c"])
+            place.fold(into: layout, settings: settings)
+            #expect(place.tab == .projects)
+            #expect(place.path == [.project("q"), .chat("c"), page])
+            place.projects.removeLast()
+            #expect(place.visibleChatID == "c")
+        }
+    }
+
+    @Test func aWorkspaceOverAGoneChatLeadsToTheList() {
         var place = ShellPlace()
-        place.agents = [.chat("c"), .project("p")]
-        place.fold(into: layout, settings: settings)
-        #expect(place.visibleChatID == nil)
-        #expect(place.openChatIDs == ["c"])
-        place.agents.removeLast()
-        #expect(place.visibleChatID == "c")
+        place.agents = [.chat("c")]
+        place.open(.workspace(workspace), over: "c")
+        place.leaveChats { $0 == "c" }
+        #expect(place.agents == [.workspace(workspace)])
+        place.leaveWorkspace(workspace)
+        #expect(place.agents.isEmpty)
+    }
+
+    @Test func anotherRowTakesThePlaceOfTheWorkspaceAndItsChat() {
+        var place = ShellPlace()
+        place.agents = [.chat("c")]
+        place.open(.workspace(workspace), over: "c")
+        place.show(.agents)
+        place.agents = [.chat("d")]
+        place.open(.workspace(workspace), over: "c")
+        #expect(place.agents == [.chat("d")])
     }
 
     @Test func settingsLieOverTheTabOnCompact() {
