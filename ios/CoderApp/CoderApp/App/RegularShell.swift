@@ -53,6 +53,7 @@ struct RegularShellFrame<Column: View, Content: View>: View {
     @State private var motion = CoderFigureMotion()
     @State private var statusColumn = StatusColumn()
     @State private var composerHandlesBar = false
+    @State private var hasListTitle = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.windowWidth) private var width
 
@@ -60,6 +61,8 @@ struct RegularShellFrame<Column: View, Content: View>: View {
     private var isRailVisible: Bool { showsRail && !isReplacedByPanel }
     private var railWidth: CGFloat { showsRail ? max(SideColumns.rail(in: width), statusColumn.leading) : 0 }
     private var columnWidth: CGFloat { max(SideColumns.column(in: width), statusColumn.trailing) }
+    /// How far the rail moves the panes. It fills the space of a status bar on its side.
+    private var railTravel: CGFloat { max(SideColumns.rail(in: width), statusColumn.leading) - statusColumn.leading }
 
     var body: some View {
         ZStack {
@@ -70,17 +73,18 @@ struct RegularShellFrame<Column: View, Content: View>: View {
         // switches to the language bar. The chat handles its overlap instead.
         .ignoresSafeArea(.keyboard, edges: composerHandlesBar ? .bottom : [])
         .onPreferenceChange(ComposerBarInset.self) { composerHandlesBar = $0 != nil }
+        .onPreferenceChange(HasSidebarTitle.self) { hasListTitle = $0 }
         .background(CoderColor.surfacePrimary.ignoresSafeArea())
         .preference(key: HasStatusColumn.self, value: true)
     }
 
     private var shell: some View {
         HStack(spacing: 0) {
+            if showsRail || hasListTitle { menuButton }
             if isRailVisible {
                 PlaceRail(
-                    tabs: tabs, selection: selection, needsYou: needsYou, listBadge: listBadge,
-                    motion: showsFigure ? motion : nil, showList: showList, onClose: { withAnimation { isRailOpen = false } },
-                    onSelect: onSelect
+                    tabs: tabs, selection: selection, needsYou: needsYou,
+                    motion: showsFigure ? motion : nil, onSelect: onSelect
                 )
                 .padding(.top, statusColumn.leading > 0 ? statusColumn.height : 0)
                 .background(CoderColor.surfaceSecondary.ignoresSafeArea())
@@ -90,17 +94,42 @@ struct RegularShellFrame<Column: View, Content: View>: View {
             content
                 .environment(\.railWidth, railWidth)
                 .environment(\.columnWidth, columnWidth)
-                .environment(\.openRail, showsRail ? nil : OpenRail(label: String(localized: "Open menu")) {
-                    withAnimation { isRailOpen = true }
-                })
+                .environment(\.railTravel, railTravel)
+                .environment(\.hasMenuButton, !showsRail)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             sideColumn
                 .frame(width: columnWidth)
         }
         .animation(reduceMotion ? nil : .default, value: isReplacedByPanel)
+        // By value: an animation around a write to `@AppStorage` does not reach the views.
+        .animation(reduceMotion ? nil : .default, value: showList != nil)
+        .animation(reduceMotion ? nil : SideColumns.animation, value: isRailOpen)
         .modifier(FigureLife(motion: motion, needsYou: needsYou > 0))
         // The rail and the column lie in the safe area of a vertical status bar.
         .ignoresSafeArea(.container, edges: statusColumn.edges(isRailOpen: isRailVisible))
+    }
+
+    /// One button for the rail and the list's title, so that it stays while the rail slides under it.
+    private var menuButton: some View {
+        let (label, systemImage) = showList != nil ? (String(localized: "Show list"), "sidebar.left")
+            : isRailOpen ? (String(localized: "Close menu"), "xmark") : (String(localized: "Open menu"), "line.3.horizontal")
+        return RoundIconButton(label, systemImage: systemImage, badge: showList == nil ? nil : listBadge) {
+            if let showList { return showList() }
+            let opens = !isRailOpen
+            isRailOpen = opens
+            if opens { motion.standUp(after: .seconds(0.25)) } else { motion.lieDown() }
+        }
+        .padding(.top, CoderMetrics.space8 + (showsRail && statusColumn.leading > 0 ? statusColumn.height : 0))
+        .padding(.leading, showsRail ? (railWidth - CoderMetrics.touchTarget) / 2 : CoderMetrics.space16)
+        // Below or beside the controls of an iPad window.
+        .containerCornerOffset(showsRail ? .top : .leading, sizeToFit: true)
+        .frame(maxHeight: .infinity, alignment: .top)
+        .frame(width: 0, alignment: .leading)
+        // With the rail or the list, when the panel takes their place.
+        .offset(x: isReplacedByPanel ? -(showsRail ? railWidth : RegularSidebar.defaultWidth) : 0)
+        .accessibilityHidden(isReplacedByPanel)
+        .ignoresSafeArea(.keyboard)
+        .zIndex(1)
     }
 
     private var sideColumn: some View {
@@ -152,24 +181,15 @@ private struct PlaceRail: View {
     let tabs: [BottomBarTab]
     let selection: BottomBarTab?
     let needsYou: Int
-    let listBadge: String?
     /// Nil hides the figure.
     let motion: CoderFigureMotion?
-    let showList: (() -> Void)?
-    let onClose: () -> Void
     let onSelect: (BottomBarTab) -> Void
     @State private var height: CGFloat = 0
 
     var body: some View {
         VStack(spacing: 0) {
-            Group {
-                if let showList {
-                    RoundIconButton(String(localized: "Show list"), systemImage: "sidebar.left", badge: listBadge, action: showList)
-                } else {
-                    RoundIconButton(String(localized: "Close menu"), systemImage: "xmark", action: onClose)
-                }
-            }
-            .padding(.top, CoderMetrics.space8)
+            // The button lies over it.
+            Color.clear.frame(height: CoderMetrics.touchTarget).padding(.top, CoderMetrics.space8)
             ScrollView {
                 VStack(spacing: 9) {
                     ForEach(tabs, id: \.self, content: place)
@@ -230,6 +250,7 @@ private struct RailFigure: View {
     private static let size = CGSize(width: 96, height: 72)
     private static let scale: CGFloat = 1.41
     private static let offset = CGSize(width: -4, height: 6)
+    private static let lyingInset: CGFloat = 46
 
     let motion: CoderFigureMotion
     @Environment(\.colorScheme) private var colorScheme
@@ -250,7 +271,8 @@ private struct RailFigure: View {
                     .onTapGesture { motion.tap() }
                     .scaleEffect(Self.scale, anchor: .bottomLeading)
             }
-            .offset(Self.offset)
+            // The outline lies further right, where the list would cut it.
+            .offset(x: Self.offset.width - Self.lyingInset * (1 - motion.standing), y: Self.offset.height)
             .frame(maxHeight: .infinity, alignment: .bottom)
             .ignoresSafeArea(.container, edges: .bottom)
             .accessibilityHidden(true)
@@ -403,12 +425,64 @@ private struct StatusColumnReader: UIViewRepresentable {
     }
 }
 
+extension EnvironmentValues {
+    @Entry fileprivate var railTravel: CGFloat = 0
+    /// For the chat beside an open panel, which itself stays where it is.
+    @Entry var chatShift = PaneShift()
+}
+
+/// How the rail and the list move the pane beside them.
+struct PaneShift {
+    var isRailOpen = false
+    var isListOpen = false
+    var railTravel: CGFloat = 0
+    var listTravel: CGFloat = 0
+
+    /// For what takes its new place at once.
+    var still: PaneShift { PaneShift(isRailOpen: isRailOpen, isListOpen: isListOpen) }
+}
+
+extension View {
+    /// The pane takes its new width in one layout pass and slides from where
+    /// it was by an offset, which moves pixels without laying anything out. An
+    /// animated width would lay a long transcript out on every frame.
+    func shifts(_ shift: PaneShift) -> some View { modifier(PaneShifting(shift: shift)) }
+}
+
+private struct PaneShifting: ViewModifier {
+    let shift: PaneShift
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        content
+            .transaction(value: shift.isRailOpen) { $0.animation = nil }
+            .transaction(value: shift.isListOpen) { $0.animation = nil }
+            .modifier(PaneOffset(shift: shift, rail: shift.isRailOpen ? 1 : 0, list: shift.isListOpen ? 1 : 0))
+            .animation(reduceMotion ? nil : .default, value: shift.isListOpen)
+            .animation(reduceMotion ? nil : SideColumns.animation, value: shift.isRailOpen)
+    }
+}
+
+private struct PaneOffset: ViewModifier, Animatable {
+    let shift: PaneShift
+    /// 1 while it is open, and between 0 and 1 while it moves.
+    var rail: CGFloat
+    var list: CGFloat
+
+    nonisolated var animatableData: AnimatablePair<CGFloat, CGFloat> {
+        get { .init(rail, list) }
+        set { (rail, list) = (newValue.first, newValue.second) }
+    }
+
+    func body(content: Content) -> some View {
+        content.offset(
+            x: (rail - (shift.isRailOpen ? 1 : 0)) * shift.railTravel + (list - (shift.isListOpen ? 1 : 0)) * shift.listTravel
+        )
+    }
+}
+
 /// The regular layout's panes: an optional leading list, sized from the
 /// window width (`RegularSidebar`), beside the detail.
-///
-/// The detail takes its new width in one layout pass and slides from where
-/// it was by an offset, which moves pixels without laying anything out. An
-/// animated width would lay a long transcript out on every frame.
 struct TwoPane<Leading: View, Detail: View>: View {
     var inspector = false
     /// The open panel has the place of the list, which stays as it is for its return.
@@ -444,7 +518,24 @@ struct TwoPane<Leading: View, Detail: View>: View {
         )
     }
 
-    @State private var detailOffset: CGFloat = 0
+    /// The chat moves without the panel that stands beside it.
+    private var movesInside: Bool { inspector && !PaneMetrics.panelReplacesList(in: width) }
+
+    private var shift: PaneShift {
+        func edge(rail: CGFloat, hasList: Bool) -> CGFloat {
+            let list = RegularSidebar.width(storedWidth, in: width, besides: rail + columnWidth, inspector: inspector)
+            return RegularSidebar.detailEdge(
+                rail + (hasList ? list : 0), in: width, trailing: columnWidth + (movesInside ? PaneMetrics.minimumPane : 0)
+            )
+        }
+        return PaneShift(
+            isRailOpen: railWidth > 0, isListOpen: showsLeading,
+            railTravel: edge(rail: railTravel, hasList: showsLeading) - edge(rail: 0, hasList: showsLeading),
+            listTravel: edge(rail: railWidth, hasList: true) - edge(rail: railWidth, hasList: false)
+        )
+    }
+
+    @Environment(\.railTravel) private var railTravel
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
@@ -460,7 +551,7 @@ struct TwoPane<Leading: View, Detail: View>: View {
                     )
                     .ignoresSafeArea(edges: .vertical)
                 }
-                .background { if railWidth > 0 { CoderColor.surfaceSecondary.ignoresSafeArea() } }
+                .background { (railWidth > 0 ? CoderColor.surfaceSecondary : .clear).ignoresSafeArea() }
                 .allowsHitTesting(isListVisible)
                 .accessibilityHidden(!isListVisible)
                 .overlay(alignment: .trailing) {
@@ -482,25 +573,13 @@ struct TwoPane<Leading: View, Detail: View>: View {
             // The composer's rounded edge extends into the home indicator inset.
             detail
                 .environment(\.panelReplacement, replacement)
+                .environment(\.chatShift, movesInside ? shift : shift.still)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .mask { Rectangle().ignoresSafeArea(.container, edges: .bottom) }
-                .transaction(value: isListVisible) { $0.animation = nil }
                 .transaction(value: isReplacedByPanel) { $0.animation = nil }
-                .offset(x: detailOffset)
+                .shifts(movesInside ? shift.still : shift)
         }
-        .animation(.default, value: showsLeading)
+        .animation(reduceMotion ? nil : .default, value: showsLeading)
         .animation(reduceMotion ? nil : .default, value: isReplacedByPanel)
-        .onChange(of: showsLeading) { _, shows in
-            guard !reduceMotion else { return }
-            // Half the list's width: a centred column starts where it was.
-            let shift = sidebarWidth / 2
-            var start = Transaction(animation: nil)
-            start.disablesAnimations = true
-            withTransaction(start) { detailOffset = shows ? -shift : shift }
-            // The next turn, so the start offset renders before it animates.
-            DispatchQueue.main.async {
-                withAnimation(.default) { detailOffset = 0 }
-            }
-        }
     }
 }

@@ -48,7 +48,7 @@ extension EnvironmentValues {
 
 extension ShellLayout {
     /// Includes the row gutters so the header, text and composer align.
-    var chatColumnWidth: CGFloat { self == .regular ? 720 + 2 * CoderMetrics.space16 : 800 }
+    var chatColumnWidth: CGFloat { self == .regular ? PaneMetrics.chatColumn : 800 }
 }
 
 /// Screen 10, the open conversation (docs/10), with the composer in the
