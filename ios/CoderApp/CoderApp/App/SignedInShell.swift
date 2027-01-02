@@ -77,6 +77,8 @@ struct SignedInShell: View {
     @Environment(\.shellLayout) private var layout
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var windowAnchor = WindowAnchor()
+    /// In the list of the regular layout.
+    @State private var listAnchor = WindowAnchor()
     @Environment(\.usesTightShell) private var usesTightShell
 
     init(app: AppModel, session: SignedInSession) {
@@ -539,7 +541,9 @@ struct SignedInShell: View {
                 inspector: showsInspector, isReplacedByPanel: panelCoversList, badge: unreadBadge,
                 showsLeading: !listCollapsed, hideLeading: { if !listCollapsed { toggleSidebar() } }
             ) {
-                NavigationStack { regularList }
+                NavigationStack {
+                    regularList.background { WindowAnchorView(anchor: listAnchor) }
+                }
             } detail: {
                 regularDetail
             }
@@ -595,7 +599,7 @@ struct SignedInShell: View {
         if listCollapsed {
             toggleSidebar()
         } else if tab.id == place.tab {
-            scrollVisibleListToTop(in: windowAnchor.window, animated: !reduceMotion)
+            scrollVisibleListToTop(in: listAnchor.pane, animated: !reduceMotion)
         }
         if tab.id != place.tab { place.showList(tab.id) }
     }
