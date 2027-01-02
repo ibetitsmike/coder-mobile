@@ -464,12 +464,16 @@ enum PanelPreference {
     static let expandedKey = "agents.right-panel-expanded"
 }
 
-/// Another chat never opens under a preview at full size, neither the last chat's nor its own.
-struct FullPreviewPlace: Equatable {
-    var chatID: String?
-    var isFull: Bool
+/// The chat whose panel the full size belongs to. Who opens another one wants to read it.
+struct FullSizeChat {
+    /// A restored window starts with its saved chat.
+    var id: String?
 
-    func mustEnd(before next: FullPreviewPlace) -> Bool {
-        chatID != next.chatID && (isFull || next.isFull)
+    /// True when another chat is on screen. Pages without a chat change nothing, so that Back from a
+    /// workspace finds the chat as it was.
+    mutating func isReplaced(by chatID: String?) -> Bool {
+        guard let chatID else { return false }
+        defer { id = chatID }
+        return id != chatID
     }
 }

@@ -4036,9 +4036,12 @@ path kept its stream.
   count of the hidden list. Git and the terminal keep their full size from P137.
 - **Sign-in:** a preview that asks for a sign-in, whose sign-in failed, or that the user has not
   opened yet leaves full size and cannot enter it. The address is always there to read then.
-- **Leaving:** smaller, Escape, a notification, a link, another chat and the list end a preview's
-  full size. While the focus is in the page, Escape belongs to the page alone: WKWebView does not
-  tell whether the page used the key, and no script is added to the page for it.
+- **Another chat** ends full size in every tab, because who opens one, such as a subagent, wants to
+  read it. Also when a project page comes in between. Back from a workspace or a project finds the
+  same chat as it was, at full size too. So does a restored window.
+- **Leaving:** smaller, Escape, a notification, a link and the list end a preview's full size.
+  While the focus is in the page, Escape belongs to the page alone: WKWebView does not tell
+  whether the page used the key, and no script is added to the page for it.
 - **Edge swipe:** it first only leaves full size, also of Git and the terminal. This is the swipe of
   the navigation stack itself, which then works as before. The swipe that starts anywhere on the
   page waits meanwhile. In wide windows a chat has no swipe back to its project, with or without
