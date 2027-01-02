@@ -11,6 +11,7 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Badge
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
@@ -18,6 +19,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.listSaver
@@ -27,8 +29,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
@@ -45,10 +50,18 @@ internal class PanelPlace {
     var page by mutableStateOf<OverviewSection?>(null)
     /** Whether the panel takes the room of the list and the chat. */
     var full by mutableStateOf(false)
+    /** The unread chats of the list, which full size covers. */
+    var unread by mutableIntStateOf(0)
 
     fun select(tab: PanelTab) {
         page = null
-        if (!tab.hasFullSize) full = false
+        // A preview at full size has no chips to leave it, so it always starts beside the chat.
+        if (!tab.hasFullSize || tab == PanelTab.Preview) full = false
+    }
+
+    /** The tab can go away under full size, for example with its workspace. The next one starts beside the chat. */
+    fun shows(tab: PanelTab?) {
+        if (tab?.hasFullSize != true) full = false
     }
 
     /** One step back. False where the panel itself has to close. */
@@ -84,7 +97,7 @@ internal class PanelPlace {
     }
 }
 
-internal val PanelTab.hasFullSize get() = this == PanelTab.Git || this == PanelTab.Terminal
+internal val PanelTab.hasFullSize get() = this != PanelTab.Summary
 
 @Composable
 internal fun PanelChip(label: String, selected: Boolean, onSelect: () -> Unit) {
@@ -132,7 +145,7 @@ internal fun PanelHead(title: String, icon: Int? = null, onBack: (() -> Unit)? =
 internal fun FullSizeButton(place: PanelPlace) {
     val focus = LocalFocusManager.current
     PanelButton(if (place.full) R.drawable.ic_smaller else R.drawable.ic_full_size,
-        stringResource(if (place.full) R.string.panel_smaller else R.string.panel_full_size)) {
+        stringResource(if (place.full) R.string.panel_smaller else R.string.panel_full_size), unread = if (place.full) place.unread else 0) {
         // The message field it belongs to goes out of reach.
         if (!place.full) focus.clearFocus()
         place.full = !place.full
@@ -140,8 +153,23 @@ internal fun FullSizeButton(place: PanelPlace) {
 }
 
 @Composable
-internal fun PanelButton(icon: Int, label: String, onClick: () -> Unit) = IconButton(onClick = onClick, modifier = Modifier.size(48.dp)) {
-    Icon(painterResource(icon), label, Modifier.size(20.dp), tint = CoderTheme.colors.contentPrimary)
+internal fun PanelButton(icon: Int, label: String, unread: Int = 0, onClick: () -> Unit) = Box(Modifier.size(48.dp)) {
+    IconButton(onClick = onClick, modifier = Modifier.fillMaxSize()) {
+        Icon(painterResource(icon), label, Modifier.size(20.dp), tint = CoderTheme.colors.contentPrimary)
+    }
+    // At the corner of the button, or it would cover the small icon.
+    Box(Modifier.align(Alignment.TopEnd).padding(3.dp)) { UnreadBadge(unread) }
+}
+
+/** Stands on the button that brings the hidden list back. */
+@Composable
+internal fun UnreadBadge(unread: Int) {
+    if (unread == 0) return
+    val label = pluralStringResource(R.plurals.chat_unread_count, unread, unread)
+    Badge(Modifier.clearAndSetSemantics { contentDescription = label },
+        containerColor = CoderTheme.colors.surfaceInvert, contentColor = CoderTheme.colors.contentInvert) {
+        Text(unread.toString())
+    }
 }
 
 internal val LocalPanelPlace = compositionLocalOf<PanelPlace?> { null }

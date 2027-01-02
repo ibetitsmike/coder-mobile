@@ -170,6 +170,9 @@ internal fun AgentsHome(signedIn: SignedIn, home: Home, savedCount: Int, selecti
     }
     val linkedWorkspace = retain(signedIn) { mutableStateOf<Workspace?>(null) }
     val widths = remember(context, account) { PaneWidths(context.panePreferences(), account.windowKey) }
+    // A rotation makes the screen again without a new chat, and keeps full size.
+    val opensBefore = remember(selection) { selection.opens }
+    LaunchedEffect(selection.opens) { if (selection.opens != opensBefore) widths.fullPreview?.place?.full = false }
     val focus = LocalFocusManager.current
     val forms = signedIn.automationForms
     fun rightPage() = when (selection.section) {
@@ -628,8 +631,13 @@ internal class ChatSelection {
 
     fun visible(feed: ConversationFeed?) = feed?.takeIf { showsChat }
 
+    /** Counts the chats opened, also the one on the screen. */
+    var opens by mutableIntStateOf(0)
+        private set
+
     /** A chat [ofProject] was opened on the page of a project, and Back leads to that page. */
     fun open(id: String, ofProject: Boolean = false) {
+        opens++
         returned = null
         leavePanelSettings()
         // An automation of the project, which Back leads to first, keeps it.
@@ -1097,7 +1105,8 @@ internal fun AgentsScreen(
                     }
                     HomeTab.Workspaces -> onCreateWorkspace.takeIf { online }
                     null -> null
-                })
+                },
+                preview = widths.fullPreview)
         }) { width ->
         val list: @Composable (Boolean) -> Unit = { pane ->
             if (selection.managingProjects) projectsList() else chats(pane, preview = false)
