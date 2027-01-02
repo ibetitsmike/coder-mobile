@@ -98,12 +98,13 @@ import okhttp3.HttpUrl
 private const val collapsedRows = 3
 private const val collapsedPictures = 6
 
+internal val AutomationKind.icon get() = if (this == AutomationKind.Schedule) R.drawable.ic_clock else R.drawable.ic_notice_bolt
+
 internal data class OverviewAutomationRow(
     val automation: Automation,
     val created: Boolean,
 ) {
-    val icon: Int get() = if (automation.kind == AutomationKind.Schedule)
-        R.drawable.ic_clock else R.drawable.ic_notice_bolt
+    val icon: Int get() = automation.kind.icon
     val kindLabel: Int get() = if (automation.kind == AutomationKind.Schedule)
         R.string.overview_automation_scheduled else R.string.automations_event
     val paused: Boolean get() = !automation.enabled
@@ -678,6 +679,15 @@ private fun OverviewAttachments.caption(index: Int): String? = when (sources?.ge
 }
 
 @Composable
+internal fun AutomationsFailed(loading: Boolean, onRetry: () -> Unit) {
+    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(stringResource(R.string.overview_automations_failed), Modifier.weight(1f),
+            style = CoderTheme.type.bodySmall, color = CoderTheme.colors.contentSecondary)
+        TextButton(onClick = onRetry, enabled = !loading) { Text(stringResource(R.string.chat_retry)) }
+    }
+}
+
+@Composable
 private fun ColumnScope.Automations(
     rows: List<OverviewAutomationRow>?,
     failed: Boolean,
@@ -687,11 +697,7 @@ private fun ColumnScope.Automations(
     onOpen: (AutomationRef) -> Unit,
 ) {
     if (rows.isNullOrEmpty()) {
-        if (failed) Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(stringResource(R.string.overview_automations_failed), Modifier.weight(1f),
-                style = CoderTheme.type.bodySmall, color = CoderTheme.colors.contentSecondary)
-            TextButton(onClick = onRetry, enabled = !loading) { Text(stringResource(R.string.chat_retry)) }
-        }
+        if (failed) AutomationsFailed(loading, onRetry)
         return
     }
     OverviewRows(rows, all) { row, _ ->

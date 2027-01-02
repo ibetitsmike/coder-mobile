@@ -82,10 +82,12 @@ internal data class ChatQuery(
         val builder = if (search.isNotBlank()) {
             // The web uses one space for quote-only input to avoid an invalid empty search token.
             val text = search.replace("\"", "").trim().ifEmpty { " " }
+            // The search of the chat list finds archived chats too, the one of a project only what its page lists.
+            val dropped = if (projectId == null) ChatFilters.default.qTerms.toSet() else emptySet()
             val term = pullRequest?.let { "diff_url:\"$it\"" } ?: "search:\"$text\""
             origin.resolve("/api/v2/chats")!!.newBuilder()
                 .addQueryParameter("limit", searchLimit.toString())
-                .addQueryParameter("q", (filters.qTerms - ChatFilters.default.qTerms.toSet() + term).joinToString(" "))
+                .addQueryParameter("q", (filters.qTerms - dropped + term).joinToString(" "))
         } else origin.chats(offset, filters.qTerms.joinToString(" "))
         projectId?.let { builder.addQueryParameter("project_id", it) }
         return builder.build()

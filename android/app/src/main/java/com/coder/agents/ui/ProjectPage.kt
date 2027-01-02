@@ -29,12 +29,15 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.coder.agents.R
 import com.coder.agents.auth.deploymentUnreachable
+import com.coder.agents.automations.AutomationRef
+import com.coder.agents.automations.LinkedAutomations
 import com.coder.agents.chats.ChatCost
 import com.coder.agents.chats.ChatCosts
 import com.coder.agents.chats.ChatFeed
@@ -63,7 +66,12 @@ internal fun ProjectPage(
     projects: List<ChatProject>?,
     projectError: Boolean,
     refreshProjects: () -> Unit,
+    // Its query has the text of [search] after a short wait.
     feed: ChatFeed?,
+    search: PageSearch,
+    // Null where the deployment has none.
+    automations: LinkedAutomations?,
+    onOpenAutomation: (AutomationRef) -> Unit,
     onChat: (String) -> Unit,
     onNewChat: (ChatProject) -> Unit,
     onEdit: (ChatProject) -> Unit,
@@ -88,10 +96,14 @@ internal fun ProjectPage(
     }
     BackHandler(onBack = onBack)
     Column(Modifier.fillMaxSize().screenInsets()) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (project != null && search.open) PageHeader(R.string.projects_title, search)
+        else Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             PaneBackButton(beside, onBack)
             Text(project?.name.orEmpty(), Modifier.weight(1f), style = type.barTitle,
                 maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (project != null) IconButton(onClick = { search.onOpen(true) }) {
+                Icon(painterResource(R.drawable.ic_search), stringResource(search.placeholder))
+            }
             if (project != null && (project.update || project.delete || pins?.canPin == true)) {
                 Box {
                     IconButton(onClick = { menu = true }) {
@@ -161,7 +173,7 @@ internal fun ProjectPage(
                 }
                 project == null || setup == null -> Text(stringResource(R.string.projects_page_not_found),
                     Modifier.fillMaxSize().wrapContentSize(Alignment.Center), style = type.listTitle)
-                else -> Page(host, project, source, actions, feed, now, onChat, onNewChat, setup,
+                else -> Page(host, project, source, actions, feed, search.text, now, automations, onOpenAutomation, onChat, onNewChat, setup,
                     onSetup = { setupScreen = it })
             }
             SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).safeDrawingPadding())
@@ -176,7 +188,10 @@ private fun Page(
     source: ChatSource,
     actions: ChatActionState,
     feed: ChatFeed,
+    search: String,
     now: Instant,
+    automations: LinkedAutomations?,
+    onOpenAutomation: (AutomationRef) -> Unit,
     onChat: (String) -> Unit,
     onNewChat: (ChatProject) -> Unit,
     setup: ProjectSetupModels,
@@ -184,7 +199,17 @@ private fun Page(
 ) {
     val colors = CoderTheme.colors
     val type = CoderTheme.type
-    val rows = feed.rows
+    val searching = search.isNotBlank()
+    // While the user types, the feed still has the rows of the text before.
+    val current = feed.query.search == search || !searching && feed.query.search.isBlank()
+    val rows = feed.rows.takeIf { current }
+    val failed = feed.failed && current
+    val online by source.online.collectAsState()
+    val scope = rememberCoroutineScope()
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(lifecycle, automations, project.id, project.organization, online) {
+        lifecycle.repeatOnStart { automations?.load(project) }
+    }
     val pinned = remember(rows, source.userId) { rows.orEmpty().ownPins(source.userId) }
     val chats = remember(rows, pinned) {
         val pins = pinned.map { it.id }.toSet()
@@ -202,7 +227,34 @@ private fun Page(
         }
     }
     val costs = remember { ChatCosts(source::chatCost) }
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)) {
+    val padding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
+    if (searching) {
+        // The server has the say, but a chat that was archived or moved since is not in the project any more.
+        val found = rows?.filter { !it.archived && it.projectId == project.id }
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = padding) {
+            item(key = "chats-label") { CardLabel(stringResource(R.string.projects_chats_title)) }
+            when {
+                found == null && !online -> item(key = "chats-offline") { ChatsError(stringResource(R.string.offline_list), feed) }
+                found == null && failed -> item(key = "chats-error") { ChatsError(feed, host) }
+                found == null -> item(key = "chats-loading") { ChatPlaceholders() }
+                found.isEmpty() && !failed -> item(key = "chats-empty") {
+                    Column(Modifier.fillMaxWidth().padding(vertical = 40.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(stringResource(R.string.chat_no_matches), style = type.body)
+                        if (feed.query.searchesText) Text(stringResource(R.string.chat_search_recent), Modifier.padding(top = 8.dp),
+                            style = type.caption, color = colors.contentSecondary, textAlign = TextAlign.Center)
+                    }
+                }
+                else -> chatItems(found, now, showsCost == true, costs, actions, onChat)
+            }
+            if (failed && found != null) item(key = "chats-error-late") { ChatsError(feed, host) }
+            if (feed.query.cut(rows?.size ?: 0)) item(key = "first-results") {
+                Text(stringResource(R.string.chat_search_first), Modifier.fillMaxWidth().padding(16.dp),
+                    style = type.caption, color = colors.contentSecondary, textAlign = TextAlign.Center)
+            }
+        }
+        return
+    }
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = padding) {
         item(key = "header") {
             Column(Modifier.fillMaxWidth().padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -235,15 +287,29 @@ private fun Page(
                 ProjectSetupCard(setup, onSetup)
             }
         }
+        if (automations != null && linkedAutomationsVisible(automations.rows, automations.failed)) item(key = "automations") {
+            Column {
+                CardLabel(stringResource(R.string.automations_title))
+                SettingsGroup {
+                    automations.rows.orEmpty().forEachIndexed { index, automation ->
+                        if (index > 0) HorizontalDivider(color = colors.borderDefault)
+                        SetupRow(automation.kind.icon, automation.name,
+                            value = if (automation.enabled) null else stringResource(R.string.automations_paused),
+                            valueColor = colors.contentWarning) { onOpenAutomation(automation.ref) }
+                    }
+                    if (automations.failed) AutomationsFailed(automations.loading) { scope.launch { automations.load(project) } }
+                }
+            }
+        }
         if (pinned.isNotEmpty()) {
             item(key = "pinned-label") { CardLabel(stringResource(R.string.projects_pinned)) }
             chatItems(pinned, now, showsCost == true, costs, actions, onChat)
         }
         item(key = "chats-label") { CardLabel(stringResource(R.string.projects_chats_title)) }
         when {
-            rows == null && feed.failed -> item(key = "chats-error") { ChatsError(feed, host) }
+            rows == null && failed -> item(key = "chats-error") { ChatsError(feed, host) }
             rows == null -> item(key = "chats-loading") { ChatPlaceholders() }
-            chats.isEmpty() && !feed.failed -> item(key = "chats-empty") {
+            chats.isEmpty() && !failed -> item(key = "chats-empty") {
                 Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
                     .background(colors.surfaceSecondary).border(1.dp, colors.borderDefault, RoundedCornerShape(14.dp))) {
                     Text(stringResource(R.string.projects_chats_empty), Modifier.padding(16.dp),
@@ -252,8 +318,8 @@ private fun Page(
             }
             else -> chatItems(chats, now, showsCost == true, costs, actions, onChat)
         }
-        if (feed.failed && rows != null) item(key = "chats-error-late") { ChatsError(feed, host) }
-        if (feed.nextOffset != null && !feed.failed && !feed.refreshing) {
+        if (failed && rows != null) item(key = "chats-error-late") { ChatsError(feed, host) }
+        if (rows != null && feed.nextOffset != null && !failed && !feed.refreshing) {
             item(key = "more") {
                 LaunchedEffect(feed, feed.nextOffset) { feed.more() }
                 Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) { CoderSpinner() }
@@ -303,13 +369,15 @@ internal fun unpricedNote(cost: ChatCost): String? = when {
 }
 
 @Composable
-private fun ChatsError(feed: ChatFeed, host: String) {
+private fun ChatsError(feed: ChatFeed, host: String) = ChatsError(
+    if (feed.failure?.deploymentUnreachable == true) stringResource(R.string.unreachable, host) else stringResource(R.string.chat_load_failed), feed)
+
+@Composable
+private fun ChatsError(message: String, feed: ChatFeed) {
     val colors = CoderTheme.colors
     val type = CoderTheme.type
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        val message = if (feed.failure?.deploymentUnreachable == true) stringResource(R.string.unreachable, host)
-            else stringResource(R.string.chat_load_failed)
         Text(message, style = type.bodySmall, color = colors.contentSecondary)
         TextButton(onClick = { feed.refresh() }) { Text(stringResource(R.string.chat_retry)) }
     }

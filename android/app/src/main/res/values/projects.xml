@@ -93,5 +93,6 @@
         <item quantity="one">1 chat</item>
         <item quantity="other">%1$d chats</item>
     </plurals>
+    <string name="projects_page_search">Search chats</string>
     <string name="projects_choose">Choose a project.</string>
 </resources>

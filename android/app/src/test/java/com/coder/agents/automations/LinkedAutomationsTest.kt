@@ -1,6 +1,7 @@
 package com.coder.agents.automations
 
 import com.coder.agents.auth.HttpFailure
+import com.coder.agents.chats.ChatProject
 import com.coder.agents.chats.ChatStatus
 import com.coder.agents.chats.ChatSummary
 import com.coder.agents.ui.linkedAutomationsVisible
@@ -161,6 +162,18 @@ class LinkedAutomationsTest {
         assertTrue(linkedAutomationsVisible(linked.rows, linked.failed))
         assertFalse(linked.failed)
         assertEquals(listOf("target"), linked.rows?.map { it.id })
+    }
+
+    @Test fun `a project has the automations that start their chats in it`() = runTest {
+        val requests = mutableListOf<Request>()
+        val linked = feed { request ->
+            requests += request
+            rows(row("here").put("project_id", "project"), row("elsewhere").put("project_id", "other"), row("none"),
+                row("one chat", "chat").put("project_id", "project"))
+        }
+        linked.load(ChatProject("project", "Project", "org"))
+        assertEquals(path, requests.single().url.encodedPath)
+        assertEquals(listOf("here"), linked.rows?.map { it.id })
     }
 
     @Test fun `loading is true only while the request is running`() = runTest {
