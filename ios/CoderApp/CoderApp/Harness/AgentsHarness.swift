@@ -312,10 +312,9 @@ struct HarnessAgents: View {
                 .environment(\.accountButton, AccountButtonContext(
                     name: "Jordan Lee", host: "coder.example.com", isNearLimit: usage?.isNearLimit == true, open: {}
                 ))
-                .bottomBarRoom(.list(.chats))
             }
         }
-        .harnessBottomBar(.chats, create: "New chat")
+        .harnessBottomBar(.chats, create: "New chat", icon: Image(.newChat))
         .onAppear {
             if actions == nil { actions = AgentsHarness.actions(cache: model.cache) }
         }

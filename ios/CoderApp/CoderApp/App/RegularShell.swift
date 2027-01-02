@@ -38,7 +38,6 @@ struct RegularShellFrame<Column: View, Content: View>: View {
     /// Nil in Settings, which has no tab.
     let selection: BottomBarTab?
     var needsYou = 0
-    var showsFigure = true
     @Binding var isRailOpen: Bool
     /// The open panel has the place of the rail and the list.
     var isReplacedByPanel = false
@@ -52,7 +51,6 @@ struct RegularShellFrame<Column: View, Content: View>: View {
     /// Between the picture and the button that creates.
     @ViewBuilder var column: Column
     @ViewBuilder var content: Content
-    @State private var motion = CoderFigureMotion()
     @State private var statusColumn = StatusColumn()
     @State private var composerHandlesBar = false
     @State private var hasListTitle = false
@@ -84,10 +82,7 @@ struct RegularShellFrame<Column: View, Content: View>: View {
         HStack(spacing: 0) {
             if showsRail || hasListTitle { menuButton }
             if isRailVisible {
-                PlaceRail(
-                    tabs: tabs, selection: selection, needsYou: needsYou,
-                    motion: showsFigure ? motion : nil, onSelect: onSelect
-                )
+                PlaceRail(tabs: tabs, selection: selection, needsYou: needsYou, onSelect: onSelect)
                 .padding(.top, statusColumn.leading > 0 ? statusColumn.height : 0)
                 .background(CoderColor.surfaceSecondary.ignoresSafeArea())
                 .frame(width: railWidth)
@@ -106,7 +101,6 @@ struct RegularShellFrame<Column: View, Content: View>: View {
         // By value: an animation around a write to `@AppStorage` does not reach the views.
         .animation(reduceMotion ? nil : .default, value: showList != nil)
         .animation(reduceMotion ? nil : SideColumns.animation, value: isRailOpen)
-        .modifier(FigureLife(motion: motion, needsYou: needsYou > 0))
         // The rail and the column lie in the safe area of a vertical status bar.
         .ignoresSafeArea(.container, edges: statusColumn.edges(isRailOpen: isRailVisible))
     }
@@ -117,9 +111,7 @@ struct RegularShellFrame<Column: View, Content: View>: View {
             : isRailOpen ? (String(localized: "Close menu"), "xmark") : (String(localized: "Open menu"), "line.3.horizontal")
         return RoundIconButton(label, systemImage: systemImage, badge: showList == nil ? nil : listBadge) {
             if let showList { return showList() }
-            let opens = !isRailOpen
-            isRailOpen = opens
-            if opens { motion.standUp(after: .seconds(0.25)) } else { motion.lieDown() }
+            isRailOpen.toggle()
         }
         .padding(.top, CoderMetrics.space8 + (showsRail && statusColumn.leading > 0 ? statusColumn.height : 0))
         .padding(.leading, showsRail ? (railWidth - CoderMetrics.touchTarget) / 2 : CoderMetrics.space16)
@@ -148,7 +140,7 @@ struct RegularShellFrame<Column: View, Content: View>: View {
             Spacer(minLength: 0)
             if let create, !isFullPreview {
                 Button(action: create.action) {
-                    Image(systemName: create.systemImage)
+                    create.icon
                         .font(.system(size: 18, weight: .medium))
                         .foregroundStyle(CoderColor.contentInvert)
                         .frame(width: 48, height: 48)
@@ -161,7 +153,7 @@ struct RegularShellFrame<Column: View, Content: View>: View {
                 .opacity(create.isEnabled ? 1 : 0.5)
                 .help(Text(create.title))
                 .accessibilityLabel(Text(create.title))
-                .accessibilityShowsLargeContentViewer { Label(create.title, systemImage: create.systemImage) }
+                .accessibilityShowsLargeContentViewer { Label { Text(create.title) } icon: { create.icon } }
             }
         }
         .padding(.top, statusColumn.trailing > 0 ? statusColumn.height + CoderMetrics.space12 : CoderMetrics.space8)
@@ -172,21 +164,11 @@ struct RegularShellFrame<Column: View, Content: View>: View {
     }
 }
 
-/// What the button of the bar or the column creates.
-struct ShellCreate {
-    let title: LocalizedStringKey
-    var systemImage = "plus"
-    var isEnabled = true
-    let action: () -> Void
-}
-
-/// The places one under the other, with the figure looking over the edge of the screen below them.
+/// The places one under the other.
 private struct PlaceRail: View {
     let tabs: [BottomBarTab]
     let selection: BottomBarTab?
     let needsYou: Int
-    /// Nil hides the figure.
-    let motion: CoderFigureMotion?
     let onSelect: (BottomBarTab) -> Void
     @State private var height: CGFloat = 0
 
@@ -199,7 +181,7 @@ private struct PlaceRail: View {
                     ForEach(tabs, id: \.self, content: place)
                 }
                 .padding(.top, gap)
-                .padding(.bottom, RailFigure.height)
+                .padding(.bottom, CoderMetrics.space12)
             }
             .scrollBounceBehavior(.basedOnSize)
             .scrollIndicators(.hidden)
@@ -211,20 +193,19 @@ private struct PlaceRail: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
         .background(CoderColor.surfaceSecondary.ignoresSafeArea())
-        .overlay(alignment: .bottomLeading) {
-            if let motion { RailFigure(motion: motion) }
-        }
         .ignoresSafeArea(.keyboard)
     }
 
     private func place(_ tab: BottomBarTab) -> some View {
         let isSelected = tab == selection
         return Button {
-            motion?.look(1)
             onSelect(tab)
         } label: {
             VStack(spacing: CoderMetrics.space4) {
-                Image(systemName: tab.systemImage).font(.system(size: 20)).frame(height: 26)
+                tab.icon.font(.system(size: 20)).frame(height: 26)
+                    .overlay(alignment: .topTrailing) {
+                        if tab == .chats, needsYou > 0 { NeedsYouNumber(count: needsYou) }
+                    }
                 Text(verbatim: tab.title)
                     .font(.system(size: 11, weight: .semibold))
                     .lineLimit(1)
@@ -240,46 +221,27 @@ private struct PlaceRail: View {
         .dynamicTypeSize(.large)
         .accessibilityLabel(Text(verbatim: tab.label(needsYou: needsYou)))
         .accessibilityAddTraits(isSelected ? .isSelected : [])
-        .accessibilityShowsLargeContentViewer { Label(tab.title, systemImage: tab.systemImage) }
+        .accessibilityShowsLargeContentViewer { Label { Text(verbatim: tab.title) } icon: { tab.icon } }
     }
 
     /// Under the X, in the middle of the room that a low window leaves.
-    private var gap: CGFloat { min(48, max(CoderMetrics.space8, height - 52 - CGFloat(tabs.count) * 69 - RailFigure.height)) }
+    private var gap: CGFloat { min(48, max(CoderMetrics.space8, height - 52 - CGFloat(tabs.count) * 69)) }
 }
 
-/// The figure at the foot of the rail, larger than over the bar of the phone.
-private struct RailFigure: View {
-    /// What shows above the edge of the screen.
-    static let height: CGFloat = 76
-    private static let size = CGSize(width: 96, height: 72)
-    private static let scale: CGFloat = 1.41
-    private static let offset = CGSize(width: -4, height: 6)
-    private static let lyingInset: CGFloat = 46
-
-    let motion: CoderFigureMotion
-    @Environment(\.colorScheme) private var colorScheme
+/// Looks like the badge that the system's bar has on a phone.
+private struct NeedsYouNumber: View {
+    let count: Int
 
     var body: some View {
-        let isDark = colorScheme == .dark
-        let glow: Color = isDark ? .white : .black
-        CoderFigure(pose: motion.pose, hasGlow: false)
-            .frame(width: Self.size.width, height: Self.size.height)
-            .scaleEffect(Self.scale, anchor: .bottomLeading)
-            .shadow(color: glow.opacity(isDark ? 0.25 : 0.1), radius: 7, x: -3)
-            .shadow(color: glow.opacity(isDark ? 0.3 : 0.12), radius: 34, x: -14, y: -14)
-            .overlay(alignment: .bottomLeading) {
-                // The body alone takes taps.
-                Color.clear
-                    .frame(width: Self.size.width, height: Self.size.height)
-                    .contentShape(CoderFigureBody())
-                    .onTapGesture { motion.tap() }
-                    .scaleEffect(Self.scale, anchor: .bottomLeading)
-            }
-            // The outline lies further right, where the list would cut it.
-            .offset(x: Self.offset.width - Self.lyingInset * (1 - motion.standing), y: Self.offset.height)
-            .frame(maxHeight: .infinity, alignment: .bottom)
-            .ignoresSafeArea(.container, edges: .bottom)
-            .accessibilityHidden(true)
+        Text(count, format: .number)
+            .font(.system(size: 12, weight: .medium))
+            .foregroundStyle(.white)
+            .padding(.horizontal, 5)
+            .frame(minWidth: 18, minHeight: 18)
+            .background(Color(uiColor: .systemRed), in: Capsule())
+            // Beside the eyes of the figure.
+            .alignmentGuide(.trailing) { $0[.leading] + 4 }
+            .alignmentGuide(.top) { $0[.top] + 4 }
     }
 }
 
