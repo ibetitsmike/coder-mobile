@@ -1,9 +1,15 @@
 [
   {
-    "number": 61,
+    "number": 62,
     "date": "2027-01-02",
     "text": "With a keyboard, Ctrl-1 to Ctrl-4 open the places in the order of the bar, and Ctrl-Comma opens Settings. In a wide window Ctrl-[ and Escape lead back.",
     "try": "With a keyboard connected, press Ctrl-2 for Projects, then Meta-/ to see all shortcuts."
+  },
+  {
+    "number": 61,
+    "date": "2027-01-02",
+    "text": "New look: lists without cards, the logo at the top, a new bar at the bottom and a round button that creates.",
+    "try": "Open Workspaces and tap the button with two bubbles to go to a workspace's agent chat."
   },
   {
     "number": 60,
@@ -165,12 +171,6 @@
     "date": "2026-12-31",
     "text": "An opened tool card now names the tool and the MCP server that ran it, such as \"Delete branch, through GitHub\".",
     "try": "Open a step of an agent that used an MCP server."
-  },
-  {
-    "number": 31,
-    "date": "2026-12-31",
-    "text": "The figure in the bar at the bottom stands up and looks to Chats when a chat needs you.",
-    "try": "Tap the figure, or another tab, and watch its eyes."
   },
   {
     "number": 30,

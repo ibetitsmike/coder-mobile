@@ -22,12 +22,12 @@ enum BottomBarTab: CaseIterable {
         }
     }
 
-    var systemImage: String {
+    var icon: Image {
         switch self {
-        case .chats: "bubble.left.and.bubble.right"
-        case .projects: "folder"
-        case .automations: "calendar.badge.clock"
-        case .workspaces: "display"
+        case .chats: Image(.agents)
+        case .projects: Image(.projects)
+        case .automations: Image(.automations)
+        case .workspaces: Image(.workspaces)
         }
     }
 
@@ -36,181 +36,131 @@ enum BottomBarTab: CaseIterable {
     }
 }
 
-extension EnvironmentValues {
-    /// The window changes between the phone's bar and the rail, so the figure only changes its place.
-    @Entry var isChangingLayout = false
+/// What the button of the bar or the column creates.
+struct ShellCreate {
+    let title: LocalizedStringKey
+    let icon: ImageResource
+    var isEnabled = true
+    let action: () -> Void
 }
 
-/// The figure moves only while its bar shows and the app is in front.
-struct FigureLife: ViewModifier {
-    let motion: CoderFigureMotion
-    let needsYou: Bool
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.scenePhase) private var scenePhase
-    @Environment(\.isChangingLayout) private var isChangingLayout
-
-    func body(content: Content) -> some View {
-        content
-            .onChange(of: reduceMotion, initial: true) { _, value in motion.reduceMotion = value }
-            .onChange(of: needsYou, initial: true) { _, value in motion.needsYou = value }
-            .onChange(of: scenePhase) { old, new in
-                if new == .background { motion.stop() }
-                if old == .background, new != .background { motion.standUp() }
-            }
-            .onAppear {
-                motion.reduceMotion = reduceMotion
-                motion.needsYou = needsYou
-                if isChangingLayout { motion.stop() } else { motion.standUp() }
-            }
-            .onDisappear { motion.stop() }
-    }
+/// What the system's bar can report as selected.
+enum BarItem: Hashable {
+    case place(SignedInShell.TabID)
+    /// Runs an action and is never selected.
+    case create
 }
 
-struct BottomBar: View {
-    private static let barEnd: CGFloat = 8
-    private static let labelGap: CGFloat = 4
-    let tabs: [BottomBarTab]
-    let selection: BottomBarTab
+/// One place of the phone's bar.
+struct PlaceTab<Content: View>: TabContent {
+    let tab: BottomBarTab
     var needsYou = 0
-    let motion: CoderFigureMotion
-    var isTight = false
-    /// Only the figure is left, lower and closer to the edge.
-    var isTucked = false
-    let onSelect: (BottomBarTab) -> Void
+    @ViewBuilder let content: Content
 
-    private var height: CGFloat { isTight ? Self.tightHeight : 72 }
-    static let tightHeight: CGFloat = 60
-
-    @Environment(\.colorScheme) private var colorScheme
-
-    var body: some View {
-        GeometryReader { proxy in
-            let layout = Self.layout(width: proxy.size.width, titles: tabs.map(\.title))
-            HStack(spacing: 0) {
-                Button(action: { motion.tap() }) {
-                    figure.frame(width: layout.strip, height: height, alignment: .bottomLeading)
-                }
-                .buttonStyle(.plain)
-                .contentShape(Rectangle())
-                .accessibilityHidden(true)
-                ForEach(Array(tabs.enumerated()), id: \.element) { index, tab in
-                    self.tab(tab, index: index, labelSize: layout.label).frame(width: layout.tab, height: height)
-                }
-            }
-            .frame(maxHeight: .infinity)
-            .padding(.trailing, Self.barEnd)
-        }
-        .frame(height: height)
-        .clipShape(shape)
-        .background {
-            shape.fill(CoderColor.surfaceSecondary).overlay {
-                if colorScheme == .light { shape.strokeBorder(CoderColor.border, lineWidth: 1) }
-            }
-        }
-        .allowsHitTesting(!isTucked)
-        .opacity(isTucked ? 0 : 1)
-        .animation(.easeInOut(duration: 0.2), value: isTucked)
-        .offset(y: isTucked ? TuckingFigure.tuckedOffset.height : 0)
-        .overlay(alignment: .bottomLeading) {
-            // The glow has to end at the bar, and the figure may pass its top edge.
-            if isTight { TuckingFigure(motion: motion, isTucked: isTucked) }
-        }
-        .padding(.horizontal, TuckingFigure.leading)
-        .accessibilityElement(children: .contain)
-        .accessibilityAddTraits(.isTabBar)
-        .modifier(FigureLife(motion: motion, needsYou: needsYou > 0))
-    }
-
-    private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: 16, style: .continuous) }
-
-    private var figure: some View {
-        CoderFigure(pose: motion.pose)
-            .frame(width: 96, height: 72)
-            .scaleEffect(isTight ? TuckingFigure.scale : 1, anchor: .bottomLeading)
-    }
-
-    private static func titleWidth(_ titles: [String], size: CGFloat) -> CGFloat {
-        titles.map {
-            ($0 as NSString).size(withAttributes: [.font: UIFont.systemFont(ofSize: size, weight: .semibold)]).width
-        }.reduce(0, max)
-    }
-
-    // The strip beside the figure shrinks before the labels do; all labels share one size.
-    // Android has the same rule (HomeBar.kt).
-    static func layout(width: CGFloat, titles: [String]) -> (strip: CGFloat, tab: CGFloat, label: CGFloat) {
-        let widest = titleWidth(titles, size: 11)
-        let count = CGFloat(titles.count)
-        let strip = min(96, max(76, width - barEnd - count * (widest + labelGap)))
-        let tab = (width - barEnd - strip) / count
-        let label = stride(from: 11, through: 7, by: -0.1).first { titleWidth(titles, size: $0) <= tab - labelGap } ?? 7
-        return (strip, tab, label)
-    }
-
-    static func look(at index: Int, of count: Int) -> CGFloat {
-        0.4 + 0.6 * CGFloat(index) / CGFloat(count - 1)
-    }
-
-    private func tab(_ tab: BottomBarTab, index: Int, labelSize: CGFloat) -> some View {
-        let selected = tab == selection
-        return Button {
-            motion.look(Self.look(at: index, of: tabs.count))
-            onSelect(tab)
+    var body: some TabContent<BarItem> {
+        Tab(value: BarItem.place(tab.id)) {
+            content
         } label: {
-            VStack(spacing: 4) {
-                Image(systemName: tab.systemImage).frame(height: 22)
-                Text(verbatim: tab.title)
-                    .font(.system(size: labelSize, weight: .semibold))
-                    .lineLimit(1)
-                    .fixedSize()
-            }
-            .foregroundStyle(selected ? CoderColor.contentPrimary : CoderColor.contentSecondary)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .contentShape(Rectangle())
+            Label { Text(verbatim: tab.title) } icon: { tab.icon }
+                .accessibilityLabel(Text(verbatim: tab.label(needsYou: needsYou)))
         }
-        .buttonStyle(.plain)
-        .dynamicTypeSize(.large)
-        .accessibilityLabel(Text(verbatim: tab.label(needsYou: needsYou)))
-        .accessibilityAddTraits(selected ? .isSelected : [])
-        .accessibilityShowsLargeContentViewer {
-            Label(tab.title, systemImage: tab.systemImage)
+        .badge(tab == .chats ? needsYou : 0)
+    }
+}
+
+/// The button that creates, in a circle of its own at the end of the bar.
+struct CreateTab: TabContent {
+    let create: ShellCreate
+
+    private var role: TabRole {
+        if #available(iOS 27, *) { .prominent } else { .search }
+    }
+
+    /// The bar draws its own circle in glass and has no way to fill it. It also draws every image in one
+    /// color, so the icon is cut out.
+    private var disc: UIImage {
+        let bounds = CGRect(x: 0, y: 0, width: 52, height: 52)
+        return UIGraphicsImageRenderer(bounds: bounds).image { _ in
+            UIBezierPath(ovalIn: bounds).fill()
+            UIImage(resource: create.icon).draw(in: bounds.insetBy(dx: 14, dy: 14), blendMode: .destinationOut, alpha: 1)
+        }
+        .withRenderingMode(.alwaysTemplate)
+    }
+
+    var body: some TabContent<BarItem> {
+        Tab(value: BarItem.create, role: role) {
+            CoderColor.surfacePrimary.ignoresSafeArea()
+        } label: {
+            Label { Text(create.title) } icon: { Image(uiImage: disc) }
+        }
+        .disabled(!create.isEnabled)
+    }
+}
+
+extension View {
+    /// Runs the action of the button that creates instead of selecting it, which the system's bar
+    /// would do even when the selection of the `TabView` stays. For the page of every tab.
+    func createsFromBar(_ create: ShellCreate?) -> some View {
+        background { CreateTapReader(create: create).accessibilityHidden(true) }
+    }
+}
+
+private struct CreateTapReader: UIViewControllerRepresentable {
+    let create: ShellCreate?
+
+    func makeUIViewController(context: Context) -> Controller { Controller() }
+
+    func updateUIViewController(_ controller: Controller, context: Context) {
+        controller.create = create
+        controller.attach()
+    }
+
+    final class Controller: UIViewController {
+        var create: ShellCreate?
+
+        override func viewIsAppearing(_ animated: Bool) {
+            super.viewIsAppearing(animated)
+            attach()
+        }
+
+        func attach() {
+            guard viewIfLoaded?.window != nil, let bar = tabBarController else { return }
+            CreateTapDelegate.attached(to: bar).create = create
         }
     }
 }
 
-/// The figure of the low bar, which can look over the lower edge of the screen without the bar.
-struct TuckingFigure: View {
-    static let scale: CGFloat = 1.05
-    /// The bar's place on the screen, from which the figure moves.
-    static let leading: CGFloat = 16
-    static let bottom: CGFloat = 20
-    static let tuckedOffset = CGSize(width: -14, height: 46)
-    /// What shows above the screen's edge, also while a chat needs the user.
-    static let tuckedHeight: CGFloat = 60
+/// Stands before SwiftUI's own delegate, which still gets every other call.
+final class CreateTapDelegate: NSObject, UITabBarControllerDelegate {
+    private static var key: UInt8 = 0
+    nonisolated(unsafe) private weak var original: NSObject?
+    fileprivate(set) var create: ShellCreate?
 
-    let motion: CoderFigureMotion
-    var isTucked = true
-    @Environment(\.colorScheme) private var colorScheme
-
-    var body: some View {
-        let glow: Color = colorScheme == .dark ? .white : .black
-        CoderFigure(pose: motion.pose, hasGlow: false)
-            .frame(width: 96, height: 72)
-            .scaleEffect(Self.scale, anchor: .bottomLeading)
-            .frame(height: BottomBar.tightHeight, alignment: .bottomLeading)
-            .clipShape(OpenTop(cornerRadius: 16))
-            // Without the bar the glow has no edge to end at. A black figure needs it on a dark page.
-            .shadow(color: glow.opacity(isTucked ? (colorScheme == .dark ? 0.2 : 0.1) : 0), radius: 5, x: -3)
-            .shadow(color: glow.opacity(isTucked ? (colorScheme == .dark ? 0.25 : 0.12) : 0), radius: 25, x: -14, y: -10)
-            .offset(isTucked ? Self.tuckedOffset : .zero)
+    /// The one of this bar, which keeps it, and in front again if SwiftUI has set its own anew.
+    static func attached(to bar: UITabBarController) -> CreateTapDelegate {
+        let delegate = objc_getAssociatedObject(bar, &key) as? CreateTapDelegate ?? CreateTapDelegate()
+        objc_setAssociatedObject(bar, &key, delegate, .OBJC_ASSOCIATION_RETAIN_NONATOMIC)
+        if bar.delegate !== delegate {
+            delegate.original = bar.delegate as? NSObject
+            bar.delegate = delegate
+        }
+        return delegate
     }
-}
 
-/// The bar's lower left corner, without an edge at the top and the right.
-private struct OpenTop: Shape {
-    let cornerRadius: CGFloat
+    func tabBarController(_ tabBarController: UITabBarController, shouldSelectTab tab: UITab) -> Bool {
+        if let create, tab === tabBarController.tabs.last {
+            if create.isEnabled { create.action() }
+            return false
+        }
+        return (original as? any UITabBarControllerDelegate)?
+            .tabBarController?(tabBarController, shouldSelectTab: tab) ?? true
+    }
 
-    func path(in rect: CGRect) -> Path {
-        let open = CGRect(x: rect.minX, y: rect.minY - 40, width: rect.width + 40, height: rect.height + 40)
-        return UnevenRoundedRectangle(bottomLeadingRadius: cornerRadius, style: .continuous).path(in: open)
+    nonisolated override func responds(to selector: Selector!) -> Bool {
+        super.responds(to: selector) || original?.responds(to: selector) == true
+    }
+
+    nonisolated override func forwardingTarget(for selector: Selector!) -> Any? {
+        original?.responds(to: selector) == true ? original : super.forwardingTarget(for: selector)
     }
 }

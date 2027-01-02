@@ -78,6 +78,8 @@ abstract class AppWindow : ComponentActivity() {
         super.onCreate(savedInstanceState)
         shortcuts.typing = { getSystemService(InputMethodManager::class.java).isAcceptingText }
         enableEdgeToEdge()
+        // The bar with the tabs gives the system's three buttons their background.
+        window.isNavigationBarContrastEnforced = false
         setRecentsScreenshotEnabled(false)
         setContent {
             val dark = when ((model.demo ?: model.signedIn)?.appearance) {

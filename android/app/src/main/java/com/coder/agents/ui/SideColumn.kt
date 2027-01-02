@@ -19,12 +19,12 @@ import androidx.compose.ui.unit.dp
 import com.coder.agents.R
 import com.coder.agents.ui.theme.CoderTheme
 
-/** What the button at the foot of the column creates in a place. */
+/** What the button that creates shows and says in a place. */
 internal fun HomeTab.createButton(): Pair<Int, Int> = when (this) {
-    HomeTab.Chats -> R.drawable.ic_queue_edit to R.string.new_chat
+    HomeTab.Chats -> R.drawable.ic_chat_new to R.string.new_chat
     HomeTab.Projects -> R.drawable.ic_project_new to R.string.projects_new
-    HomeTab.Automate -> R.drawable.ic_plus to R.string.automations_new
-    HomeTab.Workspaces -> R.drawable.ic_plus to R.string.create_title
+    HomeTab.Automate -> R.drawable.ic_automation_new to R.string.automations_new
+    HomeTab.Workspaces -> R.drawable.ic_workspace_new to R.string.create_title
 }
 
 /** The end of a wide window: the picture, what the open chat has, and the button that creates what the place lists. */

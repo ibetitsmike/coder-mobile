@@ -1,6 +1,7 @@
 package com.coder.agents.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -61,6 +62,9 @@ internal class WideHeader(val onRail: (() -> Unit)?, val onJump: ((String) -> Un
     val railButton: () -> Float = { 1f })
 
 private val titleStart = 12.dp
+private val headHeight = 60.dp
+private val logoWidth = 35.dp
+private val logoGap = 14.dp
 
 internal val LocalWideHeader = compositionLocalOf<WideHeader?> { null }
 
@@ -92,7 +96,7 @@ internal fun PageHeader(
     if (search?.open == true) {
         if (!preview) BackHandler(onBack = ::closeSearch)
         Row(
-            Modifier.fillMaxWidth().height(74.dp).padding(horizontal = 16.dp),
+            Modifier.fillMaxWidth().height(if (wide != null) 74.dp else headHeight).padding(horizontal = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             SearchField(
@@ -121,7 +125,6 @@ internal fun PageHeader(
         }
         return
     }
-    val style = CoderTheme.type.heading.copy(fontSize = 24.sp, lineHeight = 30.sp)
     val exitDemo = LocalExitDemo.current
     val buttons: @Composable () -> Unit = {
         search?.let {
@@ -143,22 +146,40 @@ internal fun PageHeader(
             }
         }
     }
-    if (wide != null) return WideHead(stringResource(title), style, wide, listOfNotNull(search, filter).size, buttons)
+    val count = listOfNotNull(search, filter).size
+    if (wide != null) return WideHead(stringResource(title), CoderTheme.type.heading.copy(fontSize = 24.sp, lineHeight = 30.sp),
+        wide, count, buttons)
+    val style = CoderTheme.type.heading
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 74.dp).padding(end = 15.dp),
+        Modifier.fillMaxWidth().heightIn(min = headHeight).padding(start = 24.dp, end = 14.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (exitDemo != null) DemoTitle(stringResource(title), style, exitDemo, Modifier.weight(1f).padding(start = 16.dp))
-        else Text(
-            stringResource(title),
-            Modifier.weight(1f).padding(start = 30.dp).semantics { heading() },
-            style = style,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-        Row(horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
-            buttons()
-            LocalPageAccount.current()
+        if (exitDemo != null) DemoTitle(stringResource(title), style, exitDemo, Modifier.weight(1f))
+        else LogoTitle(stringResource(title), style, Modifier.weight(1f))
+        if (count > 0) Box(contentAlignment = Alignment.Center) {
+            Box(Modifier.matchParentSize().padding(vertical = 2.dp).background(CoderTheme.colors.surfaceRaised, CircleShape)
+                .border(1.dp, CoderTheme.colors.borderDefault, CircleShape))
+            Row { buttons() }
+        }
+        LocalPageAccount.current()
+    }
+}
+
+/** A title without room first loses the logo, and then gets smaller. */
+@Composable
+private fun LogoTitle(title: String, style: TextStyle, modifier: Modifier) {
+    val measurer = rememberTextMeasurer()
+    BoxWithConstraints(modifier) {
+        val text = with(LocalDensity.current) { measurer.measure(title, style, softWrap = false, maxLines = 1).size.width.toDp() }
+        val logo = text + logoWidth + logoGap <= maxWidth
+        // A little less, or rounding could still cut the title.
+        val scale = if (text > maxWidth) maxWidth / text * 0.99f else 1f
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(logoGap)) {
+            if (logo) {
+                Icon(painterResource(R.drawable.ic_coder_short), null, tint = CoderTheme.colors.contentPrimary)
+            }
+            Text(title, Modifier.semantics { heading() }, style = style.scaled(scale, LocalDensity.current), maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }
