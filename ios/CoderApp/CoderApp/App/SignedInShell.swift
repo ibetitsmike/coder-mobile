@@ -1201,7 +1201,11 @@ struct SignedInShell: View {
     }
 
     /// A command also comes while a sheet, such as a form of the page, is open over the page.
-    private var isUnderSheet: Bool { windowAnchor.window?.rootViewController?.presentedViewController != nil }
+    private var isUnderSheet: Bool {
+        // On the phone an open search field is presented too, and the bar stays in reach.
+        sequence(first: windowAnchor.window?.rootViewController) { $0?.presentedViewController }
+            .dropFirst().contains { $0 != nil && !($0 is UISearchController) }
+    }
 
     private func perform(_ action: ShellActions.Action) {
         switch action {
