@@ -997,6 +997,41 @@ class ChatSelectionTest {
         assertEquals("empty", right.shown)
     }
 
+    @Test fun `New chat over two forms that covered it comes back to both`() {
+        val right = RightSide().apply { listOf("new chat", "new workspace", "new automation", "new chat").forEach(::open) }
+        right.back()
+        assertEquals("new automation", right.shown)
+        right.back()
+        assertEquals("new workspace", right.shown)
+        right.back()
+        assertEquals("empty", right.shown)
+    }
+
+    @Test fun `a row chosen after a form closed on the folded phone stays when it unfolds`() {
+        for ((form, row) in listOf("new workspace" to "workspace", "new automation" to "automation")) {
+            val right = RightSide().apply { listOf("chat", form).forEach(::open) }
+            right.selection.fit(false)
+            right.settle()
+            assertEquals(form, right.shown)
+            right.back()
+            right.open(row)
+            right.selection.fit(true)
+            right.settle()
+            assertEquals(row, right.shown)
+            right.back()
+            assertEquals("chat", right.shown)
+        }
+    }
+
+    @Test fun `a deleted project is not below the chats that it led to`() {
+        val selection = wide { take(HomeTab.Projects); openProject(project); open(chat, ofProject = true); openProjectOfChat(project) }
+        selection.projectDeleted(project)
+        assertEquals(chat, selection.chatId)
+        selection.close()
+        assertNull(selection.projectPage)
+        assertTrue(selection.chatsBelow.isEmpty())
+    }
+
     @Test fun `a rotation keeps Settings over an automation`() {
         for (wide in listOf(true, false)) {
             val selection = ChatSelection().apply { fit(wide); openAutomation(ref); openSettingsFromPanel() }

@@ -211,18 +211,20 @@ internal fun ConversationScreen(view: ConversationView, onBack: (() -> Unit)?, o
             modifier = Modifier.givesWay(writing, chatHeader),
             windowInsets = WindowInsets(0),
             navigationIcon = {
-                if (onClosePanel != null) Box(Modifier.padding(horizontal = 4.dp)) {
+                // Either button stands where the list is hidden, and with it its unread chats.
+                val unreadBadge: @Composable BoxScope.() -> Unit = {
+                    if (unread > 0) {
+                        val label = pluralStringResource(R.plurals.chat_unread_count, unread, unread)
+                        Badge(Modifier.clearAndSetSemantics { contentDescription = label },
+                            containerColor = colors.surfaceInvert, contentColor = colors.contentInvert) {
+                            Text(unread.toString())
+                        }
+                    }
+                }
+                if (onClosePanel != null) BadgedBox(unreadBadge, Modifier.padding(horizontal = 4.dp)) {
                     RoundButton(R.drawable.ic_back, stringResource(R.string.git_close), onClick = onClosePanel)
                 } else if (onList != null) IconButton(onClick = onList) {
-                    BadgedBox(badge = {
-                        if (unread > 0) {
-                            val label = pluralStringResource(R.plurals.chat_unread_count, unread, unread)
-                            Badge(Modifier.clearAndSetSemantics { contentDescription = label },
-                                containerColor = colors.surfaceInvert, contentColor = colors.contentInvert) {
-                                Text(unread.toString())
-                            }
-                        }
-                    }) { Icon(painterResource(R.drawable.ic_chat_list), stringResource(R.string.git_show_list)) }
+                    BadgedBox(unreadBadge) { Icon(painterResource(R.drawable.ic_chat_list), stringResource(R.string.git_show_list)) }
                 } else if (onBack != null) BackButton(onBack)
             },
             actions = {

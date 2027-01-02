@@ -365,6 +365,8 @@ internal class ChatSelection {
         /** A chat that is opened again is not below itself. */
         fun without(id: String): ChatBelow? = if (chat == id) below?.without(id) else copy(below = below?.without(id))
 
+        fun withoutPage(id: String): ChatBelow = copy(page = page.takeIf { it != id }, below = below?.withoutPage(id))
+
         /** The first chat came from a list, which is [list] now. */
         fun beside(list: HomeTab): ChatBelow = when {
             below != null -> copy(below = below.beside(list))
@@ -458,12 +460,14 @@ internal class ChatSelection {
 
     /** Whether the right side is empty or only covers a page. [page] is a page or form that Workspaces or Automations has open. */
     fun isSettled(page: Boolean): Boolean {
+        // A phone only notes that a form closed, for the window that unfolds later.
+        if (!wide) return page || !formOpen || section == HomeSection.Agents || section == HomeSection.Settings && !automations
         val open = when (section) {
             HomeSection.Agents -> agentsOpen
             HomeSection.Workspaces -> page || workspaceId != null
             HomeSection.Settings -> !automations || feedback || automation != null && !formOpen || page
         }
-        return !wide || open || !covers && (listed ?: tab) == tab
+        return open || !covers && (listed ?: tab) == tab
     }
 
     /** A chat, its form or a project's page, also while another section covers it. */
@@ -476,6 +480,7 @@ internal class ChatSelection {
     fun settle(page: Boolean) {
         if (isSettled(page)) return
         when {
+            !wide -> formMade()
             coveredByForms.isNotEmpty() -> closeForm()
             section != HomeSection.Agents && agentsOpen -> section = HomeSection.Agents
             from != null && from != section -> returnToOrigin()
@@ -518,7 +523,7 @@ internal class ChatSelection {
         listBeside = false
     }
 
-    /** The form made a page, which shows now. Back still leads to what the form covered. */
+    /** The form closed or made a page, which shows now. Back still leads to what the form covered. */
     fun formMade() {
         coveredByForms = coveredByForms.dropLast(1) + listOfNotNull(coveredByForms.lastOrNull()?.copy(open = false))
     }
@@ -527,7 +532,9 @@ internal class ChatSelection {
         leavePanelSettings()
         if (section != HomeSection.Agents) {
             // A form that covers New chat is below it then.
-            if (creating) coveredByForms = coveredByForms.dropLast(1)
+            if (creating) coveredByForms.lastOrNull { it.section == HomeSection.Agents }?.let { entry ->
+                coveredByForms = coveredByForms.filter { it !== entry }
+            }
             if (wide) coveredByForms = coveredByForms + Covered(section)
         }
         creating = true
@@ -704,6 +711,11 @@ internal class ChatSelection {
         managingProjects = chat.managing
         projectPage = chat.page
         returned = chat.chat
+    }
+
+    fun projectDeleted(id: String) {
+        below = below?.withoutPage(id)
+        if (projectPage == id) closeProject()
     }
 
     /** The chat that Back led to does not exist any more, so Back goes on. */
@@ -1133,7 +1145,7 @@ internal fun AgentsScreen(
                     source.deleteProject(project)
                     projectDelete = null
                     // Its chats move back to their owners' lists.
-                    if (selection.projectPage == project.id) selection.closeProject()
+                    selection.projectDeleted(project.id)
                     launch { actions.snackbar.showSnackbar(deleted) }
                 } catch (e: CancellationException) {
                     throw e
