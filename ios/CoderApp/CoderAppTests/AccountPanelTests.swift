@@ -120,15 +120,14 @@ struct AccountPanelTests {
     @Test func theBarKeepsTouchesFromTheRowsBehindIt() async throws {
         _ = try await labels(argument: "CoderInitialTab", value: "agents", until: "Search chats") { window in
             #expect(reachesTheList(196, 400, in: window))
-            let bottom = window.bounds.maxY - window.safeAreaInsets.bottom
-            #expect(!reachesTheList(196, window.bounds.maxY - 4, in: window))
-            #expect(!reachesTheList(8, bottom - 44, in: window))
-            #expect(!reachesTheList(385, bottom - 44, in: window))
+            guard let bar = tabBar(in: window) else { Issue.record("No tab bar"); return }
+            let middle = bar.convert(bar.bounds, to: window).midY
+            for x in [60, 120, 180] { #expect(!reachesTheList(CGFloat(x), middle, in: window), "\(x)") }
         }
     }
 
     /// The list beside the rail keeps its touches down to the edge of the window.
-    @Test func theFigureLeavesTheRowsBesideItTheirTouches() async throws {
+    @Test func theRailLeavesTheRowsBesideItTheirTouches() async throws {
         let labels = try await labels(
             argument: "CoderInitialTab", value: "agents", until: "Close menu",
             layout: .regular, size: CGSize(width: 1000, height: 420)
@@ -139,6 +138,10 @@ struct AccountPanelTests {
         }
         #expect(labels.contains { $0.hasPrefix("Agents") })
         #expect(labels.contains("New chat"))
+    }
+
+    private func tabBar(in view: UIView) -> UITabBar? {
+        view as? UITabBar ?? view.subviews.lazy.compactMap(tabBar(in:)).first
     }
 
     private func reachesTheList(_ x: CGFloat, _ y: CGFloat, in window: UIWindow) -> Bool {

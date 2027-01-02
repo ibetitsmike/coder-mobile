@@ -1,4 +1,3 @@
-import DesignKit
 import SwiftUI
 import Testing
 import UIKit
@@ -7,76 +6,74 @@ import UIKit
 @MainActor
 @Suite("Bottom bar")
 struct BottomBarTests {
-    private let titles = BottomBarTab.allCases.map(\.title)
-
-    private func checkWidth(_ width: CGFloat, _ titles: [String]) {
-        let layout = BottomBar.layout(width: width, titles: titles)
-        #expect(abs(layout.strip + CGFloat(titles.count) * layout.tab + 8 - width) < 0.001)
+    private func controller(in root: UIViewController) -> UITabBarController? {
+        root as? UITabBarController ?? root.children.lazy.compactMap(controller(in:)).first
     }
 
-    private func titleWidth(_ title: String, at size: CGFloat) -> CGFloat {
-        (title as NSString).size(withAttributes: [.font: UIFont.systemFont(ofSize: size, weight: .semibold)]).width
-    }
-
-    @Test func fourTabsAt402NearlyKeepTheirLabels() {
-        let width: CGFloat = 402 - 32
-        let layout = BottomBar.layout(width: width, titles: titles)
-        #expect(layout.label > 10.5)
-        #expect(titles.allSatisfy { titleWidth($0, at: layout.label) <= layout.tab - 4 })
-        #expect(layout.strip == 76)
-        checkWidth(width, titles)
-    }
-
-    @Test func theStripShrinksBeforeTheLabels() {
-        let wide: CGFloat = 375 - 32
-        let wideLayout = BottomBar.layout(width: wide, titles: titles)
-        #expect(wideLayout.strip == 76)
-        #expect(wideLayout.label > 9 && wideLayout.label < 10)
-        #expect(titles.allSatisfy { titleWidth($0, at: wideLayout.label) <= wideLayout.tab - 4 })
-        checkWidth(wide, titles)
-
-        let narrow: CGFloat = 320 - 32
-        let narrowLayout = BottomBar.layout(width: narrow, titles: titles)
-        #expect(narrowLayout.strip == 76)
-        #expect(narrowLayout.label >= 7 && narrowLayout.label < 8)
-        #expect(titles.allSatisfy { titleWidth($0, at: narrowLayout.label) <= narrowLayout.tab - 4 })
-        checkWidth(narrow, titles)
-    }
-
-    @Test func threeTabsKeepTheWideStrip() {
-        let width: CGFloat = 402 - 32
-        let threeTitles = BottomBarTab.allCases.filter { $0 != .automations }.map(\.title)
-        let layout = BottomBar.layout(width: width, titles: threeTitles)
-        #expect(layout.strip == 96)
-        #expect(abs(layout.label - 11) < 0.001)
-        checkWidth(width, threeTitles)
-    }
-
-    @Test func theFigureLooksEvenly() {
-        checkLook(4, [0.4, 0.6, 0.8, 1])
-        checkLook(3, [0.4, 0.7, 1])
-    }
-
-    private func checkLook(_ count: Int, _ expected: [CGFloat]) {
-        for index in expected.indices {
-            #expect(abs(BottomBar.look(at: index, of: count) - expected[index]) < 0.001)
-        }
-    }
-
-    @Test(arguments: [false, true], [false, true])
-    func theFigureStandsUpUnlessOnlyTheLayoutChanges(isChangingLayout: Bool, needsYou: Bool) async throws {
-        // Every movement ends at its first pause.
-        let motion = CoderFigureMotion(sleep: { _ in try await Task.sleep(for: .seconds(60)) })
+    @Test(arguments: [(false, true), (true, true), (true, false)])
+    func theButtonThatCreatesIsNeverSelected(isShown: Bool, isEnabled: Bool) async throws {
+        var created = 0
+        let create = isShown ? ShellCreate(title: "New chat", icon: .newChat, isEnabled: isEnabled) { created += 1 } : nil
         let scene = try #require(UIApplication.shared.connectedScenes.lazy.compactMap { $0 as? UIWindowScene }.first)
         let window = UIWindow(windowScene: scene)
-        window.rootViewController = UIHostingController(rootView: Color.clear
-            .modifier(FigureLife(motion: motion, needsYou: needsYou))
-            .environment(\.isChangingLayout, isChangingLayout))
+        let host = UIHostingController(rootView: TabView(selection: .constant(BarItem.place(.agents))) {
+            PlaceTab(tab: .chats, needsYou: 2) { Color.clear.createsFromBar(create) }
+            PlaceTab(tab: .workspaces) { Color.clear.createsFromBar(create) }
+            if let create { CreateTab(create: create) }
+        }.environment(\.horizontalSizeClass, .compact))
+        window.rootViewController = host
         window.makeKeyAndVisible()
         defer { window.isHidden = true }
-        for _ in 0..<200 where motion.standing == 0 { try await Task.sleep(for: .milliseconds(10)) }
-        #expect(motion.standing == (isChangingLayout ? 1 : -0.12))
-        try await Task.sleep(for: .milliseconds(200))
-        #expect(motion.standing == (isChangingLayout ? 1 : -0.12))
+
+        func asks(_ tabs: UITabBarController, _ tab: UITab) -> Bool? { tabs.delegate?.tabBarController?(tabs, shouldSelectTab: tab) }
+        var tabs: UITabBarController?
+        for _ in 0..<200 {
+            tabs = controller(in: host)
+            if let tabs, let first = tabs.tabs.first, asks(tabs, first) != nil { break }
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        let bar = try #require(tabs)
+        #expect(bar.tabs.count == (isShown ? 3 : 2))
+        #expect(bar.tabs.first?.badgeValue == "2")
+        let last = try #require(bar.tabs.last)
+        #expect(asks(bar, last) == !isShown)
+        #expect(created == (isShown && isEnabled ? 1 : 0))
+        #expect(asks(bar, bar.tabs[0]) == true)
+        #expect(created == (isShown && isEnabled ? 1 : 0))
+    }
+
+    /// Stands for SwiftUI's delegate.
+    private final class Other: NSObject, UITabBarControllerDelegate {
+        var selected = 0, asked = 0
+        func tabBarController(_ bar: UITabBarController, didSelectTab tab: UITab, previousTab: UITab?) { selected += 1 }
+        func tabBarController(_ bar: UITabBarController, shouldSelectTab tab: UITab) -> Bool { asked += 1; return false }
+    }
+
+    @Test func theOtherDelegateGetsEveryOtherCall() throws {
+        let bar = UITabBarController()
+        let places = [UITab(title: "Agents", image: nil, identifier: "a") { _ in UIViewController() },
+                      UITab(title: "New chat", image: nil, identifier: "c") { _ in UIViewController() }]
+        bar.tabs = places
+        let first = Other(), second = Other()
+        bar.delegate = first
+        let delegate = CreateTapDelegate.attached(to: bar)
+        #expect(bar.delegate === delegate)
+        bar.delegate?.tabBarController?(bar, didSelectTab: places[0], previousTab: nil)
+        #expect(bar.delegate?.tabBarController?(bar, shouldSelectTab: places[0]) == false)
+        #expect(first.selected == 1 && first.asked == 1)
+        let unknown = #selector(UITabBarControllerDelegate.tabBarControllerSupportedInterfaceOrientations(_:))
+        #expect(!delegate.responds(to: unknown))
+
+        bar.delegate = second
+        #expect(CreateTapDelegate.attached(to: bar) === delegate)
+        #expect(CreateTapDelegate.attached(to: bar) === delegate)
+        bar.delegate?.tabBarController?(bar, didSelectTab: places[0], previousTab: nil)
+        #expect(first.selected == 1 && second.selected == 1)
+    }
+
+    @Test func agentsSaysHowManyNeedYou() {
+        #expect(BottomBarTab.chats.label(needsYou: 2) == "Agents, 2 needs you")
+        #expect(BottomBarTab.chats.label(needsYou: 0) == "Agents")
+        #expect(BottomBarTab.projects.label(needsYou: 2) == "Projects")
     }
 }

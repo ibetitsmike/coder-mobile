@@ -195,13 +195,14 @@ struct HarnessWorkspaces: View {
                 onOpenChat: { _ in },
                 batch: batchModel
             )
-            .bottomBarRoom(.list(.workspaces))
+            .toolbarVisibility(batchModel?.isSelecting == true ? .hidden : .automatic, for: .tabBar)
             .navigationDestination(for: String.self) { name in
                 HarnessWorkspaceDetail(name: name, actions: actions, service: service, debugsBuilds: debugsBuilds, startupLogs: startupLogs, sharing: sharing, schedule: schedule, ports: ports, builds: builds, notices: notices)
+                    .toolbarVisibility(.hidden, for: .tabBar)
             }
         }
         .workspaceActionsPresentations(actions)
-        .harnessBottomBar(.workspaces, create: "New workspace", isShown: path.isEmpty && batchModel?.isSelecting != true)
+        .harnessBottomBar(.workspaces, create: "New workspace", icon: .newWorkspace)
         .sheet(isPresented: .constant(isFilter)) {
             if Self.ownerSearch == "page" {
                 NavigationStack { WorkspaceOwnerPicker(model: list) }
