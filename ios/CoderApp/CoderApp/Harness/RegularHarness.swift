@@ -238,7 +238,7 @@ struct HarnessRegular: View {
 
     @ViewBuilder private var pill: some View {
         if isFullPreview {
-            PreviewColumnControls(model: panel) { isPanelExpanded = false }
+            PreviewColumnControls(model: panel, badge: unreadBadge) { isPanelExpanded = false }
         } else if [.chats, .panel, .overview].contains(variant) {
             ChatColumnPill(
                 workspace: panel.workspacePill.map { status in
@@ -254,7 +254,7 @@ struct HarnessRegular: View {
         switch variant {
         case .chats, .panel, .overview:
             TwoPane(
-                inspector: prefersPanelOpen, isReplacedByPanel: panelReplacesList || isFullPreview,
+                inspector: prefersPanelOpen, isReplacedByPanel: panelReplacesList || isFullPreview, badge: unreadBadge,
                 showsLeading: showsSidebar, hideLeading: { if !sidebarHidden { toggleSidebar() } }
             ) {
                 NavigationStack {
@@ -340,6 +340,11 @@ struct HarnessRegular: View {
     }
 
     private var showsSidebar: Bool { !sidebarHidden }
+
+    private var unreadBadge: String? {
+        let count = agents.chats?.count(where: \.hasUnread) ?? 0
+        return count > 0 ? String(count) : nil
+    }
 
     private var isFullPreview: Bool {
         prefersPanelOpen && [.chats, .panel, .overview].contains(variant) && panel.showsFullPreview(isExpanded: isPanelExpanded)

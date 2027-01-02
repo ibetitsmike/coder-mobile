@@ -592,7 +592,7 @@ struct SignedInShell: View {
     @ViewBuilder
     private var chatColumnPill: some View {
         if isFullPreview, let visiblePanel {
-            PreviewColumnControls(model: visiblePanel, collapse: endFullPreview)
+            PreviewColumnControls(model: visiblePanel, badge: unreadBadge, collapse: endFullPreview)
         } else if let id = visibleChatID, let models = chatScreens.existing(id) {
             let panel = models.panel
             let chat = models.conversation.chat

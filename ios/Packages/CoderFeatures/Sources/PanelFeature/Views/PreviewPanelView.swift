@@ -164,10 +164,13 @@ private struct PreviewAddressBar: View {
 /// What the column has while a preview is at full size.
 public struct PreviewColumnControls: View {
     let model: ChatPanelModel
+    /// The unread count of the list, which full size hides.
+    let badge: String?
     let collapse: () -> Void
 
-    public init(model: ChatPanelModel, collapse: @escaping () -> Void) {
+    public init(model: ChatPanelModel, badge: String?, collapse: @escaping () -> Void) {
         self.model = model
+        self.badge = badge
         self.collapse = collapse
     }
 
@@ -179,6 +182,14 @@ public struct PreviewColumnControls: View {
     public var body: some View {
         VStack(spacing: 0) {
             button("panel.collapse", systemImage: PanelSizeButton.systemImage(isExpanded: true), action: collapse)
+                .overlay(alignment: .topTrailing) {
+                    if let badge {
+                        UnreadBadge(label: badge).dynamicTypeSize(.large).offset(x: 2, y: -2)
+                            .allowsHitTesting(false)
+                            .accessibilityHidden(true)
+                    }
+                }
+                .accessibilityLabel(PanelSizeButton.label(L10n.string("panel.collapse"), badge: badge))
             if let preview {
                 let autoRefresh = preview.autoRefresh
                 button("preview.reload", systemImage: "arrow.clockwise") { preview.reload() }
