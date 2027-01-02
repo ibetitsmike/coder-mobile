@@ -54,6 +54,28 @@ class ChatFeedTest {
         job.cancelAndJoin()
     }
 
+    @Test fun `a feed that does not run asks nothing, and loads once when it runs again`() = runTest {
+        var loads = 0
+        val feed = ChatFeed(ChatQuery()) { loads++; ChatPage(first.take(1), 1) }
+        feed.refresh()
+        runCurrent()
+        assertEquals(0, loads)
+        val job = launch { feed.run() }
+        runCurrent()
+        assertEquals(1, loads)
+        job.cancelAndJoin()
+        repeat(3) { feed.refresh() }
+        feed.committed("0", ChatEdit.Read(true))
+        advanceTimeBy(60_000)
+        assertEquals(1, loads)
+        val again = launch { feed.run() }
+        runCurrent()
+        assertEquals(2, loads)
+        advanceTimeBy(60_000)
+        assertEquals(2, loads)
+        again.cancelAndJoin()
+    }
+
     @Test fun `a return loads once, when the watch opens or after a short wait without it`() = runTest {
         val loads = mutableListOf<Long>()
         val feed = ChatFeed(ChatQuery()) {

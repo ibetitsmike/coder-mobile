@@ -1507,7 +1507,8 @@ internal fun ChatItem(row: ChatSummary, now: Instant, onChat: (String) -> Unit, 
         }
     }
     if (expanded == true) Column(Modifier.padding(start = 26.dp)) {
-        row.children.forEach { child -> key(child.id) { ChatItem(child, now, onChat, actions, null, pane, selectedId, stale = stale, kept = kept) } }
+        row.children.forEach { child -> key(child.id) { ChatItem(child, now, onChat, actions, null, pane, selectedId, listRow = listRow,
+            stale = stale, kept = kept, indent = indent) } }
     }
 }
 

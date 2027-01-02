@@ -106,6 +106,15 @@ internal fun ProjectsScreen(
     }
     // The rows wait for the projects and, when the server has them, the summaries.
     val loading = projects == null || (pins != null && !pins.routesMissing && failure == null && summaries == null)
+    KeyShortcuts {
+        val next = it == KeyShortcut.NextChat
+        if (chats == null || !next && it != KeyShortcut.PreviousChat) return@KeyShortcuts false
+        // As the list below: headings and projects have a place too.
+        chats.step(next, groups.flatMap { (_, rows) ->
+            listOf(null) + rows.flatMap { row -> listOf(null) + chats.items(row.project.id, online).map { item -> row.project.id to item } }
+        }, listState)
+        true
+    }
     Column(Modifier.fillMaxSize().pageInsets()) {
         PageHeader(R.string.projects_title, search.takeIf { wide })
         PullToRefreshBox(isRefreshing = false, onRefresh = ::reload, modifier = Modifier.weight(1f)) {
@@ -136,13 +145,13 @@ internal fun ProjectsScreen(
                             val pinnedRows = rows.filter { it.pinned }
                             for (row in rows) {
                                 val id = row.project.id
-                                val expanded = chats?.expansion?.isExpanded(id)
-                                val shown = if (expanded == true) chats.feeds[id]?.projectRows(source.userId, chats.openChat) else null
+                                val below = chats?.items(id, online).orEmpty()
+                                val chosen = chats?.chosen(below)
                                 item(key = "${group.name}-$id") {
-                                    ProjectItem(row, pinnedRows, now, id == selected && shown?.chosen == null, pins, snackbar, onOpen, onEdit, onDelete,
-                                        expanded) { chats?.expansion?.toggle(id) }
+                                    ProjectItem(row, pinnedRows, now, id == selected && chosen == null, pins, snackbar, onOpen, onEdit, onDelete,
+                                        chats?.expansion?.isExpanded(id)) { chats?.expansion?.toggle(id) }
                                 }
-                                if (expanded == true) projectChats(id, chats, shown, online, now) { onOpen(row.project) }
+                                if (chats != null) projectChats(id, chats, below, chosen, online, now) { onOpen(row.project) }
                             }
                         }
                     }
@@ -264,13 +273,13 @@ private fun ProjectRowContent(row: ProjectRow, hasDisclosure: Boolean) {
                 if (row.pinned) Icon(painterResource(R.drawable.ic_action_pin), null, Modifier.size(12.dp),
                     tint = colors.contentSecondary)
             }
-            ProjectDetails(row, largeText)
+            ProjectDetails(row, largeText, hasDisclosure)
         }
     }
 }
 
 @Composable
-private fun ProjectDetails(row: ProjectRow, wraps: Boolean) {
+private fun ProjectDetails(row: ProjectRow, wraps: Boolean, narrow: Boolean) {
     val colors = CoderTheme.colors
     val activity = row.activity
     val unread = if (row.chats == null && activity.kind == ProjectActivityKind.Unread) activity.count else row.unread
@@ -307,9 +316,10 @@ private fun ProjectDetails(row: ProjectRow, wraps: Boolean) {
         }
         if (chats != null) part(chats, last = true)
     }
-    // In a narrow list a part that does not fit goes away as a whole.
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically,
+    // Beside a page a part that does not fit goes away as a whole.
+    if (wraps || narrow) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically,
         maxLines = if (wraps) Int.MAX_VALUE else 1) { parts() }
+    else Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) { parts() }
 }
 
 private enum class ProjectMenuAction(val icon: Int) {

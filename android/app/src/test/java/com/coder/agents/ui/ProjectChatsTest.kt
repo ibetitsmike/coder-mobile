@@ -15,7 +15,8 @@ class ProjectChatsTest {
     private fun id(number: Int) = UUID(0, number.toLong()).toString()
     private fun chat(number: Int, pin: Int? = null, owner: String = me, children: List<ChatSummary> = emptyList()) =
         ChatSummary(id(number), "Chat $number", ChatStatus.Waiting, Instant.EPOCH, ownerId = owner, pinOrder = pin, children = children)
-    private fun rows(feed: List<ChatSummary>, more: Boolean = false, open: Int? = null) = ProjectChatRows(feed, more, me, open?.let(::id))
+    private fun rows(feed: List<ChatSummary>, more: Boolean = false) = ProjectChatRows(feed, more, me)
+    private fun items(feed: List<ChatSummary>) = projectChatItems(rows(feed), failed = false, online = true)
 
     @Test fun `own pins come first in their order and the others stay as the server sent them`() {
         val feed = listOf(chat(1), chat(2, pin = 2), chat(3, pin = 1, owner = id(98)), chat(4, pin = 1), chat(5))
@@ -35,10 +36,34 @@ class ProjectChatsTest {
 
     @Test fun `the open chat has the fill only while its row shows`() {
         val feed = (1..11).map { chat(it, children = if (it == 2) listOf(chat(20)) else emptyList()) }
-        assertEquals(id(3), rows(feed, open = 3).chosen)
-        assertEquals(id(2), rows(feed, open = 20).chosen)
-        assertNull(rows(feed, open = 11).chosen)
-        assertNull(rows(feed).chosen)
+        val subagents = SubagentExpansion()
+        fun chosen(open: Int?) = items(feed).chosen(open?.let(::id), subagents)
+        assertEquals(id(3), chosen(3))
+        assertNull(chosen(11))
+        assertNull(chosen(null))
+        // A closed subagent counts as its chat.
+        assertEquals(id(2), chosen(20))
+        subagents.toggle(id(2))
+        assertEquals(id(20), chosen(20))
+    }
+
+    @Test fun `the keys go through the rows that show`() {
+        val items = items(listOf(chat(1), chat(2, children = listOf(chat(20), chat(21)))) + (3..11).map { chat(it) })
+        val subagents = SubagentExpansion()
+        assertEquals((1..10).map(::id), items.chatIds(subagents))
+        subagents.toggle(id(2))
+        assertEquals((listOf(1, 2, 20, 21) + (3..10)).map(::id), items.chatIds(subagents))
+    }
+
+    @Test fun `a project without rows loads, fails or is empty`() {
+        val loading = List(3) { ProjectChatItem.Loading(it) }
+        assertEquals(loading, projectChatItems(null, failed = false, online = true))
+        assertEquals(listOf(ProjectChatItem.Failed), projectChatItems(null, failed = true, online = true))
+        assertEquals(listOf(ProjectChatItem.Failed), projectChatItems(null, failed = false, online = false))
+        assertEquals(listOf(ProjectChatItem.Empty), items(emptyList()))
+        // A failed refresh keeps the rows.
+        assertEquals(listOf(ProjectChatItem.Chat(chat(1)), ProjectChatItem.Failed),
+            projectChatItems(rows(listOf(chat(1))), failed = true, online = true))
     }
 
     @Test fun `the project of a new page opens once and stays closed`() {
