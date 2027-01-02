@@ -41,6 +41,8 @@ struct PanelTabChips: View {
                 .hoverEffect(.highlight)
         }
         .padding(.trailing, CoderMetrics.space12)
+        // At full size beside the controls of an iPad window.
+        .containerCornerOffset(expansion?.wrappedValue == true ? .leading : [], sizeToFit: true)
         .padding(.top, CoderMetrics.space8)
         .onChange(of: inspectorFocused) { isFocused = inspectorFocused }
         .onChange(of: model.terminalPickerFocusRequest) { isFocused = true }
