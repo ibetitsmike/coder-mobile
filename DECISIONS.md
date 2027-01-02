@@ -808,9 +808,18 @@ an unfolded phone and on a tablet in both directions.
 - The panel's first tab is called Overview on every screen, also in the sheet of a phone.
 - The panel has its tabs as chips and a "+" for terminals, apps and ports. Each section of
   the overview opens as a page in the card. Git has one button for what it shows. One terminal
-  or preview has its name, several have pills, and the chosen one has the menu to close it.
+  has its name, several terminals or previews have pills, and the chosen one has the menu to
+  close it.
 - Git and the terminal have full size, which leaves only the column at the end and closes the
   keyboard. Back leaves a file or a page first, then full size, then the panel.
+- A preview has its address in a bar at the foot of the card, with full size and reload. A tap
+  on the address opens a menu with the name, auto-refresh and Close. The page ends above the
+  bar, because the app cannot know where a page inside the frame ends, so the bar would cover
+  its last lines or its own buttons. The bar goes away while the keyboard is open.
+- A preview at full size leaves only the column, which then has only "Smaller" and reload, with
+  a dot while auto-refresh reconnects or misses folders. Back and Escape leave it too. So does
+  an opened chat, also the same one, because it would open behind the page. A sign-in ends full
+  size before it starts, so that nobody signs in to a page without its address.
 - Commit and a comment keep the panel open, leave full size and go to the message field. The
   sheet of a phone closes for Commit as before.
 - The project in the overview leads to its page, and Back to the chat with its panel. Back

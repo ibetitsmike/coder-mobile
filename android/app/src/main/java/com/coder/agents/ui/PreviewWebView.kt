@@ -1,9 +1,11 @@
 package com.coder.agents.ui
 
 import android.annotation.SuppressLint
+import android.app.Activity
 import android.content.Context
 import android.content.MutableContextWrapper
 import android.net.Uri
+import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.ViewGroup
 import android.webkit.PermissionRequest
@@ -126,6 +128,14 @@ internal class PreviewWebView(context: Context, private val model: PreviewModel)
             override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
                 val allowed = if (request.isForMainFrame) request.url.scheme == "data" else !request.url.isOn(origin)
                 return if (allowed) null else forbidden()
+            }
+
+            // The page has the focus, so the window never sees an Escape the page did not use.
+            override fun onUnhandledKeyEvent(view: WebView, event: KeyEvent) {
+                val window = current.baseContext as? Activity
+                val used = event.keyCode == KeyEvent.KEYCODE_ESCAPE && event.action == KeyEvent.ACTION_DOWN &&
+                    window?.onKeyDown(event.keyCode, event) == true
+                if (!used) super.onUnhandledKeyEvent(view, event)
             }
 
             override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
