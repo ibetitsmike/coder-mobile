@@ -324,15 +324,16 @@ internal val LocalOpenWindow = compositionLocalOf<((HomeSection, String) -> Unit
 private const val FORM_CREATE = "create"
 
 internal class ChatSelection {
-    /** The page that the account panel opened Settings from, and whether it was Automations. */
+    /** The page that the account panel opened Settings from, and whether Settings was Automations then, also below that page. */
     private var settingsFrom by mutableStateOf<Pair<HomeSection, Boolean>?>(null)
     val settingsFromPanel get() = settingsFrom != null
     private val sectionState = mutableStateOf(HomeSection.Agents)
     var section: HomeSection
         get() = sectionState.value
         set(value) {
-            if (value != HomeSection.Settings) settingsFrom = null
-            if (value == HomeSection.Agents) forms = emptyList()
+            // New chat can cover Settings and its way back.
+            if (value != HomeSection.Settings && !creating) settingsFrom = null
+            if (value == HomeSection.Agents && !creating) coveredByForms = emptyList()
             sectionState.value = value
         }
     var creating by mutableStateOf(false)
@@ -340,13 +341,22 @@ internal class ChatSelection {
     var speakingChat by mutableStateOf<String?>(null)
     var chatId by mutableStateOf<String?>(null)
     private var from: HomeSection? = null
-    /** A section that a form of another one covers. The form is [open] until it made the page that shows in its place. */
-    private data class FormOver(val section: HomeSection, val open: Boolean)
-    private var forms by mutableStateOf<List<FormOver>>(emptyList())
+    /**
+     * A section whose page a form of another one covers, with [settings] for the list of Settings itself. The form is [open]
+     * until it made the page that shows in its place.
+     */
+    private data class Covered(val section: HomeSection, val settings: Boolean, val open: Boolean = true) {
+        val saved get() = section.name + (if (settings) "." else "") + if (open) "!" else ""
+
+        companion object {
+            fun restore(saved: String) = HomeSection.entries.firstOrNull { it.name == saved.trimEnd('.', '!') }
+                ?.let { Covered(it, settings = '.' in saved, open = '!' in saved) }
+        }
+    }
+    /** What the open forms cover, the last one directly. */
+    private var coveredByForms by mutableStateOf(emptyList<Covered>())
     /** Whether a form covers another section, so that a page of its own section is not what it returns to. */
-    val formOpen get() = forms.lastOrNull()?.open == true
-    /** The section whose page New chat covers. */
-    private var creatingFrom: HomeSection? = null
+    val formOpen get() = coveredByForms.lastOrNull()?.open == true
     var filters by mutableStateOf(ChatFilters.default)
 
     // Manage projects (the list) and one project's page. A page opened from
@@ -465,15 +475,13 @@ internal class ChatSelection {
     private val agentsOpen get() = creating || chatId != null || projectPage != null
 
     /** Whether Back from what the right side shows leads to something else that is open. */
-    val covers get() = section != HomeSection.Agents && agentsOpen || forms.isNotEmpty() || from != null || projectPage != null && (chatId != null || below != null)
+    val covers get() = section != HomeSection.Agents && agentsOpen || coveredByForms.isNotEmpty() || from != null || projectPage != null && (chatId != null || below != null)
 
     /** After a page of the right side closed, the one below it shows, or else the start page of the list's place. */
     fun settle(page: Boolean) {
         if (isSettled(page)) return
-        val origin = forms.lastOrNull()?.section
-        forms = forms.dropLast(1)
         when {
-            origin != null && origin != section -> uncover(origin)
+            coveredByForms.isNotEmpty() -> closeForm()
             section != HomeSection.Agents && agentsOpen -> section = HomeSection.Agents
             from != null && from != section -> returnToOrigin()
             else -> {
@@ -486,21 +494,27 @@ internal class ChatSelection {
     }
 
     private fun returnToOrigin() {
-        from?.let(::uncover)
+        from?.let {
+            section = it
+            if (it == HomeSection.Settings) automations = true
+        }
         from = null
     }
 
-    /** Shows [section] again, with the forms below it. */
-    private fun uncover(section: HomeSection) {
-        val kept = forms
-        this.section = section
-        forms = kept
-        if (section == HomeSection.Settings) automations = true
+    private fun cover() {
+        coveredByForms = coveredByForms + Covered(section, settings = section == HomeSection.Settings && !automations)
+    }
+
+    private fun closeForm() {
+        val page = coveredByForms.last()
+        coveredByForms = coveredByForms.dropLast(1)
+        section = page.section
+        if (page.section == HomeSection.Settings) automations = !page.settings
     }
 
     /** A form of Workspaces or Automations that Back leaves for what the right side shows now. */
     fun openForm(section: HomeSection) {
-        if (this.section != section && (this.section != HomeSection.Agents || agentsOpen)) forms = forms + FormOver(this.section, open = true)
+        if (this.section != section && (this.section != HomeSection.Agents || agentsOpen)) cover()
         automationChatId = null
         formHidden = false
         this.section = section
@@ -508,37 +522,26 @@ internal class ChatSelection {
         listBeside = false
     }
 
-    private fun savedForms() = forms.joinToString(",") { it.section.name + if (it.open) "!" else "" } +
-        creatingFrom?.let { "|${it.name}" }.orEmpty()
-
-    private fun restoreForms(saved: String) {
-        fun section(name: String) = HomeSection.entries.firstOrNull { it.name == name }
-        forms = saved.substringBefore('|').split(',').mapNotNull { form -> section(form.removeSuffix("!"))?.let { FormOver(it, form.endsWith('!')) } }
-        creatingFrom = section(saved.substringAfter('|', ""))
-    }
-
     /** The form made a page, which shows now. Back still leads to what the form covered. */
     fun formMade() {
-        forms = forms.dropLast(1) + listOfNotNull(forms.lastOrNull()?.copy(open = false))
+        coveredByForms = coveredByForms.dropLast(1) + listOfNotNull(coveredByForms.lastOrNull()?.copy(open = false))
     }
 
     fun create() {
-        if (wide && section == HomeSection.Settings && !automations) backFromSettings()
         if (section != HomeSection.Agents) {
             // A form that covers New chat is below it then.
-            if (creating) forms = forms.dropLast(1)
-            if (wide) creatingFrom = section
+            if (creating) coveredByForms = coveredByForms.dropLast(1)
+            if (wide) cover()
         }
-        uncover(HomeSection.Agents)
         creating = true
+        section = HomeSection.Agents
     }
 
     fun stopCreating() {
         creating = false
         creatingProjectId = null
         debugBuild = null
-        creatingFrom?.let(::uncover)
-        creatingFrom = null
+        if (coveredByForms.isNotEmpty()) closeForm()
     }
 
     /** Keeps what is open when the window gets or loses the place for a list. */
@@ -569,13 +572,12 @@ internal class ChatSelection {
 
     /** Whether Back from the chat or form leads to the page of a workspace. */
     val returnsToWorkspaces
-        get() = (listOf(from, creatingFrom) + below?.all.orEmpty().map { it.from } + forms.map { it.section }).contains(HomeSection.Workspaces)
+        get() = (listOf(from) + below?.all.orEmpty().map { it.from } + coveredByForms.map { it.section }).contains(HomeSection.Workspaces)
 
     private fun closeAgents() {
         chatId = null
         from = null
-        forms = emptyList()
-        creatingFrom = null
+        coveredByForms = emptyList()
         creating = false
         creatingProjectId = null
         debugBuild = null
@@ -628,9 +630,8 @@ internal class ChatSelection {
             managingProjects = false
         }
         from = section.takeIf { it == HomeSection.Workspaces || it == HomeSection.Settings }
-        section = HomeSection.Agents
         creating = false
-        creatingFrom = null
+        section = HomeSection.Agents
         creatingProjectId = null
         debugBuild = null
         chatId = id
@@ -659,21 +660,15 @@ internal class ChatSelection {
     }
 
     fun openSettingsFromPanel() {
-        val page = section to (section == HomeSection.Settings && automations)
-        if (page != HomeSection.Settings to false) settingsFrom = page
+        if (section != HomeSection.Settings || automations) settingsFrom = section to automations
         automations = false
-        if (!wide) {
-            automation = null
-            automationChatId = null
-        }
         section = HomeSection.Settings
     }
 
     fun backFromSettings() {
         settingsFrom?.let { (page, onAutomations) ->
             section = page
-            // A chat that came from an automation still leads back to it.
-            automations = onAutomations || wide && page == HomeSection.Agents && from == HomeSection.Settings
+            automations = onAutomations
             settingsFrom = null
             return
         }
@@ -729,7 +724,7 @@ internal class ChatSelection {
     companion object {
         val saver = listSaver<ChatSelection, String>(
             save = { listOf(
-                it.filters.saved(), it.savedForms(), it.chatId.orEmpty(), it.creating.toString(),
+                it.filters.saved(), it.coveredByForms.joinToString(",") { page -> page.saved }, it.chatId.orEmpty(), it.creating.toString(),
                 it.section.name, it.from?.name.orEmpty(), it.managingProjects.toString(),
                 it.projectPage.orEmpty(), it.creatingProjectId.orEmpty(), it.workspaceId.orEmpty(),
                 it.debugBuild.orEmpty(), it.automations.toString(), it.automation?.organization.orEmpty(),
@@ -760,7 +755,7 @@ internal class ChatSelection {
                 automationChatId = saved.getOrNull(16)?.takeIf(::validResourceId)
                 inbox = saved.getOrNull(17).toBoolean()
                 section = HomeSection.entries.firstOrNull { it.name == saved.getOrNull(4) } ?: HomeSection.Agents
-                restoreForms(saved[1])
+                coveredByForms = saved[1].split(',').mapNotNull(Covered::restore)
                 settingsFrom = HomeSection.entries.firstOrNull { it.name == saved.getOrNull(18) }?.let { page ->
                     saved.getOrNull(19)?.toBooleanStrictOrNull()?.let { page to it }
                 }

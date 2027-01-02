@@ -110,10 +110,6 @@ internal fun SettingsScreen(account: SignedIn, savedCount: Int, scroll: ScrollSt
         LaunchedEffect(Unit) {
             selection.feedback = false
             selection.automations = false
-            if (!selection.wide) {
-                selection.automation = null
-                selection.automationChatId = null
-            }
             if (feedbackAddress.isNotEmpty()) {
                 feedbackFromPanel = selection.settingsFromPanel
                 route = SettingsRoute.Feedback
