@@ -286,6 +286,30 @@ public final class WorkspacesListModel {
         setQuery(filter.query)
     }
 
+    /// The filter offers a search for an owner once the server says that the
+    /// user may list users.
+    public private(set) var canSearchOwners = false
+
+    public func checkOwnerSearch() async {
+        guard !canSearchOwners else { return }
+        canSearchOwners = (try? await service.canViewUsers()) ?? false
+    }
+
+    public func searchOwners(_ text: String) async throws -> [MinimalUser] {
+        try await service.users(text.trimmingCharacters(in: .whitespaces))
+    }
+
+    /// An owner that is neither "me" nor everyone.
+    public var chosenOwner: String? {
+        filter.owner.flatMap { $0 == "me" ? nil : $0 }
+    }
+
+    public func chooseOwner(_ username: String) {
+        var filter = filter
+        filter.owner = username
+        setQuery(filter.query)
+    }
+
     /// "Reset filter" restores the web's fallback.
     public func resetFilter() {
         setQuery(WorkspaceFilterQuery.fallback)

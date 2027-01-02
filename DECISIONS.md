@@ -636,7 +636,9 @@ What differs in a wide window is at the end.
 **The bar** floats 16 dp from the sides above the system's bar and has Chats,
 Projects, Automate and Workspaces. It takes the place of the tabs. Every tab has
 the same width, with three tabs too, and all labels have one size (product owner,
-2026-12-31).
+2026-12-31). The tabs and their pages are called Agents, Projects, Automations and
+Workspaces, as in the product owner's demo (2027-01-02). Below, "Chats" and "Automate"
+are the first and the third. All four labels shrink together until the longest fits.
 
 - Automate is there only when the deployment has automations. What it said last
   time counts until it has answered, so the bar does not change at every start.
@@ -693,6 +695,19 @@ follows the number.
   sheet of Workspaces brings the chips back.
 - "Mine" and the organization of Automations are in a filter sheet.
 
+From the product owner's demo (2027-01-02):
+
+- The end of the chat list has "View archived chats", and the archived list has "Back to
+  active chats". The filter sheet keeps the same choice.
+- The panel has "Help & support" with the support links of the deployment, also those for
+  the web's navbar, because the app has none. Only the first link of each name and only web
+  addresses show. Without any it opens the deployment's docs, else coder.com/docs. One link
+  opens at once, more open a menu, on Android below the row. The demo opens coder.com/docs.
+- On iOS the owner in the filter of Workspaces has a search over the users, for those who may
+  read users (`viewAllUsers`). Everyone else has "Me" and "Everyone".
+- On iOS a notice after an action that worked shows only where the page does not show the result:
+  a pin set on a project's page, and a workspace that goes with its archived chat.
+
 **The panel** opens from the right with a tap on the picture, no longer the
 switcher (O9).
 
@@ -726,7 +741,8 @@ On iOS:
   Control it stays. The room at the end of a list never changes with it.
 - Search and filter stand together, and the search field opens below the header.
   Selecting workspaces is the button beside that field and in a row's menu.
-- In the demo the badge "Demo" stands in the place of the picture.
+- In the demo the badge "Demo" stands left of the page's title, and in wide windows
+  under the picture. A tap leaves the demo (P18).
 - Send feedback is in the panel only in a build from TestFlight, not in the demo. It
   opens the app's page in TestFlight, which has the form, so the app has none of its
   own as Android does (P86, product owner, 2027-01-01). Apple documents no link to
@@ -736,7 +752,7 @@ On iOS:
 - Every tab keeps its own pages, as tabs do on iOS. A project or a chat that is open
   in a tab is still there after another tab.
 - The bar is also gone in an open workspace and while workspaces are selected. It
-  stays on the page of an automation, where a tap on Automate goes to the list.
+  stays on the page of an automation, where a tap on Automations goes to the list.
 - The figure's number comes from the user's unfiltered chat list, which stays loaded
   under a filter. It takes no other request, so it knows the chats of the loaded pages.
 - When a Duo opens or closes, every tab keeps its pages, and Settings and the panel
@@ -745,18 +761,6 @@ On iOS:
 
 **iPad and the open Duo** have the same places in a rail at the left side since
 2027-01-02 (P134), with the same figure, header parts and panel.
-
-On Android, from the product owner's demo (2027-01-02):
-
-- The places and their pages are called Agents, Projects, Automations and Workspaces. Above
-  and below, "Chats" and "Automate" are the first and the third. All four labels shrink
-  together until the longest fits.
-- The end of the chat list has "View archived chats", and the archived list has "Back to
-  active chats". The filter sheet keeps the same choice.
-- The panel has "Help & support" with the support links of the deployment, also those for
-  the web's navbar, because the app has none. Without any it opens the deployment's docs,
-  else coder.com/docs. One link opens at once, more open below the row. The demo opens
-  coder.com/docs.
 
 **Wide windows on Android**, from 600 dp, follow the product owner's design of 2027-01-02, on
 an unfolded phone and on a tablet in both directions.
@@ -1115,6 +1119,8 @@ handoff's voice for device-only screens. Approved copy:
 | Where | Copy |
 |---|---|
 | Start page | "Try a demo" (P131) |
+| iOS: a badge left of each page's title, in wide windows under the account picture, which leaves the demo at once | "Demo" (spoken "Exit Demo") |
+| iOS: the account panel's head, with a picture of a duck | "Demo user", "Signed into Coder demo" |
 | Android: a badge left of each page's title, which leaves the demo at once (2027-01-02) | "Demo" (spoken "Exit Demo") |
 | Android: the head of the account panel and of Settings, with a picture of a duck | "Demo user"; in the panel also "Signed into Coder demo" |
 | The Settings row that stands in for "Sign Out" | "Exit Demo" |

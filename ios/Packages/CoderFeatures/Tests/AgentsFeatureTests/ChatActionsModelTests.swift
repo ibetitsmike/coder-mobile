@@ -25,6 +25,7 @@ struct ChatActionsModelTests {
     private func makeActions(
         _ recorder: ActionsRecorder,
         proposed: String = "Better title",
+        deleteBuild: WorkspaceBuild? = nil,
         workspace: @escaping @Sendable (String) async throws -> Workspace = { _ in throw Failure() }
     ) -> ChatActionsModel {
         let service = ChatActionsService(
@@ -33,7 +34,7 @@ struct ChatActionsModelTests {
                     if recorder.failUpdate { throw Failure() }
                     recorder.record(request)
                 },
-                deleteWorkspace: { _ in nil }
+                deleteWorkspace: { _ in deleteBuild }
             ),
             proposeTitle: { _ in proposed },
             workspace: workspace,
@@ -190,6 +191,17 @@ struct ChatActionsModelTests {
         #expect(actions.archivedAndDeletedChatID == "c1")
         #expect(cleared == [chat.id])
         #expect(recorder.updates.map(\.archived) == [true])
+    }
+
+    @Test("A notice says that the workspace of an archived chat goes too")
+    func archiveAndDeleteNotice() async {
+        let fixtures = ArchiveAndDeleteActionTests()
+        let builds = [(number: 2, initiatorID: "me", createdAt: fixtures.after)]
+        let actions = makeActions(ActionsRecorder(), deleteBuild: fixtures.makeBuilds(builds)[0])
+        actions.confirmArchiveAndDelete(.init(chat: chat, workspace: fixtures.makeWorkspace(createdAt: fixtures.after, builds: builds)))
+        await waitFor { actions.archivedAndDeletedChatID != nil }
+        #expect(actions.toast?.text == "Chat archived")
+        #expect(actions.toast?.description == "ws is being deleted.")
     }
 
     @Test("Moving a pinned chat sends the place of the chat it moves to")

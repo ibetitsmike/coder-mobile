@@ -322,6 +322,15 @@ final class SignedInSession: Identifiable {
         return model
     }
 
+    /// What the account panel's "Help & support" offers.
+    private(set) var supportLinks: [LinkConfig] = []
+
+    func loadSupportLinks() async {
+        // The demo's deployment has no help of its own.
+        guard !isDemo, supportLinks.isEmpty, let appearance = try? await client.send(API.getAppearance()) else { return }
+        supportLinks = appearance.panelLinks
+    }
+
     /// The current user and the Agents permission check.
     func bootstrap(accounts: AccountDirectory) async {
         async let user = try? client.send(API.getAuthenticatedUser())
@@ -847,7 +856,7 @@ final class AppModel {
         DeploymentID(baseURL: DemoServer.baseURL).map {
             SavedAccount(
                 deployment: $0, userID: server.user.id, username: server.user.username, name: server.user.name ?? "",
-                avatarURL: nil, lastUsedAt: .now, signedOut: false
+                avatarURL: server.user.avatarURL.flatMap { URL(string: $0) }, lastUsedAt: .now, signedOut: false
             )
         }
     }
