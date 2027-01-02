@@ -607,6 +607,20 @@ class ChatSelectionTest {
         assertFalse(selection.listBeside)
     }
 
+    @Test fun `it is known where no list has the button of the closed rail`() {
+        val selection = wide { take(HomeTab.Workspaces) }
+        assertFalse(selection.withoutList)
+        selection.takeRoom(HomeSection.Workspaces, Any())
+        assertTrue(selection.withoutList)
+        selection.switchTo(HomeTab.Workspaces)
+        assertFalse(selection.withoutList)
+        // A chat covers the page, and the list of chats shows.
+        selection.take(HomeTab.Chats)
+        assertFalse(selection.withoutList)
+        selection.openSettingsFromPanel()
+        assertTrue(selection.withoutList)
+    }
+
     @Test fun `a page that closed and opens again takes the whole room`() {
         val form = Any()
         val selection = wide { take(HomeTab.Workspaces) }

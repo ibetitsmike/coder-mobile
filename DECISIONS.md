@@ -763,7 +763,8 @@ an unfolded phone and on a tablet in both directions.
 
 - A rail at the left has a button that closes it, the places and at its foot the figure. When
   it is closed, a button with three lines stands left of the list's title. It is open at
-  first, and the device remembers the choice.
+  first, and the device remembers the choice. Where no list shows, such as beside a
+  terminal that has the whole room and in Settings, that button is in the column at the right.
 - The figure stands in the corner, and the window cuts it. It is higher while a chat needs
   you. Only its body takes taps, and it stands on the system's buttons where there are any. It
   is gone with the keyboard. In a window that is too low it goes first, then the places scroll.

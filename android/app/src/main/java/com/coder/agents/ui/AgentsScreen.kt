@@ -334,7 +334,7 @@ internal class ChatSelection {
     /** Whether the list of a place stands beside a page that took the whole room. */
     var listBeside by mutableStateOf(false)
         private set
-    private val wholePages = mutableMapOf<HomeSection, Any>()
+    private val wholePages = mutableStateMapOf<HomeSection, Any>()
     // After a restore the pages are new objects, but the user has not opened them.
     private var restoredBeside = false
     // The project a New Chat from a project page locks to.
@@ -370,6 +370,9 @@ internal class ChatSelection {
     /** The place of the list. Settings has none. */
     val place: HomeTab?
         get() = if (section == HomeSection.Settings && !automations) null else listed ?: tab
+
+    /** Whether no list shows, and with it no button that opens the closed rail. Settings has no list. */
+    val withoutList get() = place == null || !listBeside && section in wholePages
 
     /** A [page] that opens in [section] takes the whole room. One that only shows again leaves the list beside it. */
     fun takeRoom(section: HomeSection, page: Any?) {
@@ -915,18 +918,23 @@ internal fun AgentsScreen(
             }
         },
         column = {
+            val widths = LocalPaneWidths.current
             val place = selection.place
             val view = visible?.view?.collectAsState()?.value
             val chat = view?.record?.summary
             val shares = chat != null && chat.id !in actions.pending && rememberShares(source, chat)
             SideColumn(place, account,
+                onRail = widths::toggleRail.takeIf { !widths.railOpen && selection.withoutList },
                 running = view?.workspace?.status == BuildStatus.Running,
                 onWorkspace = view?.record?.workspaceId?.let { id -> { openWorkspace(id) } },
                 onShare = if (shares) ({ actions.show(chat.id, ChatAction.Share) }) else null,
                 onCreate = when (place) {
                     HomeTab.Chats -> onCreate
                     HomeTab.Projects -> ({ projectForm = FORM_CREATE }).takeIf { canCreateProject }
-                    HomeTab.Automate -> onCreateAutomation.takeIf { online }
+                    // A form on the screen closes by itself first, which asks about its changes.
+                    HomeTab.Automate -> onCreateAutomation.takeIf {
+                        online && (signedIn?.automationForms?.open == null || selection.formHidden || selection.section != HomeSection.Settings)
+                    }
                     HomeTab.Workspaces -> onCreateWorkspace.takeIf { online }
                     null -> null
                 })
