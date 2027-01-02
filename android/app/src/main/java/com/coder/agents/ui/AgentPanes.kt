@@ -16,6 +16,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalDensity
@@ -43,6 +44,15 @@ internal val LocalPlaceList = compositionLocalOf<PlaceList?> { null }
 
 /** Whether a screen shows its list alone, beside a page of another screen. */
 internal val LocalListAlone = compositionLocalOf { false }
+
+/** Whether the window has room for a list, a chat and its panel. */
+internal val LocalFitsTrio = compositionLocalOf { false }
+
+/** Measured as before, so that it is unchanged when it comes back, but neither drawn nor in reach. */
+private fun Modifier.outOfReach(hidden: Boolean) = if (!hidden) this else layout { measurable, constraints ->
+    val content = measurable.measure(constraints)
+    layout(content.width, content.height) {}
+}
 
 /** Whether [page] has the whole room, which it takes when it opens and keeps until the user chooses a place. Null is no such page. */
 @Composable
@@ -77,7 +87,7 @@ internal fun EmptyPane(text: Int) {
 }
 
 @Composable
-private fun separatingFold(): FoldingFeature? {
+internal fun separatingFold(): FoldingFeature? {
     val activity = LocalActivity.current ?: return null
     val info by remember(activity) {
         WindowInfoTracker.getOrCreate(activity).windowLayoutInfo(activity)
@@ -110,6 +120,8 @@ internal fun AgentPanes(
     panel: (@Composable (Boolean) -> Unit)? = null,
     onAutoOpenLayout: ((Boolean, Boolean) -> Unit)? = null,
     whole: Boolean = false,
+    // The panel takes the room of the list and the chat.
+    full: Boolean = false,
 ) {
     if (LocalListAlone.current) return list(true)
     val placeList = LocalPlaceList.current?.content
@@ -125,18 +137,21 @@ internal fun AgentPanes(
         val keyboard = WindowInsets.isImeVisible && chatFocused
         val panelKeyboard = open && WindowInsets.isImeVisible && panelFocused
         val widths = LocalPaneWidths.current
-        val fitted = paneSplit(width, maxWidth, maxHeight, open, keyboard, hinge, widths[open])
+        val fits = LocalFitsTrio.current && fitsThreePanes(maxWidth)
+        val trio = if (open && selected && fits && !widths.listHidden) paneTrio(maxWidth, widths[false], widths[true]) else null
+        // A chat and its panel both stay above the keyboard.
+        val fitted = paneSplit(width, maxWidth, maxHeight, open, keyboard && !open, hinge, widths[open])
         val hidden = fitted != null && selected && !open && (whole || widths.listHidden)
         val split = fitted.takeUnless { hidden }
         val beside = selected && (if (open) split != null else
             paneSplit(width, maxWidth, maxHeight, true, keyboard, hinge, widths[true]) != null)
         SideEffect { onAutoOpenLayout?.invoke(beside, panelKeyboard) }
         KeyShortcuts {
-            if (it != KeyShortcut.ToggleList || !selected || open || whole || fitted == null) return@KeyShortcuts false
+            if (it != KeyShortcut.ToggleList || !selected || open && (full || !fits) || whole || fitted == null) return@KeyShortcuts false
             widths.toggleList()
             true
         }
-        val shape = RoundedCornerShape(8.dp)
+        val shape = RoundedCornerShape(24.dp)
         val colors = CoderTheme.colors
         fun side(first: Boolean): Modifier = when {
             split == null -> Modifier.fillMaxSize()
@@ -145,30 +160,43 @@ internal fun AgentPanes(
             first -> Modifier.fillMaxHeight().width(split.first)
             else -> Modifier.fillMaxSize().padding(start = split.first + split.gap)
         }
-        if (!selected || split != null && !open) Box(side(true)) {
+        val covered = open && full && split != null
+        val listSide = if (trio != null) Modifier.fillMaxHeight().width(trio.list) else side(true)
+        if (!selected || trio != null || split != null && !open) Box(Modifier.outOfReach(covered).then(listSide)) {
             if (placeList != null) placeList() else list(rail)
         }
-        if (split != null && !open) {
-            val middle = split.first + split.gap / 2
+        if (split != null && (!open || trio != null && !covered)) {
+            val middle = (trio?.list ?: split.first) + split.gap / 2
             Box((if (split.stacked) Modifier.padding(top = middle).fillMaxWidth().height(1.dp)
                 else Modifier.padding(start = middle).fillMaxHeight().width(1.dp)).background(colors.borderDefault))
         }
         if (selected || split != null) {
-            Box(side(open).onFocusChanged { chatFocused = it.hasFocus }.focusGroup()) {
+            val chatSide = if (trio != null) Modifier.padding(start = trio.list + trio.gap).fillMaxHeight().width(trio.chat) else side(open)
+            Box(Modifier.outOfReach(covered).then(chatSide).onFocusChanged { chatFocused = it.hasFocus }.focusGroup()) {
                 CompositionLocalProvider(LocalShowList provides if (hidden && !whole) widths::toggleList else null) { chat(split != null) }
             }
         }
         if (panel != null) {
             val state = rememberSaveableStateHolder()
             if (!(rail && split == null && keyboard)) state.SaveableStateProvider("git") {
-                Box((if (split == null) Modifier else side(false).clip(shape).background(colors.surfacePrimary)
+                val panelSide = when {
+                    covered -> Modifier.fillMaxSize()
+                    trio != null -> Modifier.fillMaxSize().padding(start = trio.list + trio.chat + trio.gap * 2)
+                    else -> side(false)
+                }
+                Box((if (split == null) Modifier else panelSide.clip(shape).background(colors.surfaceSecondary)
                     .border(1.dp, colors.borderDefault, shape).padding(1.dp))
                     .onFocusChanged { panelFocused = it.hasFocus }) { panel(split != null) }
             }
         }
-        if (split?.range != null) {
-            PaneHandle(split.first, split.range, { widths[open] = it }, widths::save,
-                Modifier.align(Alignment.CenterStart).offset(x = split.first + split.gap / 2 - 24.dp))
+        @Composable
+        fun handle(panel: Boolean, width: Dp, range: ClosedRange<Dp>, middle: Dp) = key(panel) {
+            PaneHandle(width, range, { widths[panel] = it }, widths::save,
+                Modifier.align(Alignment.CenterStart).offset(x = middle - 24.dp))
         }
+        if (trio != null && !covered) {
+            handle(false, trio.list, trio.listRange, trio.list + trio.gap / 2)
+            handle(true, trio.chat, trio.chatRange, trio.list + trio.gap * 1.5f + trio.chat)
+        } else if (split?.range != null && !covered) handle(open, split.first, split.range, split.first + split.gap / 2)
     }
 }

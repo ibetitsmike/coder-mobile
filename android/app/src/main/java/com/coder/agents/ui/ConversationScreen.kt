@@ -98,8 +98,10 @@ internal fun ConversationRoute(feed: ConversationFeed, onBack: () -> Unit, actio
     // A focused editor would open the keyboard again when the app returns.
     val imeVisible by rememberUpdatedState(WindowInsets.isImeVisible)
     LifecycleResumeEffect(feed) { onPauseOrDispose { if (!imeVisible) focus.clearFocus() } }
+    val place = rememberSaveable(feed.id, saver = PanelPlace.saver) { PanelPlace() }
+    if (panel == null) LaunchedEffect(place) { place.reset() }
     val panelContent = if (panel == null || chat == null) null else {
-        gitPanelContent(feed, view, chat, panel, onOpenWorkspace) { focusComposer = true }
+        gitPanelContent(feed, view, chat, panel, onOpenWorkspace, place) { focusComposer = true }
     }
     val voice = rememberVoiceHost(feed)
     if (speaking) LaunchedEffect(feed) {
@@ -113,6 +115,13 @@ internal fun ConversationRoute(feed: ConversationFeed, onBack: () -> Unit, actio
         voice.close()
         focusComposer = true
     }
+    val full = place.full && panel?.tab?.takeIf { it in feed.panelTabs(view) }?.hasFullSize == true
+    val widths = LocalPaneWidths.current
+    DisposableEffect(widths, full) {
+        widths.panelFull = full
+        onDispose { widths.panelFull = false }
+    }
+    val replacesList = width >= railThreshold && panelContent != null && !(LocalFitsTrio.current && !widths.listHidden)
     fun togglePanel() {
         focus.clearFocus()
         feed.git.panel.update { if (it == null) GitPanel(tab = feed.panelTab) else null }
@@ -136,7 +145,7 @@ internal fun ConversationRoute(feed: ConversationFeed, onBack: () -> Unit, actio
     val imageConsent = retain(feed) { mutableStateSetOf<MarkdownImageConsent>() }
     val renders = retain(feed) { RenderCache() }
     ChatAttachments(feed, evicted, onShowInChat = {
-        if (!opensBeside) feed.git.panel.value = null
+        if (full) place.full = false else if (!opensBeside) feed.git.panel.value = null
         feed.wantedMessage.value = it
     }) {
         CompositionLocalProvider(LocalOpenChat provides onChat, LocalOpenAutomation provides onOpenAutomation,
@@ -145,7 +154,7 @@ internal fun ConversationRoute(feed: ConversationFeed, onBack: () -> Unit, actio
                 Box(Modifier.graphicsLayer { alpha = fade.value }) {
                     val showList = LocalShowList.current
                     ConversationScreen(view, onBack.takeUnless { split && !fromPage || showList != null }, onList = showList, onRetry = { retry++ }, onOlder = feed::older, feed = feed, offline = !online,
-                        onPanel = if (chat == null) null else ::togglePanel, panelOpen = panelContent != null, unread = unread,
+                        onPanel = if (chat == null) null else ::togglePanel, panelOpen = panelContent != null, onClosePanel = if (replacesList) ::togglePanel else null, unread = unread,
                         writing = writing && imeVisible,
                         onActions = if (chat != null && feed.id !in actions.pending) ({ actions.show(feed.id) }) else null,
                         onWorkspace = {
@@ -166,7 +175,7 @@ internal fun ConversationRoute(feed: ConversationFeed, onBack: () -> Unit, actio
                         }
                     }
                 }
-            }, panel = panelContent, onAutoOpenLayout = { beside, panelHasFocus ->
+            }, panel = panelContent, full = full, onAutoOpenLayout = { beside, panelHasFocus ->
                 opensBeside = beside && chat != null
                 typingInPanel = panelHasFocus
             })
@@ -189,7 +198,7 @@ private fun statusAnnouncement(chatId: String?, status: ChatStatus?): String? {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun ConversationScreen(view: ConversationView, onBack: (() -> Unit)?, onRetry: () -> Unit, onOlder: () -> Unit,
-    onPanel: (() -> Unit)? = null, panelOpen: Boolean = false, unread: Int = 0, onList: (() -> Unit)? = null,
+    onPanel: (() -> Unit)? = null, panelOpen: Boolean = false, onClosePanel: (() -> Unit)? = null, unread: Int = 0, onList: (() -> Unit)? = null,
     feed: ConversationFeed? = null, offline: Boolean = false, onActions: (() -> Unit)? = null,
     onWorkspace: () -> Unit = {}, writing: Boolean = false, composer: @Composable () -> Unit) {
     val colors = CoderTheme.colors
@@ -202,17 +211,20 @@ internal fun ConversationScreen(view: ConversationView, onBack: (() -> Unit)?, o
             modifier = Modifier.givesWay(writing, chatHeader),
             windowInsets = WindowInsets(0),
             navigationIcon = {
-                val showList = onList ?: onPanel?.takeIf { panelOpen && onBack == null }
-                if (showList != null) IconButton(onClick = showList) {
-                    BadgedBox(badge = {
-                        if (unread > 0) {
-                            val label = pluralStringResource(R.plurals.chat_unread_count, unread, unread)
-                            Badge(Modifier.clearAndSetSemantics { contentDescription = label },
-                                containerColor = colors.surfaceInvert, contentColor = colors.contentInvert) {
-                                Text(unread.toString())
-                            }
+                // Either button stands where the list is hidden, and with it its unread chats.
+                val unreadBadge: @Composable BoxScope.() -> Unit = {
+                    if (unread > 0) {
+                        val label = pluralStringResource(R.plurals.chat_unread_count, unread, unread)
+                        Badge(Modifier.clearAndSetSemantics { contentDescription = label },
+                            containerColor = colors.surfaceInvert, contentColor = colors.contentInvert) {
+                            Text(unread.toString())
                         }
-                    }) { Icon(painterResource(R.drawable.ic_chat_list), stringResource(R.string.git_show_list)) }
+                    }
+                }
+                if (onClosePanel != null) BadgedBox(unreadBadge, Modifier.padding(horizontal = 4.dp)) {
+                    RoundButton(R.drawable.ic_back, stringResource(R.string.git_close), onClick = onClosePanel)
+                } else if (onList != null) IconButton(onClick = onList) {
+                    BadgedBox(unreadBadge) { Icon(painterResource(R.drawable.ic_chat_list), stringResource(R.string.git_show_list)) }
                 } else if (onBack != null) BackButton(onBack)
             },
             actions = {
@@ -226,7 +238,7 @@ internal fun ConversationScreen(view: ConversationView, onBack: (() -> Unit)?, o
                 if (onActions != null) IconButton(onClick = onActions) {
                     Icon(painterResource(R.drawable.ic_more), stringResource(R.string.action_more))
                 }
-                if (wide && onPanel != null) RoundButton(R.drawable.ic_git_panel, panelLabel, onClick = onPanel)
+                if (wide && onPanel != null && onClosePanel == null) RoundButton(R.drawable.ic_git_panel, panelLabel, filled = panelOpen, onClick = onPanel)
             },
             title = {
                 Column {

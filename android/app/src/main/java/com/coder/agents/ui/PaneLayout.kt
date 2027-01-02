@@ -9,6 +9,7 @@ internal val railThreshold = 600.dp
 private val paneGap = 12.dp
 private val paneMinWidth = 220.dp
 private val chatMinWidth = 340.dp
+private val trioMinWidth = 360.dp
 
 internal data class PaneHinge(val start: Dp, val end: Dp, val horizontal: Boolean)
 /** [range] is null where a fold decides the split. */
@@ -45,6 +46,18 @@ internal fun railFigure(windowHeight: Dp, top: Dp, bottom: Dp, buttons: Dp, cont
     return FigurePlace(peekStart, peekSink, bodyStart, peekStart + body.right.dp * peekScale - bodyStart, height(needsYou))
 }
 
+/** List, chat and panel beside each other. The ranges are those of the two handles. */
+internal data class PaneTrio(val list: Dp, val chat: Dp, val gap: Dp, val listRange: ClosedRange<Dp>, val chatRange: ClosedRange<Dp>)
+
+internal fun fitsThreePanes(bodyWidth: Dp): Boolean = bodyWidth >= trioMinWidth * 3 + paneGap * 2
+
+internal fun paneTrio(bodyWidth: Dp, list: Dp?, chat: Dp?): PaneTrio {
+    val space = bodyWidth - paneGap * 2
+    val first = (list ?: trioMinWidth).coerceIn(trioMinWidth, space - trioMinWidth * 2)
+    val second = (chat ?: ((space - first) / 2)).coerceIn(trioMinWidth, space - first - trioMinWidth)
+    return PaneTrio(first, second, paneGap, trioMinWidth..space - second - trioMinWidth, trioMinWidth..space - first - trioMinWidth)
+}
+
 internal fun paneSplit(
     windowWidth: Dp,
     bodyWidth: Dp,
@@ -63,7 +76,8 @@ internal fun paneSplit(
         PaneSplit(hinge.start - paneGap / 2, hinge.end - hinge.start + paneGap, hinge.horizontal)
     } else {
         val largest = if (panel) space - paneMinWidth else (space - chatMinWidth).coerceAtLeast(paneMinWidth)
-        val first = chosen?.coerceIn(paneMinWidth, largest) ?: minOf(if (panel) 380.dp else 336.dp, largest)
+        // The panel gets the larger part, unless the user chose otherwise.
+        val first = (chosen ?: if (panel) minOf(380.dp, space * 0.45f) else 336.dp).coerceIn(paneMinWidth, largest)
         PaneSplit(first, paneGap, range = paneMinWidth..largest)
     }
     val chatWidth = when {
