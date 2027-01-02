@@ -92,7 +92,8 @@ public struct SessionTokenView: View {
     private var field: some View {
         HStack(spacing: CoderMetrics.space8) {
             SecureField(L10n.string("token.field.placeholder"), text: $token)
-                .font(CoderTextStyle.code.font(size: 15))
+                // The token is code, the placeholder is not.
+                .font((token.isEmpty ? CoderTextStyle.body : .code).font(size: 15))
                 .foregroundStyle(CoderColor.contentPrimary)
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
@@ -112,11 +113,7 @@ public struct SessionTokenView: View {
         .padding(.leading, CoderMetrics.space16)
         .padding(.trailing, CoderMetrics.space8)
         .frame(minHeight: 56)
-        .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(CoderColor.surfaceSecondary))
-        .overlay(
-            RoundedRectangle(cornerRadius: 18, style: .continuous)
-                .strokeBorder(borderColor, lineWidth: focused || errorMessage != nil ? 1.5 : 1)
-        )
+        .recessedField(border: borderColor, isEmphasized: focused || errorMessage != nil)
     }
 
     private var borderColor: Color {

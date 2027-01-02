@@ -270,7 +270,7 @@ public struct ConnectView: View {
                 // of the field, so the host gets the width instead.
                 if let prefix = model.schemePrefix, !dynamicTypeSize.isAccessibilitySize {
                     Text(verbatim: prefix)
-                        .coderTextStyle(.code, size: 15)
+                        .coderTextStyle(.body, size: 15)
                         .foregroundStyle(CoderColor.contentSecondary)
                         .fixedSize()
                         .accessibilityHidden(true)
@@ -280,11 +280,7 @@ public struct ConnectView: View {
         }
         .padding(.horizontal, CoderMetrics.space16)
         .frame(minHeight: 56)
-        .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(CoderColor.surfaceSecondary))
-        .overlay(
-            RoundedRectangle(cornerRadius: 18, style: .continuous)
-                .strokeBorder(fieldBorderColor, lineWidth: fieldFocused || failure != nil ? 1.5 : 1)
-        )
+        .recessedField(border: fieldBorderColor, isEmphasized: fieldFocused || failure != nil)
         .contentShape(Rectangle())
         .onTapGesture { fieldFocused = true }
         .padding(1)
@@ -301,7 +297,7 @@ public struct ConnectView: View {
         )
             .lineLimit(1, atAccessibilitySizes: 4)
             .padding(.vertical, dynamicTypeSize.isAccessibilitySize ? CoderMetrics.space8 : 0)
-            .font(CoderTextStyle.code.font(size: 15))
+            .font(CoderTextStyle.body.font(size: 15))
             .foregroundStyle(CoderColor.contentPrimary)
             .keyboardType(.URL)
             .textContentType(.URL)
