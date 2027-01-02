@@ -811,7 +811,8 @@ an unfolded phone and on a tablet in both directions.
   has its name, several terminals or previews have pills, and the chosen one has the menu to
   close it.
 - Git and the terminal have full size, which leaves only the column at the end and closes the
-  keyboard. Back leaves a file or a page first, then full size, then the panel.
+  keyboard. Back leaves a file or a page first, then full size, then the panel. Full size covers
+  the list and the arrow with the unread chats, so "Smaller" has their number, for a preview too.
 - A preview has its address in a bar at the foot of the card, with full size and reload. A tap
   on the address opens a menu with the name, auto-refresh and Close. The page ends above the
   bar, because the app cannot know where a page inside the frame ends, so the bar would cover

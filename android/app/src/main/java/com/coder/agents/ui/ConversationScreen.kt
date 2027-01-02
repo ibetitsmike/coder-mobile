@@ -29,12 +29,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -99,6 +97,7 @@ internal fun ConversationRoute(feed: ConversationFeed, onBack: () -> Unit, actio
     val imeVisible by rememberUpdatedState(WindowInsets.isImeVisible)
     LifecycleResumeEffect(feed) { onPauseOrDispose { if (!imeVisible) focus.clearFocus() } }
     val place = rememberSaveable(feed.id, saver = PanelPlace.saver) { PanelPlace() }
+    SideEffect { place.unread = unread }
     if (panel == null) LaunchedEffect(place) { place.reset() }
     val panelContent = if (panel == null || chat == null) null else {
         gitPanelContent(feed, view, chat, panel, onOpenWorkspace, place) { focusComposer = true }
@@ -212,15 +211,7 @@ internal fun ConversationScreen(view: ConversationView, onBack: (() -> Unit)?, o
             windowInsets = WindowInsets(0),
             navigationIcon = {
                 // Either button stands where the list is hidden, and with it its unread chats.
-                val unreadBadge: @Composable BoxScope.() -> Unit = {
-                    if (unread > 0) {
-                        val label = pluralStringResource(R.plurals.chat_unread_count, unread, unread)
-                        Badge(Modifier.clearAndSetSemantics { contentDescription = label },
-                            containerColor = colors.surfaceInvert, contentColor = colors.contentInvert) {
-                            Text(unread.toString())
-                        }
-                    }
-                }
+                val unreadBadge: @Composable BoxScope.() -> Unit = { UnreadBadge(unread) }
                 if (onClosePanel != null) BadgedBox(unreadBadge, Modifier.padding(horizontal = 4.dp)) {
                     RoundButton(R.drawable.ic_back, stringResource(R.string.git_close), onClick = onClosePanel)
                 } else if (onList != null) IconButton(onClick = onList) {

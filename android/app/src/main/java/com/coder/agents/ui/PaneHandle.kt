@@ -55,7 +55,7 @@ import com.coder.agents.ui.theme.CoderTheme
 private val handleStep = 20.dp
 
 /** [reload] is null while the preview cannot load. */
-internal class FullPreview(val smaller: () -> Unit, val refresh: PreviewAutoRefresh, val reload: (() -> Unit)?)
+internal class FullPreview(val place: PanelPlace, val refresh: PreviewAutoRefresh, val reload: (() -> Unit)?)
 
 /** The first pane's width the user chose for each pair: list and chat, or chat and panel. Belongs to the device. */
 internal class PaneWidths(private val prefs: SharedPreferences? = null, account: String = "") {

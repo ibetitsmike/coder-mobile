@@ -61,7 +61,7 @@ internal fun PreviewPanel(previews: PanelPreviews, view: ConversationView, pane:
         DisposableEffect(widths, keys, place, previews, tab, ready) {
             val smaller = { place.full = false }
             val model = if (ready) previews.model(tab) else null
-            widths.fullPreview = FullPreview(smaller, previews.autoRefresh(tab), model?.let { it::reload })
+            widths.fullPreview = FullPreview(place, previews.autoRefresh(tab), model?.let { it::reload })
             keys.onEscape = smaller
             // Nobody should sign in to a page whose address is not on the screen.
             model?.onSignIn = smaller
@@ -163,7 +163,7 @@ private fun PreviewAddress(model: PreviewModel, refresh: PreviewAutoRefresh, tit
             }
         }
         FullSizeButton(place)
-        PanelButton(R.drawable.ic_git_refresh, stringResource(R.string.preview_reload), model::reload)
+        PanelButton(R.drawable.ic_git_refresh, stringResource(R.string.preview_reload), onClick = model::reload)
     }
 }
 

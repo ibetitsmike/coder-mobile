@@ -45,7 +45,7 @@ internal fun SideColumn(
     if (preview != null) return Box(Modifier.width(sideColumnWidth).fillMaxHeight().padding(top = 4.dp),
         contentAlignment = Alignment.TopCenter) {
         Column(Modifier.border(1.dp, colors.borderDefault, CircleShape)) {
-            PanelButton(R.drawable.ic_smaller, stringResource(R.string.panel_smaller), preview.smaller)
+            FullSizeButton(preview.place)
             val reload = preview.reload
             if (reload != null) Box {
                 val refresh = preview.refresh
