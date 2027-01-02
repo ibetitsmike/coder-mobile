@@ -83,7 +83,7 @@ struct PanelFoldTests {
 
         var isTyping: Bool { field(in: window)?.isFirstResponder == true }
 
-        var showsPanel: Bool { panel.host?.isBesideChat == true && window.rootViewController?.view.map(hasPanel) == true }
+        var showsPanel: Bool { state.isPanelOpen?.wrappedValue == true && window.rootViewController?.view.map(hasPanel) == true }
 
         private func hasPanel(_ view: UIView) -> Bool {
             view.accessibilityIdentifier == "git.inlineDiff" || view.subviews.contains(where: hasPanel)
@@ -145,6 +145,7 @@ struct PanelFoldTests {
         let screen = try Screen()
         try await screen.open()
         await PanelHarness.selectWorking(screen.panel)
+        try await until { !screen.panel.git.currentFiles.isEmpty }
         screen.panel.git.openFile = screen.panel.git.currentFiles.first?.name
         try await until { screen.showsPanel }
         screen.panel.git.commit(repoRoot: PanelHarness.repoRoot)

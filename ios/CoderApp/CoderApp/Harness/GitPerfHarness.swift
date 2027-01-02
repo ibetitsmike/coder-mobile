@@ -23,7 +23,7 @@ import UIKit
 /// `open` (the big file: pushed on compact, the repo's inline list on
 /// regular), `scroll` (the diff's scroll view driven down and back up),
 /// `editOpen` (the big file changes every second while it is open),
-/// `summary` (the Summary tab while the chat updates every second).
+/// `summary` (Overview while the chat updates every second).
 /// `-CoderGitPerfStyle split` picks the split layout (regular only).
 @MainActor
 enum GitPerfHarness {

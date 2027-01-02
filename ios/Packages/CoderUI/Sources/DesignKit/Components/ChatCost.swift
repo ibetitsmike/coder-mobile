@@ -70,7 +70,7 @@ public enum ChatCostNote: Equatable, Sendable {
 /// popover above, the web's `side="top"`.
 public struct ChatCostValue: View {
     public enum Style: Sendable {
-        /// Plain text in the surrounding style (the Summary tab).
+        /// Plain text in the surrounding style (Overview).
         case plain
         /// The small badge of a project chat row (`ProjectChatCost`).
         case badge
