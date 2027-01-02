@@ -59,8 +59,8 @@ internal fun automationCreateOrganization(
 }
 
 internal fun createAutomation(feed: AutomationFeed, forms: AutomationForms, selection: ChatSelection) {
-    val unfinished = selection.formHidden && forms.open?.creating == true
-    if (!unfinished) {
+    // An unfinished one shows again, whether a row had replaced it or it is on the screen.
+    if (forms.open?.creating != true) {
         val organization = automationCreateOrganization(feed.organization, feed.organizations, forms.createOrganizations.orEmpty())
         forms.create(organization?.id ?: return, ZoneId.systemDefault().id)
     }

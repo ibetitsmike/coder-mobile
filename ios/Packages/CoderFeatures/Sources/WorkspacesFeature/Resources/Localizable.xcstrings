@@ -4687,6 +4687,17 @@
         }
       }
     },
+    "filter.owner.choose": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose a user"
+          }
+        }
+      }
+    },
     "filter.owner.everyone": {
       "extractionState": "manual",
       "localizations": {
@@ -4705,6 +4716,39 @@
           "stringUnit": {
             "state": "translated",
             "value": "Me"
+          }
+        }
+      }
+    },
+    "filter.owner.none": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No users found"
+          }
+        }
+      }
+    },
+    "filter.owner.search": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Search users"
+          }
+        }
+      }
+    },
+    "filter.owner.user": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "User"
           }
         }
       }

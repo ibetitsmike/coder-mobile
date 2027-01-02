@@ -109,6 +109,7 @@ internal fun WorkspaceScreen(
     /** Asks an agent about a failed build. Null hides the button. */
     onDebug: ((String) -> Unit)? = null,
     creator: WorkspaceCreator? = null,
+    onCreate: () -> Unit = { creator?.show() },
     selection: WorkspaceSelection = rememberSaveable(saver = WorkspaceSelection.saver) { WorkspaceSelection() },
     // The open workspace when the loaded rows may not hold it.
     linkedRow: MutableState<Workspace?> = retain { mutableStateOf(null) },
@@ -368,7 +369,7 @@ internal fun WorkspaceScreen(
                                         else -> R.string.ws_create_body
                                     }), Modifier.padding(horizontal = 32.dp, vertical = 8.dp),
                                         style = CoderTheme.type.bodySmall, color = colors.contentSecondary, textAlign = TextAlign.Center)
-                                    if (creates) OutlinedButton(onClick = { creator?.show() }) { Text(stringResource(R.string.create_title)) }
+                                    if (creates) OutlinedButton(onClick = onCreate) { Text(stringResource(R.string.create_title)) }
                                     else if (!denied) OutlinedButton(onClick = { visit { templates() } }) { Text(stringResource(R.string.ws_dashboard)) }
                                 }
                             }
@@ -397,7 +398,7 @@ internal fun WorkspaceScreen(
                         }
                     }
                     if (creates && !batch.selecting && !empty) CreateButton(R.string.create_title,
-                        Modifier.align(Alignment.BottomEnd).padding(16.dp)) { creator?.show() }
+                        Modifier.align(Alignment.BottomEnd).padding(16.dp), onClick = onCreate)
                     if (shown == null) SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
                 }
                 if (batch.selecting) BatchBar(batch, enabled = error == null)

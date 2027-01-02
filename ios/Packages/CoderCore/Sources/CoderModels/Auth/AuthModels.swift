@@ -307,6 +307,59 @@ public enum RBACResource: WireEnum {
     }
 }
 
+/// The parts of `AppearanceConfig` (codersdk/deployment.go) the app reads.
+public struct AppearanceConfig: Codable, Hashable, Sendable {
+    public var docsURL: String?
+    public var supportLinks: [LinkConfig]?
+
+    enum CodingKeys: String, CodingKey {
+        case docsURL = "docs_url"
+        case supportLinks = "support_links"
+    }
+
+    public init(docsURL: String? = nil, supportLinks: [LinkConfig]? = nil) {
+        self.docsURL = docsURL
+        self.supportLinks = supportLinks
+    }
+
+    /// The first support link of each name, else the deployment's docs. Those
+    /// for the web's navbar are among them, because the app has no navbar.
+    public var panelLinks: [LinkConfig] {
+        var names: Set<String> = []
+        let links = (supportLinks ?? []).compactMap { link -> LinkConfig? in
+            var link = link
+            link.name = link.name.trimmingCharacters(in: .whitespacesAndNewlines)
+            return link.url != nil && !link.name.isEmpty && names.insert(link.name).inserted ? link : nil
+        }
+        if !links.isEmpty { return links }
+        return [LinkConfig(name: "Documentation", target: docsURL ?? "")].filter { $0.url != nil }
+    }
+}
+
+/// `LinkConfig` from codersdk/deployment.go.
+public struct LinkConfig: Codable, Hashable, Sendable {
+    public var name: String
+    public var target: String
+    public var icon: String?
+    public var location: String?
+
+    public init(name: String, target: String, icon: String? = nil, location: String? = nil) {
+        self.name = name
+        self.target = target
+        self.icon = icon
+        self.location = location
+    }
+
+    /// Nil unless it is a web address. The deployment writes the target, and
+    /// the system would hand any other scheme to an app on the device.
+    public var url: URL? {
+        guard let url = URL(string: target), ["http", "https"].contains(url.scheme?.lowercased()),
+              url.host()?.isEmpty == false, url.user() == nil, url.password() == nil
+        else { return nil }
+        return url
+    }
+}
+
 /// `BuildInfoResponse` from codersdk/deployment.go.
 public struct BuildInfoResponse: Codable, Hashable, Sendable {
     public var externalURL: String
@@ -334,6 +387,13 @@ public struct BuildInfoResponse: Codable, Hashable, Sendable {
         case deploymentID = "deployment_id"
         case webpushPublicKey = "webpush_public_key"
     }
+}
+
+/// `GetUsersResponse` from codersdk/users.go, with what a picker shows.
+public struct GetUsersResponse: Codable, Hashable, Sendable {
+    public var users: [MinimalUser]
+
+    public init(users: [MinimalUser]) { self.users = users }
 }
 
 /// `User` (`User extends ReducedUser extends MinimalUser` in

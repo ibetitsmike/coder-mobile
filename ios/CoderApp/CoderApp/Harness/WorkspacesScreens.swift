@@ -138,6 +138,14 @@ struct HarnessWorkspaces: View {
         builds?.apply(to: &service)
         notices?.apply(to: &service)
         batch?.apply(to: &service)
+        if Self.ownerSearch != nil {
+            service.canViewUsers = { true }
+            service.users = { text in
+                [("alex", "Alex Rivera"), ("jordan", "Jordan Lee"), ("morgan", "Morgan Chen"), ("ci-runner", "")]
+                    .filter { text.isEmpty || $0.0.contains(text.lowercased()) }
+                    .map { MinimalUser(id: $0.0, username: $0.0, name: $0.1) }
+            }
+        }
         let cache = QueryCache()
         let list = WorkspacesListModel(cache: cache, service: service, canUseAgents: true)
         list.setQuery(Self.query(for: variant))
@@ -195,7 +203,11 @@ struct HarnessWorkspaces: View {
         .workspaceActionsPresentations(actions)
         .harnessBottomBar(.workspaces, create: "New workspace", isShown: path.isEmpty && batchModel?.isSelecting != true)
         .sheet(isPresented: .constant(isFilter)) {
-            WorkspaceFilterSheet(model: list)
+            if Self.ownerSearch == "page" {
+                NavigationStack { WorkspaceOwnerPicker(model: list) }
+            } else {
+                WorkspaceFilterSheet(model: list)
+            }
         }
         .task {
             if let batch, let batchModel { await batch.run(batchModel) }
@@ -219,6 +231,9 @@ struct HarnessWorkspaces: View {
             ContextMenuPresenter.present(at: IndexPath(item: 3, section: 1))
         }
     }
+
+    /// `-CoderOwnerSearch row` or `page`: the filter of a user who may list users.
+    private static let ownerSearch = UserDefaults.standard.string(forKey: "CoderOwnerSearch")
 
     private var isFilter: Bool {
         if case .filter = variant { return true }

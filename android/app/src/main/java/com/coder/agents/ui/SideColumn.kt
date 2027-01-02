@@ -31,6 +31,8 @@ internal fun HomeTab.createButton(): Pair<Int, Int> = when (this) {
 internal fun SideColumn(
     place: HomeTab?,
     account: @Composable () -> Unit,
+    /** Opens the closed rail where no list has the button for it. */
+    onRail: (() -> Unit)?,
     running: Boolean,
     onWorkspace: (() -> Unit)?,
     onShare: (() -> Unit)?,
@@ -42,6 +44,7 @@ internal fun SideColumn(
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
             account()
+            if (onRail != null) RoundButton(R.drawable.ic_menu, stringResource(R.string.rail_open), onClick = onRail)
             if (onWorkspace != null || onShare != null) Column(Modifier.border(1.dp, colors.borderDefault, CircleShape)) {
                 if (onWorkspace != null) {
                     val state = stringResource(R.string.column_workspace_running)

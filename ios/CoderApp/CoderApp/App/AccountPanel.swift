@@ -1,3 +1,4 @@
+import CoderModels
 import CoderNotifications
 import DesignKit
 import SettingsFeature
@@ -22,12 +23,15 @@ struct AccountPanel: View {
     let picture: String?
     let usage: UsageIndicatorModel
     let unreadCount: Int
+    let supportLinks: [LinkConfig]
+    let loadSupportLinks: () async -> Void
     let actions: Actions
 
     @State private var size = CGSize.zero
     @State private var confirmingSignOut = false
     @State private var signingOut = false
     @State private var offersFeedback = false
+    @Environment(\.openURL) private var openURL
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -63,6 +67,7 @@ struct AccountPanel: View {
                 card
                 inboxRow
                 row("Settings", systemImage: "slider.horizontal.3", action: actions.openSettings) { EmptyView() }
+                help
                 if offersFeedback, !isDemo {
                     row("Send feedback", systemImage: "exclamationmark.bubble") {
                         Task { await TestFlightFeedback.open() }
@@ -112,6 +117,7 @@ struct AccountPanel: View {
         )
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Account")
+        .task { await loadSupportLinks() }
         .task { offersFeedback = await TestFlightFeedback.isOffered() }
         .task(id: username) { await usage.observe(username: username) }
     }
@@ -128,11 +134,15 @@ struct AccountPanel: View {
             AvatarView(name: name, picture: picture, size: 48)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 4) {
-                Text(verbatim: name)
+                (isDemo ? Text("Demo user") : Text(verbatim: name))
                     .coderTextStyle(.rowTitle, size: 17)
                     .foregroundStyle(CoderColor.contentPrimary)
                     .lineLimit(2)
-                AccountBadge()
+                if isDemo {
+                    Text("Signed into Coder demo")
+                        .coderTextStyle(.caption)
+                        .foregroundStyle(CoderColor.contentSecondary)
+                }
             }
         }
         .padding(.horizontal, 20)
@@ -197,36 +207,66 @@ struct AccountPanel: View {
         .accessibilityLabel(Self.inboxLabel(unreadCount))
     }
 
+    private static let docs = LinkConfig(name: String(localized: "Documentation"), target: "https://coder.com/docs")
+
+    /// One link opens at once, more open a menu.
+    @ViewBuilder
+    private var help: some View {
+        let links = supportLinks.isEmpty ? [Self.docs] : supportLinks
+        let label = rowLabel("Help & support", systemImage: "questionmark.circle") {
+            Image(systemName: links.count == 1 ? "arrow.up.forward" : "chevron.up.chevron.down")
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(CoderColor.contentSecondary)
+                .accessibilityHidden(true)
+        }
+        Group {
+            if links.count == 1, let url = links[0].url {
+                Button { openURL(url) } label: { label }.accessibilityHint("Opens in the browser")
+            } else {
+                Menu {
+                    ForEach(links, id: \.self) { link in
+                        if let url = link.url { Button(link.name) { openURL(url) } }
+                    }
+                } label: { label }
+            }
+        }
+        .buttonStyle(.plain)
+    }
+
     private func row(
         _ title: LocalizedStringKey, systemImage: String, action: @escaping () -> Void,
         @ViewBuilder trailing: () -> some View
     ) -> some View {
-        Button(action: action) {
-            HStack(spacing: CoderMetrics.space12) {
-                Image(systemName: systemImage)
-                    .frame(minWidth: 20)
-                    .foregroundStyle(CoderColor.contentSecondary)
-                let text = Text(title)
-                    .coderTextStyle(.rowTitle, size: 15)
-                    .foregroundStyle(CoderColor.contentPrimary)
-                    .lineLimit(1)
-                ViewThatFits(in: .horizontal) {
-                    HStack(spacing: CoderMetrics.space12) {
-                        text
-                        Spacer(minLength: 0)
-                        trailing()
-                    }
-                    VStack(alignment: .leading, spacing: 4) {
-                        // One word: it shrinks rather than breaks at the largest size.
-                        text.minimumScaleFactor(0.5)
-                        HStack(spacing: CoderMetrics.space12) { trailing() }
-                    }
+        Button(action: action) { rowLabel(title, systemImage: systemImage, trailing: trailing) }
+            .buttonStyle(.plain)
+    }
+
+    private func rowLabel(
+        _ title: LocalizedStringKey, systemImage: String, @ViewBuilder trailing: () -> some View
+    ) -> some View {
+        HStack(spacing: CoderMetrics.space12) {
+            Image(systemName: systemImage)
+                .frame(minWidth: 20)
+                .foregroundStyle(CoderColor.contentSecondary)
+            let text = Text(title)
+                .coderTextStyle(.rowTitle, size: 15)
+                .foregroundStyle(CoderColor.contentPrimary)
+                .lineLimit(1)
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: CoderMetrics.space12) {
+                    text
+                    Spacer(minLength: 0)
+                    trailing()
+                }
+                VStack(alignment: .leading, spacing: 4) {
+                    // One word: it shrinks rather than breaks at the largest size.
+                    text.minimumScaleFactor(0.5)
+                    HStack(spacing: CoderMetrics.space12) { trailing() }
                 }
             }
-            .padding(.horizontal, 20)
-            .frame(minHeight: 48)
-            .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .padding(.horizontal, 20)
+        .frame(minHeight: 48)
+        .contentShape(Rectangle())
     }
 }
