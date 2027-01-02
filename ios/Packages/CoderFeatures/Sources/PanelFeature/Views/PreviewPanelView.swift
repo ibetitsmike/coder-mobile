@@ -118,6 +118,7 @@ private struct PreviewAddressBar: View {
                         .accessibilityLabel(L10n.string("preview.reload"))
                 }
             }
+            .glassNeighbours()
             .padding(.trailing, CoderMetrics.space4)
             .background(CoderColor.surfacePrimary, in: Capsule())
             .overlay { Capsule().strokeBorder(CoderColor.border) }
@@ -182,31 +183,33 @@ public struct PreviewColumnControls: View {
     public var body: some View {
         VStack(spacing: 0) {
             button("panel.collapse", systemImage: PanelSizeButton.systemImage(isExpanded: true), action: collapse)
-                .overlay(alignment: .topTrailing) {
-                    if let badge {
-                        UnreadBadge(label: badge).dynamicTypeSize(.large).offset(x: 2, y: -2)
-                            .allowsHitTesting(false)
-                            .accessibilityHidden(true)
-                    }
-                }
                 .accessibilityLabel(PanelSizeButton.label(L10n.string("panel.collapse"), badge: badge))
             if let preview {
                 let autoRefresh = preview.autoRefresh
                 button("preview.reload", systemImage: "arrow.clockwise") { preview.reload() }
-                    .overlay(alignment: .topTrailing) {
-                        if autoRefresh.isLimited {
-                            Circle().fill(CoderColor.warning)
-                                .frame(width: 8, height: 8)
-                                .padding(8)
-                                .allowsHitTesting(false)
-                                .accessibilityHidden(true)
-                        }
-                    }
                     .accessibilityValue(autoRefresh.isLimited ? autoRefresh.label : "")
                     .accessibilityHint(autoRefresh.isLimited ? autoRefresh.help ?? "" : "")
             }
         }
-        .background { Capsule().strokeBorder(CoderColor.border) }
+        .buttonGlass(in: Capsule())
+        .overlay(alignment: .topTrailing) {
+            if let badge {
+                UnreadBadge(label: badge).dynamicTypeSize(.large).offset(x: 4, y: -4)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+            }
+        }
+        .overlay(alignment: .bottomTrailing) {
+            if preview?.autoRefresh.isLimited == true {
+                Circle().fill(CoderColor.warning)
+                    .frame(width: 8, height: 8)
+                    .padding(.trailing, 8)
+                    // At the top of Reload, the last button.
+                    .padding(.bottom, CoderMetrics.touchTarget - 16)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+            }
+        }
         .accessibilityElement(children: .contain)
         .accessibilityAction(.escape, collapse)
     }
