@@ -1229,7 +1229,7 @@ struct SignedInShell: View {
 
     private func showPlace(_ tab: TabID) {
         guard layout == .regular else { return place.show(tab) }
-        if panelReplacesList { showList() }
+        if panelReplacesList { prefersPanelOpen = false }
         place.showList(tab)
     }
 
