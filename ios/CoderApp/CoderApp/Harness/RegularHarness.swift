@@ -41,8 +41,8 @@ enum PanelLayoutProbe {
     static var widths: Set<Int> = []
 }
 
-/// Screens 29 to 32, the opened Duo: the regular shell's top bar and panes
-/// (`RegularTopBar`, `TwoPane`) over the same fixtures as the compact
+/// Screens 29 to 32, the opened Duo: the regular shell's frame and panes
+/// (`RegularShellFrame`, `TwoPane`) over the same fixtures as the compact
 /// screens.
 struct HarnessRegular: View {
     enum Variant { case chats, panel, overview, project, workspaces, settings }

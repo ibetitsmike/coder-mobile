@@ -66,7 +66,7 @@ public struct ProjectsListView: View {
         .background(CoderColor.surfacePrimary.ignoresSafeArea())
         .pageHeaderTitle(L10n.string("list.title"))
         .toolbar { PageHeader(title: L10n.string("list.title")) }
-        // On regular the list leads the pane under the shell's top bar.
+        // On regular the list draws its own title.
         .toolbar(layout == .regular ? .hidden : .automatic, for: .navigationBar)
         .refreshable { await model.refresh() }
         .onAppear { model.start() }

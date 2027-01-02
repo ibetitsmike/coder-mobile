@@ -1,18 +1,6 @@
 import CoderModels
 import SwiftUI
 
-extension View {
-    /// Glass behind a top-bar control the system toolbar does not draw, at
-    /// the system's height (`CoderMetrics.topBarControl`). The control keeps
-    /// its size: `RegularBarLayout` shrinks only the query beside it.
-    public func topBarGlass<S: Shape>(in shape: S) -> some View {
-        fixedSize()
-            .frame(minWidth: CoderMetrics.topBarControl, minHeight: CoderMetrics.topBarControl)
-            .contentShape([.interaction, .hoverEffect], shape)
-            .glassEffect(.regular.interactive(), in: shape)
-    }
-}
-
 /// Who is signed in and how to open the account and deployment switcher.
 /// The shell sets it once; every tab root's account button reads it.
 public struct AccountButtonContext {
@@ -53,14 +41,11 @@ public struct AccountButton: View {
     }
 
     let detail: Detail
-    /// Draws its own glass, for a bar the system does not draw.
-    let drawsGlass: Bool
     @Environment(\.accountButton) private var context
     @Environment(\.accountBadge) private var badge
 
-    public init(detail: Detail = .badge, drawsGlass: Bool = false) {
+    public init(detail: Detail = .badge) {
         self.detail = detail
-        self.drawsGlass = drawsGlass
     }
 
     public var body: some View {
@@ -81,9 +66,7 @@ public struct AccountButton: View {
                             .lineLimit(1)
                     }
                 }
-                .padding(.leading, drawsGlass ? CoderMetrics.topBarInset : 0)
-                .padding(.trailing, hasText ? CoderMetrics.space12 : (drawsGlass ? CoderMetrics.topBarInset : 0))
-                .modifier(Glass(isOn: drawsGlass))
+                .padding(.trailing, hasText ? CoderMetrics.space12 : 0)
                 .overlay(alignment: .topTrailing) {
                     if marksLimit { LimitMark().offset(x: 5, y: -5) }
                 }
@@ -121,14 +104,6 @@ public struct AccountButton: View {
                 .foregroundStyle(.black)
                 .frame(width: 16, height: 16)
                 .background(Circle().fill(CoderColor.warning))
-        }
-    }
-
-    private struct Glass: ViewModifier {
-        let isOn: Bool
-
-        func body(content: Content) -> some View {
-            if isOn { content.topBarGlass(in: Capsule()) } else { content }
         }
     }
 }

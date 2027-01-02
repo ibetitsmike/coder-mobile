@@ -468,8 +468,7 @@ struct TwoPane<Leading: View, Detail: View>: View {
                     }
                 }
                 .zIndex(1)
-            // Keep the transcript under the top bar, but let the composer's
-            // rounded edge extend into the home indicator inset.
+            // The composer's rounded edge extends into the home indicator inset.
             detail
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .mask { Rectangle().ignoresSafeArea(.container, edges: .bottom) }

@@ -367,7 +367,7 @@ public final class ProjectsListModel {
 
     // MARK: Create
 
-    /// The open create or edit form; the regular top bar's add button
+    /// The open create or edit form; the add button of the regular layout's column
     /// presents it too.
     public var form: ProjectFormModel?
 

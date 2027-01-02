@@ -989,7 +989,10 @@ struct SignedInShell: View {
     /// A chat opens over the automation in its tab, elsewhere in Agents.
     private func automationChatOpener(in stack: ShellPlace.Stack) -> (String) -> Void {
         guard stack == \.automations else { return openChat }
-        return { place.automations.append(.chat($0)) }
+        return { id in
+            if place.detail != .automations { place.showPage(of: .automations, in: layout) }
+            place.automations.append(.chat(id))
+        }
     }
 
     private func automationPage(ref: AutomationRef, known: Automation?, in stack: ShellPlace.Stack) -> AnyView {

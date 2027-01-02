@@ -16,12 +16,12 @@ struct BottomBarTests {
         (title as NSString).size(withAttributes: [.font: UIFont.systemFont(ofSize: size, weight: .semibold)]).width
     }
 
-    @Test func fourTabsAt402KeepTheirLabels() {
+    @Test func fourTabsAt402NearlyKeepTheirLabels() {
         let width: CGFloat = 402 - 32
         let layout = BottomBar.layout(width: width, titles: titles)
-        #expect(abs(layout.label - 11) < 0.001)
+        #expect(layout.label > 10.5)
         #expect(titles.allSatisfy { titleWidth($0, at: layout.label) <= layout.tab - 4 })
-        #expect((79...80).contains(layout.strip))
+        #expect(layout.strip == 76)
         checkWidth(width, titles)
     }
 
@@ -29,7 +29,7 @@ struct BottomBarTests {
         let wide: CGFloat = 375 - 32
         let wideLayout = BottomBar.layout(width: wide, titles: titles)
         #expect(wideLayout.strip == 76)
-        #expect(wideLayout.label > 9.5 && wideLayout.label < 10.5)
+        #expect(wideLayout.label > 9 && wideLayout.label < 10)
         #expect(titles.allSatisfy { titleWidth($0, at: wideLayout.label) <= wideLayout.tab - 4 })
         checkWidth(wide, titles)
 

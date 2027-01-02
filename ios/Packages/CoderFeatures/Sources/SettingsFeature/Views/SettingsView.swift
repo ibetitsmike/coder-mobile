@@ -473,7 +473,7 @@ public struct SettingsView: View {
         if let open {
             Button(action: open) {
                 HStack {
-                    label()
+                    label().frame(maxWidth: .infinity, alignment: .leading)
                     Image(systemName: "chevron.right")
                         .font(.footnote.weight(.semibold))
                         .foregroundStyle(CoderColor.contentSecondary)
