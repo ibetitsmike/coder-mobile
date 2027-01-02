@@ -22,6 +22,6 @@ public struct GlassCircleMenu<Content: View>: View {
         }
         .buttonStyle(.plain)
         .contentShape(.hoverEffect, Circle())
-        .glassEffect(.regular.interactive(), in: Circle())
+        .buttonGlass()
     }
 }

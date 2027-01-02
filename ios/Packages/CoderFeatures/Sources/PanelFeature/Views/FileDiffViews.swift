@@ -139,8 +139,9 @@ struct DiffOptionsMenu: View {
                 Label(L10n.string("diff.wrap"), systemImage: "text.word.spacing")
             }
         } label: {
-            if layout == .regular { PanelRoundIcon(systemImage: "ellipsis") } else { Image(systemName: "ellipsis") }
+            if layout == .regular { PanelRoundIcon(systemImage: "ellipsis", isMenu: true) } else { Image(systemName: "ellipsis") }
         }
+        .background { if layout == .regular { PanelRoundIcon.glass } }
         .accessibilityLabel(L10n.string("diff.options"))
     }
 }

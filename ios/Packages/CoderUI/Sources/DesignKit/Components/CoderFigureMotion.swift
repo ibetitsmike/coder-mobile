@@ -5,6 +5,8 @@ import SwiftUI
 @Observable
 public final class CoderFigureMotion {
     public private(set) var pose = CoderFigurePose(pose: 0)
+    /// 0 while it lies as an outline, 1 while it stands.
+    public var standing: CGFloat { pose.pose }
     public var reduceMotion = false {
         didSet { if reduceMotion { stop() } }
     }
@@ -31,7 +33,8 @@ public final class CoderFigureMotion {
     private var restLook: CGFloat { needsYou ? 0.4 : 0 }
     private var restRise: CGFloat { needsYou ? 1 : 0 }
 
-    public func standUp() {
+    /// Lies until `delay` is over, as the rail that brings it still moves.
+    public func standUp(after delay: Duration = .zero) {
         if reduceMotion { stop(); return }
         start {
             self.pose.pose = 0
@@ -39,11 +42,25 @@ public final class CoderFigureMotion {
             self.pose.press = 0
             self.pose.look = self.restLook
             self.pose.rise = self.restRise
+            if delay > .zero { try await self.pause(delay) }
             withAnimation(.easeOut(duration: 0.11)) { self.pose.pose = -0.12 }
             try await self.pause(.seconds(0.11))
             withAnimation(.spring(duration: 0.65, bounce: 0.28)) { self.pose.pose = 1 }
             try await self.pause(.seconds(0.74))
             try await self.blink()
+        }
+    }
+
+    /// Goes down with the rail that closes. It stands again once the rail is gone, which can come back without a tap.
+    public func lieDown() {
+        if reduceMotion { return }
+        start {
+            withAnimation(SideColumns.animation) {
+                self.pose.pose = 0
+                self.pose.rise = 0
+            }
+            try await self.pause(.seconds(0.6))
+            self.end()
         }
     }
 

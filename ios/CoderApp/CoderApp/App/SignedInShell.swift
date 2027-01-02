@@ -74,6 +74,8 @@ struct SignedInShell: View {
     @Environment(\.openURL) private var openURL
     @Environment(\.shellLayout) private var layout
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// Follows `layout` once its views have appeared. Nil before the window is measured.
+    @State private var settledLayout: ShellLayout?
     @State private var showsKeyboard = false
     @State private var windowAnchor = WindowAnchor()
     @State private var barTucking = BarTucking()
@@ -165,6 +167,10 @@ struct SignedInShell: View {
                 .opacity(0)
                 .accessibilityHidden(true)
                 .allowsHitTesting(false)
+        }
+        .environment(\.isChangingLayout, settledLayout != nil && settledLayout != layout)
+        .onChange(of: windowWidth > 0 ? layout : nil, initial: true) { _, layout in
+            DispatchQueue.main.async { settledLayout = layout }
         }
         .onChange(of: windowWidth > 0, initial: true) { _, measured in
             if measured { restoreWindow() }
@@ -576,6 +582,7 @@ struct SignedInShell: View {
                                    hidesContent: hidesChat,
                                    hasSidebar: !listCollapsed && !panelReplacesList, hasInspector: showsInspector,
                                    closeInspector: { prefersPanelOpen = false }))
+            .environment(\.hasBackInColumn, place.hasWorkspaceOverChat)
             .environment(\.selectedChatID, visibleChatID)
             .environment(\.selectedWorkspaceID, workspaceID(shownWorkspace))
             .environment(\.openChatWindow, supportsMultipleWindows ? OpenPaneWindow { openInWindow(.chat($0)) } : nil)
@@ -590,7 +597,9 @@ struct SignedInShell: View {
 
     @ViewBuilder
     private var chatColumnPill: some View {
-        if let id = visibleChatID, let models = chatScreens.existing(id) {
+        if place.hasWorkspaceOverChat {
+            RoundIconButton(String(localized: "Back to chat"), systemImage: "chevron.backward") { place.leaveWorkspaceOverChat() }
+        } else if let id = visibleChatID, let models = chatScreens.existing(id) {
             let panel = models.panel
             let chat = models.conversation.chat
             ChatColumnPill(

@@ -48,7 +48,7 @@ extension EnvironmentValues {
 
 extension ShellLayout {
     /// Includes the row gutters so the header, text and composer align.
-    var chatColumnWidth: CGFloat { self == .regular ? 720 + 2 * CoderMetrics.space16 : 800 }
+    var chatColumnWidth: CGFloat { self == .regular ? PaneMetrics.chatColumn : 800 }
 }
 
 /// Screen 10, the open conversation (docs/10), with the composer in the
@@ -560,6 +560,7 @@ public struct ConversationView: View {
                     }
                     .buttonStyle(.plain)
                     .hoverEffect(.highlight)
+                    .buttonGlass()
                         .accessibilityLabel(L10n.string("conversation.actions"))
                         .help(L10n.string("conversation.actions"))
                 }
@@ -568,6 +569,7 @@ public struct ConversationView: View {
                 }
             }
         }
+        .glassNeighbours()
         .padding(.horizontal, CoderMetrics.space16)
         .padding(.vertical, CoderMetrics.space8)
         .frame(maxWidth: layout.chatColumnWidth)
@@ -587,14 +589,11 @@ public struct ConversationView: View {
                 .font(.system(size: 17, weight: .medium))
                 .foregroundStyle(isOn ? CoderColor.contentInvert : CoderColor.contentPrimary)
                 .frame(width: CoderMetrics.touchTarget, height: CoderMetrics.touchTarget)
-                .background {
-                    if isOn { Circle().fill(CoderColor.surfaceInvertPrimary) }
-                }
-                .overlay { Circle().strokeBorder(CoderColor.border, lineWidth: 1) }
                 .contentShape([.interaction, .hoverEffect], Circle())
         }
         .buttonStyle(.plain)
         .hoverEffect(.highlight)
+        .buttonGlass(isProminent: isOn)
         .accessibilityLabel(L10n.string("conversation.toggleInspector"))
         .help(L10n.string("conversation.toggleInspector.shortcut"))
         .accessibilityAddTraits(isOn ? .isSelected : [])

@@ -40,6 +40,48 @@ struct ShellPlaceTests {
         #expect(place.agents.isEmpty)
     }
 
+    @Test func backToTheChatIsInTheColumnWhileItsWorkspaceShows() {
+        var place = ShellPlace()
+        place.show(.projects)
+        place.projects = [.project("q"), .chat("c")]
+        #expect(!place.hasWorkspaceOverChat)
+        place.open(.workspace(workspace), over: "c")
+        // Another list can stand beside it.
+        place.showList(.automations)
+        #expect(place.hasWorkspaceOverChat)
+        place.fold(into: .compact, settings: settings)
+        place.fold(into: .regular, settings: settings)
+        #expect(place.hasWorkspaceOverChat)
+        place.leaveWorkspaceOverChat()
+        #expect(place.path == [.project("q"), .chat("c")])
+        #expect(!place.hasWorkspaceOverChat)
+        place.leaveWorkspaceOverChat()
+        #expect(place.visibleChatID == "c")
+    }
+
+    @Test func otherPagesKeepTheirOwnWayBack() {
+        var place = ShellPlace()
+        for page in [SignedInShell.AgentsRoute.project("p"), .automation(automation), .chat("d")] {
+            place.agents = [.chat("c"), page]
+            #expect(!place.hasWorkspaceOverChat)
+        }
+        place.agents = [.chat("c"), .workspace(workspace)]
+        place.openSettings(in: .regular)
+        #expect(!place.hasWorkspaceOverChat)
+    }
+
+    @Test func aWorkspaceOverAGoneChatHasNoWayBackToIt() {
+        for below in [[], [.project("p")]] as [[SignedInShell.AgentsRoute]] {
+            var place = ShellPlace()
+            place.agents = below + [.chat("c"), .workspace(workspace)]
+            place.leaveChats { $0 == "c" }
+            #expect(place.agents == below + [.workspace(workspace)])
+            #expect(!place.hasWorkspaceOverChat)
+            place.leaveWorkspaceOverChat()
+            #expect(place.agents == below + [.workspace(workspace)])
+        }
+    }
+
     @Test(arguments: [
         [.chat("a"), .project("p")],
         [.chat("a"), .project("p"), .chat("b"), .project("q")],

@@ -127,6 +127,7 @@ struct ConversationWithPanel<Conversation: View>: View {
     @SceneStorage(PanelPreference.widthKey) private var storedWidth = InspectorPlacement.defaultWidth
     @SceneStorage(PanelPreference.expandedKey) private var expanded = false
     @Environment(\.panelReplacement) private var replacement
+    @Environment(\.chatShift) private var chatShift
     @Environment(\.toggleInspector) private var toggleInspector
     @Environment(\.inspectorFocused) private var inspectorFocused
     /// On compact a saved open state is suppressed until the user toggles.
@@ -192,6 +193,7 @@ struct ConversationWithPanel<Conversation: View>: View {
             conversation(isRegular ? $prefersOpen : compactBinding)
                 .transaction(value: showsPanel) { $0.animation = nil }
                 .offset(x: conversationOffset)
+                .shifts(chatShift)
                 .opacity(showsPanel && expanded ? 0 : 1)
                 .accessibilityHidden(showsPanel && expanded)
             if showsPanel {
