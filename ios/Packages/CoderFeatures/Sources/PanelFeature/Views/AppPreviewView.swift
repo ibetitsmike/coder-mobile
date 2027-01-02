@@ -151,7 +151,36 @@ struct AppPreviewWebView: UIViewRepresentable {
 
     func makeCoordinator() -> Coordinator { slot?.coordinator ?? Coordinator() }
 
-    func makeUIView(context: Context) -> WKWebView {
+    /// During a fold SwiftUI has several of these for one kept web view, also some that it never
+    /// shows. The last one to enter a window has it.
+    final class Container: UIView {
+        let webView: WKWebView
+
+        init(_ webView: WKWebView) {
+            self.webView = webView
+            super.init(frame: webView.bounds)
+        }
+
+        required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            guard window != nil, webView.superview !== self else { return }
+            addSubview(webView)
+            setNeedsLayout()
+        }
+
+        override func layoutSubviews() {
+            super.layoutSubviews()
+            if webView.superview === self { webView.frame = bounds }
+        }
+    }
+
+    func makeUIView(context: Context) -> Container {
+        Container(webView(context: context))
+    }
+
+    private func webView(context: Context) -> WKWebView {
         if let webView = slot?.webView { return webView }
         let webView = Self.makeWebView(dataStore: WKWebsiteDataStore(forIdentifier: dataStoreID), coordinator: context.coordinator)
         if let slot {
@@ -162,9 +191,9 @@ struct AppPreviewWebView: UIViewRepresentable {
         return webView
     }
 
-    func updateUIView(_ webView: WKWebView, context: Context) {
+    func updateUIView(_ container: Container, context: Context) {
         Self.update(
-            webView,
+            container.webView,
             coordinator: context.coordinator,
             address: address,
             title: title,
@@ -210,10 +239,10 @@ struct AppPreviewWebView: UIViewRepresentable {
         webView.loadHTMLString(wrapperHTML(address, title: title), baseURL: baseURL)
     }
 
-    static func dismantleUIView(_ webView: WKWebView, coordinator: Coordinator) {
+    static func dismantleUIView(_ container: Container, coordinator: Coordinator) {
         // A kept web view is shown again later; its model's end frees it.
         guard !coordinator.isKept else { return }
-        webView.configuration.userContentController.removeAllScriptMessageHandlers()
+        container.webView.configuration.userContentController.removeAllScriptMessageHandlers()
     }
 
     /// `wrapperHTML` (`PreviewFrame.tsx`). The preview's own CSP cannot stop
