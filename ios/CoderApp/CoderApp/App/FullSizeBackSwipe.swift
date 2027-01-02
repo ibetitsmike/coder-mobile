@@ -64,7 +64,7 @@ final class StackSwipe: NSObject, UIGestureRecognizerDelegate {
     private static var key: UInt8 = 0
 
     private weak var stack: UINavigationController?
-    private nonisolated(unsafe) weak var ownDelegate: (any UIGestureRecognizerDelegate)?
+    private weak var ownDelegate: (any UIGestureRecognizerDelegate)?
     private var swipedAnywhere = true
     private var holders: [ObjectIdentifier: () -> FullSizeBackSwipe.Holder?] = [:]
 
@@ -108,11 +108,4 @@ final class StackSwipe: NSObject, UIGestureRecognizerDelegate {
         // On the first page or during a transition the swipe would hang the stack.
         return stack.viewControllers.count > 1 && stack.transitionCoordinator == nil
     }
-
-    // Everything else stays the system's, such as which gestures wait for this one.
-    override nonisolated func responds(to selector: Selector!) -> Bool {
-        super.responds(to: selector) || ownDelegate?.responds(to: selector) == true
-    }
-
-    override nonisolated func forwardingTarget(for selector: Selector!) -> Any? { ownDelegate }
 }
