@@ -49,7 +49,7 @@ struct BottomBarTests {
         let host = UIHostingController(rootView: TabView(selection: .constant(BarItem.place(.agents))) {
             PlaceTab(tab: .chats) { Color.clear }
             PlaceTab(tab: .workspaces) { Color.clear }
-        }.bottomTabBar(isTight: false))
+        }.bottomTabBar())
         window.rootViewController = host
         window.makeKeyAndVisible()
         defer { window.isHidden = true }
@@ -57,6 +57,7 @@ struct BottomBarTests {
         let bar = try #require(controller(in: host))
         #expect(host.traitCollection.horizontalSizeClass == .regular)
         #expect(bar.traitCollection.horizontalSizeClass == .compact)
+        #expect(bar.tabBarMinimizeBehavior == .never)
     }
 
     /// Stands for SwiftUI's delegate.

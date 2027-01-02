@@ -3,6 +3,7 @@ package com.coder.agents.conversation
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.coder.agents.R
 import com.coder.agents.auth.Session
 import com.coder.agents.auth.optionalRequest
 import com.coder.agents.wire.Organization
@@ -59,6 +60,12 @@ internal class CompactionModel(private val session: Session) {
         private set
     var saving by mutableStateOf(false)
         private set
+    /** What is typed and not saved, by model. */
+    var drafts by mutableStateOf<Map<String, String>>(emptyMap())
+        private set
+    /** The model and the message of the save that failed. */
+    var failure by mutableStateOf<Pair<String, Int>?>(null)
+        private set
 
     suspend fun load() {
         failed = false
@@ -66,19 +73,33 @@ internal class CompactionModel(private val session: Session) {
         val loaded = optionalRequest { session.compactionGroups() }
         // A save that ended in the meantime is newer.
         if (previous != groups) return
-        groups = loaded
-        failed = loaded == null
+        if (loaded != null) groups = loaded else failed = true
+    }
+
+    /** The model that the page opens with, so a draft is never hidden behind another one. */
+    fun drafted(group: CompactionGroup?): String? = group?.catalog?.options?.firstOrNull { it.id in drafts }?.id
+
+    /** Null drops the draft. */
+    fun edit(model: String, text: String?) {
+        drafts = if (text == null) drafts - model else drafts + (model to text)
+        failure = failure?.takeUnless { it.first == model }
     }
 
     // Null returns the model to its default. The answer confirms the value, so nothing loads again.
-    suspend fun save(model: String, percent: Int?): Boolean {
+    suspend fun save(model: String, percent: Int?) {
+        if (saving) return
+        val draft = drafts[model]
         saving = true
+        failure = null
         try {
-            optionalRequest { session.request(session.account.origin.changeThreshold(model, percent)) } ?: return false
+            if (optionalRequest { session.request(session.account.origin.changeThreshold(model, percent)) } == null) {
+                failure = model to if (percent == null) R.string.threshold_reset_failed else R.string.threshold_save_failed
+                return
+            }
             groups = groups?.mapValues { (_, group) ->
                 group?.copy(settings = group.settings.withPersonal(model, percent))
             }
-            return true
+            if (drafts[model] == draft) drafts -= model
         } finally {
             saving = false
         }
