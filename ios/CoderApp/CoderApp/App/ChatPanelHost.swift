@@ -115,6 +115,7 @@ struct ConversationWithPanel<Conversation: View>: View {
     /// the open sidebar into the sheet (docs/11).
     private let sheetBinding: Binding<Bool>?
     private let runsWatchers: Bool
+    private let isLoaded: Bool
     private let attachments: PanelAttachments?
     private let overview: (any ChatOverviewConversation)?
     private let automations: ChatOverviewAutomations?
@@ -153,6 +154,7 @@ struct ConversationWithPanel<Conversation: View>: View {
         opensSheet: Bool = false,
         showsSheet: Binding<Bool>? = nil,
         runsWatchers: Bool = true,
+        isLoaded: Bool = true,
         openFile: String? = nil,
         attachments: PanelAttachments? = nil,
         overview: (any ChatOverviewConversation)? = nil,
@@ -168,6 +170,7 @@ struct ConversationWithPanel<Conversation: View>: View {
         self.openFile = openFile
         self.sheetBinding = showsSheet
         self.runsWatchers = runsWatchers
+        self.isLoaded = isLoaded
         self.attachments = attachments
         self.overview = overview
         self.automations = automations
@@ -291,11 +294,29 @@ struct ConversationWithPanel<Conversation: View>: View {
                 showsSheet.wrappedValue = true
             }
         }
+        .onChange(of: showsPanel, initial: true) {
+            if showsPanel { PanelWarmUp.shared.finish() }
+        }
+        .task(id: warmsPanel) {
+            guard warmsPanel else { return }
+            await PanelWarmUp.shared.run { warmUpParts }
+        }
         .task(id: runsWatchers ? panel.workspaceID : nil) {
             if runsWatchers { await panel.runWorkspaceWatch() }
         }
         .task(id: runsWatchers ? panel.isAgentConnected : nil) {
             if runsWatchers { await panel.runGitWatcher() }
+        }
+    }
+
+    /// Only for the card. The phone's sheet gains little, because its time goes to the system's presentation.
+    private var warmsPanel: Bool {
+        layout == .regular && !prefersOpen && isVisible && isLoaded && scenePhase == .active
+    }
+
+    private var warmUpParts: [AnyView] {
+        panelView.warmUpParts.map {
+            AnyView($0.attachmentPresentation(attachments?.presenter).environment(\.shellLayout, .regular))
         }
     }
 
@@ -344,17 +365,21 @@ struct ConversationWithPanel<Conversation: View>: View {
         return isFullPreview ? max(0, CoderMetrics.space12 - safeBottom) : CoderMetrics.space12
     }
 
-    private var panelCard: some View {
-        let foot: CGFloat = isTypingBesidePreview ? 0 : 24
-        let card = UnevenRoundedRectangle(
-            topLeadingRadius: 24, bottomLeadingRadius: foot, bottomTrailingRadius: foot, topTrailingRadius: 24, style: .continuous
-        )
-        return ChatPanelView(
+    private var panelView: ChatPanelView {
+        ChatPanelView(
             model: panel, isInline: true, summaryAttachments: summaryAttachments,
             overview: overview, automations: automations, project: project,
             onOpenChat: onOpenChat, onViewWorkspace: onViewWorkspace, expanded: $expanded,
             isTyping: isTypingBesidePreview
         ) { bridge.focusComposer() }
+    }
+
+    private var panelCard: some View {
+        let foot: CGFloat = isTypingBesidePreview ? 0 : 24
+        let card = UnevenRoundedRectangle(
+            topLeadingRadius: 24, bottomLeadingRadius: foot, bottomTrailingRadius: foot, topTrailingRadius: 24, style: .continuous
+        )
+        return panelView
             .background(PanelFocusProbeView(box: layoutBox))
             .attachmentPresentation(attachments?.presenter)
             .background(CoderColor.surfaceSecondary)

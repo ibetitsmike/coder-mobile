@@ -35,6 +35,7 @@ struct ChatScreen: View {
             bridge: models.bridge,
             showsSheet: $models.showsPanelSheet,
             runsWatchers: false,
+            isLoaded: models.conversation.pageState == .loaded,
             attachments: models.panelAttachments,
             overview: models.overview,
             automations: automations,
