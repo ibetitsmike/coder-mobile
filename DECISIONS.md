@@ -646,6 +646,7 @@ figure at its left end. It has Agents, Projects, Automations and Workspaces.
   opens the tab Agents.
 - The bar is gone in an open chat, a new chat and a project's page.
 - The icon of Agents is the figure of the old bar, lying, as an outline.
+  The others are Lucide's folder, calendar-clock and monitor, also in the rail.
 - **The button that creates** has an icon for its page and no text, for those who may
   create one. On iOS it is a filled circle at the end of the bar. iOS has a place for
   it there (`TabRole.prominent` from iOS 27, the search tab's before), so a tap runs
@@ -718,6 +719,8 @@ On iOS:
 
 - On the closed Duo the header has no room for the title, so it is the large title
   below the header there.
+- On the closed Duo the system's bar shrinks while the user scrolls down, to the open tab and
+  the button that creates. On other phones it stays whole.
 - Search and filter stand together, and the search field opens below the header.
   Selecting workspaces is the button beside that field and in a row's menu.
 - In the demo the badge "Demo" stands left of the page's title, and in wide windows
