@@ -99,6 +99,18 @@ class PreviewModelTest {
         assertEquals(3, asked.size)
     }
 
+    @Test fun `full size hears of a sign-in before it starts`() = runTest {
+        val order = mutableListOf<String>()
+        val model = model { path, _ -> order += path; answer() }
+        model.onSignIn = { order += "smaller" }
+        model.load()
+        runCurrent()
+        model.signInNeeded("https://evil.example.com", model.mount)
+        model.signInNeeded(origin, model.mount)
+        runCurrent()
+        assertEquals(listOf("address", "smaller", "sign-in"), order)
+    }
+
     @Test fun `a sign-in answer after a reload is ignored`() = runTest {
         val answers = CompletableDeferred<JSONObject>()
         val model = model { path, _ -> if (path == "sign-in") answers.await() else answer() }

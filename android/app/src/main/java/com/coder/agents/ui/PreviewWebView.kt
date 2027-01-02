@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.content.MutableContextWrapper
 import android.net.Uri
+import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.ViewGroup
 import android.webkit.PermissionRequest
@@ -126,6 +127,13 @@ internal class PreviewWebView(context: Context, private val model: PreviewModel)
             override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
                 val allowed = if (request.isForMainFrame) request.url.scheme == "data" else !request.url.isOn(origin)
                 return if (allowed) null else forbidden()
+            }
+
+            // Only keys the page did not use. Every one but an Escape at full size keeps its default.
+            override fun onUnhandledKeyEvent(view: WebView, event: KeyEvent) {
+                val escape = model.onEscape?.takeIf { event.keyCode == KeyEvent.KEYCODE_ESCAPE && event.hasNoModifiers() }
+                    ?: return super.onUnhandledKeyEvent(view, event)
+                if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) escape()
             }
 
             override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {

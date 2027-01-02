@@ -249,6 +249,43 @@ private func queueUpdate(chatID: String, version: Int) -> String {
         #expect(stops == 0)
     }
 
+    @Test func aCoveredChatHasNoStreamAndResumesWhereItWas() async throws {
+        let chatID = try chat().id
+        let page = makePage(chatID: chatID, version: 100, ids: [100, 101])
+        let fetches = PageFetchScript(pages: [page])
+        let connector = StayOpenConnector { attempt in [queueUpdate(chatID: chatID, version: 200 + attempt)] }
+        let (model, run) = try visit(connector, fetch: { _, _, _ in try fetches.fetch() })
+        defer { run.cancel() }
+        var opens: [Bool] = []
+        model.onStreamConnection = { opens.append($0) }
+        try await until { model.store?.state.syncedSnapshotVersion == 200 }
+
+        model.isOnScreen = false
+        try await until { connector.liveConnections == 0 }
+        try await Task.sleep(for: .milliseconds(100))
+        #expect(connector.requests.count == 1)
+        #expect(opens.last == false)
+
+        model.isOnScreen = true
+        try await until { model.store?.state.syncedSnapshotVersion == 201 }
+        #expect(connector.handshakeVersions == ["100", "200"])
+        #expect(connector.liveConnections == 1)
+        #expect(fetches.count == 1)
+        #expect(model.store?.state.orderedMessageIDs == [100, 101])
+    }
+
+    @Test func aChatThatIsCoveredWhileItLoadsOpensNoStream() async throws {
+        let connector = StayOpenConnector { _ in [] }
+        let (model, run) = try visit(connector)
+        defer { run.cancel() }
+        model.isOnScreen = false
+        try await until { model.store != nil }
+        try await Task.sleep(for: .milliseconds(100))
+        #expect(connector.requests.isEmpty)
+        model.isOnScreen = true
+        try await until { connector.liveConnections == 1 }
+    }
+
     @Test func aStoppedStreamClosesItsSocketAndRetryConnectsOnceMore() async throws {
         let connector = StayOpenConnector { _ in ["{not json"] }
         let (model, run) = try visit(connector)

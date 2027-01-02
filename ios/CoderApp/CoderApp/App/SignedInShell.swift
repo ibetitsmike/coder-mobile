@@ -292,8 +292,11 @@ struct SignedInShell: View {
         .onChange(of: place.openChatIDs, initial: true) { _, ids in
             chatScreens.retain(only: ids)
         }
-        .onChange(of: visibleChatID, initial: true) { _, chatID in
+        .onChange(of: uncoveredChatID, initial: true) { _, chatID in
             session.agentsList.showChat(chatID)
+            chatScreens.show(chatID)
+        }
+        .onChange(of: visibleChatID, initial: true) { _, chatID in
             if let chatID { showCoveredPanel(of: chatID) }
             if layout == .regular, chatID != nil, keys.pane == .content, !hidesChat {
                 Task { @MainActor in
@@ -895,6 +898,9 @@ struct SignedInShell: View {
     }
 
     private var visibleChatID: String? { place.visibleChatID }
+
+    /// The new chat page covers all of the chat, which then counts as left.
+    private var uncoveredChatID: String? { showsNewChat ? nil : visibleChatID }
 
     private var selectedAutomation: AutomationRef? {
         guard layout == .regular, place.detail == .automations, case .automation(let ref) = place.automations.first else { return nil }

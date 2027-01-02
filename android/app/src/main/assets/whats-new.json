@@ -1,5 +1,11 @@
 [
   {
+    "number": 59,
+    "date": "2027-01-02",
+    "text": "In a wide window a preview has its address at the bottom, and full size shows only the page.",
+    "try": "Unfold the phone or use a tablet, open a preview in a chat and tap Full size."
+  },
+  {
     "number": 58,
     "date": "2027-01-02",
     "text": "A project's page lists its automations and searches its chats.",

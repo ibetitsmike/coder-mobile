@@ -808,9 +808,24 @@ an unfolded phone and on a tablet in both directions.
 - The panel's first tab is called Overview on every screen, also in the sheet of a phone.
 - The panel has its tabs as chips and a "+" for terminals, apps and ports. Each section of
   the overview opens as a page in the card. Git has one button for what it shows. One terminal
-  or preview has its name, several have pills, and the chosen one has the menu to close it.
+  has its name, several terminals or previews have pills, and the chosen one has the menu to
+  close it.
 - Git and the terminal have full size, which leaves only the column at the end and closes the
-  keyboard. Back leaves a file or a page first, then full size, then the panel.
+  keyboard. Back leaves a file or a page first, then full size, then the panel. Full size covers
+  the list and the arrow with the unread chats, so "Smaller" has their number, for a preview too.
+- A preview has its address in a bar at the foot of the card, with full size and reload. A tap
+  on the address opens a menu with the name, auto-refresh and Close. The page ends above the
+  bar, because the app cannot know where a page inside the frame ends, so the bar would cover
+  its last lines or its own buttons. The bar goes away while the keyboard is open.
+- A preview at full size leaves only the column, which then has only "Smaller" and reload, with
+  a dot while auto-refresh reconnects or misses folders. Back and Escape leave it too. So does
+  an opened chat, also the same one, because it would open behind the page. A sign-in ends full
+  size before it starts, so that nobody signs in to a page without its address. Full size also
+  ends when its tab goes away, for example with the workspace.
+- The page gets Escape first, and only one it does not use leaves full size. A native dialog
+  of the page is the exception: the browser closes it and still reports the key as not used, so
+  one Escape closes the dialog and leaves full size. Nothing loads again. Only a script in the
+  page could tell them apart, and the app puts none into a page that it does not trust.
 - Commit and a comment keep the panel open, leave full size and go to the message field. The
   sheet of a phone closes for Commit as before.
 - The project in the overview leads to its page, and Back to the chat with its panel. Back
@@ -3984,6 +3999,17 @@ The product owner drew the chat with its panel anew (P134 has the rest of the wi
 - **Folding** turns the panel into the phone's sheet and back with its tab and page, and closes
   the keyboard over it. A page of Overview is its open section there.
 - **A project's page** has two columns only where each has 280 pt, more with larger text.
+
+### P138 iOS: a chat streams only while it is on screen (2027-01-02)
+
+The server marks a chat read when its stream opens and when it closes. So a chat under
+another page or the new chat page, in another tab or under Settings closes its stream, and what comes in
+meanwhile stays unread. Back opens it again from the version that the app has. Before, every chat on a
+path kept its stream.
+
+- The panel beside or over the chat counts as on screen, also at full size.
+- The draft, the scroll position, the panel with its terminals and a message that is being
+  sent stay as they are. None of them needs the stream.
 
 ### P139 iPad and the open Duo: the preview has its address at the bottom and a real full size (2027-01-02)
 

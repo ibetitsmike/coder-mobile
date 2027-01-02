@@ -5,6 +5,14 @@ import SkillsKit
 import Testing
 @testable import SettingsFeature
 
+private actor SavedPreferences {
+    private(set) var value: OrganizationSkillPreferences
+
+    init(_ value: OrganizationSkillPreferences) { self.value = value }
+
+    func set(_ next: OrganizationSkillPreferences) { value = next }
+}
+
 @MainActor
 @Suite("Organization skills (docs/06 section 9.3)")
 struct OrganizationSkillsTests {
@@ -34,8 +42,14 @@ struct OrganizationSkillsTests {
                 guard let list = skills[id] else { throw StubFailure() }
                 return list
             }
-            $0.skillPreferences = { _ in preferences }
-            $0.updateSkillPreferences = update
+            // A failed write reads them again, which must not bring back what an earlier write replaced.
+            let saved = SavedPreferences(preferences)
+            $0.skillPreferences = { _ in await saved.value }
+            $0.updateSkillPreferences = { id, request in
+                let response = try await update(id, request)
+                await saved.set(response)
+                return response
+            }
         })
         await until { cache.data(.organizations, as: [Organization].self) != nil }
         model.start()

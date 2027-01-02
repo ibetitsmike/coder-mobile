@@ -105,6 +105,14 @@ final class ChatScreenModels {
         }
     }
 
+    /// The stream runs only for the chat on screen. The composer and the panel stay as they are.
+    func setOnScreen(_ value: Bool) {
+        guard conversation.isOnScreen != value else { return }
+        conversation.isOnScreen = value
+        // Ends the visit, so that a later stop does not mark read what came in since.
+        if !value { agentsList?.chatScreenStopped(chatID) }
+    }
+
     func stop() {
         guard task != nil else { return }
         task?.cancel()
@@ -137,6 +145,8 @@ final class ChatScreenStore {
     private var models: [String: ChatScreenModels] = [:]
     private var pathChatIDs: Set<String> = []
     private var settling: [String: Task<Void, Never>] = [:]
+    /// The chat on screen, once the shell has told it.
+    private var shown: String??
     /// Chats to open in voice mode once they reach the path.
     private var pendingVoiceMode: Set<String> = []
     /// New chats' prompts to show until their messages load.
@@ -153,6 +163,7 @@ final class ChatScreenStore {
         let created = ChatScreenModels(session: session, chatID: chatID)
         guard isOnPath else { return created }
         models[chatID] = created
+        if let shown { created.conversation.isOnScreen = shown == chatID }
         if pendingVoiceMode.remove(chatID) != nil { created.composer.isVoiceModePresented = true }
         if let first = pendingFirstMessages.removeValue(forKey: chatID) {
             created.conversation.showOptimisticFirstMessage(first.content, modelConfigID: first.modelConfigID)
@@ -177,6 +188,12 @@ final class ChatScreenStore {
     func showFirstMessage(_ message: CreatedFirstMessage) {
         guard models[message.chatID] == nil else { return }
         pendingFirstMessages[message.chatID] = message
+    }
+
+    /// The chat on screen, if any.
+    func show(_ chatID: String?) {
+        shown = .some(chatID)
+        for (id, model) in models { model.setOnScreen(id == chatID) }
     }
 
     func existing(_ chatID: String) -> ChatScreenModels? { models[chatID] }

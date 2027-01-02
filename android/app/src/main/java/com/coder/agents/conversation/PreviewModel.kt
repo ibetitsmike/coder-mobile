@@ -162,6 +162,12 @@ internal class PreviewModel(
     private var loading: Job? = null
     private var signIn: Job? = null
     var slot: PreviewWebViewSlot? = null
+
+    /** Runs before a sign-in starts. */
+    var onSignIn: (() -> Unit)? = null
+
+    /** Runs for an Escape the page did not use. */
+    var onEscape: (() -> Unit)? = null
     val holder = WindowHolder()
 
     // Counts the loads. Each may sign in once.
@@ -195,6 +201,7 @@ internal class PreviewModel(
     // most once.
     fun signInNeeded(origin: String, mount: Int) {
         if (mount != this.mount || signIn != null || origin != address?.origin) return
+        onSignIn?.invoke()
         signingIn = true
         signIn = scope.launch {
             signedIn = ask("sign-in")
