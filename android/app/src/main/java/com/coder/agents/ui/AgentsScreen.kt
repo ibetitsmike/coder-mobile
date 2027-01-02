@@ -953,6 +953,11 @@ internal fun AgentsScreen(
     var showsProjectChats by remember { mutableStateOf(false) }
     // The list looks for the open chat again each time it comes back.
     if (compactList || selection.place != HomeTab.Projects) SideEffect { projectExpansion.found(null) }
+    DisposableEffect(projectExpansion) {
+        // A turn or an unfolded phone makes the screen again, with this list at its start.
+        projectExpansion.found(null)
+        onDispose {}
+    }
     LaunchedEffect(lifecycle, source) {
         lifecycle.repeatOnStart {
             launch {
