@@ -240,23 +240,33 @@ private struct StartFigureView: View {
 /// The demo's buttons of the start page and the address form.
 struct StartButtonStyle: ButtonStyle {
     let isPrimary: Bool
+    /// A button that loads is disabled, so a second tap does nothing, but looks active.
+    var isLoading = false
     @Environment(\.isEnabled) private var isEnabled
+
+    private var looksEnabled: Bool { isEnabled || isLoading }
 
     func makeBody(configuration: Configuration) -> some View {
         let shape = RoundedRectangle(cornerRadius: isPrimary ? 10 : 6, style: .continuous)
         configuration.label
-            .foregroundStyle(!isEnabled ? CoderColor.contentDisabled : isPrimary ? CoderColor.contentInvert : CoderColor.contentPrimary)
+            // `ActionLabel` takes the color of its spinner from this.
+            .environment(\.isEnabled, looksEnabled)
+            .foregroundStyle(!looksEnabled ? CoderColor.contentDisabled : isPrimary ? CoderColor.contentInvert : CoderColor.contentPrimary)
             .padding(.horizontal, CoderMetrics.space12)
             .padding(.vertical, CoderMetrics.space8)
             .frame(maxWidth: .infinity, minHeight: isPrimary ? 60 : 48)
             .background(fill(configuration.isPressed), in: shape)
-            .overlay { if !isPrimary || !isEnabled { shape.strokeBorder(CoderColor.borderSecondary, lineWidth: 1) } }
+            .overlay {
+                if !isPrimary || !looksEnabled {
+                    shape.strokeBorder(looksEnabled ? CoderColor.borderSecondary : CoderColor.border, lineWidth: 1)
+                }
+            }
             .opacity(isPrimary && configuration.isPressed ? 0.85 : 1)
             .contentShape(shape)
     }
 
     private func fill(_ isPressed: Bool) -> Color {
-        if isPrimary { return isEnabled ? CoderColor.surfaceInvertPrimary : .clear }
+        if isPrimary { return looksEnabled ? CoderColor.surfaceInvertPrimary : .clear }
         return isPressed ? CoderColor.surfaceTertiary : CoderColor.surfacePrimary
     }
 }

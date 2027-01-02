@@ -142,7 +142,7 @@ public struct ConnectView: View {
                 } label: {
                     ActionLabel(title: L10n.string("found.sign_in"), isLoading: isSigningIn)
                 }
-                .buttonStyle(StartButtonStyle(isPrimary: true))
+                .buttonStyle(StartButtonStyle(isPrimary: true, isLoading: isSigningIn))
                 .disabled(isSigningIn || found == nil)
             }
             if let onUseToken { UseTokenButton(action: onUseToken).disabled(isSigningIn) }
