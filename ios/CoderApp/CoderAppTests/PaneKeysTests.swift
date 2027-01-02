@@ -19,7 +19,8 @@ private final class EscapeKey: UIKey {
 }
 
 private final class EscapePress: UIPress {
-    override var key: UIKey? { EscapeKey() }
+    nonisolated(unsafe) var pressed: UIKey?
+    override var key: UIKey? { pressed }
 }
 
 extension DemoShellTests {
@@ -51,7 +52,9 @@ struct FullPreviewEscapeTests {
         for _ in 0..<50 where receiver(in: host.view)?.isFirstResponder != true { try await Task.sleep(for: .milliseconds(50)) }
         let receiver = try #require(receiver(in: host.view))
         #expect(receiver.isFirstResponder)
-        receiver.pressesBegan([EscapePress()], with: nil)
+        let press = EscapePress()
+        press.pressed = EscapeKey()
+        receiver.pressesBegan([press], with: nil)
         #expect(count.value == 1)
 
         let page = UITextView()

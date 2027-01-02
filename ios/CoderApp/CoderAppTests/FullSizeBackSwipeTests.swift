@@ -14,6 +14,7 @@ struct FullSizeBackSwipeTests {
         stack.pushViewController(chat, animated: false)
         window.rootViewController = stack
         window.makeKeyAndVisible()
+        stack.view.layoutIfNeeded()
         defer { window.isHidden = true }
         let swipe = try #require(stack.interactivePopGestureRecognizer)
         let own = swipe.delegate
