@@ -3807,6 +3807,33 @@ On Android (2027-01-02):
   scrolls.
 - "Switch deployment" stays, below "Connect to a deployment", while other accounts exist.
 
+### P132 iOS: the address form is a sheet, and the address is checked while it is typed (2027-01-01)
+
+"Connect to a deployment" opens the sheet of the product owner's demo over the start page.
+The address, what the check found and "Continue in browser" are on one page. The pages "Where
+Is Your Deployment?" and "Deployment Found" and the step labels are gone. Add Deployment, and
+the page after a sign-out or an ended session, show the same form without the start page below
+it. On the iPad and the open Duo it stays beside the start page (P131), and a fold moves it
+into the sheet and back with everything in it.
+
+- The check starts 0.7 seconds after the last key, or at once with Return. "Continue in
+  browser" works when it found a deployment. An edit drops the answer and everything that was
+  known, so nobody signs in at another address than the field shows.
+- As before, the check registers this app with the deployment once (Q7). Now that happens
+  without a tap on "Continue".
+  An edit drops a check but not its request, so the checks of one deployment register one
+  after the other, and the later one finds the client of the earlier one.
+- The check after a pause never opens a session that is signed in. Return, a recent
+  deployment, "Try Again" and "Continue in browser" do (P127).
+  Return and a recent deployment do so also while a check runs.
+- Typing the address of a deployment that is signed in does not check its client again. The
+  client belongs to the tokens of the session. Only Coder's own "invalid_token" makes the app
+  register a new client. Any other answer is an error and changes nothing.
+- The demo says "Signs in with your identity provider" and "No client secret is stored". The
+  app does not know how the deployment signs people in, so it says that the browser does it.
+- The sheet can be closed at any time. It keeps the address, and a sign-in that runs ends as
+  in P127. After the sign-in it closes, and the page with the choices comes.
+
 ### P133 Android: the address form is a sheet over the start page (2027-01-02)
 
 "Connect to a deployment" opens the sheet of the product owner's demo over the start page,
