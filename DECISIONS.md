@@ -756,8 +756,8 @@ On iOS:
   frames after a start or a fold.
 - An iPad window below 700 pt has the same bar at the bottom as an iPhone (product owner,
   2027-01-02), also where the system would put the tabs at the top.
-- On the closed Duo the system's bar shrinks while the user scrolls down, to the open tab and
-  the button that creates. On other phones it stays whole.
+- The system's bar always stays whole while the user scrolls, also on the closed Duo (product
+  owner, 2027-01-02).
 - Search and filter stand together, and the search field opens below the header.
   Selecting workspaces is the button beside that field and in a row's menu.
 - In the demo the badge "Demo" stands left of the page's title, and in wide windows
@@ -4142,7 +4142,8 @@ has only the comma.
 - **A terminal** keeps every key without Shift, and Escape and Space also with it. Ctrl Shift [ is the app's.
 - **Personal instructions** that are not saved stay in memory when a key, a tap or Back leaves Settings, and
   show when the page opens again. They are gone once they are saved or cleared, on sign out and when the app is stopped.
-  A save that runs goes on after Settings is left.
+  A save that runs goes on after Settings is left. **Compaction** keeps a threshold in the same way, also
+  when it opens from a chat, and opens again on that model.
 
 ### P145 iOS: Command and a number open the four places (2027-01-02)
 

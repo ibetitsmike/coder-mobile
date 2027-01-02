@@ -13,14 +13,12 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.coder.agents.R
-import com.coder.agents.auth.Session
 import com.coder.agents.conversation.*
 import com.coder.agents.ui.theme.CoderTheme
 import kotlinx.coroutines.launch
 
 @Composable
-internal fun CompactionSettings(session: Session, onBack: () -> Unit) {
-    val settings = remember(session) { CompactionModel(session) }
+internal fun CompactionSettings(settings: CompactionModel, writes: ProviderKeyWrites, onBack: () -> Unit) {
     var revision by remember { mutableIntStateOf(0) }
     LaunchedEffect(settings, revision) { settings.load() }
     SettingsPage(R.string.settings_compaction, onBack, R.string.threshold_help) {
@@ -31,14 +29,15 @@ internal fun CompactionSettings(session: Session, onBack: () -> Unit) {
             loaded.isEmpty() -> Text(stringResource(R.string.threshold_empty))
             else -> {
                 if (loaded.containsValue(null)) SettingsLoadError { revision++ }
-                OrganizationChoice(loaded.filterValues { it != null }.keys.toList()) { organization ->
+                val drafted = loaded.keys.firstOrNull { settings.drafted(loaded[it]) != null }
+                OrganizationChoice(loaded.filterValues { it != null }.keys.toList(), drafted) { organization ->
                     val group = requireNotNull(loaded[organization])
                     if (group.settings.unavailable) Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(stringResource(R.string.threshold_override_failed), Modifier.weight(1f),
                             color = CoderTheme.colors.contentWarning)
                         TextButton(onClick = { revision++ }) { Text(stringResource(R.string.chat_retry)) }
                     }
-                    ThresholdEditor(settings, group)
+                    ThresholdEditor(settings, writes, group)
                 }
             }
         }
@@ -46,29 +45,22 @@ internal fun CompactionSettings(session: Session, onBack: () -> Unit) {
 }
 
 @Composable
-private fun ThresholdEditor(settings: CompactionModel, group: CompactionGroup) {
-    val scope = rememberCoroutineScope()
+private fun ThresholdEditor(settings: CompactionModel, writes: ProviderKeyWrites, group: CompactionGroup) {
     val catalog = group.catalog
-    var selected by rememberSaveable { mutableStateOf<String?>(null) }
+    var selected by rememberSaveable { mutableStateOf(settings.drafted(group)) }
     val model = catalog.selected(selected, null) ?: return
     val stored = group.settings.personal[model.id]?.toInt()
     val initial = stored?.toString().orEmpty()
     val default = model.compressionThreshold?.toInt()
-    var draft by rememberSaveable(model.id, initial) { mutableStateOf(initial) }
+    val draft = settings.drafts[model.id] ?: initial
     val saving = settings.saving
-    var error by remember(model.id) { mutableStateOf<Int?>(null) }
     val value = parseThreshold(draft)
     val dirty = draft != initial
     val invalid = value == null && (draft.isNotEmpty() || dirty)
     val colors = CoderTheme.colors
     val type = CoderTheme.type
     fun save(percent: Int?) {
-        error = null
-        scope.launch {
-            if (!settings.save(model.id, percent)) {
-                error = if (percent == null) R.string.threshold_reset_failed else R.string.threshold_save_failed
-            }
-        }
+        writes.launch { settings.save(model.id, percent) }
     }
     var choosing by remember { mutableStateOf(false) }
     Text(stringResource(R.string.threshold_model), style = type.label, color = colors.contentSecondary)
@@ -88,7 +80,7 @@ private fun ThresholdEditor(settings: CompactionModel, group: CompactionGroup) {
         selected = it
         choosing = false
     }, onDismiss = { choosing = false })
-    OutlinedTextField(value = draft, onValueChange = { draft = it }, label = { Text(stringResource(R.string.threshold_title)) },
+    OutlinedTextField(value = draft, onValueChange = { text -> settings.edit(model.id, text.takeIf { it != initial }) }, label = { Text(stringResource(R.string.threshold_title)) },
         shape = RoundedCornerShape(12.dp),
         colors = OutlinedTextFieldDefaults.colors(unfocusedBorderColor = colors.borderControl, focusedBorderColor = colors.contentLink),
         suffix = { Text("%") }, singleLine = true, enabled = !saving, isError = invalid,
@@ -105,9 +97,9 @@ private fun ThresholdEditor(settings: CompactionModel, group: CompactionGroup) {
         Text(stringResource(R.string.threshold_effective), style = type.label, color = colors.contentSecondary)
         Text(if (effective == null) stringResource(R.string.threshold_off) else compactionLabel(effective), style = type.body)
     }
-    error?.let { Text(stringResource(it), color = colors.contentDestructive) }
+    settings.failure?.takeIf { it.first == model.id }?.let { Text(stringResource(it.second), color = colors.contentDestructive) }
     if (dirty) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
-        TextButton(onClick = { draft = initial; error = null }, enabled = !saving) { Text(stringResource(android.R.string.cancel)) }
+        TextButton(onClick = { settings.edit(model.id, null) }, enabled = !saving) { Text(stringResource(android.R.string.cancel)) }
         Button(onClick = { save(value) }, enabled = !saving && value != null && value != stored) {
             Text(stringResource(R.string.personal_instructions_save))
         }

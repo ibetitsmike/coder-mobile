@@ -76,7 +76,6 @@ struct SignedInShell: View {
     @Environment(\.shellLayout) private var layout
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var windowAnchor = WindowAnchor()
-    @Environment(\.usesTightShell) private var usesTightShell
 
     init(app: AppModel, session: SignedInSession) {
         self.app = app
@@ -462,7 +461,7 @@ struct SignedInShell: View {
                 }
                 if let create { CreateTab(create: create) }
             }
-            .bottomTabBar(isTight: usesTightShell)
+            .bottomTabBar()
             .environment(\.placeTitles, BottomBarTab.allCases.filter { $0 != .automations || automationsPage(in: \.automations) != nil }.map(\.title))
             .workspaceActionsPresentations(session.workspaceActions)
             .accessibilityHidden(place.showsSettings)
