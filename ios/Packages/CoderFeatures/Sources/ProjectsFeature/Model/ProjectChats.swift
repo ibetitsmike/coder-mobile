@@ -47,6 +47,8 @@ struct ProjectChats {
         return (loaded ?? []).filter { !pinned.contains($0.id) }
     }
 
+    func loadMore() { cache.fetchNextPage(key) }
+
     /// "Owned by you" or "Owned by {name}" (`ProjectChatRow.tsx:92-95`).
     func ownerLabel(for chat: Chat) -> String {
         if chat.ownerID == currentUserID { return L10n.string("chat.ownedByYou") }
@@ -56,22 +58,19 @@ struct ProjectChats {
 
     // MARK: Column (DECISIONS P146)
 
-    static let columnLimit = 10
-
-    /// The first chats, pinned ones first. Nil while the first page loads.
-    var inColumn: [Chat]? {
-        loaded == nil ? nil : Array((pinned + unpinned).prefix(Self.columnLimit))
-    }
-
-    /// The IDs of the rows below the project, with the subagents of the chats `expanded`.
-    func columnIDs(expanded: Set<String>) -> [String] {
-        (inColumn ?? []).flatMap { chat in
-            [chat.id] + (expanded.contains(chat.id) ? chat.children.map(\.id) : [])
+    /// The rows below the project, pinned chats first, with the subagents of the chats `expanded`.
+    /// Nil while the first page loads.
+    func rows(expanded: Set<String>) -> [ProjectColumnRow]? {
+        guard loaded != nil else { return nil }
+        return (pinned + unpinned).flatMap { chat in
+            [ProjectColumnRow(chat: chat)]
+                + (expanded.contains(chat.id) ? chat.children.map { ProjectColumnRow(chat: $0, isSubagent: true) } : [])
         }
     }
+}
 
-    /// The project's page has more chats than the column.
-    var hasMoreThanColumn: Bool {
-        (loaded?.count ?? 0) > Self.columnLimit || state.hasNextPage
-    }
+struct ProjectColumnRow: Identifiable {
+    let chat: Chat
+    var isSubagent = false
+    var id: String { chat.id }
 }

@@ -58,7 +58,7 @@ struct HarnessRegular: View {
     @State private var projects: ProjectsListModel
     /// The project open beside the list; tapping a row opens it.
     @State private var project: ProjectPageModel?
-    @State private var expandedProjects = ExpandedProjects()
+    @State private var projectColumnState = ProjectColumnState()
     @State private var projectsCache: QueryCache
     @State private var projectsService: ProjectsService
     @State private var workspaces: WorkspacesListModel
@@ -256,7 +256,7 @@ struct HarnessRegular: View {
 
     private var projectColumn: ProjectColumn {
         ProjectColumn(
-            expanded: expandedProjects,
+            state: projectColumnState,
             openItem: project.map { OpenProjectItem(projectID: $0.projectID) },
             chatRow: { chat, spoken, isExpanded, toggle in
                 AnyView(ChatRowView(
@@ -315,7 +315,7 @@ struct HarnessRegular: View {
                         )
                     }
                     .onChange(of: project?.projectID, initial: true) { _, id in
-                        expandedProjects.follow(id.map { OpenProjectItem(projectID: $0) })
+                        projectColumnState.follow(id.map { OpenProjectItem(projectID: $0) })
                     }
                 }
             } detail: {

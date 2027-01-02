@@ -18,6 +18,8 @@ public struct ProjectsListView: View {
     @FocusState private var searchFocused: Bool
     @Environment(\.shellLayout) private var layout
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.cycleChat) private var cycleChat
+    @Environment(\.selectedChatID) private var selectedChatID
 
     public init(
         model: ProjectsListModel,
@@ -57,6 +59,51 @@ public struct ProjectsListView: View {
 #if DEBUG
         let _ = StreamPerfSpans.count("body.ProjectsList")
 #endif
+        ScrollViewReader { proxy in
+            list
+                .onAppear { column?.state.columnAppears(with: column?.openItem) }
+                .onDisappear { column?.state.stopRevealing() }
+                .onScrollPhaseChange { _, phase in
+                    if phase == .interacting { column?.state.stopRevealing() }
+                }
+                .onChange(of: revealStep, initial: true) { _, step in take(step, proxy) }
+                .onChange(of: cycleChat) { old, new in
+                    guard let column, let row = columnRows.neighbor(of: selectedChatID, forward: new > old, wrap: true) else { return }
+                    proxy.scrollTo(row.id)
+                    column.open(row.chat)
+                }
+        }
+    }
+
+    /// What brings the row of the open chat into view.
+    private var revealStep: ProjectColumnState.Step? {
+        guard let state = column?.state, let item = state.revealing else { return nil }
+        return state.step(in: chats(of: item.projectID))
+    }
+
+    private func take(_ step: ProjectColumnState.Step?, _ proxy: ScrollViewProxy) {
+        guard let state = column?.state, let item = state.revealing else { return }
+        switch step {
+        case nil, .wait: break
+        case .loadPage: state.loadPage(of: chats(of: item.projectID))
+        case .stop: state.stopRevealing()
+        case .scroll(let id):
+            state.stopRevealing()
+            // The rows say after their layout whether they are in view.
+            Task { @MainActor in
+                if state.rowInView != id { proxy.scrollTo(id, anchor: UnitPoint(x: 0.5, y: 1.0 / 3)) }
+            }
+        }
+    }
+
+    /// The chats that the column shows, in its order.
+    private var columnRows: [ProjectColumnRow] {
+        guard let state = column?.state else { return [] }
+        return shownGroups.flatMap(\.rows).filter { state.ids.contains($0.id) }
+            .flatMap { chats(of: $0.id).rows(expanded: state.chatIDs) ?? [] }
+    }
+
+    private var list: some View {
         List {
             content
         }
@@ -137,10 +184,8 @@ public struct ProjectsListView: View {
                 Section {
                     ForEach(Array(section.rows.enumerated()), id: \.element.id) { index, row in
                         projectRow(row, index: index, of: section)
-                        if let column, column.expanded.ids.contains(row.id) {
-                            ProjectColumnChats(
-                                chats: chats(of: row.id), column: column, chatCount: row.chatCount, showAll: { open(row.project) }
-                            )
+                        if let column, column.state.ids.contains(row.id) {
+                            ProjectColumnChats(chats: chats(of: row.id), column: column, chatCount: row.chatCount)
                         }
                     }
                 } header: {
@@ -154,8 +199,8 @@ public struct ProjectsListView: View {
         Button { open(row.project) } label: {
             ProjectRowView(
                 row: row, automations: automationCounts[row.id] ?? 0,
-                isExpanded: column.map { $0.expanded.ids.contains(row.id) },
-                toggle: { withAnimation(reduceMotion ? nil : .default) { column?.expanded.toggle(row.id) } }
+                isExpanded: column.map { $0.state.ids.contains(row.id) },
+                toggle: { withAnimation(reduceMotion ? nil : .default) { column?.state.toggle(row.id) } }
             )
             .contentShape(Rectangle())
         }
@@ -193,7 +238,7 @@ public struct ProjectsListView: View {
     /// Without the projects that are gone.
     private var expandedIDs: [String] {
         guard let column else { return [] }
-        return (model.projects ?? []).map(\.id).filter(column.expanded.ids.contains)
+        return (model.projects ?? []).map(\.id).filter(column.state.ids.contains)
     }
 
     private func chats(of projectID: String) -> ProjectChats {
@@ -201,14 +246,14 @@ public struct ProjectsListView: View {
     }
 
     private func open(_ project: ChatProject) {
-        withAnimation(reduceMotion ? nil : .default) { column?.expanded.open(project.id) }
+        withAnimation(reduceMotion ? nil : .default) { column?.state.open(project.id) }
         onOpenProject(project)
     }
 
     private func isFilled(_ projectID: String) -> Bool {
         guard let column, let item = column.openItem, item.projectID == projectID else { return false }
-        guard column.expanded.ids.contains(projectID) else { return true }
-        return item.filledChat(shown: chats(of: projectID).columnIDs(expanded: column.expanded.chatIDs)) == nil
+        guard column.state.ids.contains(projectID) else { return true }
+        return item.filledChat(shown: (chats(of: projectID).rows(expanded: column.state.chatIDs) ?? []).map(\.id)) == nil
     }
 
     private func pinButton(_ row: ProjectsListModel.Row) -> some View {
@@ -304,7 +349,7 @@ struct ProjectRowView: View {
     }
 
     private var expansion: String {
-        isExpanded.map { L10n.string($0 ? "column.expanded" : "column.collapsed") + ". " } ?? ""
+        isExpanded.map { L10n.string($0 ? "column.state" : "column.collapsed") + ". " } ?? ""
     }
 
     private var counts: String { ProjectsListModel.counts(row, automations: automations) }

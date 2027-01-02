@@ -3,11 +3,12 @@ import DesignKit
 import SwiftUI
 
 /// The chats below the projects in the column of the wide layout (DECISIONS P146).
+@MainActor
 public struct ProjectColumn {
     /// The chat, what only screen readers say, and the chevron of one with subagents.
     public typealias ChatRow = (_ chat: Chat, _ spoken: [String], _ isExpanded: Bool?, _ toggle: @escaping () -> Void) -> AnyView
 
-    let expanded: ExpandedProjects
+    let state: ProjectColumnState
     let openItem: OpenProjectItem?
     let isOffline: Bool
     let chatRow: ChatRow
@@ -15,19 +16,25 @@ public struct ProjectColumn {
     let onOpenChat: (Chat) -> Void
 
     public init(
-        expanded: ExpandedProjects,
+        state: ProjectColumnState,
         openItem: OpenProjectItem?,
         isOffline: Bool = false,
         chatRow: @escaping ChatRow,
         chatMenu: @escaping (Chat) -> AnyView,
         onOpenChat: @escaping (Chat) -> Void
     ) {
-        self.expanded = expanded
+        self.state = state
         self.openItem = openItem
         self.isOffline = isOffline
         self.chatRow = chatRow
         self.chatMenu = chatMenu
         self.onOpenChat = onOpenChat
+    }
+
+    /// A chat that the user chose here, so the column does not scroll to it.
+    func open(_ chat: Chat) {
+        state.choose(chat.id)
+        onOpenChat(chat)
     }
 }
 
@@ -37,34 +44,26 @@ struct ProjectColumnChats: View {
     let column: ProjectColumn
     /// What the project's line says, for the number of placeholders.
     let chatCount: Int
-    let showAll: () -> Void
 
     /// Puts a chat's title below the project's.
     private static let chatIndent: CGFloat = 20
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        if let shown = chats.inColumn {
-            let filled = column.openItem?.filledChat(shown: chats.columnIDs(expanded: column.expanded.chatIDs))
-            ForEach(shown) { chat in
-                let isExpanded = column.expanded.chatIDs.contains(chat.id)
-                row(chat, isFilled: chat.id == filled, isExpanded: chat.children.isEmpty ? nil : isExpanded)
-                if isExpanded {
-                    ForEach(chat.children) { row($0, isFilled: $0.id == filled, indent: Self.chatIndent + 32) }
-                }
-            }
-            if chats.hasMoreThanColumn {
-                Button(action: showAll) {
-                    Text(L10n.string("column.showAll"))
-                        .coderTextStyle(.callout)
-                        .foregroundStyle(CoderColor.contentSecondary)
-                        .frame(maxWidth: .infinity, minHeight: CoderMetrics.touchTarget, alignment: .leading)
-                        .padding(.leading, titleIndent)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .flatListItem()
-            } else if shown.isEmpty {
+        let state = chats.state
+        if let rows = chats.rows(expanded: column.state.chatIDs) {
+            let filled = column.openItem?.filledChat(shown: rows.map(\.id))
+            // One view for each element, so that the list makes only the rows it shows.
+            ForEach(rows) { row($0, isFilled: $0.id == filled) }
+            if state.hasNextPage || state.fetchStatus == .fetchingNextPage {
+                LoadMoreSentinel(
+                    hasNextPage: state.hasNextPage,
+                    isFetchingNextPage: state.fetchStatus == .fetchingNextPage,
+                    lastFetchFailed: state.status == .error,
+                    onLoadMore: chats.loadMore
+                )
+                .note()
+            } else if rows.isEmpty {
                 Text(L10n.string("chats.empty"))
                     .coderTextStyle(.callout)
                     .foregroundStyle(CoderColor.contentSecondary)
@@ -72,7 +71,7 @@ struct ProjectColumnChats: View {
             }
         } else if column.isOffline {
             RetryNotice(title: L10n.string("offline.list"), retryTitle: L10n.string("error.retry"), onRetry: retry).note()
-        } else if let error = chats.state.error {
+        } else if let error = state.error {
             ProjectLoadErrorView(error: error, onRetry: retry).note()
         } else {
             ForEach(0..<min(max(chatCount, 1), 3), id: \.self) { _ in
@@ -81,20 +80,45 @@ struct ProjectColumnChats: View {
         }
     }
 
-    private func row(_ chat: Chat, isFilled: Bool, isExpanded: Bool? = nil, indent: CGFloat = chatIndent) -> some View {
-        Button { column.onOpenChat(chat) } label: {
-            column.chatRow(chat, [chats.ownerLabel(for: chat)], isExpanded) {
-                withAnimation(reduceMotion ? nil : .default) { column.expanded.toggleSubagents(of: chat.id) }
+    private func row(_ row: ProjectColumnRow, isFilled: Bool) -> some View {
+        let chat = row.chat
+        return Button { column.open(chat) } label: {
+            column.chatRow(
+                chat, [chats.ownerLabel(for: chat)],
+                row.isSubagent || chat.children.isEmpty ? nil : column.state.chatIDs.contains(chat.id)
+            ) {
+                withAnimation(reduceMotion ? nil : .default) { column.state.toggleSubagents(of: chat.id) }
             }
-            .padding(.leading, indent)
+            .padding(.leading, Self.chatIndent + (row.isSubagent ? 32 : 0))
             .contentShape(Rectangle())
         }
         .buttonStyle(FlatRowButtonStyle())
+        .background { if isFilled { RowInView(id: chat.id, state: column.state) } }
         .flatRow(isSelected: isFilled)
         .contextMenu { column.chatMenu(chat) }
     }
 
     private func retry() { chats.cache.invalidate(.key(chats.key)) }
+}
+
+/// Tells whether all of its row is in view.
+private struct RowInView: View {
+    let id: String
+    let state: ProjectColumnState
+
+    var body: some View {
+        Color.clear
+            .onGeometryChange(for: Bool.self) { row in
+                row.bounds(of: .scrollView)?.contains(CGRect(origin: .zero, size: row.size)) == true
+            } action: { isInView in
+                if isInView { state.rowInView = id } else { left() }
+            }
+            .onDisappear(perform: left)
+    }
+
+    private func left() {
+        if state.rowInView == id { state.rowInView = nil }
+    }
 }
 
 /// Where a project's name starts.

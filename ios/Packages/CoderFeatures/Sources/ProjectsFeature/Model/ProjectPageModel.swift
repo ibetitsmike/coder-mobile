@@ -218,7 +218,7 @@ public final class ProjectPageModel {
     public var pinnedChats: [Chat] { projectChats.pinned }
     public var unpinnedChats: [Chat] { projectChats.unpinned }
 
-    public func loadMoreChats() { cache.fetchNextPage(chatsKey) }
+    public func loadMoreChats() { projectChats.loadMore() }
     public func retryChats() { cache.invalidate(.key(chatsKey)) }
 
     public func refresh() async {

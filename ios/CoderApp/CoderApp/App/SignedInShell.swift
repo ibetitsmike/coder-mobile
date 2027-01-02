@@ -43,7 +43,7 @@ struct SignedInShell: View {
     @State private var newChatGeneration = 0
     /// Bumped to replace the regular layout's inline new chat page.
     @State private var startPageGeneration = 0
-    @State private var expandedProjects = ExpandedProjects()
+    @State private var projectColumnState = ProjectColumnState()
     /// A debug link waiting for the experiments.
     @State private var pendingLink: NewChatLink?
     /// Open conversations, kept above the layout (docs/11).
@@ -561,7 +561,7 @@ struct SignedInShell: View {
             .environment(\.openWorkspaceWindow, supportsMultipleWindows ? OpenPaneWindow { openInWindow(.workspace($0)) } : nil)
             .environment(\.jumpSearch, JumpSearch(label: String(localized: "Search or jump to")) { showsJump = true })
         }
-        .onChange(of: openProjectItem, initial: true) { _, item in expandedProjects.follow(item) }
+        .onChange(of: openProjectItem, initial: true) { _, item in projectColumnState.follow(item) }
         .onChange(of: place.detail) {
             place.closeHiddenPages()
             if ![.workspaces, .settings].contains(place.detail) { workspacesPath = [] }
@@ -901,7 +901,7 @@ struct SignedInShell: View {
     private var projectColumn: ProjectColumn {
         let names = session.agentsList.modelNames
         return ProjectColumn(
-            expanded: expandedProjects,
+            state: projectColumnState,
             openItem: openProjectItem,
             isOffline: session.agentsList.isOffline,
             chatRow: { [session, visibleChatID] chat, spoken, isExpanded, toggle in
@@ -1258,7 +1258,8 @@ struct SignedInShell: View {
                 keys.find += 1
             }
         case .previousChat, .nextChat:
-            guard place.tab == .agents else { return }
+            // Projects has its chats only in the list beside the page.
+            guard place.tab == .agents || place.tab == .projects && layout == .regular && !listCollapsed && !panelCoversList else { return }
             keys.cycle += action == .nextChat ? 1 : -1
         case .top, .latest:
             guard visibleChatID != nil, !(keys.responder is UITextInput) else { return }

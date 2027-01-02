@@ -353,17 +353,6 @@
         }
       }
     },
-    "column.showAll": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Show all"
-          }
-        }
-      }
-    },
     "column.showChats": {
       "extractionState": "manual",
       "localizations": {
