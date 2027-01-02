@@ -176,6 +176,19 @@ struct SessionEndTests {
         await eventually("the stream after Back") { sockets.openSockets("one.test") == 1 }
         #expect(screens.existing(chat.id) === models)
         #expect(models.composer.text == "Half written")
+
+        // Made while another page is on screen.
+        screens.retain(only: [])
+        await eventually("the end of the closed chat") { sockets.openSockets("one.test") == 0 }
+        screens.show(nil)
+        screens.retain(only: [chat.id])
+        let attempts = sockets.attempts("one.test")
+        let again = screens.models(for: chat.id, isOnPath: true)
+        await eventually("the page") { again.conversation.transcript != nil }
+        try await Task.sleep(for: .milliseconds(200))
+        #expect(sockets.attempts("one.test") == attempts)
+        screens.show(chat.id)
+        await eventually("the stream of the chat that was covered") { sockets.openSockets("one.test") == 1 }
         await app.signOut()
     }
 

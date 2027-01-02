@@ -3988,7 +3988,7 @@ The product owner drew the chat with its panel anew (P134 has the rest of the wi
 ### P138 iOS: a chat streams only while it is on screen (2027-01-02)
 
 The server marks a chat read when its stream opens and when it closes. So a chat under
-another page, in another tab or under Settings closes its stream, and what comes in
+another page or the new chat page, in another tab or under Settings closes its stream, and what comes in
 meanwhile stays unread. Back opens it again from the version that the app has. Before, every chat on a
 path kept its stream.
 

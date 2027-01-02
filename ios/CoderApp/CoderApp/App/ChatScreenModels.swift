@@ -145,6 +145,8 @@ final class ChatScreenStore {
     private var models: [String: ChatScreenModels] = [:]
     private var pathChatIDs: Set<String> = []
     private var settling: [String: Task<Void, Never>] = [:]
+    /// The chat on screen, once the shell has told it.
+    private var shown: String??
     /// Chats to open in voice mode once they reach the path.
     private var pendingVoiceMode: Set<String> = []
     /// New chats' prompts to show until their messages load.
@@ -161,6 +163,7 @@ final class ChatScreenStore {
         let created = ChatScreenModels(session: session, chatID: chatID)
         guard isOnPath else { return created }
         models[chatID] = created
+        if let shown { created.conversation.isOnScreen = shown == chatID }
         if pendingVoiceMode.remove(chatID) != nil { created.composer.isVoiceModePresented = true }
         if let first = pendingFirstMessages.removeValue(forKey: chatID) {
             created.conversation.showOptimisticFirstMessage(first.content, modelConfigID: first.modelConfigID)
@@ -189,6 +192,7 @@ final class ChatScreenStore {
 
     /// The chat on screen, if any.
     func show(_ chatID: String?) {
+        shown = .some(chatID)
         for (id, model) in models { model.setOnScreen(id == chatID) }
     }
 
