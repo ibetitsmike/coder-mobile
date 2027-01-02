@@ -4,6 +4,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.coder.agents.auth.HttpFailure
+import com.coder.agents.chats.ChatProject
 import com.coder.agents.chats.ChatSummary
 import com.coder.agents.wire.validResourceId
 import kotlinx.coroutines.CancellationException
@@ -12,7 +13,7 @@ import kotlinx.coroutines.sync.withLock
 import okhttp3.HttpUrl
 import okhttp3.Request
 
-/** The automations that send to one chat, without sharing the Settings list's state. */
+/** The automations that send to one chat or start their chats in one project, without sharing the Settings list's state. */
 internal class LinkedAutomations(
     private val origin: HttpUrl,
     private val send: suspend (Request) -> String,
@@ -27,15 +28,23 @@ internal class LinkedAutomations(
     var loading by mutableStateOf(false)
         private set
 
-    private data class ChatKey(val id: String, val organization: String?, val automation: String?)
+    private data class Key(val id: String, val organization: String?, val automation: String?)
 
     private val turn = Mutex()
     @Volatile private var version = 0L
-    private var current: ChatKey? = null
+    private var current: Key? = null
 
-    suspend fun load(chat: ChatSummary) {
+    suspend fun load(chat: ChatSummary) = load(Key(chat.id, chat.organizationId, chat.automationId)) { automation ->
+        val target = automation.target
+        automation.id == chat.automationId || target is AutomationTarget.ExistingChat && target.id == chat.id
+    }
+
+    suspend fun load(project: ChatProject) = load(Key(project.id, project.organization, null)) {
+        (it.target as? AutomationTarget.NewChat)?.project == project.id
+    }
+
+    private suspend fun load(key: Key, belongs: (Automation) -> Boolean) {
         val (changed, mine) = synchronized(this) {
-            val key = ChatKey(chat.id, chat.organizationId, chat.automationId)
             val changed = current != key
             current = key
             changed to ++version
@@ -44,7 +53,7 @@ internal class LinkedAutomations(
             rows = null
             failed = false
         }
-        val organization = chat.organizationId?.takeIf(::validResourceId)
+        val organization = key.organization?.takeIf(::validResourceId)
         if (!offered() || demo || !online() || organization == null) {
             if (mine == version) loading = false
             return
@@ -54,11 +63,7 @@ internal class LinkedAutomations(
             loading = true
             try {
                 val body = send(AutomationRequests(origin, organization).list())
-                val linked = decodeAutomations(body).filter { automation ->
-                    val target = automation.target
-                    automation.id == chat.automationId ||
-                        target is AutomationTarget.ExistingChat && target.id == chat.id
-                }
+                val linked = decodeAutomations(body).filter(belongs)
                 if (mine != version) return@withLock
                 rows = linked
                 failed = false

@@ -350,6 +350,23 @@ class ChatSelectionTest {
         assertNull(selection.creatingProjectId)
     }
 
+    @Test fun `an automation of a project backs to its page on a phone, also after a chat it started`() {
+        val ref = AutomationRef("org", "auto")
+        val selection = ChatSelection().apply { managingProjects = true; openProject("project"); openAutomation(ref) }
+        for (back in listOf(ChatSelection::backFromAutomation, ChatSelection::backFromSettings)) {
+            val again = restored(selection)
+            again.open("chat-1")
+            again.close()
+            assertEquals(ref, again.automation)
+            assertEquals(HomeSection.Settings, again.section)
+            back(again)
+            assertEquals(HomeSection.Agents, again.section)
+            assertEquals("project", again.projectPage)
+            assertNull(again.automation)
+            assertEquals(HomeTab.Projects, again.tab)
+        }
+    }
+
     @Test fun `a restored chat automation backs back to the restored chat`() {
         val ref = AutomationRef("org", "auto")
         val selection = ChatSelection().apply {
@@ -912,7 +929,7 @@ class ChatSelectionTest {
     /** What each page of the right side leads to without a row of a list. Forms open from every page through the rail. */
     private val leadsTo = listOf("new chat", "new workspace", "new automation").let { forms ->
         mapOf(
-            "project" to forms + "chat", "chat" to forms + "workspace" + "automation" + "its project", "workspace" to forms + "chat",
+            "project" to forms + "chat" + "automation", "chat" to forms + "workspace" + "automation" + "its project", "workspace" to forms + "chat",
             "its project" to forms + "other chat", "other chat" to forms + "workspace" + "automation",
             "automation" to forms + "chat", "new chat" to forms, "new workspace" to forms, "new automation" to forms,
         )
@@ -1058,8 +1075,8 @@ class ChatSelectionTest {
             path.drop(at).forEach(right::open)
             val seen = mutableListOf(right.shown)
             repeat(path.size) { right.back(); seen += right.shown }
-            // A chat from elsewhere does not lead to the project.
-            val want = (if (path[at] == "chat") path - "project" else path).reversed() + "empty"
+            // A chat from elsewhere does not lead to the project, except through an automation of it.
+            val want = (if (path[at] == "chat" && path[at - 1] != "automation") path - "project" else path).reversed() + "empty"
             if (seen.take(want.size) != want) wrong += "$path, Settings before ${path[at]}: $seen"
         }
         assertTrue(count > 200)

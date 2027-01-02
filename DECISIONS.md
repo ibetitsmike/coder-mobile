@@ -3910,7 +3910,7 @@ menu, the three dots and the button of the inspector.
 On the open Duo the system draws the clock and the signs at the top of this column
 (`toolbarVerticalBehavior`), which O5 had turned off.
 
-### P135 iOS: automations and search on a project's page (2027-01-02)
+### P135 Automations and search on a project's page (2027-01-02)
 
 - The page lists the automations that start their chats in the project (`project_id`), as
   P85 has them for a chat: only when there are some, or when they could not be read. An
@@ -3925,6 +3925,8 @@ On the open Duo the system draws the clock and the signs at the top of this colu
   to chats that are not archived. It has no filters. On phones the magnifier in the bar
   opens the field, and the results take the place of the page. In wide windows the field is
   above the chats.
+- Android has both since 2027-01-02. There the magnifier opens the field in wide windows too,
+  as on its other pages, and the results take the place of the page.
 
 ### P136 iOS: one viewer for a chat's attachments (2027-01-02)
 

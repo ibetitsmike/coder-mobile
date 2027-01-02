@@ -54,6 +54,7 @@ import com.coder.agents.auth.deploymentUnreachable
 import com.coder.agents.chats.*
 import com.coder.agents.auth.HttpFailure
 import com.coder.agents.automations.AutomationRef
+import com.coder.agents.automations.LinkedAutomations
 import com.coder.agents.chats.ChatStatus
 import com.coder.agents.conversation.ConversationFeed
 import com.coder.agents.conversation.LoadFailure
@@ -233,6 +234,7 @@ internal fun AgentsHome(signedIn: SignedIn, home: Home, savedCount: Int, selecti
         val unread = rememberInbox(session, selection, signedIn.alerts)
         AgentsScreen(host, signedIn.chats, selection, signedIn = signedIn, pins = signedIn.pins,
             onShow = ::show,
+            projectAutomations = signedIn::linkedAutomations.takeIf { signedIn.offersAutomations },
             onSkillsChanged = signedIn.skills::invalidate,
             account = {
                 PageAccountButton(
@@ -630,7 +632,8 @@ internal class ChatSelection {
     fun open(id: String, ofProject: Boolean = false) {
         returned = null
         leavePanelSettings()
-        if (wide && !ofProject) {
+        // An automation of the project, which Back leads to first, keeps it.
+        if (wide && !ofProject && !automationOfProject) {
             projectPage = null
             below = null
             managingProjects = false
@@ -643,6 +646,10 @@ internal class ChatSelection {
         chatId = id
     }
 
+    /** Whether the page of an automation covers the page of its project. */
+    private val automationOfProject
+        get() = section == HomeSection.Settings && automation != null && projectPage != null && coveredByForms.isEmpty()
+
     fun openAutomation(ref: AutomationRef) {
         automationChatId = chatId
         automation = ref
@@ -653,9 +660,13 @@ internal class ChatSelection {
 
     fun backFromAutomation() {
         val returnChat = automationChatId
+        val returnsToProject = automationOfProject
         automation = null
         automationChatId = null
-        if (returnChat == null) {
+        if (returnChat == null && returnsToProject) {
+            automations = false
+            section = HomeSection.Agents
+        } else if (returnChat == null) {
             automations = true
         } else {
             // The chat can come from an automation itself.
@@ -678,7 +689,7 @@ internal class ChatSelection {
             settingsFrom = null
             return
         }
-        if (section == HomeSection.Settings && automationChatId != null) backFromAutomation()
+        if (section == HomeSection.Settings && automationChatId != null || automationOfProject) backFromAutomation()
         else if (wide) show(HomeTab.Chats)
         else section = HomeSection.Agents
     }
@@ -815,6 +826,8 @@ internal fun AgentsScreen(
     detail: (@Composable (Dp, @Composable (Boolean) -> Unit) -> Unit)? = null,
     signedIn: SignedIn? = null,
     onShow: (HomeTab) -> Unit = selection::show,
+    /** Null where the deployment has no automations. */
+    projectAutomations: (() -> LinkedAutomations)? = null,
 ) {
     val snapshot by Launcher.updates.collectAsState()
     val attentionSnapshot = signedIn?.let { signed ->
@@ -875,12 +888,21 @@ internal fun AgentsScreen(
         pins?.invalidate()
     }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
+    // The search of the project page is here, because a result that opens covers the page.
+    var pageSearch by rememberSaveable(selection.projectPage) { mutableStateOf("") }
+    var searchesPage by rememberSaveable(selection.projectPage) { mutableStateOf(false) }
+    var pageSearched by remember(selection.projectPage) { mutableStateOf(pageSearch) }
+    LaunchedEffect(selection.projectPage, pageSearch) {
+        if (pageSearch.isNotBlank()) delay(500)
+        pageSearched = pageSearch
+    }
+    val pageAutomations = projectAutomations?.let { create -> selection.projectPage?.let { retain(it, source) { create() } } }
     // The project page's own chat feed. It sends only `archived:false` with its
     // project_id, like the web's project chats list (queries/chats.ts:1398-1423):
     // no source term, so it shows other members' chats too.
     // Hoisted so watch events and opens reach it while the page shows.
     val pageFeed = selection.projectPage?.let { id ->
-        val pageQuery = remember(id) { ChatQuery(ChatFilters(sources = emptyList()), projectId = id) }
+        val pageQuery = ChatQuery(ChatFilters(sources = emptyList()), pageSearched, id)
         retain(pageQuery, source) { ChatFeed(pageQuery) { offset -> source.page(pageQuery, offset) } }
     }
     val currentPageFeed by rememberUpdatedState(pageFeed)
@@ -1108,6 +1130,8 @@ internal fun AgentsScreen(
                     if (selection.projectPage == null) EmptyPane(R.string.projects_choose)
                     else key(selection.projectPage) {
                         ProjectPage(host, source, actions, pins, loadedProjects, projectError, { revision++ }, pageFeed,
+                            PageSearch(pageSearch, { pageSearch = it }, R.string.projects_page_search, searchesPage, { searchesPage = it }),
+                            pageAutomations, selection::openAutomation,
                             onChat = onProjectChat, onNewChat = { project ->
                                 selection.creatingProjectId = project.id
                                 selection.creating = true
