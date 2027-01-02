@@ -41,7 +41,7 @@ struct GeneralSettingsView: View {
         .onAppear { model.start() }
         .onDisappear { model.stop() }
         .navigationDestination(item: $editor) { editor in
-            PersonalInstructionsView(model: editor)
+            PersonalInstructionsView(model: editor).barBackButton()
         }
         .overlay(alignment: .top) { CoderToastOverlay(toast: $model.toast) }
     }

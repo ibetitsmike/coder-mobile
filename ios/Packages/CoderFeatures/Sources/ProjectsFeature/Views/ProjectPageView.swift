@@ -121,11 +121,11 @@ public struct ProjectPageView: View {
             case .instructions(let editor):
                 ProjectInstructionsView(model: editor) { self.destination = nil }
             case .readInstructions(let text):
-                ProjectInstructionsReadView(text: text)
+                ProjectInstructionsReadView(text: text).barBackButton()
             case .skills:
-                if let skills = model.skills { SkillsListScreen(model: skills) }
+                if let skills = model.skills { SkillsListScreen(model: skills).barBackButton() }
             case .access(let access):
-                ProjectAccessView(model: access)
+                ProjectAccessView(model: access).barBackButton()
             }
         }
         .overlay(alignment: .top) {

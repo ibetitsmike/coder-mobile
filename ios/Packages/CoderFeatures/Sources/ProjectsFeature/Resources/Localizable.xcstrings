@@ -760,17 +760,6 @@
         }
       }
     },
-    "instructions.back": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Back"
-          }
-        }
-      }
-    },
     "instructions.conflict": {
       "extractionState": "manual",
       "localizations": {

@@ -78,15 +78,8 @@ struct ProjectInstructionsView: View {
         .background(CoderColor.surfacePrimary.ignoresSafeArea())
         .navigationTitle(model.title)
         .navigationBarTitleDisplayMode(.inline)
-        .navigationBarBackButtonHidden(model.isBusy || model.asksBeforeLeaving)
+        .barBackButton(isHidden: model.isBusy, action: model.asksBeforeLeaving ? { showsDiscard = true } : nil)
         .toolbar {
-            if model.asksBeforeLeaving {
-                ToolbarItem(placement: .topBarLeading) {
-                    Button(action: leave) {
-                        Label(L10n.string("instructions.back"), systemImage: "chevron.backward")
-                    }
-                }
-            }
             ToolbarItem(placement: .confirmationAction) {
                 Button {
                     Task { if await model.save() { onDone() } }
@@ -108,18 +101,11 @@ struct ProjectInstructionsView: View {
             Button(L10n.string("instructions.discard"), role: .destructive, action: onDone)
             Button(L10n.string("instructions.keep"), role: .cancel) {}
         }
-        .accessibilityElement(children: .contain)
-        .accessibilityAction(.escape, leave)
         .onChange(of: model.hasConflict) { _, conflict in
             // The confirmation would hide the conflict warning.
             if conflict { confirmsDelete = false }
         }
         .onAppear { focused = true }
-    }
-
-    private func leave() {
-        guard !model.isBusy else { return }
-        if model.asksBeforeLeaving { showsDiscard = true } else { onDone() }
     }
 
     /// `InvisibleCharactersAlert.tsx`.
