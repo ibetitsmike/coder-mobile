@@ -50,6 +50,9 @@ internal class ShortcutHandlers {
     /** A terminal gets every key without Shift. */
     var inTerminal = false
 
+    /** Runs for an Escape that nothing with focus used. */
+    var onEscape: (() -> Unit)? = null
+
     private val handlers = mutableListOf<(KeyShortcut) -> Boolean>()
 
     fun add(handler: (KeyShortcut) -> Boolean) { handlers += handler }

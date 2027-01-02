@@ -1,5 +1,6 @@
 package com.coder.agents.ui
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -37,8 +38,27 @@ internal fun SideColumn(
     onWorkspace: (() -> Unit)?,
     onShare: (() -> Unit)?,
     onCreate: (() -> Unit)?,
+    /** Takes the place of everything else. */
+    preview: FullPreview? = null,
 ) {
     val colors = CoderTheme.colors
+    if (preview != null) return Box(Modifier.width(sideColumnWidth).fillMaxHeight().padding(top = 4.dp),
+        contentAlignment = Alignment.TopCenter) {
+        Column(Modifier.border(1.dp, colors.borderDefault, CircleShape)) {
+            PanelButton(R.drawable.ic_smaller, stringResource(R.string.panel_smaller), preview.smaller)
+            val reload = preview.reload
+            if (reload != null) Box {
+                val refresh = preview.refresh
+                val state = refresh.help?.takeIf { refresh.offered }?.let { stringResource(it) }
+                IconButton(onClick = reload, modifier = Modifier.size(48.dp)) {
+                    Icon(painterResource(R.drawable.ic_git_refresh), stringResource(R.string.preview_reload),
+                        Modifier.size(20.dp).semantics { if (state != null) stateDescription = state }, tint = colors.contentPrimary)
+                }
+                if (state != null) Box(Modifier.align(Alignment.TopEnd).padding(10.dp).size(8.dp)
+                    .background(colors.contentWarning, CircleShape))
+            }
+        }
+    }
     Column(Modifier.width(sideColumnWidth).fillMaxHeight().padding(top = 4.dp, bottom = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally) {
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally,

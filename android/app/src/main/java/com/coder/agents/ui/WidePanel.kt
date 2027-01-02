@@ -48,7 +48,8 @@ internal class PanelPlace {
 
     fun select(tab: PanelTab) {
         page = null
-        if (!tab.hasFullSize) full = false
+        // A preview at full size has no chips to leave it, so it always starts beside the chat.
+        if (!tab.hasFullSize || tab == PanelTab.Preview) full = false
     }
 
     /** One step back. False where the panel itself has to close. */
@@ -84,7 +85,7 @@ internal class PanelPlace {
     }
 }
 
-internal val PanelTab.hasFullSize get() = this == PanelTab.Git || this == PanelTab.Terminal
+internal val PanelTab.hasFullSize get() = this != PanelTab.Summary
 
 @Composable
 internal fun PanelChip(label: String, selected: Boolean, onSelect: () -> Unit) {

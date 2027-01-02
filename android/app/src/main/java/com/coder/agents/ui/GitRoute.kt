@@ -81,7 +81,7 @@ internal fun gitPanelContent(feed: ConversationFeed, view: ConversationView, cha
         CompositionLocalProvider(LocalPanelPlace provides place.takeIf { pane }) {
             GitPanelView(views, selected, panel, result?.map { it.files }, waiting, editable, pane, view.composer.draft.comments, feed.diffStyle,
                 tab = tab,
-                tabs = { PanelTabBar(feed, view, pane, tab) {
+                tabs = { if (!pane || !place.full || tab != PanelTab.Preview) PanelTabBar(feed, view, pane, tab) {
                     place.select(it)
                     if (it == PanelTab.Preview) feed.previews?.run { active?.let { shown -> select(shown.id) } }
                     navigate(panel.copy(tab = it))

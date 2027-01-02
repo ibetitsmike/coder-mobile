@@ -49,9 +49,13 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.core.content.edit
 import com.coder.agents.R
+import com.coder.agents.conversation.PreviewAutoRefresh
 import com.coder.agents.ui.theme.CoderTheme
 
 private val handleStep = 20.dp
+
+/** [reload] is null while the preview cannot load. */
+internal class FullPreview(val smaller: () -> Unit, val refresh: PreviewAutoRefresh, val reload: (() -> Unit)?)
 
 /** The first pane's width the user chose for each pair: list and chat, or chat and panel. Belongs to the device. */
 internal class PaneWidths(private val prefs: SharedPreferences? = null, account: String = "") {
@@ -74,6 +78,9 @@ internal class PaneWidths(private val prefs: SharedPreferences? = null, account:
 
     /** Whether the panel has full size, so that it covers the list and the chat. */
     var panelFull by mutableStateOf(false)
+
+    /** The preview that has full size. Its buttons are in the column at the end. */
+    var fullPreview by mutableStateOf<FullPreview?>(null)
 
     /** Whether the places and the figure show at the side. Belongs to the device. */
     var railOpen by mutableStateOf(prefs?.getBoolean("railOpen", true) != false)
