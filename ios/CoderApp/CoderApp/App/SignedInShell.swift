@@ -576,6 +576,7 @@ struct SignedInShell: View {
                                    hidesContent: hidesChat,
                                    hasSidebar: !listCollapsed && !panelReplacesList, hasInspector: showsInspector,
                                    closeInspector: { prefersPanelOpen = false }))
+            .environment(\.hasBackInColumn, place.hasWorkspaceOverChat)
             .environment(\.selectedChatID, visibleChatID)
             .environment(\.selectedWorkspaceID, workspaceID(shownWorkspace))
             .environment(\.openChatWindow, supportsMultipleWindows ? OpenPaneWindow { openInWindow(.chat($0)) } : nil)
@@ -590,7 +591,9 @@ struct SignedInShell: View {
 
     @ViewBuilder
     private var chatColumnPill: some View {
-        if let id = visibleChatID, let models = chatScreens.existing(id) {
+        if place.hasWorkspaceOverChat {
+            RoundIconButton(String(localized: "Back to chat"), systemImage: "chevron.backward") { place.leaveWorkspaceOverChat() }
+        } else if let id = visibleChatID, let models = chatScreens.existing(id) {
             let panel = models.panel
             let chat = models.conversation.chat
             ChatColumnPill(

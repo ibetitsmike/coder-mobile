@@ -3981,7 +3981,9 @@ The product owner drew the chat with its panel anew (P134 has the rest of the wi
   chat with its draft and the panel as it was, also after folding, and on the phone. If the
   chat was archived meanwhile or another row was chosen, Back leads to the list. The phone's
   sheet has no row for the project. A chat that is opened again from there is gone back to, and
-  a project that is deleted there leaves the chat.
+  a project that is deleted there leaves the chat. In wide windows the way back from a workspace
+  over its chat is in the column, in the place of the workspace's button, and Share is gone
+  meanwhile. Other pages have their own button at the top.
 - **Git** lists the files. A file opens the diffs of all files at its place. This differs from
   the web, which shows all diffs at once. The page closes when its file has no changes any more.
 - **Commit** writes into the message field and focuses it. In wide windows the panel stays and

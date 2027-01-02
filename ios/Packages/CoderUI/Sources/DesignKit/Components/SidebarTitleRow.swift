@@ -13,6 +13,8 @@ public struct OpenRail {
 
 extension EnvironmentValues {
     @Entry public var openRail: OpenRail?
+    /// The column of the regular layout has the way back, so the page does not show its own.
+    @Entry public var hasBackInColumn = false
 }
 
 /// The title over a list of the regular layout, with the page's search and filter.
@@ -100,11 +102,12 @@ private struct PageBackButton: ViewModifier {
     @Environment(\.shellLayout) private var layout
     @Environment(\.isPresented) private var isPresented
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.hasBackInColumn) private var hasBackInColumn
 
     func body(content: Content) -> some View {
         content.safeAreaInset(edge: .top, spacing: 0) {
             // The first page of the right side has nothing to go back to.
-            if layout == .regular, isPresented {
+            if layout == .regular, isPresented, !hasBackInColumn {
                 RoundIconButton(DK.string("page.back"), systemImage: "chevron.backward") { dismiss() }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.horizontal, CoderMetrics.space16)
