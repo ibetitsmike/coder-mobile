@@ -70,7 +70,7 @@ final class PanelWarmUp {
 
 /// Watches the main thread and every window's input.
 @MainActor
-private final class AppActivity {
+final class AppActivity {
     private var busy = Duration.zero
     private var wakes = 0
     private var awakeSince: ContinuousClock.Instant? = .now
@@ -99,6 +99,7 @@ private final class AppActivity {
     func reset() {
         busy = .zero
         wakes = 0
+        awakeSince = .now
         for touch in touches { touch.forget() }
         for window in windows where !touches.contains(where: { $0.view === window }) {
             let touch = TouchWatch()
@@ -131,7 +132,7 @@ private final class AppActivity {
 }
 
 /// Sees every touch of a window and takes none.
-private final class TouchWatch: UIGestureRecognizer {
+final class TouchWatch: UIGestureRecognizer {
     private var down: Set<UITouch> = []
     private(set) var wasTouched = false
 

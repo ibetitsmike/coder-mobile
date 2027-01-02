@@ -69,24 +69,21 @@ struct PanelWarmUpTests {
         #expect(built == 0)
     }
 
-    @Test func aFieldWithTheKeyboardHoldsItBack() async throws {
+    @Test func aFieldWithTheKeyboardCountsAsInput() throws {
         let field = UITextField()
         let controller = UIViewController()
         controller.view.addSubview(field)
         let window = try window(controller)
         defer { window.isHidden = true }
         #expect(field.becomeFirstResponder())
-        let recognizers = window.gestureRecognizers?.count
-        var built = 0
-        let warmUp = PanelWarmUp { _ in built += 1 }
-        let run = Task { await warmUp.run { Self.parts } }
-        defer { run.cancel() }
-        try await Task.sleep(for: .seconds(3))
-        #expect(built == 0)
+        let activity = AppActivity()
+        activity.reset()
+        #expect(activity.moment.hasInput)
         field.resignFirstResponder()
-        try await until { warmUp.isDone }
-        #expect(built == 2)
-        #expect(window.gestureRecognizers?.count == recognizers)
+        #expect(!activity.moment.hasInput)
+        #expect(window.gestureRecognizers?.contains { $0 is TouchWatch } == true)
+        activity.stop()
+        #expect(window.gestureRecognizers?.contains { $0 is TouchWatch } != true)
     }
 
     // MARK: Effects
