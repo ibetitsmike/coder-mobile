@@ -28,11 +28,12 @@ public struct SkillEditorView: View {
         }
         .interactiveDismissDisabled(model.isUnsaved || model.isSubmitting) { if !model.isSubmitting { confirmsDiscard = true } }
         .task { await model.load() }
+        .onChange(of: model.isDone) { _, isDone in if isDone { dismiss() } }
         .fileImporter(isPresented: $importsFile, allowedContentTypes: [.plainText, UTType(filenameExtension: "md") ?? .plainText]) { result in
             model.importFile(Self.read(result))
         }
         .confirmationDialog(L10n.string("discard.title"), isPresented: $confirmsDiscard, titleVisibility: .visible) {
-            Button(L10n.string("discard.confirm"), role: .destructive) { dismiss() }
+            Button(L10n.string("discard.confirm"), role: .destructive, action: model.discard)
             Button(L10n.string("discard.keep"), role: .cancel) {}
         } message: {
             Text(L10n.string("discard.message"))
@@ -240,7 +241,7 @@ public struct SkillEditorView: View {
                     ProgressView()
                 } else {
                     Button(model.submitLabel) {
-                        Task { if await model.submit() { dismiss() } }
+                        Task { await model.submit() }
                     }
                     .disabled(!model.canSubmit)
                 }

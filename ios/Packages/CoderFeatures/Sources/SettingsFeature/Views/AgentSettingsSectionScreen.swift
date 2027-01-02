@@ -28,7 +28,7 @@ private struct GeneralSettingsScreen: View {
     @State private var model: GeneralSettingsModel
 
     init(settings: AgentSettingsModel) {
-        _model = State(initialValue: GeneralSettingsModel(cache: settings.cache, service: settings.service))
+        _model = State(initialValue: GeneralSettingsModel(cache: settings.cache, service: settings.service, drafts: settings.drafts))
     }
 
     var body: some View { GeneralSettingsView(model: model) }
@@ -49,7 +49,7 @@ private struct SkillsSettingsScreen: View {
     @State private var organizations: OrganizationSkillsModel
 
     init(settings: AgentSettingsModel) {
-        _personal = State(initialValue: SkillsListModel(kind: .personal, scope: settings.personalSkills, canEdit: true))
+        _personal = State(initialValue: SkillsListModel(kind: .personal, scope: settings.personalSkills, canEdit: true, drafts: settings.drafts))
         _organizations = State(initialValue: OrganizationSkillsModel(cache: settings.cache, service: settings.service))
     }
 

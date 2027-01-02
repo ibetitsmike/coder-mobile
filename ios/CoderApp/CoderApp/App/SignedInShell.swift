@@ -668,8 +668,9 @@ struct SignedInShell: View {
         case .settings:
             NavigationStack {
                 settingsView(selection: nil).destination(for: settingsNavigation.regularRoute ?? defaultSettingsRoute)
-                    .id(settingsNavigation.regularRoute)
             }
+            // On the stack, which would keep a page over the section, such as the personal instructions.
+            .id(settingsNavigation.regularRoute)
         }
     }
 

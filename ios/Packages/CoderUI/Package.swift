@@ -67,7 +67,7 @@ let package = Package(
             ],
             resources: [.process("Resources/Localizable.xcstrings")]
         ),
-        .testTarget(name: "SkillsKitTests", dependencies: ["SkillsKit", .product(name: "CoderAPI", package: "CoderCore")]),
+        .testTarget(name: "SkillsKitTests", dependencies: ["SkillsKit", "DesignKit", .product(name: "CoderAPI", package: "CoderCore")]),
         // The usage ring and the Settings Usage screen, shared by the app's
         // top bar and SettingsFeature.
         .target(
