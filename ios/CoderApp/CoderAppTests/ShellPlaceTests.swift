@@ -40,6 +40,28 @@ struct ShellPlaceTests {
         #expect(place.agents.isEmpty)
     }
 
+    @Test(arguments: [
+        [.chat("a"), .project("p")],
+        [.chat("a"), .project("p"), .chat("b"), .project("q")],
+    ] as [[SignedInShell.AgentsRoute]])
+    func aChatOpenedAgainIsInTheStackOnce(path: [SignedInShell.AgentsRoute]) {
+        var place = ShellPlace()
+        place.agents = path
+        place.openChat("a", in: \.agents)
+        #expect(place.agents == [.chat("a")])
+        place.openChat("c", in: \.agents)
+        #expect(place.agents == [.chat("a"), .chat("c")])
+    }
+
+    @Test func aDeletedProjectLeavesTheChatThatOpenedIt() {
+        var place = ShellPlace()
+        place.agents = [.chat("c"), .project("p")]
+        place.projects = [.project("p"), .chat("c"), .project("p")]
+        place.leaveProject("p")
+        #expect(place.agents == [.chat("c")])
+        #expect(place.projects == [.chat("c")])
+    }
+
     @Test func anotherRowTakesThePlaceOfTheWorkspaceAndItsChat() {
         var place = ShellPlace()
         place.agents = [.chat("c")]

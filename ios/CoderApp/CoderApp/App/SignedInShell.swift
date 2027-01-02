@@ -124,14 +124,6 @@ struct SignedInShell: View {
         var chatID: String? { if case .chat(let id) = self { id } else { nil } }
         var isAutomation: Bool { if case .automation = self { true } else { false } }
         var workspace: WorkspaceRoute? { if case .workspace(let route) = self { route } else { nil } }
-
-        /// The path after a sub-agent's parent link: back to the parent when
-        /// it opened this chat, else the parent on top, as from search or a
-        /// link (DECISIONS P22).
-        static func openingParent(_ parentID: String, in path: [AgentsRoute]) -> [AgentsRoute] {
-            if path.count >= 2, path[path.count - 2] == .chat(parentID) { return Array(path.dropLast()) }
-            return path + [.chat(parentID)]
-        }
     }
 
     var body: some View {
@@ -305,7 +297,7 @@ struct SignedInShell: View {
         .onChange(of: visibleChatID, initial: true) { _, chatID in
             session.agentsList.showChat(chatID)
             if let chatID { showCoveredPanel(of: chatID) }
-            if layout == .regular, chatID != nil, keys.pane == .content {
+            if layout == .regular, chatID != nil, keys.pane == .content, !hidesChat {
                 Task { @MainActor in
                     await Task.yield()
                     keys.focus(.content)
@@ -580,7 +572,7 @@ struct SignedInShell: View {
             .workspaceActionsPresentations(session.workspaceActions)
             .modifier(PaneKeyboard(keys: keys, hasChat: visibleChatID != nil,
                                    canCompose: place.detail == .agents || visibleChatID != nil,
-                                   hidesContent: showsInspector && isPanelExpanded,
+                                   hidesContent: hidesChat,
                                    hasSidebar: !listCollapsed && !panelReplacesList, hasInspector: showsInspector,
                                    closeInspector: { prefersPanelOpen = false }))
             .environment(\.selectedChatID, visibleChatID)
@@ -758,6 +750,9 @@ struct SignedInShell: View {
 
     private var showsInspector: Bool { prefersPanelOpen && visibleChatID != nil }
 
+    /// The panel at full size covers the chat.
+    private var hidesChat: Bool { showsInspector && isPanelExpanded }
+
     private var panelReplacesList: Bool { showsInspector && PaneMetrics.panelReplacesList(in: windowWidth) }
 
     /// The first open page of a tab is the root beside the list, without a back button.
@@ -818,14 +813,14 @@ struct SignedInShell: View {
             ProjectScreen(
                 session: session,
                 projectID: projectID,
-                onOpenChat: { chat in place[keyPath: stack].append(.chat(chat.id)) },
+                onOpenChat: { chat in place.openChat(chat.id, in: stack) },
                 onOpenAutomation: { place[keyPath: stack].append(.automation($0.ref)) },
                 onNewChat: { project in
                     newChatPage.project = project
                     showsNewChat = true
                 },
                 onDeleted: {
-                    place[keyPath: stack] = []
+                    place.leaveProject(projectID)
                     session.chatActions.toast = ProjectPageModel.deletedToast
                 }
             )
@@ -846,10 +841,10 @@ struct SignedInShell: View {
             models: models,
             attachments: session.attachments,
             actions: session.chatActions,
-            onOpenChat: { place[keyPath: stack].append(.chat($0)) },
+            onOpenChat: { place.openChat($0, in: stack) },
             onOpenAutomation: { place[keyPath: stack].append(.automation($0)) },
             onOpenProject: { place[keyPath: stack].append(.project($0)) },
-            onOpenParent: { place[keyPath: stack] = AgentsRoute.openingParent($0, in: place[keyPath: stack]) }
+            onOpenParent: { place.openChat($0, in: stack) }
         ) { workspace in
             openWorkspace(workspace, overChat: chatID)
         }
@@ -867,7 +862,7 @@ struct SignedInShell: View {
         .environment(\.openToolLink, OpenToolLinkAction { link in
             switch link {
             case .chat(let id):
-                place[keyPath: stack].append(.chat(id))
+                place.openChat(id, in: stack)
             case .workspace(let owner, let name):
                 place.showPage(of: .workspaces, in: layout)
                 workspacesPath = [WorkspaceRoute(owner: owner, name: name)]
@@ -994,7 +989,7 @@ struct SignedInShell: View {
     private func workspaceScreen(_ route: WorkspaceRoute, in stack: ShellPlace.Stack? = nil) -> some View {
         WorkspaceScreen(session: session, route: route, onAttachToChat: attachToChat, onDebugBuild: debugBuild) { chat in
             if let stack {
-                place[keyPath: stack] = AgentsRoute.openingParent(chat.id, in: place[keyPath: stack])
+                place.openChat(chat.id, in: stack)
             } else {
                 place.showPage(of: .agents, in: layout)
                 place.agents = [.chat(chat.id)]
@@ -1062,7 +1057,7 @@ struct SignedInShell: View {
                 place.automations = []
                 place.showPage(of: .automations, in: layout)
             }
-            place.automations.append(.chat(id))
+            place.openChat(id, in: \.automations)
         }
     }
 

@@ -55,6 +55,19 @@ struct ShellPlace: Equatable {
         self[keyPath: stack].append(route)
     }
 
+    /// A chat that is open in the stack is gone back to, since its screens would share one model.
+    mutating func openChat(_ chatID: String, in stack: Stack) {
+        if let index = self[keyPath: stack].firstIndex(of: .chat(chatID)) {
+            self[keyPath: stack].removeSubrange((index + 1)...)
+        } else {
+            self[keyPath: stack].append(.chat(chatID))
+        }
+    }
+
+    mutating func leaveProject(_ projectID: String) {
+        for stack in Self.stacks { self[keyPath: stack].removeAll { $0 == .project(projectID) } }
+    }
+
     mutating func leaveWorkspace(_ route: SignedInShell.WorkspaceRoute) {
         for stack in Self.stacks { self[keyPath: stack].removeAll { $0.workspace == route } }
     }
