@@ -31,6 +31,32 @@ struct ChatRowContentTests {
         return object
     }
 
+    // MARK: The flat row (DECISIONS O19)
+
+    @Test("An unread chat's dot takes the place of the check mark and the figure, and the corner of any other symbol")
+    func whereTheUnreadDotGoes() {
+        func dot(_ status: String, unread: Bool = true) -> ChatRowContent.UnreadDot? {
+            let chat = makeChat(id: "c1", status: status, updatedAt: updated, extra: ["has_unread": unread])
+            return ChatRowContent(chat: chat, isActive: false, displayedTurnSummary: nil, modelName: nil).unreadDot
+        }
+        #expect(dot("waiting") == .replacesSymbol)
+        #expect(dot("requires_action") == .replacesSymbol)
+        for status in ["running", "error", "paused"] { #expect(dot(status) == .corner) }
+        #expect(dot("waiting", unread: false) == nil)
+    }
+
+    @Test("\"Needs you\" starts the line unless the text is the question")
+    func whenTheLineSaysNeedsYou() {
+        func says(_ summary: String?, status: String = "requires_action") -> Bool {
+            let chat = makeChat(id: "c1", status: status, updatedAt: updated)
+            return ChatRowContent(chat: chat, isActive: false, displayedTurnSummary: summary, modelName: nil).saysNeedsYou
+        }
+        #expect(says("Wrote the plan"))
+        #expect(says(nil))
+        #expect(!says("Asked: Frankfurt or Dublin?"))
+        #expect(!says("Wrote the plan", status: "waiting"))
+    }
+
     // MARK: Subtitle precedence (docs/06 section 3.4)
 
     @Test("An error message beats the summary and the model name")
