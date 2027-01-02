@@ -32,6 +32,7 @@ private struct HarnessBottomBar: ViewModifier {
             CreateTab(create: create)
         }
         .bottomTabBar(isTight: isTight)
+        .environment(\.placeTitles, BottomBarTab.allCases.map(\.title))
     }
 }
 #endif

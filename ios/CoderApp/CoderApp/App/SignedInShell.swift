@@ -463,6 +463,7 @@ struct SignedInShell: View {
                 if let create { CreateTab(create: create) }
             }
             .bottomTabBar(isTight: usesTightShell)
+            .environment(\.placeTitles, BottomBarTab.allCases.filter { $0 != .automations || automationsPage(in: \.automations) != nil }.map(\.title))
             .workspaceActionsPresentations(session.workspaceActions)
             .accessibilityHidden(place.showsSettings)
             SettingsLayer(isShown: place.showsSettings, canSwipe: settingsNavigation.compactPath.isEmpty, onClose: { place.closeSettings() }) {

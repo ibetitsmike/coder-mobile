@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 /// The app's two layouts (docs/11), chosen by size class and window width,
 /// never by device model.
@@ -22,9 +23,87 @@ public enum ShellLayout: Sendable, Equatable {
 }
 
 /// A compact window whose top safe area holds a whole bar row has the status bar in that row.
-enum StatusBarRow {
+struct StatusBarRow: Equatable {
+    /// The window's width when `end` was read. It comes later than a new width, as when a Duo folds.
+    var windowWidth: CGFloat
+    var end: CGFloat?
+
+    /// The system tells it some frames after a start or a fold. Until then the last end in a window of
+    /// this width counts, so the title does not start in one place and jump to the other.
+    static func end(in width: CGFloat, read: StatusBarRow?, defaults: UserDefaults = .standard) -> CGFloat? {
+        if let read, read.windowWidth == width { return read.end }
+        return (defaults.dictionary(forKey: key)?[name(width)] as? Double).map { CGFloat($0) }
+    }
+
+    func remember(in defaults: UserDefaults = .standard) {
+        var ends = defaults.dictionary(forKey: Self.key) ?? [:]
+        ends[Self.name(windowWidth)] = end.map { Double($0) }
+        defaults.set(ends, forKey: Self.key)
+    }
+
+    private static let key = "statusBarRowEnds"
+    private static func name(_ width: CGFloat) -> String { String(Int(width.rounded())) }
+
     /// 44 pt buttons with 12 pt above and below.
     static let height: CGFloat = 68
+
+    /// Where the clock and the signs start, which is where the system ends the buttons of the bar.
+    /// `occlusions` are in window coordinates, leading-based (mirrored for right to left).
+    /// Only a region at the top edge is the status bar. The camera has one of its own below it.
+    static func end(windowWidth: CGFloat, occlusions: [CGRect]) -> CGFloat? {
+        occlusions.filter { $0.minY < 1 && $0.midX > windowWidth / 2 }.map(\.minX).min()
+    }
+
+    /// False in the first frames after a start, a turn or a fold: there is no region yet, or still the
+    /// tall one of a vertical status bar over a row that is already there.
+    static func isSettled(safeAreaTop: CGFloat, occlusions: [CGRect]) -> Bool {
+        !occlusions.isEmpty && (safeAreaTop < height || !occlusions.contains { $0.minY < 1 && $0.maxY > safeAreaTop * 1.25 })
+    }
+}
+
+/// Reads `StatusBarRow.end` from the window, as SwiftUI's geometry proxy only reports regions that
+/// overlap the measured view.
+private struct StatusBarRowReader: UIViewRepresentable {
+    @Binding var row: StatusBarRow?
+
+    func makeUIView(context: Context) -> ReaderView {
+        let view = ReaderView()
+        view.isUserInteractionEnabled = false
+        return view
+    }
+
+    func updateUIView(_ view: ReaderView, context: Context) {
+        view.onChange = {
+            guard row != $0 else { return }
+            row = $0
+            if $0.end != nil { $0.remember() }
+        }
+    }
+
+    final class ReaderView: UIView {
+        var onChange: ((StatusBarRow) -> Void)?
+
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            setNeedsLayout()
+        }
+
+        /// UIKit calls it again when the regions change.
+        override func layoutSubviews() {
+            super.layoutSubviews()
+            guard let window, #available(iOS 27.1, *) else { return }
+            let width = window.bounds.width
+            let isMirrored = window.effectiveUserInterfaceLayoutDirection == .rightToLeft
+            let regions = window.reservedRegions(kind: .occlusion)
+            guard StatusBarRow.isSettled(safeAreaTop: window.safeAreaInsets.top, occlusions: regions.map(\.frame)) else { return }
+            let end = StatusBarRow.end(windowWidth: width, occlusions: regions.map { region in
+                var frame = region.frame
+                if isMirrored { frame.origin.x = width - frame.maxX }
+                return frame
+            })
+            DispatchQueue.main.async { [onChange] in onChange?(StatusBarRow(windowWidth: width, end: end)) }
+        }
+    }
 }
 
 /// O5: the column of the opened Duo's vertical status bar, which the system
@@ -72,9 +151,11 @@ extension EnvironmentValues {
     /// A compact window short enough for the Duo closed adjustments.
     @Entry public var isShortCompact = false
     /// A compact window whose top safe area holds a whole bar row, as on the
-    /// closed Duo. The system draws the status bar at the row's trailing
+    /// closed Duo and on the open one held upright. The system draws the status bar at the row's trailing
     /// end, which leaves the navigation bar only part of the width.
     @Entry public var sharesBarRowWithStatusBar = false
+    /// Where the status bar starts in such a row. Nil where the system does not say it.
+    @Entry var statusBarRowEnd: CGFloat?
     /// The closed Duo: a short window with the status bar in the bar row. Each one alone is also
     /// true elsewhere, such as on a small or turned iPhone.
     public var usesTightShell: Bool { isShortCompact && sharesBarRowWithStatusBar }
@@ -87,6 +168,7 @@ private struct ShellLayoutReader: ViewModifier {
     @Environment(\.horizontalSizeClass) private var sizeClass
     @State private var size = CGSize.zero
     @State private var safeAreaTop: CGFloat = 0
+    @State private var statusBarRow: StatusBarRow?
 
     func body(content: Content) -> some View {
         let layout = ShellLayout.resolve(sizeClass: sizeClass, width: size.width)
@@ -101,6 +183,8 @@ private struct ShellLayoutReader: ViewModifier {
                 )
             } action: { size = $0 }
             .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.top } action: { safeAreaTop = $0 }
+            .background { StatusBarRowReader(row: $statusBarRow).ignoresSafeArea().accessibilityHidden(true) }
+            .environment(\.statusBarRowEnd, StatusBarRow.end(in: size.width, read: statusBarRow))
             .environment(\.shellLayout, layout)
             .environment(\.isShortCompact, layout == .compact && size.height > 0 && size.height < ShellLayout.shortCompactHeight)
             .environment(\.sharesBarRowWithStatusBar, layout == .compact && safeAreaTop >= StatusBarRow.height)
