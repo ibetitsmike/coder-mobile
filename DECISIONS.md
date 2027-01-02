@@ -89,7 +89,7 @@ it failed.
 
 ### O5 Duo opened: the status bar is inline at the top, like Safari (2026-11-20)
 
-P133 replaces this for the signed-in wide layout. The start page and the closed Duo keep it.
+P134 replaces this for the signed-in wide layout. The start page and the closed Duo keep it.
 
 Do not give the status bar its own trailing column, which is the system
 default (Apple's Settings app does it). As Safari does on the opened Duo, the
@@ -744,7 +744,7 @@ On iOS:
 - Notifications opens the inbox as a sheet, so closing it returns to the page before.
 
 **iPad and the open Duo** have the same places in a rail at the left side since
-2027-01-02 (P133), with the same figure, header parts and panel.
+2027-01-02 (P134), with the same figure, header parts and panel.
 
 **Wide windows on Android**, from 600 dp, have the same places in a bar at the left
 side (product owner, 2026-12-31).
@@ -3808,7 +3808,7 @@ into the sheet and back with everything in it.
 - The sheet can be closed at any time. It keeps the address, and a sign-in that runs ends as
   in P127. After the sign-in it closes, and the page with the choices comes.
 
-### P133 iPad and the open Duo: a rail, one right side and a column (2027-01-02)
+### P134 iPad and the open Duo: a rail, one right side and a column (2027-01-02)
 
 The product owner drew the wide layout anew. It replaces the top bar with the places (O19,
 screens 29 and 30). The layout still goes by size class and width, never by device.

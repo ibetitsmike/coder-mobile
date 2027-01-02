@@ -100,6 +100,14 @@ struct ShellPlace: Equatable {
         if keptDetail == .agents { keptDetail = tab == .settings ? .workspaces : nil }
     }
 
+    /// The deployment no longer has automations.
+    mutating func leaveAutomations() {
+        if tab == .automations { tab = .agents }
+        if tabBeforeSettings == .automations { tabBeforeSettings = .agents }
+        if keptDetail == .automations { keptDetail = tab == .settings ? .agents : nil }
+        automations = []
+    }
+
     /// The page on screen stays when a Duo opens or closes. The list becomes that page's, and Settings has another place.
     @MainActor mutating func fold(into layout: ShellLayout, settings: SettingsNavigation) {
         switch layout {
