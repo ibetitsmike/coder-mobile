@@ -1,6 +1,7 @@
 package com.coder.agents.ui
 
 import android.content.ActivityNotFoundException
+import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
@@ -20,6 +21,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -107,11 +109,19 @@ internal fun WorkspaceScreen(
     /** Asks an agent about a failed build. Null hides the button. */
     onDebug: ((String) -> Unit)? = null,
     creator: WorkspaceCreator? = null,
+    onCreate: () -> Unit = { creator?.show() },
     selection: WorkspaceSelection = rememberSaveable(saver = WorkspaceSelection.saver) { WorkspaceSelection() },
     // The open workspace when the loaded rows may not hold it.
     linkedRow: MutableState<Workspace?> = retain { mutableStateOf(null) },
     signedIn: SignedIn? = null,
+    /** A row or its menu opens a page, which replaces what the right side shows. */
+    onTake: (Workspace) -> Unit = {},
+    /** Whether Back from the page leads to something else that is open. */
+    covers: Boolean = false,
 ) {
+    val listAlone = LocalListAlone.current
+    val ownList = LocalPlaceList.current?.content == null
+    val context = LocalContext.current
     val icons = LocalProjectIcons.current
     val feed = controller.feed
     val online by detail.online.collectAsState()
@@ -126,7 +136,7 @@ internal fun WorkspaceScreen(
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
     var linked by linkedRow
-    if (requested != null) LaunchedEffect(requested) {
+    if (requested != null && !listAlone) LaunchedEffect(requested) {
         try {
             linked = if (page?.rows.orEmpty().any { it.id == requested }) null else detail.find(requested)
             creator?.close()
@@ -136,7 +146,9 @@ internal fun WorkspaceScreen(
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
-            scope.launch { snackbar.showSnackbar(resources.getString(R.string.ws_open_failed)) }
+            // The chat that asked for it comes back at once and takes this snackbar away.
+            if (covers) Toast.makeText(context, R.string.ws_open_failed, Toast.LENGTH_LONG).show()
+            else scope.launch { snackbar.showSnackbar(resources.getString(R.string.ws_open_failed)) }
         }
         onRequested()
     }
@@ -183,6 +195,7 @@ internal fun WorkspaceScreen(
         fun openForm(version: String?) {
             dismiss()
             selection.actions = null
+            onTake(failure.row)
             selection.page = failure.row.id
             controller.openParameters(failure.row, version)
         }
@@ -243,38 +256,26 @@ internal fun WorkspaceScreen(
             }
         }
     }
-    controller.files?.let { host ->
-        FilesPage(host, controller::closeFiles)
-        return
-    }
-    controller.terminal?.let { host ->
-        val workspace = (rows + listOfNotNull(linked)).firstOrNull { row -> row.agents.any { it.id == host.agentId } }
-        val agent = workspace?.agents?.first { it.id == host.agentId }
-        LaunchedEffect(lifecycle, host) { lifecycle.repeatOnStart { detail.followRegion() } }
-        TerminalPage(host, agent?.lifecycle, agent?.let { detail.forwardHost(workspace, it) }, controller::closeTerminal)
-        return
-    }
-    if (creator != null && creator.shown) {
-        Box(Modifier.fillMaxSize()) {
-            CreateWorkspacePage(creator, openLink = { link -> visit { link.toHttpUrl() } }, onCreated = { row ->
-                creator.close()
-                linked = row
-                selection.page = row.id
-            })
-            SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
-        }
-        return
+    // The form comes before a terminal that still runs, which shows again when the form closes.
+    val form = creator?.takeIf { it.shown && !listAlone }
+    val files = controller.files?.takeUnless { listAlone || form != null }
+    val terminal = controller.terminal?.takeUnless { listAlone || form != null || files != null }
+    val wholePage: Any? = form ?: files ?: terminal
+    val whole = takesWholeRoom(wholePage)
+    if (wholePage != null) LaunchedEffect(wholePage) {
+        selection.actions = null
+        selection.filtering = false
     }
     val row = listed ?: linked?.takeIf { it.id == selection.page }
-    if (selection.page != null && page != null && row == null) LaunchedEffect(selection.page) { selection.page = null; controller.closeParameters() }
+    if (wholePage == null && selection.page != null && page != null && row == null) LaunchedEffect(selection.page) { selection.page = null; controller.closeParameters() }
     // The server refuses this workspace's page, so the list stays and says why.
     var unavailable by rememberSaveable { mutableStateOf(false) }
-    if (row?.templateLoaded == false) LaunchedEffect(row.id) {
+    if (wholePage == null && row?.templateLoaded == false) LaunchedEffect(row.id) {
         selection.page = null
         controller.closeParameters()
         unavailable = true
     }
-    val shown = row?.takeIf { it.templateLoaded }
+    val shown = row?.takeIf { it.templateLoaded && !listAlone }
     val title = stringResource(R.string.ws_actions)
     val grouped = !batch.selecting && query.status == null
     val workspaceGroups = if (grouped) WorkspaceGroupKind.entries.map { group ->
@@ -306,10 +307,10 @@ internal fun WorkspaceScreen(
         val content = row.rowData(controller.userId, icons?.image(row.templateIcon),
             caption?.let { stringResource(it) }, caption == R.string.ws_filter_outdated, stale = offline || feed.stale)
         if (batch.selecting) BatchRow(batch, row, content, now, enabled = error == null, narrow, modifier)
-        else LiveRow(content, modifier.semantics { if (current) selected = true }.combinedClickable(enabled = error == null || offline, onClick = { selection.page = row.id },
+        else LiveRow(content, modifier.semantics { if (current) selected = true }.combinedClickable(enabled = error == null || offline, onClick = { onTake(row); selection.page = row.id },
             onLongClick = if (error == null && row.templateLoaded) ({ selection.actions = row.id }) else null, onLongClickLabel = title)) { WorkspaceRow(it, now, narrow = narrow) }
     }
-    AgentPanes(width, shown != null, list = {
+    AgentPanes(width, wholePage != null || shown != null, whole = whole, list = {
         BoxWithConstraints(Modifier.fillMaxSize().pageInsets()) {
             val narrow = maxWidth < narrowWorkspaceRow
             Column(Modifier.fillMaxSize()) {
@@ -368,7 +369,7 @@ internal fun WorkspaceScreen(
                                         else -> R.string.ws_create_body
                                     }), Modifier.padding(horizontal = 32.dp, vertical = 8.dp),
                                         style = CoderTheme.type.bodySmall, color = colors.contentSecondary, textAlign = TextAlign.Center)
-                                    if (creates) OutlinedButton(onClick = { creator?.show() }) { Text(stringResource(R.string.create_title)) }
+                                    if (creates) OutlinedButton(onClick = onCreate) { Text(stringResource(R.string.create_title)) }
                                     else if (!denied) OutlinedButton(onClick = { visit { templates() } }) { Text(stringResource(R.string.ws_dashboard)) }
                                 }
                             }
@@ -397,14 +398,29 @@ internal fun WorkspaceScreen(
                         }
                     }
                     if (creates && !batch.selecting && !empty) CreateButton(R.string.create_title,
-                        Modifier.align(Alignment.BottomEnd).padding(16.dp)) { creator?.show() }
+                        Modifier.align(Alignment.BottomEnd).padding(16.dp), onClick = onCreate)
                     if (shown == null) SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
                 }
                 if (batch.selecting) BatchBar(batch, enabled = error == null)
             }
         }
     }, chat = { split ->
-        if (shown == null) WorkspaceStartPage(if (offline) emptyList() else rows, controller.userId, now,
+        if (files != null) FilesPage(files, controller::closeFiles)
+        else if (terminal != null) {
+            val workspace = (rows + listOfNotNull(linked)).firstOrNull { row -> row.agents.any { it.id == terminal.agentId } }
+            val agent = workspace?.agents?.first { it.id == terminal.agentId }
+            LaunchedEffect(lifecycle, terminal) { lifecycle.repeatOnStart { detail.followRegion() } }
+            TerminalPage(terminal, agent?.lifecycle, agent?.let { detail.forwardHost(workspace, it) }, controller::closeTerminal)
+        } else if (form != null) Box(Modifier.fillMaxSize()) {
+            CreateWorkspacePage(form, openLink = { link -> visit { link.toHttpUrl() } }, onCreated = { row ->
+                form.close()
+                controller.closeTerminal()
+                controller.closeFiles()
+                linked = row
+                selection.page = row.id
+            })
+            SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
+        } else if (shown == null) WorkspaceStartPage(if (offline) emptyList() else rows, controller.userId, now,
             icon = { icons?.image(it.templateIcon) }, onOpen = { selection.page = it.id },
             onFind = if (batch.selecting) null else ({ searchOpen = true }))
         else key(shown.id) {
@@ -412,12 +428,13 @@ internal fun WorkspaceScreen(
                 WorkspaceActions(controller, detail, detail.current(shown), now, icons?.image(shown.templateIcon), onChat,
                     dashboard = { version -> visit { dashboard(shown, version) } },
                     // The list and its selection stay beside the page, and Back ends the selection first.
-                    dismiss = { if (split && batch.selecting) batch.end() else selection.page = null },
-                    selection, asPage = true, beside = split, onAttach = onAttach, onDebug = onDebug)
+                    dismiss = { if (split && ownList && batch.selecting) batch.end() else selection.page = null },
+                    selection, asPage = true, beside = split && !covers, onAttach = onAttach, onDebug = onDebug)
                 SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
             }
         }
     })
+    if (whole) return
     BatchReviews(batch, now)
     if (unavailable) AlertDialog(onDismissRequest = { unavailable = false },
         title = { Text(stringResource(R.string.ws_template_unavailable), style = CoderTheme.type.heading) },
@@ -435,7 +452,8 @@ internal fun WorkspaceScreen(
         val row = rows.firstOrNull { it.id == selection.actions }
         if (row?.templateLoaded != true || error != null) LaunchedEffect(selection.actions) { selection.actions = null }
         else WorkspaceActions(controller, null, row, now, icons?.image(row.templateIcon), onChat,
-            dashboard = { version -> visit { dashboard(row, version) } }, dismiss = { selection.actions = null }, selection, onAttach = onAttach)
+            dashboard = { version -> visit { dashboard(row, version) } }, dismiss = { selection.actions = null }, selection, onAttach = onAttach,
+            onTerminal = { onTake(row) })
     }
 }
 

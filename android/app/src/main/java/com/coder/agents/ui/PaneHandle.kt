@@ -69,6 +69,15 @@ internal class PaneWidths(private val prefs: SharedPreferences? = null, account:
         prefs?.edit { putBoolean(hiddenKey, listHidden) }
     }
 
+    /** Whether the places and the figure show at the side. Belongs to the device. */
+    var railOpen by mutableStateOf(prefs?.getBoolean("railOpen", true) != false)
+        private set
+
+    fun toggleRail() {
+        railOpen = !railOpen
+        prefs?.edit { putBoolean("railOpen", railOpen) }
+    }
+
     operator fun get(panel: Boolean): Dp? = if (panel) chat else list
     operator fun set(panel: Boolean, width: Dp?) { if (panel) chat = width else list = width }
 

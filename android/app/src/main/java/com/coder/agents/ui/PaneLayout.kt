@@ -4,8 +4,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 private val railMinWidth = 88.dp
-private val railEndInset = 16.dp
-private val railEndInsetMin = 4.dp
+internal val sideColumnWidth = 56.dp
 internal val railThreshold = 600.dp
 private val paneGap = 12.dp
 private val paneMinWidth = 220.dp
@@ -15,15 +14,35 @@ internal data class PaneHinge(val start: Dp, val end: Dp, val horizontal: Boolea
 /** [range] is null where a fold decides the split. */
 internal data class PaneSplit(val first: Dp, val gap: Dp, val stacked: Boolean = false, val range: ClosedRange<Dp>? = null)
 
-internal data class RailMetrics(val width: Dp, val endInset: Dp)
-
-internal fun railLayout(windowWidth: Dp, label: Dp): RailMetrics {
+/** The rail keeps room for two panes and the column at the end. */
+internal fun railWidth(windowWidth: Dp, label: Dp): Dp {
     // The widest label, Automations, measures 5.93 em in Geist Medium.
     val desired = (label * 6 + 8.dp).coerceAtLeast(railMinWidth)
-    val paneSpace = paneMinWidth * 2 + paneGap
-    val endInset = (windowWidth - paneSpace - desired).coerceIn(railEndInsetMin, railEndInset)
-    val width = desired.coerceAtMost(windowWidth - paneSpace - endInset).coerceAtLeast(railMinWidth)
-    return RailMetrics(width, endInset)
+    return desired.coerceAtMost(windowWidth - paneMinWidth * 2 - paneGap - sideColumnWidth).coerceAtLeast(railMinWidth)
+}
+
+// Larger than in the phone's bar. The left side is just past the window's edge, and both eyes are well in view.
+internal const val peekScale = 1.4f
+private val peekStart = (-26).dp
+private val peekSink = 21.dp
+
+/**
+ * The figure that looks over the window's bottom edge. [start] is where its frame begins and [sink] how far
+ * the frame goes below the edge. The body, the part that shows, begins at [bodyStart] and ends at the edge.
+ */
+internal data class FigurePlace(val start: Dp, val sink: Dp, val bodyStart: Dp, val bodyWidth: Dp, val bodyHeight: Dp)
+
+/**
+ * Null where the rail's own [content] needs the room. [top] and [bottom] are the rail's insets, and [buttons]
+ * is the height of the system's buttons, which the figure stands on because they take the taps.
+ */
+internal fun railFigure(windowHeight: Dp, top: Dp, bottom: Dp, buttons: Dp, content: Dp, needsYou: Boolean): FigurePlace? {
+    fun height(risen: Boolean) = (figureFrame.height - figureBody(risen).top.dp) * peekScale - peekSink
+    // Always with the room to rise, or the figure would leave when a chat needs the user.
+    if (windowHeight - top - content < maxOf(bottom, buttons + height(risen = true))) return null
+    val body = figureBody(needsYou)
+    val bodyStart = (peekStart + body.left.dp * peekScale).coerceAtLeast(0.dp)
+    return FigurePlace(peekStart, peekSink, bodyStart, peekStart + body.right.dp * peekScale - bodyStart, height(needsYou))
 }
 
 internal fun paneSplit(

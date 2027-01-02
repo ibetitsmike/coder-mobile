@@ -49,7 +49,10 @@ internal fun NewChatLayout(
 ) {
     Column(Modifier.fillMaxSize().screenInsets()) {
         TopAppBar(windowInsets = WindowInsets(0), navigationIcon = {
-            BackButton(onBack, enabled = backEnabled)
+            Row {
+                LocalShowList.current?.let { ShowListButton(it) }
+                BackButton(onBack, enabled = backEnabled)
+            }
         }, title = {
             Column {
                 Text(stringResource(R.string.new_chat), style = CoderTheme.type.barTitle)

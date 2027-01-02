@@ -47,10 +47,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import com.coder.agents.R
 import com.coder.agents.automations.AutomationRef
-import com.coder.agents.chats.ChatAction
-import com.coder.agents.chats.ChatDiff
 import com.coder.agents.chats.ChatStatus
-import com.coder.agents.chats.pullRequest
 import com.coder.agents.conversation.*
 import com.coder.agents.git.GitPanel
 import com.coder.agents.ui.theme.CoderTheme
@@ -151,8 +148,6 @@ internal fun ConversationRoute(feed: ConversationFeed, onBack: () -> Unit, actio
                         onPanel = if (chat == null) null else ::togglePanel, panelOpen = panelContent != null, unread = unread,
                         writing = writing && imeVisible,
                         onActions = if (chat != null && feed.id !in actions.pending) ({ actions.show(feed.id) }) else null,
-                        onPullRequest = if (width >= railThreshold && panelContent == null && chat != null && feed.id !in actions.pending)
-                            ({ actions.show(feed.id, ChatAction.ViewPullRequest) }) else null,
                         onWorkspace = {
                             focus.clearFocus()
                             openWorkspace = view.record?.workspaceId
@@ -195,14 +190,13 @@ private fun statusAnnouncement(chatId: String?, status: ChatStatus?): String? {
 @Composable
 internal fun ConversationScreen(view: ConversationView, onBack: (() -> Unit)?, onRetry: () -> Unit, onOlder: () -> Unit,
     onPanel: (() -> Unit)? = null, panelOpen: Boolean = false, unread: Int = 0, onList: (() -> Unit)? = null,
-    feed: ConversationFeed? = null, offline: Boolean = false, onActions: (() -> Unit)? = null, onPullRequest: (() -> Unit)? = null,
+    feed: ConversationFeed? = null, offline: Boolean = false, onActions: (() -> Unit)? = null,
     onWorkspace: () -> Unit = {}, writing: Boolean = false, composer: @Composable () -> Unit) {
     val colors = CoderTheme.colors
     val type = CoderTheme.type
     // Keep composition in reading order. LazyColumn clamps the initial index to the last item.
     val thread = rememberLazyListState(initialFirstVisibleItemIndex = Int.MAX_VALUE)
     val threadState = rememberSaveableStateHolder()
-    val links = view.record?.summary?.diffs.orEmpty().filter { it.pullRequest != null }
     Column(Modifier.fillMaxSize().screenInsets()) {
         TopAppBar(
             modifier = Modifier.givesWay(writing, chatHeader),
@@ -222,15 +216,17 @@ internal fun ConversationScreen(view: ConversationView, onBack: (() -> Unit)?, o
                 } else if (onBack != null) BackButton(onBack)
             },
             actions = {
-                if (onPullRequest != null && links.isNotEmpty()) PullRequestButton(links, onPullRequest)
-                if (onPanel != null) IconButton(onClick = { onPanel() },
+                val wide = LocalWideHeader.current != null
+                val panelLabel = stringResource(if (panelOpen) R.string.git_close else R.string.git_open)
+                if (!wide && onPanel != null) IconButton(onClick = { onPanel() },
                     colors = if (panelOpen) IconButtonDefaults.iconButtonColors(containerColor = colors.surfaceSelected,
                         contentColor = colors.contentPrimary) else IconButtonDefaults.iconButtonColors()) {
-                    Icon(painterResource(R.drawable.ic_git_panel), stringResource(if (panelOpen) R.string.git_close else R.string.git_open))
+                    Icon(painterResource(R.drawable.ic_git_panel), panelLabel)
                 }
                 if (onActions != null) IconButton(onClick = onActions) {
                     Icon(painterResource(R.drawable.ic_more), stringResource(R.string.action_more))
                 }
+                if (wide && onPanel != null) RoundButton(R.drawable.ic_git_panel, panelLabel, onClick = onPanel)
             },
             title = {
                 Column {
@@ -296,19 +292,6 @@ internal fun ConversationScreen(view: ConversationView, onBack: (() -> Unit)?, o
             }
         }
         composer()
-    }
-}
-
-@Composable
-private fun PullRequestButton(links: List<ChatDiff>, onClick: () -> Unit) {
-    val colors = CoderTheme.colors
-    val label = pullRequestLabel(links) ?: stringResource(R.string.action_pull_request)
-    val description = stringResource(R.string.action_view_pull_request)
-    TextButton(onClick, Modifier.semantics { contentDescription = "$description, $label" },
-        contentPadding = PaddingValues(horizontal = 8.dp)) {
-        Icon(painterResource(R.drawable.ic_pull_request), null, Modifier.size(16.dp), tint = colors.contentSecondary)
-        Text(label, Modifier.padding(start = 4.dp).clearAndSetSemantics {}, style = CoderTheme.type.label,
-            color = colors.contentSecondary, maxLines = 1)
     }
 }
 

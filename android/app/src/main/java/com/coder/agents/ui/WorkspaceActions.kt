@@ -68,6 +68,8 @@ internal fun WorkspaceActions(
     beside: Boolean = false,
     onAttach: ((Workspace) -> Unit)? = null,
     onDebug: ((String) -> Unit)? = null,
+    /** Before the menu opens the terminal, which may need another page to leave. */
+    onTerminal: () -> Unit = {},
 ) {
     val colors = CoderTheme.colors
     val title = stringResource(R.string.ws_actions)
@@ -134,6 +136,7 @@ internal fun WorkspaceActions(
             terminalAgent?.let { agent ->
                 ActionRow(R.drawable.ic_tool_terminal, R.string.ws_open_terminal) {
                     dismiss()
+                    onTerminal()
                     controller.openTerminal(row, agent, terminalTitle)
                 }
             }
