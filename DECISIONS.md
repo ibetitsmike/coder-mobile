@@ -3884,7 +3884,7 @@ again after it.
 **The column** at the right edge has the picture, which opens the panel, then for an open
 chat its workspace and "Share", and at the bottom a button that creates what the list holds,
 for those who may. The chat's header keeps the title, the status, the workspace with its
-menu, the three dots and the button of the inspector.
+menu, the three dots and the button of the inspector (P137 replaces it while the panel is open).
 
 On the open Duo the system draws the clock and the signs at the top of this column
 (`toolbarVerticalBehavior`), which O5 had turned off.
@@ -3927,3 +3927,35 @@ On the open Duo the system draws the clock and the signs at the top of this colu
   one sender.
 - The demo's Delete is left out: the API has no request that deletes a chat's file.
 - "Quick Look" in a file's menu is now "View".
+
+### P137 iPad and the open Duo: the panel is a card in the place of the list (2027-01-02)
+
+The product owner drew the chat with its panel anew (P134 has the rest of the wide layout).
+
+- **Place:** the open panel takes the place of the list and the rail. An arrow before the
+  chat's title closes it, and both come back as they were. The arrow has the unread count of
+  the hidden list. The button of the panel is gone meanwhile.
+- **Three panes:** a window with 360 pt each for list, chat and panel, beside rail and column,
+  keeps the list. There the button stays and there is no arrow. The rail counts also while it
+  is closed.
+- **Width:** the user can drag the edge while chat and panel keep 360 pt each. In a smaller
+  window each has half. Nothing lies dimmed under the panel any more.
+- **Full size** covers the chat, ends typing in the message field and takes the chat out of
+  the Tab key. A terminal keeps its keyboard.
+- **Tabs** are chips: Overview, Git, Terminal, Preview. The round + has more terminals, apps,
+  ports and full size. The first tab is called Overview on the phone too. One terminal shows
+  its name, from two on there are capsules.
+- **Overview** has project, workspace and cost, then a row each for automations, repositories,
+  branches, subagents and attachments. A row opens its page in the card. Holding a row moves
+  it. The summary stands at the end. A count is missing while the server has not told all.
+- **Back:** a project or a workspace opened from a chat lies over the chat. Back leads to the
+  chat with its draft and the panel as it was, also after folding, and on the phone. If the
+  chat was archived meanwhile or another row was chosen, Back leads to the list. The phone's
+  sheet has no row for the project.
+- **Git** lists the files. A file opens the diffs of all files at its place. This differs from
+  the web, which shows all diffs at once. The page closes when its file has no changes any more.
+- **Commit** writes into the message field and focuses it. In wide windows the panel stays and
+  full size ends. On the phone the sheet closes.
+- **Folding** turns the panel into the phone's sheet and back with its tab and page, and closes
+  the keyboard over it. A page of Overview is its open section there.
+- **A project's page** has two columns only where each has 280 pt, more with larger text.
