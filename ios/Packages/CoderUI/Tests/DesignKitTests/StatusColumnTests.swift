@@ -34,11 +34,3 @@ struct StatusColumnTests {
         #expect(StatusColumn.resolve(windowWidth: 1210, leading: 0, trailing: 0, occlusions: []) == StatusColumn())
     }
 }
-
-@Suite("CardPosition")
-struct CardPositionTests {
-    @Test func rowsKnowTheirEdgeOfTheCard() {
-        #expect(CardPosition.positions(of: ["a"]) == ["a": .only])
-        #expect(CardPosition.positions(of: ["a", "b", "c"]) == ["a": .first, "b": .middle, "c": .last])
-    }
-}

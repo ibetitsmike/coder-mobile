@@ -668,9 +668,40 @@ It stands beside the figure's eyes.
   change the number at once, also for a chat that the list does not show.
 - Screen readers say it with the tab, as in "Agents, 1 needs you".
 
-**The header** is the same on the four pages: the title, then search, filter and
-the profile picture. A page has search and filter only where the app can do it, so
+**The header** is the same on the four pages since 2027-01-02 (product owner): the short
+logo, which is the C and the block of the wordmark, the title, then search and filter in one
+pill and the profile picture in a round button. Without room the logo goes first, then the
+title gets smaller, then it is cut. In the demo the badge takes the logo's place. A page has search and filter only where the app can do it, so
 Projects has the picture alone.
+
+**The lists** have no cards since 2027-01-02 (product owner). Rows lie flat on the page,
+without lines, in groups with a label in capitals. A pressed or chosen row gets a soft fill.
+The search sheet, the start page of wide windows and the other cards of a project's page stay.
+The cards of chats on the start page have the row in them.
+
+- A chat has its symbol, the title, and one line: the project, the pull request with its
+  lines, then the last message, which is cut first. An error is red. Nothing stands at the
+  end of a row. Screen readers still say the time.
+- The blue dot of an unread chat takes the place of the check mark. A chat that works, has
+  failed or is paused keeps its symbol and gets the dot at its corner.
+- A chat that needs the user has the dot too, and once read its own symbol in orange. Its
+  line starts with "Needs you" unless the text already is the question ("Asked: ...").
+- A workspace has a tile with its template's icon or the first two letters of the template's
+  name, and one line with the status, the last use while it does not run, and "Outdated" or
+  "Dormant". In a narrow list only the sign of "Outdated" stays. The template's name and the
+  error of a build are on its page and in what screen readers say.
+- A button with two bubbles at the end opens the agent chat of a workspace. The start and
+  stop button that the closed Duo had there is gone. Swipes and the row's menu have both.
+- A project has its tile, and one line with what needs the user or works, the unread and all
+  chats, and a sign when it is shared. Description, members and last activity are on its page
+  and in what screen readers say.
+- An automation has a check for an accepted run, a red warning for a failed one, a pause, an
+  orange warning when it gets no more events, or else a clock. Its line has the schedule and the last run. The time zone is there only when it is
+  not the device's. The rest is on its page and in what screen readers say.
+- The chats on a project's page are the rows of Agents. Their cost is in the chat, and
+  screen readers say it with the row.
+- Times are short: "59m", "5hr", days up to "30d", then the date. At the largest text sizes
+  the lines wrap, and a message stops after eight lines.
 
 On Android the filters of the list also apply to a search. The address of a pull
 request in the field finds its chats (`diff_url` of the web), without a filter of
@@ -719,6 +750,8 @@ On iOS:
 
 - On the closed Duo the header has no room for the title, so it is the large title
   below the header there.
+- An iPad window below 700 pt has the same bar at the bottom as an iPhone (product owner,
+  2027-01-02), also where the system would put the tabs at the top.
 - On the closed Duo the system's bar shrinks while the user scrolls down, to the open tab and
   the button that creates. On other phones it stays whole.
 - Search and filter stand together, and the search field opens below the header.
@@ -765,10 +798,7 @@ an unfolded phone and on a tablet in both directions.
   workspace is opened, and an unfinished new automation comes back with "New automation".
 - The list has its title and a pill with search and filter. "Search or jump to" is a button in
   the open search field, because the design has no place for it. Projects has a search by name.
-- A row of a project has its name, its chats, the sign for a shared project, and at the end the
-  unread chats. The pin and the sign for a project that needs you stay, or a wide window would
-  hide what the phone shows. The number of automations from the design is not there, because
-  the list does not get it.
+- The rows are the ones of the phone.
 - The column at the right has the picture with the account panel, a pill with the workspace and
   Share when the open chat has them, and at its foot the button that creates what the place
   lists. It is not there for someone who may not create.
@@ -3879,18 +3909,17 @@ screens 29 and 30). The layout still goes by size class and width, never by devi
 - The labels keep their size with large text, as in the phone's bar. Holding one shows it
   large. In a low window the places move up, then they scroll.
 
-**The list** has a large title, and search and filter in a pill beside it. The groups are
-outlined cards.
+**The list** has a large title, without the logo, and search and filter in a pill beside it.
+Its rows are the phone's (O19), and the chosen one is filled.
 
 - The search field opens below the title. It ends with the button for "Search or jump to",
   which had its place in the top bar. Cmd K stays.
 - The lists have the phone's groups, so the tabs of Projects, the states of Workspaces and
   the filter for paused automations are gone. A status from the filter sheet of Workspaces
   brings its chips back, as on the phone.
-- Projects can be searched by name here. A row has the name and below it the number of the
-  user's own chats, the automations and a sign for a shared project. The server tells only
-  the own chats. Automations are counted only when the whole list was read without a filter.
-  What is unread, works or needs the user stands at the end of the row.
+- Projects can be searched by name here. A row also has the number of automations, on iOS
+  only. The server tells only the user's own chats. Automations are counted only when the
+  whole list was read without a filter.
 - Dragging the divider to the left edge, or the shortcut, hides the list. Then the rail shows
   in any case. Its top button, with the unread count, and a tap on a place bring the list back.
 

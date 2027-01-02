@@ -176,6 +176,12 @@ public final class ProjectPageModel {
         return cache.state(key).isFetching ? .loading : nil
     }
 
+    /// The row does not show the cost; screen readers say it (DECISIONS O19).
+    func spokenCost(for chat: Chat) -> [String] {
+        guard case .value(let total, let note) = costBadge(for: chat) else { return [] }
+        return ["\(total), \(note.accessibilityLabel)", note.message]
+    }
+
     /// Observes a row's cost while the calling task runs.
     public func observeCost(of chat: Chat) async {
         guard showsCost else { return }

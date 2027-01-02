@@ -53,37 +53,68 @@ public struct ChatStatusAppearance: Equatable, Sendable {
 public struct ChatStatusGlyph: View {
     private let appearance: ChatStatusAppearance
     private let size: CGFloat
+    private let isInList: Bool
     @Environment(\.isStatusStale) private var isStatusStale
 
-    public init(_ status: ChatStatus, size: CGFloat = 20) {
+    /// The rows of the lists have a gray spinner, a pause in outlines and the figure in amber (DECISIONS O19).
+    public init(_ status: ChatStatus, size: CGFloat = 20, isInList: Bool = false) {
         appearance = ChatStatusAppearance(status)
         self.size = size
+        self.isInList = isInList
     }
 
     public var body: some View {
         let staleSpinner = isStatusStale && appearance.glyph == .spinner
         let displayedAppearance = staleSpinner ? ChatStatusAppearance(.waiting) : appearance
-        let accessibilityLabel = displayedAppearance.glyph == .agents ? DK.string("chat.status.needsYou") : displayedAppearance.label
         return Group {
             switch displayedAppearance.glyph {
-            case .spinner: WorkingSpinner(color: displayedAppearance.color, size: size)
+            case .spinner: WorkingSpinner(color: isInList ? CoderColor.contentSecondary : displayedAppearance.color, size: size)
             case .checkmark: symbol("checkmark", color: displayedAppearance.color)
+            case .pause where isInList: PauseGlyph(size: size).foregroundStyle(displayedAppearance.color)
             case .pause: symbol("pause", color: displayedAppearance.color)
             case .agents:
                 Image("coder.agents", bundle: .main).resizable().scaledToFit()
-                    .foregroundStyle(displayedAppearance.color).frame(width: size * 0.9, height: size * 0.9)
+                    .foregroundStyle(isInList ? CoderColor.warning : displayedAppearance.color).frame(width: size * 0.9, height: size * 0.9)
             case .triangle: symbol("exclamationmark.triangle", color: displayedAppearance.color)
             }
         }
         .frame(width: size, height: size)
         .accessibilityElement()
-        .accessibilityLabel(staleSpinner ? DK.string("chat.status.wasWorking") : accessibilityLabel)
+        .accessibilityLabel(staleSpinner ? DK.string("chat.status.wasWorking") : Self.label(displayedAppearance))
+    }
+
+    /// What screen readers say for the glyph.
+    public static func label(_ status: ChatStatus) -> String { label(ChatStatusAppearance(status)) }
+
+    private static func label(_ appearance: ChatStatusAppearance) -> String {
+        appearance.glyph == .agents ? DK.string("chat.status.needsYou") : appearance.label
     }
 
     private func symbol(_ name: String, color: Color) -> some View {
         Image(systemName: name)
             .font(.system(size: size * 0.8, weight: .regular))
             .foregroundStyle(color)
+    }
+}
+
+/// Lucide's pause, two rounded outlines.
+public struct PauseGlyph: View {
+    let size: CGFloat
+
+    public init(size: CGFloat = 20) {
+        self.size = size
+    }
+
+    public var body: some View {
+        Path { path in
+            for x in [5.0, 14.0] {
+                path.addRoundedRect(in: CGRect(x: x, y: 3, width: 5, height: 18), cornerSize: CGSize(width: 1, height: 1))
+            }
+        }
+        .applying(CGAffineTransform(scaleX: size / 24, y: size / 24))
+        .stroke(lineWidth: size * 2 / 24)
+        .frame(width: size, height: size)
+        .accessibilityHidden(true)
     }
 }
 

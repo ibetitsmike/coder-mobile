@@ -10,6 +10,9 @@ public struct ProjectPageView: View {
     let onOpenChat: (Chat) -> Void
     /// "New Chat in Project": the app opens screen 09 with the project set.
     let onNewChat: ((ChatProject) -> Void)?
+    /// A chat as the Agents list shows it, from that feature. The texts are
+    /// for screen readers.
+    let chatRow: (Chat, [String]) -> AnyView
     /// The chat actions menu content for a row, from the Agents feature.
     let chatMenu: ((Chat) -> AnyView)?
     /// Opens an automation in its own place. Nil where the deployment has none.
@@ -55,6 +58,7 @@ public struct ProjectPageView: View {
         model: ProjectPageModel,
         onOpenChat: @escaping (Chat) -> Void,
         onNewChat: ((ChatProject) -> Void)?,
+        chatRow: @escaping (Chat, [String]) -> AnyView,
         chatMenu: ((Chat) -> AnyView)? = nil,
         onOpenAutomation: ((Automation) -> Void)? = nil,
         isOffline: Bool = false,
@@ -64,6 +68,7 @@ public struct ProjectPageView: View {
         self.model = model
         self.onOpenChat = onOpenChat
         self.onNewChat = onNewChat
+        self.chatRow = chatRow
         self.chatMenu = chatMenu
         self.onOpenAutomation = onOpenAutomation
         self.isOffline = isOffline
@@ -449,7 +454,7 @@ public struct ProjectPageView: View {
     }
 
     private var searchResults: some View {
-        CardBlock(title: model.search.resultCountText ?? L10n.string("chats.title")) {
+        ChatBlock(title: model.search.resultCountText ?? L10n.string("chats.title")) {
             if let results = model.search.results {
                 if results.isEmpty {
                     VStack(spacing: CoderMetrics.space8) {
@@ -480,11 +485,11 @@ public struct ProjectPageView: View {
         VStack(alignment: .leading, spacing: CoderMetrics.space24) {
             let pinned = model.pinnedChats
             if !pinned.isEmpty {
-                CardBlock(title: L10n.string("chats.pinned")) {
+                ChatBlock(title: L10n.string("chats.pinned")) {
                     chatRows(pinned)
                 }
             }
-            CardBlock(title: L10n.string("chats.title")) {
+            ChatBlock(title: L10n.string("chats.title")) {
                 if let chats = model.chats {
                     let rows = model.unpinnedChats
                     if chats.isEmpty {
@@ -515,24 +520,19 @@ public struct ProjectPageView: View {
     }
 
     private var chatPlaceholders: some View {
-        ForEach(0..<3, id: \.self) { index in
-            if index > 0 { CardDivider() }
-            ProjectChatRowPlaceholder()
+        ForEach(0..<3, id: \.self) { _ in
+            FlatRowPlaceholder(markSize: 20)
+                .padding(.horizontal, CoderMetrics.space12)
+                .padding(.vertical, 10)
         }
     }
 
     @ViewBuilder private func chatRows(_ chats: [Chat]) -> some View {
-        ForEach(Array(chats.enumerated()), id: \.element.id) { index, chat in
-            if index > 0 { CardDivider() }
+        ForEach(chats) { chat in
             Button { onOpenChat(chat) } label: {
-                ProjectChatRow(
-                    chat: chat,
-                    ownerLabel: model.ownerLabel(for: chat),
-                    cost: model.costBadge(for: chat)
-                )
-                .contentShape(Rectangle())
+                chatRow(chat, [model.ownerLabel(for: chat)] + model.spokenCost(for: chat))
             }
-            .buttonStyle(.plain)
+            .buttonStyle(FlatRowButtonStyle(hasInsets: true))
             .task(id: model.showsCost ? chat.costTreeID : nil) { await model.observeCost(of: chat) }
             .contextMenu {
                 if let chatMenu { chatMenu(chat) }
@@ -569,6 +569,19 @@ struct CardBlock<Content: View>: View {
                 .background(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(CoderColor.surfaceSecondary))
                 .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous).strokeBorder(CoderColor.border))
                 .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+        }
+    }
+}
+
+/// A titled group of chats, which lie flat on the page as in the Agents list.
+struct ChatBlock<Content: View>: View {
+    let title: String
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            ListHeadingText(title).padding(.horizontal, CoderMetrics.space12).padding(.bottom, 5)
+            content
         }
     }
 }
@@ -697,83 +710,5 @@ struct DetailRow: View {
         .padding(.vertical, dynamicTypeSize.isAccessibilitySize ? CoderMetrics.space8 : 0)
         .frame(minHeight: CoderMetrics.rowMinHeight - 8)
         .accessibilityElement(children: .combine)
-    }
-}
-
-/// A project chat: status, title, the primary diff status's pull request
-/// icon and the owner (`ProjectChatRow.tsx:172-195`). No subtitle, time or
-/// unread dot. When the title does not fit beside the metadata, the
-/// metadata moves under it, as on screen 16.
-struct ProjectChatRow: View {
-    let chat: Chat
-    let ownerLabel: String
-    var cost: ProjectPageModel.CostBadge?
-
-    var body: some View {
-        ViewThatFits(in: .horizontal) {
-            HStack(spacing: CoderMetrics.space12) {
-                ChatStatusGlyph(chat.shownStatus)
-                if chat.asksWhileWorking { OpenQuestionGlyph() }
-                title.fixedSize(horizontal: true, vertical: false)
-                Spacer(minLength: 0)
-                metadata(avatarSize: 26)
-            }
-            HStack(spacing: CoderMetrics.space12) {
-                ChatStatusGlyph(chat.shownStatus)
-                if chat.asksWhileWorking { OpenQuestionGlyph() }
-                VStack(alignment: .leading, spacing: CoderMetrics.space4) {
-                    title
-                    HStack(spacing: CoderMetrics.space8) { metadata(avatarSize: 20) }
-                }
-                Spacer(minLength: 0)
-            }
-            .padding(.vertical, CoderMetrics.space8)
-        }
-        .padding(.horizontal, CoderMetrics.space16)
-        .frame(minHeight: CoderMetrics.rowMinHeight)
-    }
-
-    private var title: some View {
-        Text(verbatim: chat.title)
-            .coderTextStyle(.rowTitle)
-            .foregroundStyle(CoderColor.contentPrimary)
-            .lineLimit(1, atAccessibilitySizes: 3)
-    }
-
-    @ViewBuilder private func metadata(avatarSize: CGFloat) -> some View {
-        if chat.shownStatus == .requiresAction { NeedsYouBadge() }
-        if let indicator = PullRequestIndicator(diffStatus: chat.diffStatus) {
-            PullRequestGlyph(indicator)
-        }
-        switch cost {
-        case .loading:
-            Capsule().fill(CoderColor.surfaceTertiary).frame(width: 40, height: 12)
-                .accessibilityHidden(true)
-        case .value(let total, let note):
-            ChatCostValue(total: total, note: note, style: .badge)
-        case nil:
-            EmptyView()
-        }
-        AvatarView(name: ownerName, size: avatarSize)
-            .accessibilityHidden(false)
-            .accessibilityLabel(ownerLabel)
-    }
-
-    private var ownerName: String {
-        [chat.ownerName, chat.ownerUsername].compactMap { $0 }.first { !$0.isEmpty } ?? "?"
-    }
-}
-
-struct ProjectChatRowPlaceholder: View {
-    var body: some View {
-        HStack(spacing: CoderMetrics.space12) {
-            Circle().fill(CoderColor.surfaceTertiary).frame(width: 20, height: 20)
-            Capsule().fill(CoderColor.surfaceTertiary).frame(width: 180, height: 12)
-            Spacer()
-        }
-        .padding(.horizontal, CoderMetrics.space16)
-        .frame(minHeight: CoderMetrics.rowMinHeight)
-        .redacted(reason: .placeholder)
-        .accessibilityHidden(true)
     }
 }
