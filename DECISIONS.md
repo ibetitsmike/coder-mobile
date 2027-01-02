@@ -795,10 +795,7 @@ an unfolded phone and on a tablet in both directions.
   workspace is opened, and an unfinished new automation comes back with "New automation".
 - The list has its title and a pill with search and filter. "Search or jump to" is a button in
   the open search field, because the design has no place for it. Projects has a search by name.
-- A row of a project has its name, its chats, the sign for a shared project, and at the end the
-  unread chats. The pin and the sign for a project that needs you stay, or a wide window would
-  hide what the phone shows. The number of automations from the design is not there, because
-  the list does not get it.
+- The rows are the ones of the phone.
 - The column at the right has the picture with the account panel, a pill with the workspace and
   Share when the open chat has them, and at its foot the button that creates what the place
   lists. It is not there for someone who may not create.
