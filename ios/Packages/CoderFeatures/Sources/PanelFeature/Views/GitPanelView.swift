@@ -72,6 +72,7 @@ struct GitPanelView: View {
             }
             .background(CoderColor.surfacePrimary)
         }
+        .panelPage { model.openFile = nil }
     }
 
     /// The inline files when they show unified: a collection view keeps the

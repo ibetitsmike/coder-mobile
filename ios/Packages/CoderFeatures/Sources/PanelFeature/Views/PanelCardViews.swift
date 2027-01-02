@@ -141,7 +141,13 @@ struct PanelPageHeader<Trailing: View>: View {
             trailing
         }
         .padding(.horizontal, CoderMetrics.space12)
-        .accessibilityAction(.escape, onBack)
+    }
+}
+
+extension View {
+    /// VoiceOver's scrub leaves the page from any of its rows.
+    func panelPage(onBack: @escaping () -> Void) -> some View {
+        accessibilityElement(children: .contain).accessibilityAction(.escape, onBack)
     }
 }
 

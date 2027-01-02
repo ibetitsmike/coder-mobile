@@ -38,9 +38,12 @@ struct OverviewCards: View {
         let shown = order.filter(overview.visibleSections.contains)
         VStack(spacing: 0) {
             if let page = panel.overviewPage, shown.contains(page) {
-                PanelPageHeader(title: title(page, overview: overview), onBack: { panel.overviewPage = nil }) {}
-                scroll { self.page(page, overview: overview) }
-                    .id(page)
+                VStack(spacing: 0) {
+                    PanelPageHeader(title: title(page, overview: overview), onBack: { panel.overviewPage = nil }) {}
+                    scroll { self.page(page, overview: overview) }
+                        .id(page)
+                }
+                .panelPage { panel.overviewPage = nil }
             } else {
                 scroll {
                     facts
