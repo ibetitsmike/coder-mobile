@@ -775,9 +775,9 @@ an unfolded phone and on a tablet in both directions.
   place: for Agents New chat and up to two chats that wait for an answer, else the two newest,
   for Workspaces the four used last. From another place Back leads to Agents.
 - A terminal, the files of a workspace, a new workspace and the form of an automation take the
-  whole room beside the rail. Another place puts its list beside them. A row replaces them: a
-  terminal keeps running until another workspace is opened, and an unfinished new automation
-  comes back with "New automation".
+  whole room beside the rail when they open. A tap on a place, also on the one that shows,
+  puts its list beside them. A row replaces them: a terminal keeps running until another
+  workspace is opened, and an unfinished new automation comes back with "New automation".
 - The list has its title and a pill with search and filter. "Search or jump to" is a button in
   the open search field, because the design has no place for it. Projects has a search by name.
 - A row of a project has its name, its chats, the sign for a shared project, and at the end the
