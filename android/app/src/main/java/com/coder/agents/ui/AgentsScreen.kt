@@ -1435,7 +1435,7 @@ internal fun ChatItem(row: ChatSummary, now: Instant, onChat: (String) -> Unit, 
         else -> row.summary?.takeIf { it.isNotBlank() }
     }
     val content = ChatRowData(row.title, status, label, activity, relativeTime(row.updatedAt, now), row.unread,
-        if (row.additions > 0 || row.deletions > 0) lineCountsText(row.additions, row.deletions) else null,
+        if (row.additions > 0 || row.deletions > 0) lineCountsText(row.additions, row.deletions, bright = true) else null,
         row.openPr, row.mergedPr, row.projectId?.takeIf { showsProject && row.parentId == null }?.let { LocalProjectName.current(it) }, cost = cost, costNote = costNote, shared = row.shared,
         hasOpenQuestion = row.hasOpenQuestion && !wasWorking)
     val description = content.description()

@@ -23,6 +23,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -31,6 +32,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import com.coder.agents.R
 import com.coder.agents.ui.theme.CoderTheme
@@ -107,7 +109,7 @@ internal fun WorkspaceRow(row: WorkspaceRowData, now: Instant, modifier: Modifie
                     if (row.favorite) Icon(painterResource(R.drawable.ic_star), null, Modifier.size(14.dp))
                     if (!row.templateLoaded) Icon(painterResource(R.drawable.ic_warning), null, Modifier.size(14.dp), tint = colors.contentWarning)
                 }
-                StatusLine(row, now)
+                StatusLine(row, now, largeText)
             }
         }
         if (onChat != null) {
@@ -123,33 +125,55 @@ internal fun WorkspaceRow(row: WorkspaceRowData, now: Instant, modifier: Modifie
 }
 
 @Composable
-private fun StatusLine(row: WorkspaceRowData, now: Instant) {
+private fun StatusLine(row: WorkspaceRowData, now: Instant, wraps: Boolean) {
     val colors = CoderTheme.colors
     val style = CoderTheme.type.listSupporting
     val badge = badgeColors(workspaceBadge(row.status))
+    val content = if (row.status == BuildStatus.Running) colors.contentSuccess else badge.content
     val used = row.lastUsed?.takeIf { row.status != BuildStatus.Running && !row.status.changing }
     // Each part ends with its dot, so that a line never starts with one.
     fun dot(more: Boolean) = if (more) " ·" else ""
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), itemVerticalAlignment = Alignment.CenterVertically) {
+    @Composable
+    fun text(text: String, modifier: Modifier = Modifier) = Text(text, modifier, style = style, color = colors.contentSecondary,
+        maxLines = if (wraps) Int.MAX_VALUE else 1, overflow = TextOverflow.Ellipsis)
+    val parts: @Composable () -> Unit = {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(16.dp).background(badge.surface, CircleShape), contentAlignment = Alignment.Center) {
                 val works = !row.stale && row.status.changing && row.status != BuildStatus.Pending && row.status != BuildStatus.Starting
-                if (works) CoderSpinner(size = 10.dp, tint = badge.content, label = null)
-                else Box(Modifier.size(8.dp).background(badge.content, CircleShape))
+                if (works) CoderSpinner(size = 10.dp, tint = content, label = null)
+                else Box(Modifier.size(8.dp).background(content, CircleShape))
             }
-            Text(row.status.text(), Modifier.padding(start = 6.dp), style = style.copy(fontWeight = FontWeight.Medium), color = badge.content)
-            Text(dot(used != null || row.note != null), style = style, color = colors.contentSecondary, softWrap = false)
+            Text(row.status.text(), Modifier.padding(start = 6.dp), style = style.copy(fontWeight = FontWeight.Medium), color = content)
+            text(dot(used != null || row.note != null))
         }
-        if (used != null) Text(lastUse(used, now) + dot(row.note != null), style = style, color = colors.contentSecondary)
-        if (row.note != null) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(stringResource(row.note), style = style, color = colors.contentSecondary)
-            if (row.note == R.string.ws_filter_outdated) Icon(painterResource(R.drawable.ic_info), null, Modifier.size(14.dp), tint = colors.contentSecondary)
-        }
+        if (used != null) text(shortAge(used, now) + dot(row.note != null))
+        if (row.note == R.string.ws_filter_outdated) OutdatedNote { text(stringResource(row.note)) }
+        else if (row.note != null) text(stringResource(row.note))
+    }
+    if (wraps) FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), itemVerticalAlignment = Alignment.CenterVertically) { parts() }
+    else Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) { parts() }
+}
+
+/** The word leaves before it is cut, and its sign stays. */
+@Composable
+private fun OutdatedNote(word: @Composable () -> Unit) = Layout({
+    word()
+    Icon(painterResource(R.drawable.ic_info), null, Modifier.size(14.dp), tint = CoderTheme.colors.contentSecondary)
+}) { (word, sign), constraints ->
+    val icon = sign.measure(Constraints())
+    val gap = 4.dp.roundToPx()
+    val text = if (word.maxIntrinsicWidth(Constraints.Infinity) + gap + icon.width <= constraints.maxWidth) word.measure(Constraints()) else null
+    val start = if (text == null) 0 else text.width + gap
+    val height = maxOf(icon.height, text?.height ?: 0)
+    layout(start + icon.width, height) {
+        text?.placeRelative(0, (height - text.height) / 2)
+        icon.placeRelative(start, (height - icon.height) / 2)
     }
 }
 
+/** How long ago, as "5hr" or "12d". After a month it is the date. */
 @Composable
-private fun lastUse(date: Instant, now: Instant): String {
+internal fun shortAge(date: Instant, now: Instant): String {
     val elapsed = Duration.between(date, now)
     return when {
         elapsed.neverUsed -> stringResource(R.string.ws_never)

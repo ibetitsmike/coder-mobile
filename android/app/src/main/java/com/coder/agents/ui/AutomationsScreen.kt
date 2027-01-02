@@ -361,10 +361,12 @@ private fun AutomationRow(
         Column(Modifier.weight(1f)) {
             Text(automation.name, style = type.rowTitle, maxLines = if (largeText) Int.MAX_VALUE else 1, overflow = TextOverflow.Ellipsis)
             Text(buildAnnotatedString {
-                append(schedule)
+                append(automationScheduleLine(automation, ownZone = false))
                 append(" · ")
-                withStyle(SpanStyle(color = if (failed) colors.contentDestructive else colors.contentSecondary)) { append(runLine) }
-            }, style = type.listSupporting, color = colors.contentSecondary, maxLines = if (largeText) Int.MAX_VALUE else 2,
+                withStyle(SpanStyle(color = if (failed) colors.contentDestructive else colors.contentSecondary)) {
+                    append(listOfNotNull(automationOutcomeText(run), run?.at?.let { shortAge(it, now) }).joinToString(" · "))
+                }
+            }, style = type.listSupporting, color = colors.contentSecondary, maxLines = if (largeText) Int.MAX_VALUE else 1,
                 overflow = TextOverflow.Ellipsis)
         }
     }

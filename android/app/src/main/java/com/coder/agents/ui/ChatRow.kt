@@ -27,6 +27,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
@@ -117,7 +118,9 @@ private fun ChatDetails(row: ChatRowData, largeText: Boolean) {
     fun part(icon: Int?, tint: Color, text: AnnotatedString?, modifier: Modifier = Modifier) {
         Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             if (icon != null) Icon(painterResource(icon), null, Modifier.size(14.dp), tint)
-            if (text != null) Text(text, style = style, color = tint, maxLines = lines, overflow = TextOverflow.Ellipsis)
+            // A sign stays in front of its number in right to left languages too.
+            val direction = if (text === row.lineCounts) TextDirection.Ltr else TextDirection.Unspecified
+            if (text != null) Text(text, style = style.copy(textDirection = direction), color = tint, maxLines = lines, overflow = TextOverflow.Ellipsis)
         }
     }
     if (row.needsYou) part(null, colors.contentWarning, AnnotatedString(stringResource(R.string.widget_needs_you)))

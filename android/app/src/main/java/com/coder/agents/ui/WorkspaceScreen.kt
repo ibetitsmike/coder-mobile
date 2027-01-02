@@ -290,7 +290,7 @@ internal fun WorkspaceScreen(
         }
     }
     @Composable
-    fun workspaceListRow(row: Workspace) {
+    fun workspaceListRow(row: Workspace, opensChat: Boolean) {
         val current = shown?.id == row.id && !batch.selecting
         val marked = current || selection.actions == row.id || batch.selecting && row in batch
         val modifier = Modifier.padding(horizontal = rowMargin()).alpha(if (error == null || offline) 1f else 0.6f).flatRow(marked)
@@ -298,11 +298,13 @@ internal fun WorkspaceScreen(
         if (batch.selecting) BatchRow(batch, row, content, now, enabled = error == null, modifier)
         else LiveRow(content, modifier.semantics { if (current) selected = true }.combinedClickable(enabled = error == null || offline, onClick = { onTake(row); selection.page = row.id },
             onLongClick = if (error == null && row.templateLoaded) ({ selection.actions = row.id }) else null, onLongClickLabel = title)) {
-            WorkspaceRow(it, now, onChat = row.chatId?.let { chat -> { onChat(chat) } })
+            WorkspaceRow(it, now, onChat = row.chatId?.takeIf { opensChat }?.let { chat -> { onChat(chat) } })
         }
     }
     AgentPanes(width, wholePage != null || shown != null, whole = whole, list = {
-        Box(Modifier.fillMaxSize().pageInsets()) {
+        BoxWithConstraints(Modifier.fillMaxSize().pageInsets()) {
+            // The button would take the room of the status. The workspace's page opens the chat too.
+            val opensChat = maxWidth >= 280.dp
             Column(Modifier.fillMaxSize()) {
                 if (batch.selecting) BatchHeader(batch)
                 else {
@@ -364,9 +366,9 @@ internal fun WorkspaceScreen(
                             for ((group, groupRows) in workspaceGroups) {
                                 if (groupRows.isEmpty()) continue
                                 item(key = "heading-${group.name}") { ListHeading(group.heading) }
-                                items(groupRows, key = { it.id }) { workspaceListRow(it) }
+                                items(groupRows, key = { it.id }) { workspaceListRow(it, opensChat) }
                             }
-                        } else items(rows, key = { it.id }) { workspaceListRow(it) }
+                        } else items(rows, key = { it.id }) { workspaceListRow(it, opensChat) }
                         if (feed.nextOffset != null && error == null && !feed.loading) item {
                             LaunchedEffect(feed, feed.nextOffset) { feed.more() }
                             Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) { CoderSpinner() }

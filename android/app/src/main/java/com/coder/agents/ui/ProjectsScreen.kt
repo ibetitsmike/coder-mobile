@@ -232,13 +232,13 @@ private fun ProjectRowContent(row: ProjectRow) {
                 if (row.pinned) Icon(painterResource(R.drawable.ic_action_pin), null, Modifier.size(12.dp),
                     tint = colors.contentSecondary)
             }
-            ProjectDetails(row)
+            ProjectDetails(row, largeText)
         }
     }
 }
 
 @Composable
-private fun ProjectDetails(row: ProjectRow) {
+private fun ProjectDetails(row: ProjectRow, wraps: Boolean) {
     val colors = CoderTheme.colors
     val activity = row.activity
     val unread = if (row.chats == null && activity.kind == ProjectActivityKind.Unread) activity.count else row.unread
@@ -252,13 +252,14 @@ private fun ProjectDetails(row: ProjectRow) {
     fun part(text: String, color: Color = colors.contentSecondary, last: Boolean = false, mark: (@Composable () -> Unit)? = null) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             mark?.invoke()
-            Text(text, Modifier.weight(1f, fill = false), style = CoderTheme.type.listSupporting, color = color)
+            Text(text, Modifier.weight(1f, fill = false), style = CoderTheme.type.listSupporting, color = color,
+                maxLines = if (wraps) Int.MAX_VALUE else 1, overflow = TextOverflow.Ellipsis)
             if (last && row.project.memberCount > 0 && !row.project.ownerOnly) {
                 Icon(painterResource(R.drawable.ic_shared), null, Modifier.size(14.dp), tint = colors.contentSecondary)
             }
         }
     }
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) {
+    val parts: @Composable () -> Unit = {
         val alone = unread == 0 && chats == null
         when (activity.kind) {
             ProjectActivityKind.NeedsAttention -> part(activityLabel(activity), colors.contentWarning, alone) {
@@ -274,6 +275,8 @@ private fun ProjectDetails(row: ProjectRow) {
         }
         if (chats != null) part(chats, last = true)
     }
+    if (wraps) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) { parts() }
+    else Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) { parts() }
 }
 
 private enum class ProjectMenuAction(val icon: Int) {
