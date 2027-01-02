@@ -114,7 +114,9 @@ internal fun ConversationRoute(feed: ConversationFeed, onBack: () -> Unit, actio
         voice.close()
         focusComposer = true
     }
-    val full = place.full && panel?.tab?.takeIf { it in feed.panelTabs(view) }?.hasFullSize == true
+    val shown = panel?.tab?.takeIf { it in feed.panelTabs(view) }
+    LaunchedEffect(place, shown) { place.shows(shown) }
+    val full = place.full && shown?.hasFullSize == true
     val widths = LocalPaneWidths.current
     DisposableEffect(widths, full) {
         widths.panelFull = full

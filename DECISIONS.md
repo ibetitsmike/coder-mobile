@@ -820,7 +820,8 @@ an unfolded phone and on a tablet in both directions.
 - A preview at full size leaves only the column, which then has only "Smaller" and reload, with
   a dot while auto-refresh reconnects or misses folders. Back and Escape leave it too. So does
   an opened chat, also the same one, because it would open behind the page. A sign-in ends full
-  size before it starts, so that nobody signs in to a page without its address.
+  size before it starts, so that nobody signs in to a page without its address. Full size also
+  ends when its tab goes away, for example with the workspace.
 - The page gets Escape first, and only one it does not use leaves full size. A native dialog
   of the page is the exception: the browser closes it and still reports the key as not used, so
   one Escape closes the dialog and leaves full size. Nothing loads again. Only a script in the

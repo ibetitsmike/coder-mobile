@@ -50,6 +50,14 @@ class PanelPlaceTest {
         }
     }
 
+    @Test fun `full size ends with the tab it shows and stays for the same tab`() {
+        for (tab in PanelTab.entries + null) {
+            val place = PanelPlace().apply { full = true }
+            place.shows(tab)
+            assertEquals(tab != null && tab != PanelTab.Summary, place.full)
+        }
+    }
+
     @Test fun `Back leaves the full size of a preview before the panel`() {
         val place = PanelPlace().apply { full = true }
         val panel = GitPanel(tab = PanelTab.Preview)

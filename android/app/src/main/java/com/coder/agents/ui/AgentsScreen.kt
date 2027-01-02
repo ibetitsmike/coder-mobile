@@ -170,7 +170,9 @@ internal fun AgentsHome(signedIn: SignedIn, home: Home, savedCount: Int, selecti
     }
     val linkedWorkspace = retain(signedIn) { mutableStateOf<Workspace?>(null) }
     val widths = remember(context, account) { PaneWidths(context.panePreferences(), account.windowKey) }
-    LaunchedEffect(selection.opens) { widths.fullPreview?.place?.full = false }
+    // A rotation makes the screen again without a new chat, and keeps full size.
+    val opensBefore = remember(selection) { selection.opens }
+    LaunchedEffect(selection.opens) { if (selection.opens != opensBefore) widths.fullPreview?.place?.full = false }
     val focus = LocalFocusManager.current
     val forms = signedIn.automationForms
     fun rightPage() = when (selection.section) {

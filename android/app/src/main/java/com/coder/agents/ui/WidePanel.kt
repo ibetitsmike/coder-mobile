@@ -59,6 +59,11 @@ internal class PanelPlace {
         if (!tab.hasFullSize || tab == PanelTab.Preview) full = false
     }
 
+    /** The tab can go away under full size, for example with its workspace. The next one starts beside the chat. */
+    fun shows(tab: PanelTab?) {
+        if (tab?.hasFullSize != true) full = false
+    }
+
     /** One step back. False where the panel itself has to close. */
     fun back(panel: GitPanel, navigate: (GitPanel?) -> Unit): Boolean {
         val deeper = panel.back().takeIf { panel.tab == PanelTab.Git }
