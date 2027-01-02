@@ -548,12 +548,15 @@ struct SignedInShell: View {
     private var regularShell: some View {
         RegularShellFrame(
             tabs: barTabs, selection: barTabs.first { $0.id == place.tab },
-            needsYou: session.agentsList.needsYouCount, showsFigure: !showsKeyboard, isRailOpen: $isRailOpen,
+            needsYou: session.agentsList.needsYouCount, showsFigure: !showsKeyboard, isRailOpen: $isRailOpen, isReplacedByPanel: panelReplacesList,
             showList: listCollapsed ? { toggleSidebar() } : nil, listBadge: sidebarBadge, create: create, onSelect: selectRegular
         ) {
             chatColumnPill
         } content: {
-            TwoPane(inspector: showsInspector, showsLeading: !listCollapsed, hideLeading: { if !listCollapsed { toggleSidebar() } }) {
+            TwoPane(
+                inspector: showsInspector, isReplacedByPanel: panelReplacesList, badge: unreadBadge,
+                showsLeading: !listCollapsed, hideLeading: { if !listCollapsed { toggleSidebar() } }
+            ) {
                 NavigationStack { regularList }
             } detail: {
                 regularDetail
@@ -561,7 +564,7 @@ struct SignedInShell: View {
             .workspaceActionsPresentations(session.workspaceActions)
             .modifier(PaneKeyboard(keys: keys, hasChat: visibleChatID != nil,
                                    canCompose: place.detail == .agents || visibleChatID != nil,
-                                   hasSidebar: !listCollapsed, hasInspector: showsInspector,
+                                   hasSidebar: !listCollapsed && !panelReplacesList, hasInspector: showsInspector,
                                    closeInspector: { prefersPanelOpen = false }))
             .environment(\.selectedChatID, visibleChatID)
             .environment(\.selectedWorkspaceID, place.detail == .workspaces ? workspaceID(workspacesPath.first) : nil)
@@ -739,6 +742,8 @@ struct SignedInShell: View {
 
     private var showsInspector: Bool { prefersPanelOpen && visibleChatID != nil }
 
+    private var panelReplacesList: Bool { showsInspector && PaneMetrics.panelReplacesList(in: windowWidth) }
+
     /// The first open page of a tab is the root beside the list, without a back button.
     private func detail(_ stack: ShellPlace.Stack, @ViewBuilder empty: () -> some View) -> some View {
         NavigationStack(path: Binding {
@@ -824,6 +829,7 @@ struct SignedInShell: View {
             actions: session.chatActions,
             onOpenChat: { place[keyPath: stack].append(.chat($0)) },
             onOpenAutomation: { place[keyPath: stack].append(.automation($0)) },
+            onOpenProject: { place[keyPath: stack].append(.project($0)) },
             onOpenParent: { place[keyPath: stack] = AgentsRoute.openingParent($0, in: place[keyPath: stack]) }
         ) { workspace in
             place.showPage(of: .workspaces, in: layout)
@@ -875,11 +881,19 @@ struct SignedInShell: View {
     }
 
     private func toggleSidebar() {
+        guard !panelReplacesList else { return showList() }
         withAnimation { listCollapsed.toggle() }
     }
 
-    private var sidebarBadge: String? {
-        guard listCollapsed, place.tab == .agents else { return nil }
+    private func showList() {
+        if panelReplacesList { prefersPanelOpen = false }
+        listCollapsed = false
+    }
+
+    private var sidebarBadge: String? { listCollapsed ? unreadBadge : nil }
+
+    private var unreadBadge: String? {
+        guard place.tab == .agents else { return nil }
         let count = session.agentsList.chats?.count(where: \.hasUnread) ?? 0
         return count > 0 ? String(count) : nil
     }
@@ -1146,7 +1160,7 @@ struct SignedInShell: View {
             if ![.agents, .workspaces].contains(place.tab) {
                 showPlace(session.canUseAgents == false ? .workspaces : .agents)
             }
-            listCollapsed = false
+            showList()
             Task { @MainActor in
                 await Task.yield()
                 keys.find += 1
@@ -1161,7 +1175,9 @@ struct SignedInShell: View {
     }
 
     private func showPlace(_ tab: TabID) {
-        if layout == .regular { place.showList(tab) } else { place.show(tab) }
+        guard layout == .regular else { return place.show(tab) }
+        if panelReplacesList { showList() }
+        place.showList(tab)
     }
 
     /// docs/07 section 10: Mod+K toggles chat search.

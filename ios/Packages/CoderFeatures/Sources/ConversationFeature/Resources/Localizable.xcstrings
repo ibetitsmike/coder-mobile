@@ -2542,6 +2542,17 @@
         }
       }
     },
+    "conversation.closeInspector": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Close inspector"
+          }
+        }
+      }
+    },
     "conversation.detachWorkspace": {
       "extractionState": "manual",
       "localizations": {

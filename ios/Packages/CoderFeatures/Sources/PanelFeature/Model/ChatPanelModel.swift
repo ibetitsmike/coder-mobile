@@ -45,6 +45,9 @@ public final class ChatPanelModel {
         didSet { saveActiveTab() }
     }
 
+    /// The section whose page Overview shows in the regular layout. The phone unfolds it in its list.
+    public var overviewPage: OverviewSection?
+
     /// The terminal tab shown under "Terminal".
     public private(set) var activeTerminalID: String?
     private var userTerminals: [PanelTerminalTab] {
@@ -201,6 +204,24 @@ public final class ChatPanelModel {
     /// The saved tab, or the first when it no longer exists (`getEffectiveTabId`).
     public var effectiveTab: PanelTab {
         tabs.contains(tab) ? tab : .summary
+    }
+
+    /// Choosing the shown tab again leaves its page. Choosing "Preview" opens the preview that it shows.
+    func choose(_ tab: PanelTab) {
+        if tab == effectiveTab { leavePage(of: tab) }
+        if tab == .preview, let preview = activePreview { selectPreview(preview.id) } else { self.tab = tab }
+    }
+
+    public func leavePages() {
+        PanelTab.allCases.forEach(leavePage)
+    }
+
+    private func leavePage(of tab: PanelTab) {
+        switch tab {
+        case .summary: overviewPage = nil
+        case .git: git.openFile = nil
+        case .terminal, .preview: break
+        }
     }
 
     // MARK: Terminals

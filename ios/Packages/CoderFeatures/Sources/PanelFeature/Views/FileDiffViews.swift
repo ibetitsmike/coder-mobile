@@ -124,6 +124,7 @@ struct FileDiffScreen: View {
 struct DiffOptionsMenu: View {
     @Bindable var model: GitPanelModel
     let allowsSplit: Bool
+    @Environment(\.shellLayout) private var layout
 
     var body: some View {
         Menu {
@@ -138,7 +139,7 @@ struct DiffOptionsMenu: View {
                 Label(L10n.string("diff.wrap"), systemImage: "text.word.spacing")
             }
         } label: {
-            Image(systemName: "ellipsis")
+            if layout == .regular { PanelRoundIcon(systemImage: "ellipsis") } else { Image(systemName: "ellipsis") }
         }
         .accessibilityLabel(L10n.string("diff.options"))
     }

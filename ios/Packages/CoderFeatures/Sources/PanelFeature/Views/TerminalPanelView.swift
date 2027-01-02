@@ -7,11 +7,15 @@ import TerminalKit
 /// and "New terminal tab", then the active terminal, or why there is none.
 struct TerminalPanelView: View {
     let model: ChatPanelModel
+    @Environment(\.shellLayout) private var layout
 
     var body: some View {
         VStack(spacing: 0) {
-            if model.canCreateTerminal || !model.terminals.isEmpty {
-                TerminalTabsRow(model: model)
+            if model.canCreateTerminal || !model.terminals.isEmpty || layout == .regular {
+                HStack(spacing: 0) {
+                    TerminalTabsRow(model: model)
+                    PanelSizeButton().padding(.trailing, CoderMetrics.space12)
+                }
                     .padding(.bottom, 12)
                     .overlay(alignment: .bottom) { Rectangle().fill(CoderColor.border).frame(height: 1) }
             }
@@ -41,7 +45,7 @@ struct TerminalPanelView: View {
     }
 }
 
-/// One capsule per terminal, followed by the new terminal action.
+/// One capsule per terminal, on the phone followed by the new terminal action.
 private struct TerminalTabsRow: View {
     let model: ChatPanelModel
     @Environment(\.shellLayout) private var layout
@@ -56,26 +60,20 @@ private struct TerminalTabsRow: View {
                         model.closeTerminal(item.id)
                     }
                 }
-                Button(action: model.newTerminal) {
-                    Group {
-                        if layout == .regular {
-                            Label(L10n.string("panel.newTerminal"), systemImage: "plus")
-                                .padding(.horizontal, 12)
-                        } else {
-                            Image(systemName: "plus").frame(width: 36)
-                        }
+                // The card has it in the menu beside its tabs.
+                if layout != .regular {
+                    Button(action: model.newTerminal) {
+                        Image(systemName: "plus")
+                            .font(.system(size: 14, weight: .medium))
+                            .frame(width: 36, height: 36)
+                            .foregroundStyle(CoderColor.contentSecondary)
+                            .overlay(Capsule().strokeBorder(CoderColor.borderSecondary, lineWidth: 1))
+                            .contentShape(Rectangle())
                     }
-                    .font(.system(size: 14, weight: .medium))
-                    .frame(minHeight: 36)
-                    .foregroundStyle(CoderColor.contentSecondary)
-                    .overlay(Capsule().strokeBorder(CoderColor.borderSecondary, lineWidth: 1))
-                    .frame(minHeight: layout == .regular ? CoderMetrics.touchTarget : 36)
-                    .contentShape(Rectangle())
+                    .buttonStyle(.plain)
+                    .disabled(!model.canCreateTerminal)
+                    .accessibilityLabel(L10n.string("panel.newTerminalTab"))
                 }
-                .buttonStyle(.plain)
-                .hoverEffect(.highlight)
-                .disabled(!model.canCreateTerminal)
-                .accessibilityLabel(L10n.string("panel.newTerminalTab"))
             }
             .padding(.horizontal, 16)
         }

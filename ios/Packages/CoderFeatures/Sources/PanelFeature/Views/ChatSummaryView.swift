@@ -9,7 +9,6 @@ public struct ChatSummaryView: View {
     @Bindable var model: ChatSummaryModel
     let attachments: AnyView?
     let inspector: InspectorOverview?
-    @Environment(\.agentPreferences) private var preferences
     @Environment(\.showsDeploymentLinks) private var showsDeploymentLinks
 
     public init(model: ChatSummaryModel, attachments: AnyView? = nil) {
@@ -23,58 +22,41 @@ public struct ChatSummaryView: View {
     }
 
     public var body: some View {
-        List {
+        ScrollViewReader { scroll in
+            List {
 #if DEBUG
-        let _ = StreamPerfSpans.count("body.ChatSummary")
+            let _ = StreamPerfSpans.count("body.ChatSummary")
 #endif
-            if model.chat != nil {
-                summaryRow
-                detailRows
-                if model.isSubagent, case .value = model.cost {
-                    noteRow
+                if model.chat != nil {
+                    summaryRow
+                    detailRows
+                    if model.isSubagent, case .value = model.cost {
+                        noteRow
+                    }
+                }
+                if let inspector {
+                    inspector.id(inspector.panel.chatID)
+                } else if let attachments {
+                    Section {
+                        attachments
+                            .listRowBackground(Color.clear)
+                            .listRowInsets(EdgeInsets(top: 0, leading: 4, bottom: 0, trailing: 4))
+                    }
                 }
             }
-            if let inspector {
-                inspector.id(inspector.panel.chatID)
-            } else if let attachments {
-                Section {
-                    attachments
-                        .listRowBackground(Color.clear)
-                        .listRowInsets(EdgeInsets(top: 0, leading: 4, bottom: 0, trailing: 4))
-                }
+            .listStyle(.insetGrouped)
+            .scrollContentBackground(.hidden)
+            .onAppear {
+                if let page = inspector?.panel.overviewPage { scroll.scrollTo(page, anchor: .top) }
             }
         }
-        .listStyle(.insetGrouped)
-        .scrollContentBackground(.hidden)
-        .overlay(alignment: .top) {
-            if inspector != nil, let preferences {
-                CoderToastOverlay(toast: Binding(get: { preferences.overviewToast }, set: { preferences.overviewToast = $0 }))
-            }
-        }
-        .onAppear { if inspector != nil { preferences?.loadIfNeeded() } }
-        .task(id: inspector?.conversation?.earlierAttachmentsKey) {
-            await inspector?.conversation?.loadEarlierAttachments()
-        }
-        .task { await model.observeEntitlements() }
-        .task(id: model.observedCostTreeID) { await model.observeCost() }
+        .modifier(OverviewLoading(model: model, conversation: inspector?.conversation, usesPreferences: inspector != nil))
     }
 
     private var summaryRow: some View {
         Section {
-            if let summary = model.summaryText {
-                let links = inspector != nil && showsDeploymentLinks
-                let blocks = links ? parseMarkdown(summary) : Self.summaryBlocks(summary)
-                MarkdownView(blocks: blocks, style: Self.summaryStyle)
-                    .environment(\.markdownRepository, links ? inspector?.conversation?.overviewRepository : nil)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .surfaceListRow()
-            } else {
-                Text(model.emptySummaryText)
-                    .coderTextStyle(.body)
-                    .foregroundStyle(CoderColor.contentSecondary)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .surfaceListRow()
-            }
+            ChatSummaryText(model: model, conversation: inspector?.conversation, links: inspector != nil && showsDeploymentLinks)
+                .surfaceListRow()
         }
     }
 
@@ -93,7 +75,7 @@ public struct ChatSummaryView: View {
             }
             if model.cost != .hidden {
                 detailRow(label: L10n.string("summary.cost")) {
-                    costValue
+                    ChatCostText(cost: model.cost)
                 }
             }
         }
@@ -112,9 +94,44 @@ public struct ChatSummaryView: View {
         .surfaceListRow()
     }
 
-    @ViewBuilder
-    private var costValue: some View {
-        switch model.cost {
+    private var noteRow: some View {
+        Section {
+            Text(L10n.string("summary.subagentCostNote"))
+                .coderTextStyle(.meta)
+                .italic()
+                .foregroundStyle(CoderColor.contentSecondary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .surfaceListRow()
+        }
+    }
+}
+
+/// The requests behind Overview, in both layouts.
+struct OverviewLoading: ViewModifier {
+    let model: ChatSummaryModel
+    let conversation: (any ChatOverviewConversation)?
+    let usesPreferences: Bool
+    @Environment(\.agentPreferences) private var preferences
+
+    func body(content: Content) -> some View {
+        content
+            .overlay(alignment: .top) {
+                if usesPreferences, let preferences {
+                    CoderToastOverlay(toast: Binding(get: { preferences.overviewToast }, set: { preferences.overviewToast = $0 }))
+                }
+            }
+            .onAppear { if usesPreferences { preferences?.loadIfNeeded() } }
+            .task(id: conversation?.earlierAttachmentsKey) { await conversation?.loadEarlierAttachments() }
+            .task { await model.observeEntitlements() }
+            .task(id: model.observedCostTreeID) { await model.observeCost() }
+    }
+}
+
+struct ChatCostText: View {
+    let cost: ChatSummaryModel.CostState
+
+    var body: some View {
+        switch cost {
         case .hidden:
             EmptyView()
         case .loading:
@@ -128,9 +145,32 @@ public struct ChatSummaryView: View {
             Text(L10n.string("summary.cost.none"))
         }
     }
+}
 
-    private static let summaryStyle = MarkdownStyle(size: 14, lineHeight: 24.0 / 14, color: CoderColor.contentPrimary)
+/// The chat's summary, or why there is none yet.
+struct ChatSummaryText: View {
+    let model: ChatSummaryModel
+    let conversation: (any ChatOverviewConversation)?
+    let links: Bool
 
+    var body: some View {
+        Group {
+            if let summary = model.summaryText {
+                MarkdownView(blocks: links ? parseMarkdown(summary) : ChatSummaryView.summaryBlocks(summary), style: Self.style)
+                    .environment(\.markdownRepository, links ? conversation?.overviewRepository : nil)
+            } else {
+                Text(model.emptySummaryText)
+                    .coderTextStyle(.body)
+                    .foregroundStyle(CoderColor.contentSecondary)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private static let style = MarkdownStyle(size: 14, lineHeight: 24.0 / 14, color: CoderColor.contentPrimary)
+}
+
+extension ChatSummaryView {
     /// A summary describes the chat rather than linking out of it, so links
     /// render as their text (`ChatSummary.tsx` maps `a` to its children).
     static func summaryBlocks(_ source: String) -> [MarkdownBlock] {
@@ -161,17 +201,6 @@ public struct ChatSummaryView: View {
         case .strong(let children): [.strong(children.flatMap(unlinked))]
         case .strikethrough(let children): [.strikethrough(children.flatMap(unlinked))]
         case .text, .code, .image, .lineBreak: [inline]
-        }
-    }
-
-    private var noteRow: some View {
-        Section {
-            Text(L10n.string("summary.subagentCostNote"))
-                .coderTextStyle(.meta)
-                .italic()
-                .foregroundStyle(CoderColor.contentSecondary)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .surfaceListRow()
         }
     }
 }

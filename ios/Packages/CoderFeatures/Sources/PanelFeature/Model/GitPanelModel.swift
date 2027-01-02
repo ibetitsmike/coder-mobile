@@ -280,6 +280,14 @@ public final class GitPanelModel {
         )
     }
 
+    /// The lines that the selected view adds and removes.
+    var activeStats: DiffStats {
+        switch effectiveView {
+        case .local(let root): repoStats[root] ?? .zero
+        case .remote: DiffStats(additions: selectedRemote?.additions ?? 0, deletions: selectedRemote?.deletions ?? 0)
+        }
+    }
+
     // MARK: Header
 
     public struct BranchHeader: Hashable {

@@ -518,6 +518,28 @@
         }
       }
     },
+    "git.filesChanged.many": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ files changed"
+          }
+        }
+      }
+    },
+    "git.filesChanged.one": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 file changed"
+          }
+        }
+      }
+    },
     "git.header.base": {
       "extractionState": "manual",
       "localizations": {
@@ -1035,6 +1057,17 @@
         }
       }
     },
+    "overview.cost": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cost"
+          }
+        }
+      }
+    },
     "overview.expanded": {
       "extractionState": "manual",
       "localizations": {
@@ -1075,6 +1108,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "No branch"
+          }
+        }
+      }
+    },
+    "overview.project": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Project"
           }
         }
       }
@@ -1185,6 +1229,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Subagents · Idle"
+          }
+        }
+      }
+    },
+    "overview.subagents.summary": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ of %2$@ active"
           }
         }
       }
@@ -1317,6 +1372,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Does not open from the Coder app"
+          }
+        }
+      }
+    },
+    "panel.back": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Back"
           }
         }
       }

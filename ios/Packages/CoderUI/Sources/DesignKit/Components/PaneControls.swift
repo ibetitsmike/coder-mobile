@@ -36,8 +36,11 @@ public struct OpenPaneWindow {
 extension EnvironmentValues {
     @Entry public var traversePane: TraversePane?
     @Entry public var windowWidth: CGFloat = 0
-    /// What the rail and the column of the regular layout take from the window.
-    @Entry public var sideColumnsWidth: CGFloat = 0
+    /// What the rail of the regular layout takes from the window, 0 while it is closed.
+    @Entry public var railWidth: CGFloat = 0
+    /// What the column of the regular layout takes from the window.
+    @Entry public var columnWidth: CGFloat = 0
+    @Entry public var panelReplacement: PanelReplacement?
     @Entry public var findInSidebar = 0
     @Entry public var openChatWindow: OpenPaneWindow?
     @Entry public var openWorkspaceWindow: OpenPaneWindow?
@@ -53,6 +56,7 @@ extension EnvironmentValues {
 }
 
 public struct PaneDivider: View {
+    let showsLine: Bool
     let reset: () -> Void
     let resize: (CGFloat) -> Void
     let ended: () -> Void
@@ -60,7 +64,8 @@ public struct PaneDivider: View {
     @State private var previous: CGFloat = 0
     @State private var hovered = false
 
-    public init(reset: @escaping () -> Void, resize: @escaping (CGFloat) -> Void, ended: @escaping () -> Void = {}) {
+    public init(showsLine: Bool = true, reset: @escaping () -> Void, resize: @escaping (CGFloat) -> Void, ended: @escaping () -> Void = {}) {
+        self.showsLine = showsLine
         self.ended = ended
         self.reset = reset
         self.resize = resize
@@ -68,7 +73,7 @@ public struct PaneDivider: View {
 
     public var body: some View {
         Color.clear.frame(width: 1)
-            .background { CoderColor.border.ignoresSafeArea(.container, edges: .vertical) }
+            .background { if showsLine { CoderColor.border.ignoresSafeArea(.container, edges: .vertical) } }
             .overlay {
                 Capsule().fill(hovered ? CoderColor.contentPrimary : CoderColor.contentSecondary)
                     .frame(width: 4, height: 42)

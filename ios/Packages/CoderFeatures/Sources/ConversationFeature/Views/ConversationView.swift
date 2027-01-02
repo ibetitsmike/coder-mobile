@@ -90,6 +90,7 @@ public struct ConversationView: View {
     /// (docs/11).
     private let runsModel: Bool
     @Environment(\.shellLayout) private var layout
+    @Environment(\.panelReplacement) private var panelReplacement
     @Environment(\.transcriptScroll) private var transcriptScroll
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.showsDeploymentLinks) private var showsDeploymentLinks
@@ -539,6 +540,12 @@ public struct ConversationView: View {
 
     private var regularHeader: some View {
         HStack(spacing: CoderMetrics.space8) {
+            if let isPanelOpen, showsPanelArrow {
+                RoundIconButton(
+                    L10n.string("conversation.closeInspector"), systemImage: "chevron.backward", badge: panelReplacement?.badge
+                ) { isPanelOpen.wrappedValue = false }
+                    .padding(.trailing, CoderMetrics.space4)
+            }
             titleBlock(parent: openableParent)
                 .frame(maxWidth: .infinity, alignment: .leading)
             if isLoaded {
@@ -556,7 +563,7 @@ public struct ConversationView: View {
                         .accessibilityLabel(L10n.string("conversation.actions"))
                         .help(L10n.string("conversation.actions"))
                 }
-                if let isPanelOpen {
+                if let isPanelOpen, !showsPanelArrow {
                     inspectorToggle(isPanelOpen)
                 }
             }
@@ -565,8 +572,13 @@ public struct ConversationView: View {
         .padding(.vertical, CoderMetrics.space8)
         .frame(maxWidth: layout.chatColumnWidth)
         .frame(maxWidth: .infinity)
+        // Beside the controls of an iPad window.
+        .containerCornerOffset(showsPanelArrow ? .leading : [], sizeToFit: true)
         .background(CoderColor.surfacePrimary, ignoresSafeAreaEdges: [])
     }
+
+    /// The open panel has the place of the list, and the arrow leads back to it.
+    private var showsPanelArrow: Bool { panelReplacement != nil && isPanelOpen?.wrappedValue == true }
 
     private func inspectorToggle(_ isPanelOpen: Binding<Bool>) -> some View {
         let isOn = isPanelOpen.wrappedValue

@@ -1,9 +1,21 @@
 import CoreGraphics
 
+/// Widths of the regular layout's rail and column. Small windows leave them less.
+public enum SideColumns {
+    public static func rail(in window: CGFloat) -> CGFloat { window < 900 ? 72 : 88 }
+
+    public static func column(in window: CGFloat) -> CGFloat { window < 900 ? 64 : 72 }
+}
+
 public enum PaneMetrics {
-    public static let threePaneThreshold: CGFloat = 1100
-    public static let minimumContent: CGFloat = 360
-    public static let minimumInspector: CGFloat = 300
+    /// Of the list, the chat and the panel where they stand side by side.
+    public static let minimumPane: CGFloat = 360
+
+    /// The open panel takes the place of the list and the rail in a window without room for all of
+    /// them. It counts the rail also while it is closed, so that opening it never hides the list.
+    public static func panelReplacesList(in window: CGFloat) -> Bool {
+        window - SideColumns.rail(in: window) - SideColumns.column(in: window) < 3 * minimumPane
+    }
 }
 
 public enum RegularSidebar {
@@ -11,8 +23,24 @@ public enum RegularSidebar {
     public static let minimumWidth: CGFloat = 280
 
     public static func width(_ preferred: CGFloat, in window: CGFloat, besides columns: CGFloat = 0, inspector: Bool) -> CGFloat {
-        let inline = inspector && window > PaneMetrics.threePaneThreshold
-        let reserved = PaneMetrics.minimumContent + (inline ? PaneMetrics.minimumInspector : 0)
+        let inline = inspector && !PaneMetrics.panelReplacesList(in: window)
+        let reserved = PaneMetrics.minimumPane * (inline ? 2 : 1)
         return max(minimumWidth, min(preferred, 480, window - columns - reserved))
+    }
+}
+
+/// Set in a window where the open panel takes the place of the list and the rail.
+public struct PanelReplacement: Equatable, Sendable {
+    /// What the rail and the list take from the window while the panel is closed.
+    public var leadingWidth: CGFloat
+    /// What the chat and the panel share.
+    public var hostWidth: CGFloat
+    /// The unread count of the list, which the panel hides.
+    public var badge: String?
+
+    public init(leadingWidth: CGFloat, hostWidth: CGFloat, badge: String? = nil) {
+        self.leadingWidth = leadingWidth
+        self.hostWidth = hostWidth
+        self.badge = badge
     }
 }

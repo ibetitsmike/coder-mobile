@@ -11,7 +11,7 @@ public struct GitFileRoute: Hashable {
 }
 
 /// The Git tab (docs/10 screen 12, docs/07 section 7.4). On compact the file
-/// list pushes each file's diff; inline, every diff renders in place.
+/// list pushes each file's diff; inline, a page of the card has every diff.
 struct GitPanelView: View {
     @Bindable var model: GitPanelModel
     let isInline: Bool
@@ -24,20 +24,12 @@ struct GitPanelView: View {
         let _ = StreamPerfSpans.count("body.GitPanel")
 #endif
         VStack(spacing: 0) {
-            if let files = collectionFiles {
-                let hidden = Dictionary(uniqueKeysWithValues: files.compactMap { file in
-                    model.hiddenLines(in: file).map { (file.name, $0) }
-                })
-                InlineDiffCollection(
-                    model: model, files: files, hidden: hidden, commentBox: model.commentBox, wraps: model.wrapsLines, controller: collection
-                )
-                    .onChange(of: inlineTarget, initial: true) { _, target in
-                        guard let target else { return }
-                        collection.scrollTo(file: target)
-                        model.openFile = nil
-                    }
-            } else {
+            if !isInline {
                 scrollingContent
+            } else if inlineTarget != nil {
+                diffPage
+            } else {
+                GitFilesCard(model: model) { content }
             }
             if let commitRoot {
                 commitFooter(repoRoot: commitRoot)
@@ -46,6 +38,36 @@ struct GitPanelView: View {
         .overlay(alignment: .top) { CoderToastOverlay(toast: $model.toast) }
         .task(id: model.remoteDiffKey) { await model.observeRemoteDiff() }
         .task(id: model.fileAccessID) { await model.checkFileAccess() }
+    }
+
+    /// Every file's diff in the card, from the chosen file on.
+    private var diffPage: some View {
+        VStack(spacing: 0) {
+            PanelPageHeader(title: model.activeItem.map(model.segmentTitle) ?? "", onBack: { model.openFile = nil }) {
+                DiffOptionsMenu(model: model, allowsSplit: sizeClass == .regular)
+                    .buttonStyle(.plain)
+                    .hoverEffect(.highlight)
+                PanelSizeButton()
+                GitRefreshButton(model: model, isInline: true)
+            }
+            .padding(.bottom, CoderMetrics.space4)
+            Group {
+                if let files = collectionFiles {
+                    let hidden = Dictionary(uniqueKeysWithValues: files.compactMap { file in
+                        model.hiddenLines(in: file).map { (file.name, $0) }
+                    })
+                    InlineDiffCollection(
+                        model: model, files: files, hidden: hidden, commentBox: model.commentBox, wraps: model.wrapsLines, controller: collection
+                    )
+                    .onChange(of: inlineTarget, initial: true) { _, target in
+                        if let target { collection.scrollTo(file: target) }
+                    }
+                } else {
+                    scrollingContent
+                }
+            }
+            .background(CoderColor.surfacePrimary)
+        }
     }
 
     /// The inline files when they show unified: a collection view keeps the
@@ -61,9 +83,7 @@ struct GitPanelView: View {
         ScrollViewReader { proxy in
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 16, pinnedViews: isInline ? [.sectionHeaders] : []) {
-                    if isInline {
-                        InlineGitHeader(model: model)
-                    } else {
+                    if !isInline {
                         header
                         if let pullRequest = model.pullRequest {
                             PullRequestRow(pullRequest: pullRequest)
@@ -84,12 +104,11 @@ struct GitPanelView: View {
             .onChange(of: isInline ? inlineTarget : nil, initial: true) { _, target in
                 guard let target else { return }
                 proxy.scrollTo(target, anchor: .top)
-                model.openFile = nil
             }
         }
     }
 
-    /// The open file once the inline list shows it.
+    /// The open file once the view has it.
     private var inlineTarget: String? {
         guard let name = model.openFile, case .files(let files, _) = model.content,
               files.contains(where: { $0.name == name }) else { return nil }
@@ -135,11 +154,9 @@ struct GitPanelView: View {
                     .secondaryActionStyle(controlSize: .regular)
                     .padding(.top, 8)
             }
-            .padding(.horizontal, isInline ? 16 : 0)
         case .authenticationRequired(let prompt):
             GitAuthenticationAlert(prompt: prompt, onReturn: model.refreshRemoteDiffs)
                 .id(prompt.loginURL)
-                .padding(.horizontal, isInline ? 16 : 0)
         case .files(let files, let stats):
             if files.isEmpty {
                 Text(L10n.string(model.effectiveView.isLocal ? "git.files.empty.local" : "git.files.empty.remote"))
@@ -270,6 +287,7 @@ extension GitView {
 
 struct GitRefreshButton: View {
     let model: GitPanelModel
+    var isInline = false
     @State private var turns = 0.0
 
     var body: some View {
@@ -277,61 +295,29 @@ struct GitRefreshButton: View {
             model.refresh()
             withAnimation(.easeInOut(duration: 0.6)) { turns += 1 }
         } label: {
-            Image(systemName: "arrow.clockwise")
-                .font(.system(size: 17, weight: .medium))
-                .rotationEffect(.degrees(turns * 360))
-                .frame(width: 32, height: 32)
+            if isInline {
+                PanelRoundIcon(systemImage: "arrow.clockwise").rotationEffect(.degrees(turns * 360))
+            } else {
+                Image(systemName: "arrow.clockwise")
+                    .font(.system(size: 17, weight: .medium))
+                    .rotationEffect(.degrees(turns * 360))
+                    .frame(width: 32, height: 32)
+            }
         }
-        .buttonStyle(.glass)
-        .buttonBorderShape(.circle)
+        .modifier(RefreshButtonStyle(isInline: isInline))
+        .help(L10n.string("git.refresh"))
         .accessibilityLabel(L10n.string("git.refresh"))
     }
 }
 
-/// The opened Duo's single row (screen 30): the view menu and the pull
-/// request link, with the web's refresh.
-struct InlineGitHeader: View {
-    @Environment(\.showsDeploymentLinks) private var showsDeploymentLinks
-    @Bindable var model: GitPanelModel
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+private struct RefreshButtonStyle: ViewModifier {
+    let isInline: Bool
 
-    var body: some View {
-        Group {
-            // At accessibility sizes the menu gets a line of its own: beside
-            // the link both broke into a word a line.
-            if dynamicTypeSize.isAccessibilitySize {
-                VStack(alignment: .leading, spacing: 12) {
-                    GitViewSwitcher(model: model, prefersMenu: true)
-                    HStack(spacing: 12) {
-                        pullRequestLink
-                        Spacer(minLength: 0)
-                        GitRefreshButton(model: model)
-                    }
-                }
-            } else {
-                HStack(spacing: 12) {
-                    GitViewSwitcher(model: model, prefersMenu: true)
-                    Spacer(minLength: 0)
-                    pullRequestLink
-                    GitRefreshButton(model: model)
-                }
-            }
-        }
-        .padding(.horizontal, 16)
-    }
-
-    @ViewBuilder
-    private var pullRequestLink: some View {
-        if showsDeploymentLinks, let pr = model.pullRequest, let url = pr.url {
-            let label = model.effectiveView.isLocal ? "#\(pr.number)" : L10n.string("git.viewPR")
-            Link(label, destination: url)
-                .coderTextStyle(.callout)
-                .foregroundStyle(CoderColor.contentLink)
-                .fixedSize(horizontal: true, vertical: false)
-                .frame(minHeight: CoderMetrics.touchTarget)
-                .hoverEffect(.highlight)
-                .contextMenu { PullRequestActions(url: url) }
-                .accessibilityLabel("\(L10n.string("git.viewPR")) #\(pr.number) \(pr.title)")
+    func body(content: Content) -> some View {
+        if isInline {
+            content.buttonStyle(.plain).hoverEffect(.highlight)
+        } else {
+            content.buttonStyle(.glass).buttonBorderShape(.circle)
         }
     }
 }
@@ -432,22 +418,7 @@ struct GitViewSwitcher: View {
             let activeStateLabel = activeIndicator == nil ? nil : active?.state.label
             let activeTitle = active.map(model.segmentTitle) ?? ""
             Menu {
-                ForEach(items) { item in
-                    Toggle(isOn: Binding(
-                        get: { selection.wrappedValue == item.id },
-                        set: { _ in selection.wrappedValue = item.id }
-                    )) {
-                        Text(verbatim: item.itemPrimary)
-                        if let detail = Self.menuDetail(item) {
-                            Text(verbatim: detail)
-                        }
-                        if let indicator = item.state.pullRequestIndicator,
-                           let image = UIImage(systemName: indicator.symbolName)?
-                               .withTintColor(UIColor(indicator.color), renderingMode: .alwaysOriginal) {
-                            Image(uiImage: image)
-                        }
-                    }
-                }
+                GitViewChoices(model: model)
             } label: {
                 HStack(spacing: 6) {
                     // The web's trigger pill: the state's glyph and label (`GitPanel.tsx:586-605`).
@@ -512,6 +483,33 @@ struct GitViewSwitcher: View {
         return text + AttributedString(" " + title)
     }
 
+    private var selection: Binding<String> { GitViewChoices.selection(model) }
+}
+
+/// The entries of the menu that switches the view.
+struct GitViewChoices: View {
+    let model: GitPanelModel
+
+    var body: some View {
+        let selection = Self.selection(model)
+        ForEach(model.items) { item in
+            Toggle(isOn: Binding(
+                get: { selection.wrappedValue == item.id },
+                set: { _ in selection.wrappedValue = item.id }
+            )) {
+                Text(verbatim: item.itemPrimary)
+                if let detail = Self.menuDetail(item) {
+                    Text(verbatim: detail)
+                }
+                if let indicator = item.state.pullRequestIndicator,
+                   let image = UIImage(systemName: indicator.symbolName)?
+                       .withTintColor(UIColor(indicator.color), renderingMode: .alwaysOriginal) {
+                    Image(uiImage: image)
+                }
+            }
+        }
+    }
+
     /// A menu's icon is not read by VoiceOver, so a pull request's state is
     /// repeated in the second line.
     nonisolated static func menuDetail(_ item: GitViewItem) -> String? {
@@ -522,7 +520,7 @@ struct GitViewSwitcher: View {
         return item.state.label + " · " + secondary
     }
 
-    private var selection: Binding<String> {
+    static func selection(_ model: GitPanelModel) -> Binding<String> {
         Binding {
             model.activeItem?.id ?? ""
         } set: { id in
@@ -613,13 +611,20 @@ struct PullRequestRow: View {
 /// (`utils/diffColors.ts`), which paints renames as modified.
 struct ChangeBadge: View {
     let change: GitFileChange
+    var isOutlined = false
 
     var body: some View {
         Text(verbatim: letter)
             .coderTextStyle(.code)
             .foregroundStyle(color)
             .frame(width: 28, height: 28)
-            .background(Circle().fill(color.opacity(0.18)))
+            .background {
+                if isOutlined {
+                    RoundedRectangle(cornerRadius: CoderMetrics.tileSmallRadius).fill(color.opacity(0.12)).strokeBorder(color, lineWidth: 1.5)
+                } else {
+                    Circle().fill(color.opacity(0.18))
+                }
+            }
             .accessibilityLabel(L10n.string(labelKey))
     }
 
@@ -652,6 +657,8 @@ struct ChangeBadge: View {
 
 struct GitFileRow: View {
     let file: GitFileDiff
+    /// In the regular layout's card, where the counts stand under the path.
+    var isInline = false
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
@@ -659,12 +666,12 @@ struct GitFileRow: View {
 #if DEBUG
         let _ = StreamPerfSpans.count("body.GitFileRow")
 #endif
-            ChangeBadge(change: file.change)
+            ChangeBadge(change: file.change, isOutlined: isInline)
             // At accessibility sizes the counts go under the path: beside
             // it the name kept "clock…".
-            let stacks = dynamicTypeSize.isAccessibilitySize
+            let stacks = isInline || dynamicTypeSize.isAccessibilitySize
             VStack(alignment: .leading, spacing: 3) {
-                DotBreakingText(file.fileName, breaks: stacks)
+                DotBreakingText(file.fileName, breaks: dynamicTypeSize.isAccessibilitySize)
                     .coderTextStyle(.code)
                     .foregroundStyle(CoderColor.contentPrimary)
                     .lineLimit(1, atAccessibilitySizes: 3)
@@ -679,12 +686,10 @@ struct GitFileRow: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             if !stacks { DiffStatText(additions: file.additions, deletions: file.deletions) }
-            Image(systemName: "chevron.right")
-                .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(CoderColor.contentSecondary)
+            RowChevron()
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 12)
+        .padding(.horizontal, isInline ? 0 : 16)
+        .padding(.vertical, isInline ? 6 : 12)
         .frame(minHeight: CoderMetrics.rowMinHeight)
         .contentShape(Rectangle())
     }

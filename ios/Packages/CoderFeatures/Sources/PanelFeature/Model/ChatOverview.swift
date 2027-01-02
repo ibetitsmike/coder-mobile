@@ -86,12 +86,18 @@ public struct ChatOverview: Equatable, Sendable {
         return shown
     }
 
-    public var shownSubagents: [Subagent] {
+    public var shownSubagents: [Subagent] { Array(orderedSubagents.prefix(Self.maxSubagentRows)) }
+
+    var orderedSubagents: [Subagent] {
         let urgent = subagents.filter { $0.status == .requiresAction }
         let active = subagents.filter { $0.status != .requiresAction && Self.isActive($0.status) }
         // Children come newest first, so old errors go with the idle ones.
         let history = subagents.filter { !Self.isActive($0.status) }
-        return Array((urgent + active + history).prefix(Self.maxSubagentRows))
+        return urgent + active + history
+    }
+
+    var subagentsSummary: String {
+        L10n.format("overview.subagents.summary", String(subagents.count { Self.isActive($0.status) }), String(subagents.count))
     }
 
     /// The heading counts every subagent, so a chat whose subagents are all

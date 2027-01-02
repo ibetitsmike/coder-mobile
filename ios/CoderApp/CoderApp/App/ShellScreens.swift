@@ -24,6 +24,7 @@ struct ChatScreen: View {
     let actions: ChatActionsModel
     let onOpenChat: (String) -> Void
     let onOpenAutomation: (AutomationRef) -> Void
+    let onOpenProject: (String) -> Void
     let onOpenParent: (String) -> Void
     let onViewWorkspace: (Workspace) -> Void
 
@@ -37,6 +38,7 @@ struct ChatScreen: View {
             attachments: models.panelAttachments,
             overview: models.overview,
             automations: automations,
+            project: project,
             onOpenChat: onOpenChat,
             onViewWorkspace: onViewWorkspace
         ) { isPanelOpen in
@@ -68,6 +70,13 @@ struct ChatScreen: View {
     }
 
     private var offersAutomations: Bool { session.experiments.contains(.chatAutomations) && !session.isDemo }
+
+    /// Only once the project list has its name.
+    private var project: ChatOverviewProject? {
+        guard let id = models.conversation.chat?.projectID,
+              let project = session.agentsList.projects?.first(where: { $0.id == id }) else { return nil }
+        return ChatOverviewProject(name: project.name) { onOpenProject(id) }
+    }
 
     private var automations: ChatOverviewAutomations? {
         guard offersAutomations, let chat = models.conversation.chat else { return nil }

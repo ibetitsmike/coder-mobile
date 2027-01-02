@@ -6,18 +6,17 @@ import SwiftUI
 /// navigation stack, or the conversation's trailing pane on regular width.
 public struct ChatPanelView: View {
     @Bindable var model: ChatPanelModel
-    @Environment(\.inspectorFocused) private var inspectorFocused
     @FocusState private var pickerFocused: Bool
     let isInline: Bool
     let onReview: @MainActor () -> Void
     let summaryAttachments: AnyView?
     let overview: (any ChatOverviewConversation)?
     let automations: ChatOverviewAutomations?
+    let project: ChatOverviewProject?
     let onViewWorkspace: ((Workspace) -> Void)?
     let onOpenChat: ((String) -> Void)?
     let expanded: Binding<Bool>?
-    let closeOverlay: (() -> Void)?
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    let closeSheet: (() -> Void)?
 
     /// `openFile` pushes that file's diff, for the design harness.
     /// `summaryAttachments` renders below the Summary tab's details.
@@ -28,10 +27,11 @@ public struct ChatPanelView: View {
         summaryAttachments: AnyView? = nil,
         overview: (any ChatOverviewConversation)? = nil,
         automations: ChatOverviewAutomations? = nil,
+        project: ChatOverviewProject? = nil,
         onOpenChat: ((String) -> Void)? = nil,
         onViewWorkspace: ((Workspace) -> Void)? = nil,
         expanded: Binding<Bool>? = nil,
-        closeOverlay: (() -> Void)? = nil,
+        closeSheet: (() -> Void)? = nil,
         onReview: @escaping @MainActor () -> Void
     ) {
         self.model = model
@@ -40,10 +40,11 @@ public struct ChatPanelView: View {
         self.summaryAttachments = summaryAttachments
         self.overview = overview
         self.automations = automations
+        self.project = project
         self.onOpenChat = onOpenChat
         self.onViewWorkspace = onViewWorkspace
         self.expanded = expanded
-        self.closeOverlay = closeOverlay
+        self.closeSheet = closeSheet
         if let openFile { model.git.openFile = openFile }
     }
 
@@ -60,7 +61,7 @@ public struct ChatPanelView: View {
         Group {
             if isInline {
                 // The pane sits inside the conversation's navigation stack,
-                // and a nested stack renders nothing. Inline diffs need no
+                // and a nested stack renders nothing. Its pages need no
                 // pushes.
                 content
             } else {
@@ -78,38 +79,17 @@ public struct ChatPanelView: View {
 
     private var content: some View {
         VStack(spacing: 8) {
-            tabBar
+            if isInline { PanelTabChips(model: model) } else { tabBar }
             switch model.effectiveTab {
             case .summary:
-                ChatSummaryView(
-                    model: model.summary, attachments: summaryAttachments,
-                    inspector: isInline || overview != nil ? InspectorOverview(
-                        panel: model, conversation: overview,
-                        automations: automations.map { value in
-                            var value = value
-                            let open = value.open
-                            value.open = { id in
-                                closeOverlay?()
-                                open(id)
-                            }
-                            return value
-                        },
-                        onOpenChat: onOpenChat.map { open in
-                            { id in
-                                closeOverlay?()
-                                open(id)
-                            }
-                        },
-                        onViewWorkspace: onViewWorkspace.map { open in
-                            { workspace in
-                                closeOverlay?()
-                                open(workspace)
-                            }
-                        },
-                        attachmentBrowser: summaryAttachments
-                    ) : nil
-                )
-                .frame(maxWidth: isInline ? 720 : .infinity)
+                if isInline {
+                    OverviewCards(
+                        panel: model, conversation: overview, automations: automations, project: project,
+                        onOpenChat: onOpenChat, onViewWorkspace: onViewWorkspace, attachmentBrowser: summaryAttachments
+                    )
+                } else {
+                    sheetOverview
+                }
             case .git:
                 GitPanelView(model: model.git, isInline: isInline)
             case .terminal:
@@ -118,92 +98,63 @@ public struct ChatPanelView: View {
                 PreviewPanelView(model: model)
             }
         }
+        .environment(\.panelExpansion, expanded)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .background(CoderColor.surfacePrimary)
+        .background(isInline ? CoderColor.surfaceSecondary : CoderColor.surfacePrimary)
         .task(id: model.portsAgentID) { await model.runPorts() }
     }
 
-    private var picker: some View {
-        Picker(L10n.string("panel.tabs"), selection: Binding { model.effectiveTab } set: {
-            // Choosing the segment opens the preview that it shows.
-            if $0 == .preview, let preview = model.activePreview { model.selectPreview(preview.id) } else { model.tab = $0 }
-        }) {
-            ForEach(model.tabs, id: \.self) { tab in
-                Text(isInline && tab == .summary ? L10n.string("overview.title") : tab.title).tag(tab)
-            }
-        }
-        .focused($pickerFocused)
-        .onChange(of: inspectorFocused) { pickerFocused = inspectorFocused }
-        .onChange(of: model.terminalPickerFocusRequest) { pickerFocused = true }
+    private var sheetOverview: some View {
+        ChatSummaryView(
+            model: model.summary, attachments: summaryAttachments,
+            inspector: overview == nil ? nil : InspectorOverview(
+                panel: model, conversation: overview,
+                automations: automations.map { value in
+                    var value = value
+                    value.open = closing(value.open)
+                    return value
+                },
+                onOpenChat: onOpenChat.map(closing),
+                onViewWorkspace: onViewWorkspace.map(closing),
+                attachmentBrowser: summaryAttachments
+            )
+        )
     }
 
-    @ViewBuilder
-    private var tabBar: some View {
-        if isInline {
-            VStack(spacing: 0) {
-                if dynamicTypeSize.isAccessibilitySize {
-                    picker.pickerStyle(.menu)
-                } else {
-                    picker.pickerStyle(.segmented)
-                        .frame(minHeight: CoderMetrics.touchTarget)
-                }
-                HStack(spacing: 8) {
-                    AddPanelMenu(model: model, isInline: true)
-                        .buttonStyle(.plain)
-                        .hoverEffect(.highlight)
-                    Spacer(minLength: 0)
-                    if let expanded {
-                        Button {
-                            expanded.wrappedValue.toggle()
-                        } label: {
-                            Label(
-                                L10n.string(expanded.wrappedValue ? "panel.collapse" : "panel.expand"),
-                                systemImage: expanded.wrappedValue ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right"
-                            )
-                            .labelStyle(.iconOnly)
-                            .frame(width: CoderMetrics.touchTarget, height: CoderMetrics.touchTarget)
-                            .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                        .help(L10n.string(expanded.wrappedValue ? "panel.collapse" : "panel.expand"))
-                        .hoverEffect(.highlight)
-                    }
-                    if let closeOverlay {
-                        Button(action: closeOverlay) {
-                            Label(L10n.string("panel.close"), systemImage: "xmark")
-                                .labelStyle(.iconOnly)
-                                .frame(width: CoderMetrics.touchTarget, height: CoderMetrics.touchTarget)
-                                .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                        .help(L10n.string("panel.close"))
-                        .hoverEffect(.highlight)
-                    }
-                }
-                Divider()
-            }
-            .padding(.horizontal, 16)
-            .padding(.top, 8)
-        } else {
-            HStack(spacing: 12) {
-                picker.pickerStyle(.segmented).controlSize(.extraLarge)
-                AddPanelMenu(model: model, isInline: false)
-                    .buttonStyle(.glass)
-                    .buttonBorderShape(.circle)
-            }
-            .padding(.horizontal, 16)
-            .padding(.top, 20)
+    /// The sheet covers what the row opens.
+    private func closing<Value>(_ open: @escaping (Value) -> Void) -> (Value) -> Void {
+        { value in
+            closeSheet?()
+            open(value)
         }
+    }
+
+    private var tabBar: some View {
+        HStack(spacing: 12) {
+            Picker(L10n.string("panel.tabs"), selection: Binding { model.effectiveTab } set: { model.choose($0) }) {
+                ForEach(model.tabs, id: \.self) { Text($0.title).tag($0) }
+            }
+            .pickerStyle(.segmented)
+            .controlSize(.extraLarge)
+            .focused($pickerFocused)
+            .onChange(of: model.terminalPickerFocusRequest) { pickerFocused = true }
+            AddPanelMenu(model: model, isInline: false)
+                .buttonStyle(.glass)
+                .buttonBorderShape(.circle)
+        }
+        .padding(.horizontal, 16)
+        .padding(.top, 20)
     }
 }
 
 /// "Add panel" (`AP/components/RightPanel/RightPanelAddTabControl.tsx`).
 /// Version 1 opens the browser, apps and ports in the system browser and
 /// omits "Desktop" and "Debug" (docs/10 screen 14).
-private struct AddPanelMenu: View {
+struct AddPanelMenu: View {
     let model: ChatPanelModel
     let isInline: Bool
     @Environment(\.openURL) private var openURL
+    @Environment(\.panelExpansion) private var expansion
 
     var body: some View {
         Menu {
@@ -242,13 +193,18 @@ private struct AddPanelMenu: View {
                     }
                 }
             }
+            if let expansion {
+                Divider()
+                Button { expansion.wrappedValue.toggle() } label: {
+                    Label(
+                        L10n.string(expansion.wrappedValue ? "panel.collapse" : "panel.expand"),
+                        systemImage: PanelSizeButton.systemImage(isExpanded: expansion.wrappedValue)
+                    )
+                }
+            }
         } label: {
             if isInline {
-                Label(L10n.string("panel.addPanel"), systemImage: "plus")
-                    .labelStyle(.titleAndIcon)
-                    .coderTextStyle(.callout)
-                    .frame(minHeight: CoderMetrics.touchTarget)
-                    .contentShape(Rectangle())
+                PanelRoundIcon(systemImage: "plus")
             } else {
                 Image(systemName: "plus")
                     .font(.system(size: 18, weight: .medium))
