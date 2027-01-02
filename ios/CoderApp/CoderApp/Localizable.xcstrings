@@ -760,13 +760,24 @@
         }
       }
     },
-    "Open settings": {
+    "Automations": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Open settings"
+            "value": "Automations"
+          }
+        }
+      }
+    },
+    "Projects": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Projects"
           }
         }
       }

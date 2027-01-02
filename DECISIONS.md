@@ -4139,3 +4139,18 @@ has only the comma.
 - **Personal instructions** that are not saved stay in memory when a key, a tap or Back leaves Settings, and
   show when the page opens again. They are gone once they are saved or cleared, on sign out and when the app is stopped.
   A save that runs goes on after Settings is left.
+
+### P145 iOS: Command and a number open the four places (2027-01-02)
+
+Android has the same with Control in P144.
+
+- The number keys follow the order of the bar: 1 Agents, 2 Projects, 3 Automations, 4 Workspaces. The
+  numbers are fixed: where a deployment has no automations, 3 does nothing and 4 stays Workspaces.
+  Settings has only the comma.
+- **A number does what a tap on the place does.** In wide windows it also shows the list where the
+  panel or a preview at full size has its place. On the phone it also works on a page without the bar,
+  where the number of the open place leaves that page as it is, and it closes Settings.
+- **Under a sheet or a dialog** the numbers and the comma do nothing, and the numbers also do nothing
+  under the account panel. Before, the comma closed a project's form and lost what was typed.
+- **Compaction in Settings** now keeps thresholds that are not saved like the personal instructions
+  (P143). An API key that is not saved is not kept.
