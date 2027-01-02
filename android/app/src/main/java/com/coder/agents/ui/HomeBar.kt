@@ -70,8 +70,8 @@ private fun HomeTab.needsYouLabel(count: Int): String? =
 @Composable
 internal fun TabIcon(tab: HomeTab, needsYou: Int, modifier: Modifier = Modifier) {
     BadgedBox(badge = {
-        // The label says the number.
-        if (tab == HomeTab.Chats && needsYou > 0) Badge(Modifier.clearAndSetSemantics {}) {
+        // Beside the eyes of the figure. The label says the number.
+        if (tab == HomeTab.Chats && needsYou > 0) Badge(Modifier.offset(x = 7.dp).clearAndSetSemantics {}) {
             // The badge does not grow with large text, so the number must not either.
             CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density)) { Text("$needsYou") }
         }
