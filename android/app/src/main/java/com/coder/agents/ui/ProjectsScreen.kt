@@ -142,7 +142,7 @@ internal fun ProjectsScreen(
                 }
             }
             if (canCreate) {
-                CreateButton(R.string.projects_new, Modifier.align(Alignment.BottomEnd).padding(16.dp), onCreate)
+                CreateButton(HomeTab.Projects, Modifier.align(Alignment.BottomEnd).padding(16.dp), onCreate)
             }
             SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).safeDrawingPadding())
         }

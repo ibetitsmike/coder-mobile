@@ -151,49 +151,4 @@ class PaneLayoutTest {
         assertNull(layout(600, label = 24.dp, keyboard = true))
         assertNull(layout(696, label = 24.dp, panel = true, keyboard = true))
     }
-
-    private fun figure(height: Int, places: Int = 4, label: Dp = 16.dp, top: Dp = 28.dp,
-        bottom: Dp = 24.dp, buttons: Dp = 0.dp, needsYou: Boolean = false) =
-        railFigure(height.dp, top, bottom, buttons, railContent(places, label), needsYou)
-
-    @Test fun `the figure looks over the edge inside the narrowest rail`() {
-        for (needsYou in listOf(false, true)) {
-            val figure = figure(736, needsYou = needsYou)!!
-            // The window cuts the left side, and both eyes stay in view.
-            assertEquals(0.dp, figure.bodyStart)
-            assertTrue(figure.start < 0.dp)
-            assertTrue(figure.bodyWidth > railWidth(600.dp, 12.dp) * 0.6f)
-            // No list begins before the end of the rail, so none runs under the body.
-            assertTrue(figure.bodyStart + figure.bodyWidth < railWidth(600.dp, 12.dp))
-            // The feet stay below the edge.
-            assertTrue(figureBody(needsYou).bottom.dp * peekScale > figureFrame.height * peekScale - figure.sink)
-        }
-    }
-
-    @Test fun `the body is higher while a chat needs the user`() {
-        val rest = figure(736)!!
-        val risen = figure(736, needsYou = true)!!
-        assertEquals(55.9f, rest.bodyHeight.value, 0.1f)
-        assertEquals(8f * peekScale, (risen.bodyHeight - rest.bodyHeight).value, 0.01f)
-        assertEquals(rest.copy(bodyHeight = risen.bodyHeight), risen)
-    }
-
-    @Test fun `the figure gives way to the places in a low window`() {
-        // 28 above, 348 for the rail and 67.1 for the risen figure.
-        assertNotNull(figure(444))
-        assertNull(figure(443))
-        assertNull(figure(443, needsYou = true))
-        assertNotNull(figure(380, places = 3))
-        assertNull(figure(379, places = 3))
-    }
-
-    @Test fun `the figure gives way to large labels and to the system's buttons`() {
-        assertNotNull(figure(460, label = 20.dp))
-        assertNull(figure(459, label = 20.dp))
-        assertNotNull(figure(492, bottom = 48.dp, buttons = 48.dp))
-        assertNull(figure(491, bottom = 48.dp, buttons = 48.dp))
-        // An inset that is higher than the figure ends the rail before the figure does.
-        assertNull(figure(455, bottom = 80.dp))
-        assertNotNull(figure(456, bottom = 80.dp))
-    }
 }

@@ -246,7 +246,7 @@ internal fun AutomationsScreen(
                 }
             }
             if (canCreate) {
-                CreateButton(R.string.automations_new, Modifier.align(Alignment.BottomEnd).padding(16.dp), onCreate)
+                CreateButton(HomeTab.Automate, Modifier.align(Alignment.BottomEnd).padding(16.dp), onCreate)
             }
         }
     }

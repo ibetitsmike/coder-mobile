@@ -45,9 +45,9 @@ picture at the top opens a panel with your usage,
 notifications, **Settings** and sign out. An orange mark on it says that AI
 spend or the workspace quota is near its limit.
 
-The figure at the bottom left stands higher and looks to Agents while a chat needs
-you. With Android's setting for less motion it does not move. A side bar that is too
-low for everything leaves it out.
+Above the bar, a round button creates: a chat, a project, an automation or a
+workspace, depending on the page. The number on **Agents** says how many chats
+need you.
 
 Tap the deployment in that panel or **Settings > Switch deployment** to see
 saved deployments. Choose **Add Deployment** to connect to another one,
