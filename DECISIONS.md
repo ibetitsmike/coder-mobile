@@ -3896,6 +3896,8 @@ screens 29 and 30). The layout still goes by size class and width, never by devi
   in place and turns from the three lines into the X. The figure stands up when the user opens
   the rail and goes down when the user closes it, but not when the panel gives the place back
   or the window changes its size. With Reduce Motion the rail is there at once.
+  Android does the same, but there the button with the three lines fades. With animations turned
+  off, or in a half-folded window, the rail is there at once.
 - The labels keep their size with large text, as in the phone's bar. Holding one shows it
   large. In a low window the places move up, then they scroll.
 
@@ -4002,7 +4004,7 @@ The product owner drew the chat with its panel anew (P134 has the rest of the wi
   sheet has no row for the project. A chat that is opened again from there is gone back to, and
   a project that is deleted there leaves the chat. In wide windows the way back from a workspace
   over its chat is in the column, in the place of the workspace's button, and Share is gone
-  meanwhile. Other pages have their own button at the top.
+  meanwhile. Other pages have their own button at the top. Android does the same.
 - **Git** lists the files. A file opens the diffs of all files at its place. This differs from
   the web, which shows all diffs at once. The page closes when its file has no changes any more.
 - **Commit** writes into the message field and focuses it. In wide windows the panel stays and

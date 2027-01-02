@@ -8,5 +8,6 @@
     <string name="rail_open">Open menu</string>
     <string name="rail_close">Close menu</string>
     <string name="column_workspace">Open workspace</string>
+    <string name="column_back_to_chat">Back to chat</string>
     <string name="column_workspace_running">Running</string>
 </resources>

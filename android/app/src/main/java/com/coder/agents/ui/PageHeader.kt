@@ -3,6 +3,7 @@ package com.coder.agents.ui
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -25,6 +26,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.painterResource
@@ -39,6 +42,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.coder.agents.R
 import com.coder.agents.ui.theme.CoderTheme
+import kotlin.math.roundToInt
 
 internal class PageSearch(
     val text: String,
@@ -52,7 +56,9 @@ internal class PageSearch(
 internal class PageFilter(val label: Int, val active: Boolean, val onOpen: () -> Unit)
 
 /** The head of a list in a wide window. [onRail] brings back the closed rail, and [onJump] searches everywhere. */
-internal class WideHeader(val onRail: (() -> Unit)?, val onJump: ((String) -> Unit)?)
+internal class WideHeader(val onRail: (() -> Unit)?, val onJump: ((String) -> Unit)?,
+    /** How much of the button for [onRail] shows while the rail moves. */
+    val railButton: () -> Float = { 1f })
 
 private val titleStart = 12.dp
 
@@ -165,7 +171,7 @@ private fun WideHead(title: String, style: TextStyle, wide: WideHeader, count: I
     BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 13.dp)) {
         val text = with(LocalDensity.current) { measurer.measure(title, style, softWrap = false, maxLines = 1).size.width.toDp() }
         val room = maxWidth - titleStart
-        val below = text > room - 48.dp * count - if (wide.onRail != null) 48.dp else 0.dp
+        val below = text > room - 48.dp * count - if (wide.onRail != null) 48.dp * wide.railButton() else 0.dp
         // A little less, or rounding could still cut the title.
         val scale = if (text > room) room / text * 0.99f else 1f
         val name: @Composable (Modifier) -> Unit = { modifier ->
@@ -176,7 +182,12 @@ private fun WideHead(title: String, style: TextStyle, wide: WideHeader, count: I
         }
         Column {
             Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
-                wide.onRail?.let { RoundButton(R.drawable.ic_menu, stringResource(R.string.rail_open), onClick = it) }
+                wide.onRail?.let {
+                    Box(Modifier.graphicsLayer { alpha = wide.railButton() }.layout { measurable, constraints ->
+                        val button = measurable.measure(constraints)
+                        layout((button.width * wide.railButton()).roundToInt(), button.height) { button.placeRelative(0, 0) }
+                    }) { RoundButton(R.drawable.ic_menu, stringResource(R.string.rail_open), onClick = it) }
+                }
                 if (below) Spacer(Modifier.weight(1f)) else name(Modifier.weight(1f))
                 if (count > 0) Row(Modifier.border(1.dp, CoderTheme.colors.borderDefault, CircleShape)) { buttons() }
             }
