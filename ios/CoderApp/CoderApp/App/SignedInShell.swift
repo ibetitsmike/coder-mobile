@@ -222,10 +222,8 @@ struct SignedInShell: View {
                 var instant = Transaction()
                 instant.disablesAnimations = true
                 withTransaction(instant) {
-                    if case .project(let projectID) = place.path.last, projectID == chat.projectID {
-                        let stack: ShellPlace.Stack = place.detail == .projects ? \.projects : \.agents
+                    if let projectID = chat.projectID, place.openChat(chat.id, overProject: projectID) {
                         if layout == .compact { place.show(place.tab) }
-                        place[keyPath: stack].append(.chat(chat.id))
                     } else {
                         openChat(chat.id)
                     }
@@ -571,7 +569,7 @@ struct SignedInShell: View {
             }
             .workspaceActionsPresentations(session.workspaceActions)
             .modifier(PaneKeyboard(keys: keys, hasChat: visibleChatID != nil,
-                                   canCompose: place.detail == .agents || visibleChatID != nil,
+                                   canCompose: place.showsMessageField,
                                    hidesContent: hidesChat,
                                    hasSidebar: !listCollapsed && !panelReplacesList, hasInspector: showsInspector,
                                    closeInspector: { prefersPanelOpen = false }))
@@ -628,7 +626,7 @@ struct SignedInShell: View {
                 model: session.projectsList,
                 selectedProjectID: selectedProjectID,
                 automationCounts: session.offersAutomations ? session.automations.projectCounts : [:],
-                onDeleted: { id in if selectedProjectID == id { place.projects = [] } }
+                onDeleted: { place.leaveProject($0) }
             ) { project in
                 place.show(.projects)
                 place.projects = [.project(project.id)]

@@ -53,6 +53,36 @@ struct ShellPlaceTests {
         #expect(place.agents == [.chat("a"), .chat("c")])
     }
 
+    @Test(arguments: [ShellLayout.regular, .compact])
+    func aNewChatOpensOverItsProjectInTheStackOnScreen(layout: ShellLayout) {
+        let stacks: [(Tab, ShellPlace.Stack, [SignedInShell.AgentsRoute])] = [
+            (.agents, \.agents, [.chat("a"), .project("p")]),
+            (.projects, \.projects, [.project("p")]),
+            (.automations, \.automations, [.automation(automation), .chat("a"), .project("p")]),
+        ]
+        for (tab, stack, path) in stacks {
+            var place = ShellPlace()
+            place.show(tab)
+            place[keyPath: stack] = path
+            // Another list can stand beside the page.
+            if layout == .regular { place.showList(.workspaces) }
+            let isOverAnother = place.openChat("new", overProject: "other")
+            #expect(!isOverAnother)
+            let isOverIts = place.openChat("new", overProject: "p")
+            #expect(isOverIts)
+            #expect(place.path == path + [.chat("new")])
+        }
+    }
+
+    @Test func aPageOverAChatTakesNoTyping() {
+        var place = ShellPlace()
+        #expect(place.showsMessageField)
+        place.agents = [.chat("c")]
+        #expect(place.showsMessageField)
+        place.open(.workspace(workspace), over: "c")
+        #expect(!place.showsMessageField)
+    }
+
     @Test func aDeletedProjectLeavesTheChatThatOpenedIt() {
         var place = ShellPlace()
         place.agents = [.chat("c"), .project("p")]

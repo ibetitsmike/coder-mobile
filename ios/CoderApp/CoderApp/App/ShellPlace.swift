@@ -47,6 +47,9 @@ struct ShellPlace: Equatable {
     /// draft and scroll position but gets unread dots and notifications.
     var visibleChatID: String? { showsSettings ? nil : path.last?.chatID }
 
+    /// A chat or the new chat page, not a page that lies over a chat.
+    var showsMessageField: Bool { visibleChatID != nil || (detail == .agents && agents.isEmpty) }
+
     var openChatIDs: Set<String> { Set((agents + projects + automations).compactMap(\.chatID)) }
 
     /// Opens a page over the chat on screen.
@@ -62,6 +65,13 @@ struct ShellPlace: Equatable {
         } else {
             self[keyPath: stack].append(.chat(chatID))
         }
+    }
+
+    /// Opens a new chat over its project, if that is the page on screen.
+    mutating func openChat(_ chatID: String, overProject projectID: String) -> Bool {
+        guard let stack, self[keyPath: stack].last == .project(projectID) else { return false }
+        openChat(chatID, in: stack)
+        return true
     }
 
     mutating func leaveProject(_ projectID: String) {
