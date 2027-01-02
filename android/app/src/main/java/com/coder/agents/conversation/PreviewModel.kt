@@ -165,6 +165,9 @@ internal class PreviewModel(
 
     /** Runs before a sign-in starts. */
     var onSignIn: (() -> Unit)? = null
+
+    /** Runs for an Escape the page did not use. */
+    var onEscape: (() -> Unit)? = null
     val holder = WindowHolder()
 
     // Counts the loads. Each may sign in once.

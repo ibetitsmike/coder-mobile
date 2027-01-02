@@ -65,10 +65,12 @@ internal fun PreviewPanel(previews: PanelPreviews, view: ConversationView, pane:
             keys.onEscape = smaller
             // Nobody should sign in to a page whose address is not on the screen.
             model?.onSignIn = smaller
+            model?.onEscape = smaller
             onDispose {
                 widths.fullPreview = null
                 keys.onEscape = null
                 model?.onSignIn = null
+                model?.onEscape = null
             }
         }
     }
@@ -145,9 +147,9 @@ private fun PreviewAddress(model: PreviewModel, refresh: PreviewAutoRefresh, tit
             }
             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, containerColor = colors.surfaceRaised) {
                 Text(title, Modifier.padding(horizontal = 12.dp, vertical = 8.dp).widthIn(max = 280.dp).semantics { heading() },
-                    style = CoderTheme.type.label, color = colors.contentSecondary)
+                    style = CoderTheme.type.bodySmall, color = colors.contentPrimary)
                 if (refresh.offered) {
-                    AutoRefreshSwitch(refresh, stringResource(refresh.label), help, Modifier.padding(horizontal = 12.dp))
+                    AutoRefreshSwitch(refresh, stringResource(refresh.label), help, Modifier.fillMaxWidth().padding(horizontal = 12.dp))
                     if (help != null) Text(help, Modifier.padding(start = 12.dp, end = 12.dp, bottom = 8.dp).widthIn(max = 280.dp)
                         .clearAndSetSemantics {}, style = CoderTheme.type.caption, color = colors.contentSecondary)
                 }
@@ -206,8 +208,8 @@ private fun AutoRefreshSwitch(refresh: PreviewAutoRefresh, label: String, help: 
     Row(modifier.heightIn(min = 48.dp)
         .toggleable(refresh.on, role = Role.Switch, onValueChange = { refresh.on = it })
         .semantics { contentDescription = description },
-        horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(label, style = CoderTheme.type.caption, color = CoderTheme.colors.contentSecondary)
+        horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+        Text(label, Modifier.padding(end = 8.dp), style = CoderTheme.type.caption, color = CoderTheme.colors.contentSecondary)
         Switch(refresh.on, onCheckedChange = null, colors = coderSwitchColors())
     }
 }

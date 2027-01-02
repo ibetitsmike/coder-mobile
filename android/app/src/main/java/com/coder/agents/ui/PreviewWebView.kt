@@ -1,7 +1,6 @@
 package com.coder.agents.ui
 
 import android.annotation.SuppressLint
-import android.app.Activity
 import android.content.Context
 import android.content.MutableContextWrapper
 import android.net.Uri
@@ -130,12 +129,11 @@ internal class PreviewWebView(context: Context, private val model: PreviewModel)
                 return if (allowed) null else forbidden()
             }
 
-            // The page has the focus, so the window never sees an Escape the page did not use.
+            // Only keys the page did not use. Every one but an Escape at full size keeps its default.
             override fun onUnhandledKeyEvent(view: WebView, event: KeyEvent) {
-                val window = current.baseContext as? Activity
-                val used = event.keyCode == KeyEvent.KEYCODE_ESCAPE && event.action == KeyEvent.ACTION_DOWN &&
-                    window?.onKeyDown(event.keyCode, event) == true
-                if (!used) super.onUnhandledKeyEvent(view, event)
+                val escape = model.onEscape?.takeIf { event.keyCode == KeyEvent.KEYCODE_ESCAPE && event.hasNoModifiers() }
+                    ?: return super.onUnhandledKeyEvent(view, event)
+                if (event.action == KeyEvent.ACTION_DOWN) escape()
             }
 
             override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
