@@ -483,11 +483,11 @@ public final class ComposerModel {
     /// Bumped to ask the composer view to give up focus.
     public private(set) var blurRequest = 0
 
+    public func endTyping() { blurRequest += 1 }
+
     /// Bumped to hide the software keyboard. The view blurs only while one
     /// shows, so a hardware keyboard keeps typing.
     public private(set) var keyboardDismissRequest = 0
-
-    public func hideKeyboard() { keyboardDismissRequest += 1 }
 
     /// A tap on the transcript closes the "/" menu, as an outside click
     /// closes the web's popover (`SkillsTriggerMenu.tsx:262-268`), and

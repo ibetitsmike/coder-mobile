@@ -34,8 +34,8 @@ final class ComposerPanelBridge: PanelComposer {
         ))
     }
 
-    /// The message field's, which would cover the panel at full size. A terminal keeps its own.
-    func hideKeyboard() { composer.hideKeyboard() }
+    /// A panel at full size hides the message field. A terminal keeps its keyboard.
+    func endTyping() { composer.endTyping() }
 
     func focusComposer() {
         willFocus()
@@ -125,7 +125,7 @@ struct ConversationWithPanel<Conversation: View>: View {
 
     @SceneStorage private var prefersOpen: Bool
     @SceneStorage(PanelPreference.widthKey) private var storedWidth = InspectorPlacement.defaultWidth
-    @SceneStorage("agents.right-panel-expanded") private var expanded = false
+    @SceneStorage(PanelPreference.expandedKey) private var expanded = false
     @Environment(\.panelReplacement) private var replacement
     @Environment(\.toggleInspector) private var toggleInspector
     @Environment(\.inspectorFocused) private var inspectorFocused
@@ -254,7 +254,7 @@ struct ConversationWithPanel<Conversation: View>: View {
             }
         }
         .onChange(of: expanded) { _, expands in
-            if expands { bridge.hideKeyboard() }
+            if expands { bridge.endTyping() }
         }
         // An opened preview shows the panel, the compact sheet at full
         // height even when it was already open at medium.
@@ -425,4 +425,5 @@ private final class LayoutBox: ChatPanelHosting {
 enum PanelPreference {
     static let openKey = "agents.right-panel-open"
     static let widthKey = "agents.right-panel-width"
+    static let expandedKey = "agents.right-panel-expanded"
 }

@@ -67,6 +67,7 @@ struct SignedInShell: View {
     @Environment(\.windowWidth) private var windowWidth
     @State private var showsInbox = false
     @SceneStorage(PanelPreference.openKey) private var prefersPanelOpen = false
+    @SceneStorage(PanelPreference.expandedKey) private var isPanelExpanded = false
     /// The chat whose open panel lay under another page when the device folded.
     @State private var coveredPanelChatID: String?
     @Environment(\.scenePhase) private var scenePhase
@@ -579,6 +580,7 @@ struct SignedInShell: View {
             .workspaceActionsPresentations(session.workspaceActions)
             .modifier(PaneKeyboard(keys: keys, hasChat: visibleChatID != nil,
                                    canCompose: place.detail == .agents || visibleChatID != nil,
+                                   hidesContent: showsInspector && isPanelExpanded,
                                    hasSidebar: !listCollapsed && !panelReplacesList, hasInspector: showsInspector,
                                    closeInspector: { prefersPanelOpen = false }))
             .environment(\.selectedChatID, visibleChatID)

@@ -83,6 +83,11 @@ final class PaneKeys {
         return probe.view
     }
 
+    /// In the order of the Tab key.
+    static func panes(hasSidebar: Bool, hasContent: Bool, hasInspector: Bool) -> [Pane] {
+        (hasSidebar ? [.sidebar] : []) + (hasContent ? [.content] : []) + (hasInspector ? [.inspector] : [])
+    }
+
     func focus(_ pane: Pane) {
         self.pane = pane
         if pane == .content { compose += 1 }
@@ -101,6 +106,8 @@ struct PaneKeyboard: ViewModifier {
     let keys: PaneKeys
     let hasChat: Bool
     let canCompose: Bool
+    /// The panel at full size covers the chat, which then takes no keys.
+    let hidesContent: Bool
     let hasSidebar: Bool
     let hasInspector: Bool
     let closeInspector: () -> Void
@@ -117,7 +124,7 @@ struct PaneKeyboard: ViewModifier {
             .environment(\.cycleChat, keys.cycle)
             .environment(\.toggleInspector, keys.inspector)
             .background {
-                IdleKeyboard(keys: keys, canCompose: canCompose, hasChat: hasChat, closeInspector: hasInspector ? closeInspector : nil)
+                IdleKeyboard(keys: keys, canCompose: canCompose && !hidesContent, hasChat: hasChat && !hidesContent, closeInspector: hasInspector ? closeInspector : nil)
                 if hasSidebar || hasInspector {
                     ZStack {
                         Button("Next pane") { movePane(step: 1) }.keyboardShortcut(.tab, modifiers: [])
@@ -144,7 +151,7 @@ struct PaneKeyboard: ViewModifier {
     private func movePane(step: Int) {
         let responder = keys.responder
         guard responder?.accessibilityIdentifier != PaneInput.terminal else { return }
-        let panes: [PaneKeys.Pane] = (hasSidebar ? [.sidebar] : []) + [.content] + (hasInspector ? [.inspector] : [])
+        let panes = PaneKeys.panes(hasSidebar: hasSidebar, hasContent: !hidesContent, hasInspector: hasInspector)
         let current = responder?.accessibilityIdentifier == PaneInput.composer ? .content : keys.pane
         let index = current.flatMap { panes.firstIndex(of: $0) } ?? (step > 0 ? -1 : 0)
         responder?.resignFirstResponder()
