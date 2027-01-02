@@ -79,6 +79,8 @@ abstract class AppWindow : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        // The bar with the tabs gives the system's three buttons their background.
+        window.isNavigationBarContrastEnforced = false
         setRecentsScreenshotEnabled(false)
         setContent {
             val dark = when ((model.demo ?: model.signedIn)?.appearance) {
