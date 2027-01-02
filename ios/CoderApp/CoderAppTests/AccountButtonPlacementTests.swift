@@ -7,7 +7,7 @@ import UIKit
 
 /// The account and deployment switcher is on every tab root (DECISIONS O9).
 @MainActor
-@Suite("Account button on every tab root", .serialized)
+@Suite("Account button on every tab root", .serialized, .oneAtATime)
 struct AccountButtonPlacementTests {
     typealias Tab = SignedInShell.TabID
 

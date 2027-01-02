@@ -43,7 +43,7 @@ private struct FoldingChat: View {
 }
 
 @MainActor
-@Suite(.serialized)
+@Suite(.serialized, .oneAtATime)
 struct PanelFoldTests {
     private final class Connections: @unchecked Sendable {
         private let lock = NSLock()

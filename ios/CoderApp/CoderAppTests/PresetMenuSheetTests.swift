@@ -19,7 +19,7 @@ private final class PresetMenuSheetFinished: @unchecked Sendable {
 }
 
 @MainActor
-@Suite(.serialized)
+@Suite(.serialized, .oneAtATime)
 struct PresetMenuSheetTests {
     @Test("A preset menu opens in the create workspace sheet")
     func aPresetMenuOpensInTheCreateWorkspaceSheet() async throws {

@@ -7,7 +7,7 @@ import UIKit
 
 /// What VoiceOver reads on a phone while the account panel or Settings covers the tabs.
 @MainActor
-@Suite("Account panel and Settings over the tabs", .serialized)
+@Suite("Account panel and Settings over the tabs", .serialized, .oneAtATime)
 struct AccountPanelTests {
     @Test func panelHidesTheTabs() async throws {
         let labels = try await labels(argument: "CoderOpenAccountPanel", value: true, until: "Exit Demo")
