@@ -247,7 +247,7 @@ struct ConversationWithPanel<Conversation: View>: View {
             isVisible = true
             panel.host = layoutBox
             layoutBox.isRegular = isRegular
-            let sheet = showsSheet
+            let sheet = compactBinding
             bridge.willFocus = { [$expanded] in
                 sheet.wrappedValue = false
                 $expanded.wrappedValue = false
@@ -290,6 +290,8 @@ struct ConversationWithPanel<Conversation: View>: View {
         return Binding {
             sheet.wrappedValue
         } set: { [panel, layoutBox, $prefersOpen] open in
+            // SwiftUI also reports a sheet that the shell hid, whose panel comes back.
+            guard open || sheet.wrappedValue else { return }
             sheet.wrappedValue = open
             guard !open else {
                 $prefersOpen.wrappedValue = true

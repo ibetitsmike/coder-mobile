@@ -68,7 +68,7 @@ struct SignedInShell: View {
     @State private var showsInbox = false
     @SceneStorage(PanelPreference.openKey) private var prefersPanelOpen = false
     @SceneStorage(PanelPreference.expandedKey) private var isPanelExpanded = false
-    /// The chat whose open panel lay under another page when the device folded.
+    /// The chat whose open panel another page covers on compact.
     @State private var coveredPanelChatID: String?
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.openURL) private var openURL
@@ -950,11 +950,15 @@ struct SignedInShell: View {
 
     /// The column and the panel open the workspace over its chat.
     private func openWorkspace(_ workspace: Workspace, overChat chatID: String) {
+        let models = chatScreens.existing(chatID)
+        let coversSheet = models?.showsPanelSheet == true
+        models?.showsPanelSheet = false
         guard workspace.isTemplateAvailable else {
             showsTemplateUnavailable = true
             return
         }
         place.open(.workspace(WorkspaceRoute(owner: workspace.ownerName, name: workspace.name)), over: chatID)
+        if coversSheet { coveredPanelChatID = chatID }
     }
 
     /// The workspace on screen.

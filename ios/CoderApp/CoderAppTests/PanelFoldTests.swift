@@ -167,6 +167,22 @@ struct PanelFoldTests {
         try await screen.close()
     }
 
+    /// As the shell does for a workspace that the sheet opens.
+    @Test func aSheetThatIsOnlyHiddenKeepsItsPage() async throws {
+        let screen = try Screen(layout: .compact)
+        try await screen.open()
+        try await until { screen.hasSheet }
+        screen.panel.overviewPage = .branches
+        screen.state.showsSheet = false
+        try await until { !screen.hasSheet }
+        try await Task.sleep(for: .milliseconds(300))
+        #expect(screen.panel.overviewPage == .branches)
+        screen.state.showsSheet = true
+        try await until { screen.hasSheet }
+        #expect(screen.panel.overviewPage == .branches)
+        try await screen.close()
+    }
+
     private func until(_ condition: () -> Bool) async throws {
         for _ in 0..<100 where !condition() { try await Task.sleep(for: .milliseconds(100)) }
         #expect(condition())
