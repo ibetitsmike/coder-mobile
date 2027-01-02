@@ -4059,9 +4059,9 @@ A workspace, a project, an automation or a chat can lie over another page on the
   sheet is open.
 - **Escape** leads back from a workspace, a project and an automation, never from a chat: people
   press it there to end typing or to close a menu.
-- **A page that the project opens itself,** such as its instructions, skills or access, has the
-  system's Back. While it is open, Command [ does nothing and Escape only ends typing, so that text
-  that is not saved stays. Without that the system's navigation bar would take Command [.
+- **A page that the project opens itself,** such as its instructions, skills or access, keeps the
+  navigation bar with a Back of its own (P142). While it is open, Command [ does nothing and Escape
+  only ends typing, so that text that is not saved stays.
 - **Order of Escape,** one step for each press: a dialog or a menu, what the message field does with
   it, typing in a field, the pane chosen with Tab, full size, the panel, then the page. Git at full
   size also leaves full size first. The terminal and a preview's page keep the key, also at full size.
@@ -4080,3 +4080,15 @@ A workspace, a project, an automation or a chat can lie over another page on the
   notification. That does not ask. The draft stays with its project and shows when the instructions
   open again, as an automation's form does. It is gone once it is saved or discarded, or when the
   app is stopped.
+
+### P142 iOS: Back can be seen on the open Duo, and a project's instructions ask (2027-01-02)
+
+- **Open Duo:** the system moves Back and buttons that show only a symbol into a vertical bar at the
+  window's right edge. There our column with the account picture covers them. So in wide windows the
+  pages that keep the navigation bar draw their own Back, and their symbol buttons stay in the
+  horizontal bar: a project's instructions, skills and access, an automation, and in Settings the
+  personal instructions, the skills, the inbox and the lists of the default schedule. The bar cannot
+  be turned off for one page alone, as the clock would move too.
+- **Instructions of a project** ask "Discard your changes?" on Back and on VoiceOver's escape while
+  there is text that is not saved, as the workspace parameters do. Back is hidden while they are saved.
+  On the phone the swipe back does nothing meanwhile.

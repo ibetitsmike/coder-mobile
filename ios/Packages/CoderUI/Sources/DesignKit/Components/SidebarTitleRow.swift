@@ -127,6 +127,56 @@ extension View {
     public func pageBackButton() -> some View {
         modifier(PageBackButton())
     }
+
+    /// The way back of a page that keeps its navigation bar. The regular layout draws it itself, see
+    /// `staysInHorizontalBar`. With an action the page draws it in every layout.
+    public func barBackButton(isHidden: Bool = false, action: (() -> Void)? = nil) -> some View {
+        modifier(BarBackButton(isHidden: isHidden, action: action))
+    }
+}
+
+private struct BarBackButton: ViewModifier {
+    let isHidden: Bool
+    let action: (() -> Void)?
+    @Environment(\.shellLayout) private var layout
+    @Environment(\.isPresented) private var isPresented
+    @Environment(\.dismiss) private var dismiss
+
+    func body(content: Content) -> some View {
+        let isOwn = action != nil || layout == .regular && isPresented
+        content
+            .navigationBarBackButtonHidden(isHidden || isOwn)
+            .toolbar {
+                if isOwn, !isHidden {
+                    ToolbarItem(placement: .topBarLeading) {
+                        Button { if let action { action() } else { dismiss() } } label: {
+                            Label(DK.string("page.back"), systemImage: "chevron.backward")
+                        }
+                    }
+                    .staysInHorizontalBar(layout == .regular)
+                }
+            }
+            .accessibilityElement(children: .contain)
+            .accessibilityAction(.escape) {
+                guard !isHidden else { return }
+                if let action { action() } else if isPresented { dismiss() }
+            }
+    }
+}
+
+extension ToolbarContent {
+    /// The open Duo moves buttons with a symbol into a vertical bar at the window's edge, where the
+    /// regular layout's column would cover them.
+    ///
+    /// Not a `@ToolbarContentBuilder`: its branch for `#available` does not link in a release build for
+    /// devices.
+    public func staysInHorizontalBar(_ stays: Bool) -> some ToolbarContent {
+        if #available(iOS 27.1, *) {
+            return axisBehavior(stays ? .horizontalOnly : .automatic)
+        } else {
+            return self
+        }
+    }
 }
 
 /// A round glass button of the regular layout's rail, lists and column.

@@ -7,6 +7,7 @@ struct ProjectInstructionsView: View {
     @Bindable var model: ProjectInstructionsModel
     let onDone: () -> Void
     @State private var confirmsDelete = false
+    @State private var showsDiscard = false
     @FocusState private var focused: Bool
 
     var body: some View {
@@ -77,7 +78,7 @@ struct ProjectInstructionsView: View {
         .background(CoderColor.surfacePrimary.ignoresSafeArea())
         .navigationTitle(model.title)
         .navigationBarTitleDisplayMode(.inline)
-        .navigationBarBackButtonHidden(model.isBusy)
+        .barBackButton(isHidden: model.isBusy, action: model.asksBeforeLeaving ? { showsDiscard = true } : nil)
         .toolbar {
             ToolbarItem(placement: .confirmationAction) {
                 Button {
@@ -95,6 +96,10 @@ struct ProjectInstructionsView: View {
             Button(L10n.string("dialog.cancel"), role: .cancel) {}
         } message: {
             Text(L10n.string("instructions.delete.message"))
+        }
+        .confirmationDialog(L10n.string("instructions.discard.title"), isPresented: $showsDiscard, titleVisibility: .visible) {
+            Button(L10n.string("instructions.discard"), role: .destructive, action: onDone)
+            Button(L10n.string("instructions.keep"), role: .cancel) {}
         }
         .onChange(of: model.hasConflict) { _, conflict in
             // The confirmation would hide the conflict warning.

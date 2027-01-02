@@ -17,6 +17,8 @@ public final class ProjectInstructionsModel: Identifiable {
     public var draft: String { didSet { if draft != oldValue { resetErrors() } } }
     public private(set) var isSaving = false
     public private(set) var isDeleting = false
+    /// Saved or deleted; the page closes.
+    private var isDone = false
     public private(set) var saveError: (any Error)?
     public private(set) var deleteError: (any Error)?
 
@@ -47,6 +49,10 @@ public final class ProjectInstructionsModel: Identifiable {
     public var canSave: Bool {
         let normalized = PromptText.sanitize(draft)
         return !normalized.isEmpty && normalized != PromptText.sanitize(baseInstructions) && !hasConflict && !isBusy
+    }
+
+    public var asksBeforeLeaving: Bool {
+        !isDone && !isBusy && PromptText.sanitize(draft) != PromptText.sanitize(baseInstructions)
     }
 
     public var canDelete: Bool { isEditing && !isBusy && !hasConflict }
@@ -90,6 +96,7 @@ public final class ProjectInstructionsModel: Identifiable {
             let key = QueryKey.chatProjectInstructions(projectID: project.id)
             cache.cancel(.key(key))
             cache.setData(key, as: ChatProjectInstructions.self) { _ in saved }
+            isDone = true
             return true
         } catch {
             saveError = error
@@ -111,6 +118,7 @@ public final class ProjectInstructionsModel: Identifiable {
             cache.setData(key, as: ChatProjectInstructions.self) { _ in
                 ChatProjectInstructions(projectID: projectID, instructions: "", updatedBy: nil, updatedAt: nil)
             }
+            isDone = true
             return true
         } catch {
             deleteError = error

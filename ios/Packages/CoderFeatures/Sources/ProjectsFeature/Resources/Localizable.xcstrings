@@ -848,6 +848,28 @@
         }
       }
     },
+    "instructions.discard": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Discard"
+          }
+        }
+      }
+    },
+    "instructions.discard.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Discard your changes?"
+          }
+        }
+      }
+    },
     "instructions.edit": {
       "extractionState": "manual",
       "localizations": {
@@ -910,6 +932,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "This text contains 1 invisible Unicode character that could hide content. These will be stripped on save."
+          }
+        }
+      }
+    },
+    "instructions.keep": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keep editing"
           }
         }
       }

@@ -9,6 +9,7 @@ public struct SkillsListScreen<Extra: View>: View {
     let model: SkillsListModel
     let extra: Extra
     @State private var editor: SkillEditorModel?
+    @Environment(\.shellLayout) private var layout
 
     public init(model: SkillsListModel, @ViewBuilder extra: () -> Extra) {
         self.model = model
@@ -41,6 +42,7 @@ public struct SkillsListScreen<Extra: View>: View {
                     .accessibilityLabel(L10n.string("list.exportAll"))
                     .disabled(model.isExporting)
                 }
+                .staysInHorizontalBar(layout == .regular)
             }
             if model.canEdit {
                 ToolbarItem(placement: .topBarTrailing) {
@@ -52,6 +54,7 @@ public struct SkillsListScreen<Extra: View>: View {
                     .accessibilityLabel(L10n.string("list.new"))
                     .disabled(!model.canCreate)
                 }
+                .staysInHorizontalBar(layout == .regular)
             }
         }
         .refreshable { await model.load() }

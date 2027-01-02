@@ -16,6 +16,7 @@ public struct InboxView: View {
     /// Nil hides the settings button.
     let onOpenSettings: (() -> Void)?
     @Environment(\.openURL) private var openURL
+    @Environment(\.shellLayout) private var layout
 
     public init(model: InboxModel, deployment: URL, onOpen: @escaping (InboxLink) -> Void, onOpenSettings: (() -> Void)? = nil) {
         self.model = model
@@ -41,6 +42,7 @@ public struct InboxView: View {
                         }
                         .accessibilityLabel(L10n.string("inbox.settings"))
                     }
+                    .staysInHorizontalBar(layout == .regular)
                 }
             }
             .task { await model.refresh() }

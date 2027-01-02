@@ -88,6 +88,7 @@ public struct DefaultScheduleView: View {
                     ), rowBackground: CoderColor.surfaceSecondary)
                     .scrollContentBackground(.hidden)
                     .background(CoderColor.surfacePrimary.ignoresSafeArea())
+                    .barBackButton()
                 } label: {
                     LabeledContent(L10n.string("schedule.form.zone")) {
                         Text(form.autostart.timeZone).foregroundStyle(CoderColor.contentSecondary)
@@ -103,6 +104,7 @@ public struct DefaultScheduleView: View {
                     )
                     .scrollContentBackground(.hidden)
                     .background(CoderColor.surfacePrimary.ignoresSafeArea())
+                    .barBackButton()
                 } label: {
                     LabeledContent(L10n.string("schedule.form.days")) {
                         Text(WorkspaceScheduleSheet.daysText(form.autostart.days)).foregroundStyle(CoderColor.contentSecondary)
@@ -151,7 +153,7 @@ public struct DefaultScheduleView: View {
             }.toggleStyle(.coderSwitch).surfaceListRow()
             if let workspaces = model.workspaces {
                 NavigationLink {
-                    ExcludedWorkspacesPicker(model: model)
+                    ExcludedWorkspacesPicker(model: model).barBackButton()
                 } label: {
                     LabeledContent(L10n.string("schedule.default.exclude")) {
                         Text("\(workspaces.filter { form.excludedWorkspaceIDs.contains($0.id) }.count)").foregroundStyle(CoderColor.contentSecondary)

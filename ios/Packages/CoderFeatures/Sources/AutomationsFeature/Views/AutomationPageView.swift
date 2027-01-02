@@ -14,6 +14,7 @@ public struct AutomationPageView: View {
     let onOpenChat: (String) -> Void
     @State private var question: AutomationQuestionAlert.AsAsked?
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.shellLayout) private var layout
     private let texts = AutomationTexts()
 
     public init(
@@ -124,6 +125,7 @@ public struct AutomationPageView: View {
         .background(CoderColor.surfacePrimary.ignoresSafeArea())
         .navigationTitle(model.automation?.name ?? L10n.string("list.title"))
         .navigationBarTitleDisplayMode(.inline)
+        .barBackButton()
         .toolbar {
             if let automation = model.automation, !model.isGone, !model.isUnavailable {
                 ToolbarItem(placement: .topBarTrailing) {
@@ -149,6 +151,7 @@ public struct AutomationPageView: View {
                         .accessibilityLabel(L10n.string("page.actions"))
                     }
                 }
+                .staysInHorizontalBar(layout == .regular)
             }
         }
         .task(id: isOffline) {
