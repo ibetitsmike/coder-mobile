@@ -98,3 +98,61 @@ struct CreateTab: TabContent {
         .disabled(!create.isEnabled)
     }
 }
+
+extension View {
+    /// Runs the action of the button that creates instead of selecting it, which the system's bar
+    /// would do even when the selection of the `TabView` stays. For the page of a tab.
+    func createsFromBar(_ create: ShellCreate?) -> some View {
+        background { CreateTapReader(create: create).accessibilityHidden(true) }
+    }
+}
+
+private struct CreateTapReader: UIViewControllerRepresentable {
+    let create: ShellCreate?
+
+    func makeUIViewController(context: Context) -> Controller { Controller() }
+
+    func updateUIViewController(_ controller: Controller, context: Context) {
+        controller.observer.action = create?.action
+        controller.attach()
+    }
+
+    final class Controller: UIViewController {
+        let observer = Observer()
+
+        override func viewIsAppearing(_ animated: Bool) {
+            super.viewIsAppearing(animated)
+            attach()
+        }
+
+        func attach() {
+            guard viewIfLoaded?.window != nil, let bar = tabBarController, bar.delegate !== observer else { return }
+            // Every tab has a reader, and the one of the page on screen answers.
+            observer.original = (bar.delegate as? Observer)?.original ?? bar.delegate as? NSObject
+            bar.delegate = observer
+        }
+    }
+
+    /// SwiftUI's own delegate still gets every other call.
+    final class Observer: NSObject, UITabBarControllerDelegate {
+        nonisolated(unsafe) weak var original: NSObject?
+        var action: (() -> Void)?
+
+        func tabBarController(_ tabBarController: UITabBarController, shouldSelectTab tab: UITab) -> Bool {
+            if let action, tab === tabBarController.tabs.last {
+                action()
+                return false
+            }
+            return (original as? any UITabBarControllerDelegate)?
+                .tabBarController?(tabBarController, shouldSelectTab: tab) ?? true
+        }
+
+        nonisolated override func responds(to selector: Selector!) -> Bool {
+            super.responds(to: selector) || original?.responds(to: selector) == true
+        }
+
+        nonisolated override func forwardingTarget(for selector: Selector!) -> Any? {
+            original?.responds(to: selector) == true ? original : super.forwardingTarget(for: selector)
+        }
+    }
+}

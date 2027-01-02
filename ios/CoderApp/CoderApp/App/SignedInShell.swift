@@ -399,13 +399,10 @@ struct SignedInShell: View {
         BottomBarTab.allCases.filter { $0 != .automations || session.offersAutomations }
     }
 
-    /// The system's bar never selects the button that creates, and a tap on the open place goes to its start.
+    /// A tap on the open place goes to its start.
     private var barSelection: Binding<BarItem> {
         Binding { .place(place.tab) } set: { item in
-            switch item {
-            case .create: create?.action()
-            case .place(let id): select(id)
-            }
+            if case .place(let id) = item { select(id) }
         }
     }
 
@@ -438,14 +435,14 @@ struct SignedInShell: View {
         ZStack {
             TabView(selection: barSelection) {
                 PlaceTab(tab: .chats, needsYou: session.agentsList.needsYouCount) {
-                    stack(\.agents) { agentsList }
+                    stack(\.agents) { agentsList }.createsFromBar(create)
                 }
                 PlaceTab(tab: .projects) {
-                    stack(\.projects) { projectsRoot }
+                    stack(\.projects) { projectsRoot }.createsFromBar(create)
                 }
                 if let automationsPage = automationsPage(in: \.automations) {
                     PlaceTab(tab: .automations) {
-                        stack(\.automations) { automationsPage() }
+                        stack(\.automations) { automationsPage() }.createsFromBar(create)
                     }
                 }
                 PlaceTab(tab: .workspaces) {
@@ -460,6 +457,7 @@ struct SignedInShell: View {
                                     .toolbarVisibility(.hidden, for: .tabBar)
                             }
                     }
+                    .createsFromBar(create)
                 }
                 if let create { CreateTab(create: create) }
             }
