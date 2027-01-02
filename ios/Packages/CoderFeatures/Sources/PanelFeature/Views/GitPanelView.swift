@@ -36,6 +36,10 @@ struct GitPanelView: View {
             }
         }
         .overlay(alignment: .top) { CoderToastOverlay(toast: $model.toast) }
+        // Else its page would come up by itself when the file changes again.
+        .onChange(of: isInline && model.hasLostOpenFile, initial: true) { _, isLost in
+            if isLost { model.openFile = nil }
+        }
         .task(id: model.remoteDiffKey) { await model.observeRemoteDiff() }
         .task(id: model.fileAccessID) { await model.checkFileAccess() }
     }

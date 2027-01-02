@@ -421,6 +421,13 @@ public final class GitPanelModel {
         return .empty(title: L10n.string("git.empty.notSetUp.title"), body: L10n.string("git.empty.notSetUp.body"))
     }
 
+    /// The open file is gone from its view, such as after a commit. A diff that loads, or a
+    /// repository whose socket is away, says nothing about its files.
+    var hasLostOpenFile: Bool {
+        guard let openFile, case .files(let files, _) = content, !files.contains(where: { $0.name == openFile }) else { return false }
+        return !(chosenView ?? effectiveView).isLocal || watcher.hasReceivedChanges
+    }
+
     // MARK: Actions
 
     public func setDiffStyle(_ style: DiffStyle) {
