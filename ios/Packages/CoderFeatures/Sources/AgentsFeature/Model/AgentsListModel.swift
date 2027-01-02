@@ -25,7 +25,7 @@ public final class AgentsListModel {
     /// unread dot. Set it with `showChat(_:)`.
     public private(set) var activeChatID: String?
     /// The search and filter sheets, presented by `agentsListPresentations`
-    /// so the regular layout's top bar and Command-K reach them too.
+    /// so the regular layout's list and Command-K reach them too.
     public var isSearchPresented = false
     public var isFilterPresented = false
     /// False after the watch stream dropped and before it reopened; nil before it first connects.

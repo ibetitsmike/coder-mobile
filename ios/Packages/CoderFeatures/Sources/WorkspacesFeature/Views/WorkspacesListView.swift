@@ -84,18 +84,14 @@ public struct WorkspacesListView: View {
         }
         .safeAreaInset(edge: .top, spacing: 0) {
             if layout == .regular {
-                WorkspaceSidebarHeader(
-                    model: model, batch: batch, onCreate: canCreate ? { isCreating = true } : nil, searchText: $searchText,
-                    searchFocus: $searchFocused, focusList: focusList
-                )
+                wideHeader
             }
         }
-        .onChange(of: findInSidebar) { searchFocused = true }
+        .onChange(of: findInSidebar) { model.isSearchVisible = true; searchFocused = true }
         .onChange(of: sidebarFocused) { _, focused in
             if focused { focusList() } else { listFocused = false; searchFocused = false }
         }
-        .listStyle(.insetGrouped)
-        .paneListMargins()
+        .placeListStyle()
         .scrollContentBackground(.hidden)
         .environment(\.defaultMinListRowHeight, 0)
         .background(CoderColor.surfacePrimary.ignoresSafeArea())
@@ -146,16 +142,46 @@ public struct WorkspacesListView: View {
         .environment(\.isStatusStale, model.isStale)
     }
 
+    @ViewBuilder
+    private var wideHeader: some View {
+        if let batch, isSelecting {
+            HStack {
+                Spacer(minLength: 0)
+                Button(L10n.string("batch.done"), action: batch.end)
+                    .disabled(batch.isRunning)
+                    .frame(minWidth: CoderMetrics.touchTarget, minHeight: CoderMetrics.touchTarget)
+                    .buttonStyle(.plain)
+                    .hoverEffect(.highlight)
+            }
+            .padding(.horizontal, CoderMetrics.space16)
+            .padding(.vertical, CoderMetrics.space8)
+            .background(CoderColor.surfacePrimary)
+        } else {
+            SidebarTitleRow(
+                L10n.string("list.title"),
+                search: .init(label: L10n.string("list.search")) { withAnimation { model.isSearchVisible.toggle() } },
+                filter: .init(label: L10n.string("list.filter"), isActive: model.hasFilter, value: model.query) {
+                    model.isFilterPresented = true
+                }
+            )
+        }
+    }
+
+    /// In the order on screen, for the arrow keys.
+    private var shownWorkspaces: [Workspace] {
+        WorkspacesListModel.inShownOrder(model.workspaces ?? [], isGrouped: isGrouped)
+    }
+
     private func focusList() {
         guard layout == .regular, !isSelecting else { return }
         listFocused = true
-        let rows = model.workspaces ?? []
+        let rows = shownWorkspaces
         focusedID = rows.first { $0.id == selectedWorkspaceID }?.id ?? rows.first?.id
     }
 
     private func navigate(_ press: KeyPress) -> KeyPress.Result {
         guard listFocused, !isSelecting, press.modifiers.isDisjoint(with: [.command, .control, .option, .shift]),
-              let rows = model.workspaces, let index = rows.firstIndex(where: { $0.id == focusedID }) else { return .ignored }
+              case let rows = shownWorkspaces, let index = rows.firstIndex(where: { $0.id == focusedID }) else { return .ignored }
         if press.key == .return {
             onOpenWorkspace(rows[index])
         } else {
@@ -251,9 +277,9 @@ public struct WorkspacesListView: View {
                         .selectionDisabled()
                 }
             }
-            if layout == .compact {
+            if layout == .compact || showsSearch || !isGrouped {
                 Section {
-                    if model.isSearchVisible || !model.filter.freeText.isEmpty {
+                    if showsSearch {
                         searchField
                             .listRowInsets(EdgeInsets())
                             .listRowBackground(Color.clear)
@@ -287,7 +313,7 @@ public struct WorkspacesListView: View {
                         Section {
                             rows(group.workspaces, now: now)
                         } header: {
-                            SectionLabel(WorkspaceSegmentBar.label(group.segment))
+                            PlaceSectionLabel(WorkspaceSegmentBar.label(group.segment))
                         }
                     }
                 } else {
@@ -338,16 +364,20 @@ public struct WorkspacesListView: View {
         }
     }
 
-    /// The phone's groups. A status from the filter sheet and Select mode
+    /// The groups by state. A status from the filter sheet and Select mode
     /// bring the chips back (DECISIONS O19).
-    private var isGrouped: Bool { layout == .compact && !isSelecting && model.filter.status == nil }
+    private var isGrouped: Bool { !isSelecting && model.filter.status == nil }
+
+    private var showsSearch: Bool { model.isSearchVisible || !model.filter.freeText.isEmpty }
 
     private func rows(_ workspaces: [Workspace], now: Date) -> some View {
-        ForEach(workspaces) { workspace in
+        let cards = CardPosition.positions(of: workspaces.map(\.id))
+        return ForEach(workspaces) { workspace in
+            let card = cards[workspace.id] ?? .only
             if let batch, isSelecting {
-                selectableRow(workspace, batch: batch, now: now)
+                selectableRow(workspace, card: card, batch: batch, now: now)
             } else {
-                row(workspace, now: now)
+                row(workspace, card: card, now: now)
             }
         }
     }
@@ -432,15 +462,15 @@ public struct WorkspacesListView: View {
     }
 
     @ViewBuilder
-    private func row(_ workspace: Workspace, now: Date) -> some View {
+    private func row(_ workspace: Workspace, card: CardPosition, now: Date) -> some View {
         if workspace.isTemplateAvailable {
-            rowWithActions(workspace, now: now)
+            rowWithActions(workspace, card: card, now: now)
         } else {
-            plainRow(workspace, now: now)
+            plainRow(workspace, card: card, now: now)
         }
     }
 
-    private func plainRow(_ workspace: Workspace, now: Date) -> some View {
+    private func plainRow(_ workspace: Workspace, card: CardPosition, now: Date) -> some View {
         let chatID = model.chatsByWorkspace[workspace.id]
         // The web's "Agent" badge is a link of its own to the chat
         // (`WorkspacesTable.tsx:243-254`).
@@ -494,11 +524,11 @@ public struct WorkspacesListView: View {
             }
         }
         .accessibilityAddTraits(selected ? .isSelected : [])
-        .surfaceListRow(background: selected ? CoderColor.surfaceQuaternary : CoderColor.surfaceSecondary)
+        .listRow(card, isSelected: selected, in: layout)
     }
 
-    private func rowWithActions(_ workspace: Workspace, now: Date) -> some View {
-        plainRow(workspace, now: now)
+    private func rowWithActions(_ workspace: Workspace, card: CardPosition, now: Date) -> some View {
+        plainRow(workspace, card: card, now: now)
             .accessibilityActions {
                 if let batch, !model.isOffline {
                     Button(L10n.string("batch.select")) { batch.begin(selecting: workspace.id) }
@@ -540,7 +570,7 @@ public struct WorkspacesListView: View {
 
     /// A row in Select mode: a tap checks it, so it has no button, inline
     /// action, swipe or menu; the last run's result shows under it.
-    private func selectableRow(_ workspace: Workspace, batch: WorkspaceBatchModel, now: Date) -> some View {
+    private func selectableRow(_ workspace: Workspace, card: CardPosition, batch: WorkspaceBatchModel, now: Date) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             WorkspaceRowView(
                 workspace: workspace,
@@ -553,7 +583,7 @@ public struct WorkspacesListView: View {
             }
         }
         .hoverEffect(.highlight)
-        .surfaceListRow()
+        .listRow(card, isSelected: false, in: layout)
         .selectionDisabled(!WorkspaceBatchEligibility.canCheck(workspace))
         .accessibilityElement(children: .combine)
     }

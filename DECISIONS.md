@@ -89,6 +89,8 @@ it failed.
 
 ### O5 Duo opened: the status bar is inline at the top, like Safari (2026-11-20)
 
+P134 replaces this for the signed-in wide layout. The start page and the closed Duo keep it.
+
 Do not give the status bar its own trailing column, which is the system
 default (Apple's Settings app does it). As Safari does on the opened Duo, the
 regular layout's top bar (screen 29: sidebar toggle, avatar, centered Agents,
@@ -741,23 +743,8 @@ On iOS:
   stay open.
 - Notifications opens the inbox as a sheet, so closing it returns to the page before.
 
-**iPad and the open Duo** have the same places in the top bar (product owner,
-2027-01-01).
-
-- The bar has the list's button, the places, the search and the picture, which opens
-  the same panel from the right. The usage rings, the bell, the quick filters and the
-  project menu are gone here too. A bar without room for the names shows the symbols
-  alone, and then one menu.
-- The figure looks over the lower edge of the window at the bottom left, as it does on
-  the closed Duo when the bar steps aside, with the same rules (product owner,
-  2027-01-02). It has no field and no strip. The list runs to the edge behind it, fades
-  out there, and ends with room for it. Only the body of the figure takes a tap. It is
-  not there while the list is hidden or the keyboard is open.
-- Projects and Automate have their list on the left and the chosen page on the right.
-  Without one the right side says to choose one. A second tap on the tab closes the
-  page. A chat opened from a page stands over it, with the arrow back.
-- Settings opens from the panel in place of the tab's panes, and then no tab is
-  selected. A tab leaves it. "Automations" there leads to Automate.
+**iPad and the open Duo** have the same places in a rail at the left side since
+2027-01-02 (P134), with the same figure, header parts and panel.
 
 On Android, from the product owner's demo (2027-01-02):
 
@@ -3853,3 +3840,48 @@ open. What the page did before stays:
 - The sheet can be closed while no sign-in runs, and keeps the address.
 - The demo says "Signs in with your identity provider" and "No client secret is stored". The
   app cannot know how the deployment signs people in, so it says that the browser does it.
+
+### P134 iPad and the open Duo: a rail, one right side and a column (2027-01-02)
+
+The product owner drew the wide layout anew. It replaces the top bar with the places (O19,
+screens 29 and 30). The layout still goes by size class and width, never by device.
+
+**The rail** is a column at the left edge over the full height.
+
+- On top a round button closes it. Then come the places with an icon over the label: Agents,
+  Projects, Automations and Workspaces. At the foot stands the figure, larger than on the
+  phone, with the same movements and rules. It is gone while the keyboard is open.
+- While the rail is closed, a round button with three lines stands left of the list's title.
+  The rail is open at the first start, and the choice is kept on the device.
+- The labels keep their size with large text, as in the phone's bar. Holding one shows it
+  large. In a low window the places move up, then they scroll.
+
+**The list** has a large title, and search and filter in a pill beside it. The groups are
+outlined cards.
+
+- The search field opens below the title. It ends with the button for "Search or jump to",
+  which had its place in the top bar. Cmd K stays.
+- The lists have the phone's groups, so the tabs of Projects, the states of Workspaces and
+  the filter for paused automations are gone. A status from the filter sheet of Workspaces
+  brings its chips back, as on the phone.
+- Projects can be searched by name here. A row has the name and below it the number of the
+  user's own chats, the automations and a sign for a shared project. The server tells only
+  the own chats. Automations are counted only when the whole list was read without a filter.
+  What is unread, works or needs the user stands at the end of the row.
+- Dragging the divider to the left edge, or the shortcut, hides the list. Then the rail shows
+  in any case. Its top button, with the unread count, and a tap on a place bring the list back.
+
+**One right side for all places.** A place changes only the list. A row of the list replaces
+the page on the right, and a link in a page changes only the right side. So a chat stays
+open while the user looks through the projects. A second tap on a place scrolls its list
+to the top. When the Duo closes, the page on the right is shown in its tab, and when it
+opens, the list is the one of that tab. Settings takes both sides, and the page is there
+again after it.
+
+**The column** at the right edge has the picture, which opens the panel, then for an open
+chat its workspace and "Share", and at the bottom a button that creates what the list holds,
+for those who may. The chat's header keeps the title, the status, the workspace with its
+menu, the three dots and the button of the inspector.
+
+On the open Duo the system draws the clock and the signs at the top of this column
+(`toolbarVerticalBehavior`), which O5 had turned off.
