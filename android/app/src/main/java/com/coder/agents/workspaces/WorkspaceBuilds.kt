@@ -144,13 +144,13 @@ internal class WorkspaceBuilds(
         withContext(decoding) { decodeWorkspaceShares(get(sharingRequests.acl(workspaceId))) }
 
     suspend fun changeShare(workspaceId: String, target: ShareOption, role: String) {
-        send(sharingRequests.change(workspaceId, target, role))
+        val _ = send(sharingRequests.change(workspaceId, target, role))
     }
 
     suspend fun shareDirectory(organization: String): ShareDirectory = loadShareDirectory(origin, organization, ::get)
 
     suspend fun setFavorite(row: Workspace, on: Boolean) {
-        send(requests.favorite(row, on))
+        val _ = send(requests.favorite(row, on))
     }
 
     suspend fun delete(row: Workspace, orphan: Boolean): WorkspaceBuild = withContext(decoding) {
@@ -160,18 +160,18 @@ internal class WorkspaceBuilds(
     }
 
     suspend fun extend(workspaceId: String, deadline: Instant) {
-        send(requests.extend(workspaceId, deadline))
+        val _ = send(requests.extend(workspaceId, deadline))
     }
 
     suspend fun templateSchedule(row: Workspace): TemplateSchedule =
         withContext(decoding) { decodeTemplateSchedule(get(requests.template(row))) }
 
     suspend fun setAutostart(workspaceId: String, schedule: String) {
-        send(requests.autostart(workspaceId, schedule))
+        val _ = send(requests.autostart(workspaceId, schedule))
     }
 
     suspend fun setAutostop(workspaceId: String, ttl: Long?) {
-        send(requests.autostop(workspaceId, ttl))
+        val _ = send(requests.autostop(workspaceId, ttl))
     }
 
     private suspend fun siteOwner(): Boolean {
@@ -225,7 +225,7 @@ internal class WorkspaceBuilds(
             awaitBuild(row, buildId(row, send(requests.stop(row)), "stop"), "stop") ?: return
             stopped()
         }
-        send(requests.start(row, version, values))
+        val _ = send(requests.start(row, version, values))
     }
 
     // `asked`: the user already chose to continue without the one-time parameters.
@@ -233,15 +233,15 @@ internal class WorkspaceBuilds(
         val fresh = current(row)
         check(fresh.build == row.build && action in fresh.actions(access(fresh)))
         if (action == WorkspaceAction.Activate) {
-            send(requests.activate(fresh))
+            val _ = send(requests.activate(fresh))
             return
         }
         if (action == WorkspaceAction.Cancel) {
-            send(requests.cancel(fresh.build))
+            val _ = send(requests.cancel(fresh.build))
             return
         }
         if (action == WorkspaceAction.Stop || (action == WorkspaceAction.Retry && row.build.transition == "stop")) {
-            send(requests.stop(fresh))
+            val _ = send(requests.stop(fresh))
             return
         }
         val update = action == WorkspaceAction.Update

@@ -125,6 +125,7 @@ private fun FieldBox(enabled: Boolean, modifier: Modifier = Modifier, content: @
 internal fun fieldColors() = OutlinedTextFieldDefaults.colors(unfocusedBorderColor = CoderTheme.colors.borderControl,
     focusedBorderColor = CoderTheme.colors.contentLink)
 
+@Suppress("DEPRECATION")
 @Composable
 private fun InputField(parameter: FormParameter, value: String, enabled: Boolean, revealed: Boolean, onReveal: () -> Unit,
     onChange: (String) -> Unit) {
@@ -169,8 +170,9 @@ private fun SliderField(parameter: FormParameter, value: String, enabled: Boolea
     val max = maxOf(parameter.max ?: 100, min + 1)
     val current = (value.toFloatOrNull() ?: min.toFloat()).coerceIn(min.toFloat(), max.toFloat())
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Slider(current, { onChange(it.roundToInt().toString()) },
-            Modifier.weight(1f).sliderName(parameter.title), enabled, min.toFloat()..max.toFloat())
+        val slider = remember(min, max) { SliderState(current, trackRange = min.toFloat()..max.toFloat()) }
+        slider.value = current
+        Slider(slider, { onChange(it.roundToInt().toString()) }, Modifier.weight(1f).sliderName(parameter.title), enabled)
         Text(value.ifEmpty { min.toString() }, style = CoderTheme.type.listTitle)
     }
 }

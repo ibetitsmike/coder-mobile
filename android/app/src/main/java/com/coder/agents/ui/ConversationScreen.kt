@@ -77,7 +77,7 @@ internal fun ConversationRoute(feed: ConversationFeed, onBack: () -> Unit, actio
     LaunchedEffect(feed, lifecycle) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             feed.previews?.published?.collect { messages ->
-                if (opensBeside) feed.previews?.addPublished(messages, feed.view.value, typingInPanel)
+                if (opensBeside) feed.previews.addPublished(messages, feed.view.value, typingInPanel)
             }
         }
     }

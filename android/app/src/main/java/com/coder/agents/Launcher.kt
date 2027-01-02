@@ -112,7 +112,7 @@ internal object Launcher {
     suspend fun accountEnded(context: Context) {
         // Account cleanup can cancel the worker that called this, so finish the UI cleanup regardless.
         withContext(NonCancellable) {
-            runCatching {
+            val _ = runCatching {
                 if (SavedSessions.get(context).load().active == null) {
                     publication.withLock {
                         apply(context, null)

@@ -27,7 +27,7 @@ internal data class WorkspaceLogTarget(
 internal fun ConversationView.logTarget(name: String, output: JSONObject?, running: Boolean): WorkspaceLogTarget? {
     if (name != "create_workspace" && output?.opt("no_build") == true) return null
     val callId = if (running) record?.buildId else output.string("build_id").takeIf(::validWorkspaceId)
-    val effective = callId ?: if (running && workspace?.status?.changing == true) workspace?.build else null
+    val effective = callId ?: if (running && workspace?.status?.changing == true) workspace.build else null
     if (effective == null) return if (running) WorkspaceLogTarget(null) else null
     val latest = workspace?.takeIf { it.build == effective }
     val overflow = when {
@@ -37,6 +37,6 @@ internal fun ConversationView.logTarget(name: String, output: JSONObject?, runni
         else -> Overflow.None
     }
     val startup = name != "stop_workspace" && callId != null && latest?.status == BuildStatus.Running
-    val agent = if (startup) latest?.agents?.get(record?.agent)?.takeIf { validWorkspaceId(it.id) } else null
+    val agent = if (startup) latest.agents[record?.agent]?.takeIf { validWorkspaceId(it.id) } else null
     return WorkspaceLogTarget(effective, overflow, startup, agent)
 }

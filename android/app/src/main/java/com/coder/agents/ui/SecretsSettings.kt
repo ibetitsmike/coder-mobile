@@ -314,7 +314,7 @@ private fun KeyField(state: SecretsState, row: ProviderKeyRow) {
             Text(stringResource(if (row.hasUserKey && draft.isEmpty()) R.string.secrets_saved_placeholder
             else R.string.secrets_field_placeholder))
         },
-        visualTransformation = PasswordVisualTransformation(),
+        visualTransformation = @Suppress("DEPRECATION") PasswordVisualTransformation(),
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false),
         shape = RoundedCornerShape(12.dp),
         colors = OutlinedTextFieldDefaults.colors(unfocusedBorderColor = colors.borderControl,

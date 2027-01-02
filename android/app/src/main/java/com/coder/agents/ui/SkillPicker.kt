@@ -40,6 +40,7 @@ import kotlinx.coroutines.launch
 
 private data class Suggestion(val alias: String, val description: String, val option: SkillOption? = null)
 
+@Suppress("DEPRECATION")
 internal fun skillStyles(draft: ComposerDraft, background: Color, foreground: Color) = VisualTransformation { input ->
     if (input.text != draft.text || draft.skills.isEmpty()) TransformedText(input, OffsetMapping.Identity)
     else TransformedText(buildAnnotatedString {

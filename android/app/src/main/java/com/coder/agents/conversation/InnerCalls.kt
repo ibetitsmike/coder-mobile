@@ -75,7 +75,7 @@ internal suspend fun ConversationRequests.readInnerCalls(messageId: Long, get: s
         val body = JSONObject(get(nestedCalls(messageId, page)))
         if (cursor == null) cursor = body.integer("cursor") ?: 0
         calls = body.objects("calls").mapNotNull { it.innerCall(chatId) }.newest(calls)
-        page = body.optional("next_page")?.takeIf { it.isNotEmpty() } ?: return InnerSnapshot(calls, cursor ?: 0)
+        page = body.optional("next_page")?.takeIf { it.isNotEmpty() } ?: return InnerSnapshot(calls, cursor)
     }
     return InnerSnapshot(calls, cursor ?: 0)
 }

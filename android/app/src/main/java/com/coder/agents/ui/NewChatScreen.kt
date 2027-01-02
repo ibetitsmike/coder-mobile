@@ -112,7 +112,7 @@ internal fun NewChatScreen(
     val waits = state.uploadGate?.let(state.draft::waitsFor) == true
     val context = LocalContext.current
     val pick = rememberFilePicker(state.canDraft, state.draft.files, form::edit, form::upload)
-    val send = {
+    val send: () -> Unit = {
         if (state.canSend) context.warnSkipped(state.draft.files)
         scope.launch {
             form.submit(projects)

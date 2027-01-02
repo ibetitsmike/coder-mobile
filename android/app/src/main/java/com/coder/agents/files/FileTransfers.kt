@@ -159,10 +159,12 @@ internal class FileTransfers(internal val scope: CoroutineScope) {
                         if (failure == null && closeFailure != null) {
                             failure = closeFailure as? Exception ?: FileNotSaved(closeFailure)
                         }
-                        if (failure != null) runCatching { discard() }
+                        if (failure != null) {
+                            val _ = runCatching { discard() }
+                        }
                     }
                     // FileSession and its socket belong to the scope, not the IO dispatcher.
-                    runCatching { files.close() }
+                    val _ = runCatching { files.close() }
                     transfer.finish(failure)
                     if (failure is CancellationException && current === transfer) {
                         current = null
@@ -241,7 +243,7 @@ internal class FileTransfers(internal val scope: CoroutineScope) {
             } finally {
                 withContext(NonCancellable) {
                     if (transfer.cancellationRequested) failure = CancellationException()
-                    runCatching { pending?.discard() }
+                    val _ = runCatching { pending?.discard() }
                     transfer.finish(failure)
                     if (failure is CancellationException && current === transfer) {
                         current = null

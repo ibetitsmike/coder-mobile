@@ -8,7 +8,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SheetValue
-import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -36,7 +36,8 @@ internal fun AgentSheet(
         // Back reports a dismissal even when the state refused to hide.
         onDismissRequest = { if (currentCanHide()) onDismissRequest() },
         modifier = modifier,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = skipPartiallyExpanded,
+        sheetState = rememberBottomSheetState(SheetValue.Hidden,
+            enabledValues = if (skipPartiallyExpanded) setOf(SheetValue.Hidden, SheetValue.Expanded) else SheetValue.entries.toSet(),
             confirmValueChange = { it != SheetValue.Hidden || currentCanHide() }),
         containerColor = colors.surfaceRaised,
         tonalElevation = 0.dp,

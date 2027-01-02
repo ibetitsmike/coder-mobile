@@ -103,7 +103,7 @@ private fun parseStats(value: ByteString): List<FileStat>? {
     for (line in lines) {
         val fields = line.trim().split(Regex("\\s+"))
         if (fields.size != 3) return null
-        fields[0].toLongOrNull(16) ?: return null
+        if (fields[0].toLongOrNull(16) == null) return null
         val size = fields[1].toLongOrNull() ?: return null
         val modified = fields[2].toLongOrNull() ?: return null
         result += FileStat(size, modified)
