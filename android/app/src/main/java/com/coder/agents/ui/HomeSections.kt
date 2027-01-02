@@ -118,9 +118,9 @@ internal fun HomeSections(
                 content = railContent(tabs.size, railStyle.lineHeight.toDp()), needsYou = needsYou > 0)
         }
         val motion = if (figure != null) rememberFigureMotion(needsYou > 0) else null
-        val other = selection.place?.takeIf { wide && selection.tab != null && it != selection.tab }
-        val placeList = other?.let { place ->
-            PlaceList(selection.listBeside, { selection.listBeside = false }) {
+        val place = selection.place.takeIf { wide && selection.tab != null }
+        val placeList = place?.let {
+            PlaceList(selection.listBeside, { page -> selection.takeRoom(current, page) }, if (place == selection.tab) null else ({
                 CompositionLocalProvider(LocalPlaceList provides null, LocalListAlone provides true) {
                     when (place) {
                         HomeTab.Workspaces -> workspaces?.invoke(workspaceList, width)
@@ -128,7 +128,7 @@ internal fun HomeSections(
                         else -> agentsList(place)
                     }
                 }
-            }
+            }))
         }
         if (rail != null) Box(Modifier.background(CoderTheme.colors.surfaceSecondary)
             .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Start)).width(rail).fillMaxHeight())

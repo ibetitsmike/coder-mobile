@@ -5,9 +5,17 @@ import SettingsFeature
 struct ShellPlace: Equatable {
     var tab: SignedInShell.TabID = .agents {
         didSet {
-            if tab == .settings, oldValue != .settings { tabBeforeSettings = oldValue }
+            guard tab == .settings, oldValue != .settings else { return }
+            tabBeforeSettings = oldValue
+            if keptDetail == nil { keptDetail = oldValue }
         }
     }
+
+    /// Regular only: the place whose pages the right side shows while the list is another's.
+    private var keptDetail: SignedInShell.TabID?
+
+    /// The place on the right side of the regular layout. On compact it is the tab.
+    var detail: SignedInShell.TabID { tab == .settings ? .settings : keptDetail ?? tab }
 
     /// Compact only: Settings lies over the tab, so closing it shows the page before.
     private(set) var showsSettings = false
@@ -22,7 +30,7 @@ struct ShellPlace: Equatable {
     typealias Stack = WritableKeyPath<ShellPlace, [SignedInShell.AgentsRoute]>
 
     private var stack: Stack? {
-        switch tab {
+        switch detail {
         case .agents: \.agents
         case .projects: \.projects
         case .automations: \.automations
@@ -30,7 +38,7 @@ struct ShellPlace: Equatable {
         }
     }
 
-    /// The open pages of the tab.
+    /// The open pages on screen.
     var path: [SignedInShell.AgentsRoute] { stack.map { self[keyPath: $0] } ?? [] }
 
     /// The conversation on screen. A chat left open under another tab keeps its
@@ -48,8 +56,31 @@ struct ShellPlace: Equatable {
 
     mutating func show(_ tab: SignedInShell.TabID) {
         self.tab = tab
+        keptDetail = nil
         showsSettings = false
         showsPanel = false
+    }
+
+    /// Another list beside the page that is open.
+    mutating func showList(_ tab: SignedInShell.TabID) {
+        let detail = keptDetail ?? self.tab
+        show(tab)
+        if detail != tab { keptDetail = detail }
+    }
+
+    /// Another place's page: on compact in its tab, on regular beside the list that is there.
+    mutating func showPage(of tab: SignedInShell.TabID, in layout: ShellLayout) {
+        guard layout == .regular, self.tab != .settings, self.tab != tab else { return show(tab) }
+        keptDetail = tab
+        showsPanel = false
+    }
+
+    /// The right side holds one page, so the ones it replaced close.
+    mutating func closeHiddenPages() {
+        guard detail != .settings else { return }
+        if detail != .agents { agents = [] }
+        if detail != .projects { projects = [] }
+        if detail != .automations { automations = [] }
     }
 
     mutating func openSettings(in layout: ShellLayout) {
@@ -66,14 +97,25 @@ struct ShellPlace: Equatable {
     mutating func leaveAgents() {
         if tab == .agents { tab = .workspaces }
         if tabBeforeSettings == .agents { tabBeforeSettings = .workspaces }
+        if keptDetail == .agents { keptDetail = tab == .settings ? .workspaces : nil }
     }
 
-    /// The page on screen stays when a Duo opens or closes. Only Settings has another place.
+    /// The deployment no longer has automations.
+    mutating func leaveAutomations() {
+        if tab == .automations { tab = .agents }
+        if tabBeforeSettings == .automations { tabBeforeSettings = .agents }
+        if keptDetail == .automations { keptDetail = tab == .settings ? .agents : nil }
+        automations = []
+    }
+
+    /// The page on screen stays when a Duo opens or closes. The list becomes that page's, and Settings has another place.
     @MainActor mutating func fold(into layout: ShellLayout, settings: SettingsNavigation) {
         switch layout {
         case .compact:
-            guard tab == .settings else { return }
-            tab = tabBeforeSettings
+            let wasSettings = tab == .settings
+            tab = keptDetail ?? (wasSettings ? tabBeforeSettings : tab)
+            keptDetail = nil
+            guard wasSettings else { return }
             showsSettings = true
         case .regular:
             guard showsSettings else { return }

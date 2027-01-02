@@ -101,12 +101,16 @@ internal fun rememberChatActions(source: ChatSource): ChatActionState {
 /** Whether the user may share the chat. False while that is unknown. */
 @Composable
 internal fun rememberShares(source: ChatSource, chat: ChatSummary?, id: String? = chat?.id): Boolean {
+    val online by source.online.collectAsState()
     var allowed by remember(id) { mutableStateOf(false) }
-    LaunchedEffect(id, chat != null) {
+    var unknown by remember(id) { mutableStateOf(true) }
+    LaunchedEffect(id, chat != null, online) {
         val summary = chat ?: return@LaunchedEffect
+        // Only an answer that is still missing is asked for again.
+        if (!unknown) return@LaunchedEffect
         if (!summary.canActAsOwner(source.userId) || summary.parentId != null) return@LaunchedEffect
         allowed = try {
-            summary.organizationId != null && source.shareAllowed(summary)
+            (summary.organizationId != null && source.shareAllowed(summary)).also { unknown = false }
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {

@@ -147,6 +147,29 @@ public struct SectionLabel: View {
     }
 }
 
+/// The label over a group of one of the four places, over its card in the regular layout.
+public struct PlaceSectionLabel: View {
+    public static let insets = EdgeInsets(top: 8, leading: 18, bottom: 4, trailing: 18)
+    let text: String
+    @Environment(\.shellLayout) private var layout
+
+    public init(_ text: String) {
+        self.text = text
+    }
+
+    public var body: some View {
+        if layout == .regular {
+            Text(verbatim: text)
+                .coderTextStyle(.callout, size: 14)
+                .foregroundStyle(CoderColor.contentSecondary)
+                .textCase(nil)
+                .listRowInsets(Self.insets)
+        } else {
+            SectionLabel(text)
+        }
+    }
+}
+
 /// A `SectionLabel` with an accessory after it, such as a count or a
 /// button; `pushesAccessory` sends the accessory to the trailing edge. At
 /// accessibility sizes the accessory goes under the label: beside it one of

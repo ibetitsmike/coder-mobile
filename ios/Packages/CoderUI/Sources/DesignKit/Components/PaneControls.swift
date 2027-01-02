@@ -36,6 +36,8 @@ public struct OpenPaneWindow {
 extension EnvironmentValues {
     @Entry public var traversePane: TraversePane?
     @Entry public var windowWidth: CGFloat = 0
+    /// What the rail and the column of the regular layout take from the window.
+    @Entry public var sideColumnsWidth: CGFloat = 0
     @Entry public var findInSidebar = 0
     @Entry public var openChatWindow: OpenPaneWindow?
     @Entry public var openWorkspaceWindow: OpenPaneWindow?
@@ -53,18 +55,20 @@ extension EnvironmentValues {
 public struct PaneDivider: View {
     let reset: () -> Void
     let resize: (CGFloat) -> Void
+    let ended: () -> Void
     @Environment(\.layoutDirection) private var direction
     @State private var previous: CGFloat = 0
     @State private var hovered = false
 
-    public init(reset: @escaping () -> Void, resize: @escaping (CGFloat) -> Void) {
+    public init(reset: @escaping () -> Void, resize: @escaping (CGFloat) -> Void, ended: @escaping () -> Void = {}) {
+        self.ended = ended
         self.reset = reset
         self.resize = resize
     }
 
     public var body: some View {
         Color.clear.frame(width: 1)
-            .background { CoderColor.border.ignoresSafeArea(.container, edges: .bottom) }
+            .background { CoderColor.border.ignoresSafeArea(.container, edges: .vertical) }
             .overlay {
                 Capsule().fill(hovered ? CoderColor.contentPrimary : CoderColor.contentSecondary)
                     .frame(width: 4, height: 42)
@@ -90,7 +94,10 @@ public struct PaneDivider: View {
                 previous = value.translation.width
                 resize(direction == .rightToLeft ? -delta : delta)
             }
-            .onEnded { _ in previous = 0 }
+            .onEnded { _ in
+                previous = 0
+                ended()
+            }
     }
 }
 

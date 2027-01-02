@@ -543,7 +543,16 @@ public struct ConversationView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             if isLoaded {
                 if hasActionsMenu {
-                    GlassCircleMenu { actionsMenuItems }
+                    Menu { actionsMenuItems } label: {
+                        Image(systemName: "ellipsis")
+                            .font(.system(size: 17, weight: .medium))
+                            .rotationEffect(.degrees(90))
+                            .foregroundStyle(CoderColor.contentPrimary)
+                            .frame(width: CoderMetrics.touchTarget, height: CoderMetrics.touchTarget)
+                            .contentShape([.interaction, .hoverEffect], Circle())
+                    }
+                    .buttonStyle(.plain)
+                    .hoverEffect(.highlight)
                         .accessibilityLabel(L10n.string("conversation.actions"))
                         .help(L10n.string("conversation.actions"))
                 }
@@ -553,11 +562,10 @@ public struct ConversationView: View {
             }
         }
         .padding(.horizontal, CoderMetrics.space16)
-        .padding(.vertical, CoderMetrics.space4)
+        .padding(.vertical, CoderMetrics.space8)
         .frame(maxWidth: layout.chatColumnWidth)
         .frame(maxWidth: .infinity)
         .background(CoderColor.surfacePrimary, ignoresSafeAreaEdges: [])
-        .overlay(alignment: .bottom) { Divider() }
     }
 
     private func inspectorToggle(_ isPanelOpen: Binding<Bool>) -> some View {
@@ -570,10 +578,11 @@ public struct ConversationView: View {
                 .background {
                     if isOn { Circle().fill(CoderColor.surfaceInvertPrimary) }
                 }
+                .overlay { Circle().strokeBorder(CoderColor.border, lineWidth: 1) }
                 .contentShape([.interaction, .hoverEffect], Circle())
-                .glassEffect(isOn ? .identity : .regular.interactive(), in: Circle())
         }
         .buttonStyle(.plain)
+        .hoverEffect(.highlight)
         .accessibilityLabel(L10n.string("conversation.toggleInspector"))
         .help(L10n.string("conversation.toggleInspector.shortcut"))
         .accessibilityAddTraits(isOn ? .isSelected : [])
@@ -611,11 +620,7 @@ public struct ConversationView: View {
     }
 
     private func titleBlock(parent: Chat? = nil) -> some View {
-        let inline = layout == .regular && !dynamicTypeSize.isAccessibilitySize
-        let stack = inline
-            ? AnyLayout(HStackLayout(spacing: CoderMetrics.space12))
-            : AnyLayout(VStackLayout(alignment: layout == .regular ? .leading : .center, spacing: 1))
-        return stack {
+        VStack(alignment: layout == .regular ? .leading : .center, spacing: 1) {
             HStack(spacing: 4) {
                 if let parent {
                     // `max-w-[16rem]` (`ChatTopBar.tsx:268`).
@@ -695,8 +700,9 @@ public struct ConversationView: View {
         }
         .font(CoderTextStyle.meta.font(size: 12))
         .foregroundStyle(CoderColor.contentSecondary)
-        .frame(minHeight: CoderMetrics.touchTarget)
-        .contentShape(Rectangle())
+        .frame(minHeight: 20)
+        // Reaches below the line, as the header's height holds both.
+        .contentShape(Rectangle().inset(by: -8))
     }
 
     private func workspaceMenuButton(_ menu: ConversationWorkspaceMenu) -> some View {

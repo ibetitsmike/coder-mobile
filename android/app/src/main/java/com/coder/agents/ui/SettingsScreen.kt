@@ -154,20 +154,11 @@ internal fun SettingsScreen(account: SignedIn, savedCount: Int, scroll: ScrollSt
                     }
                 }
             }
-            if (formVisible && editor != null && choices != null) {
-                val automation = editor.edited?.let { feed.version(it.ref) }
-                WholeRoom(width, editor) {
-                    AutomationFormScreen(editor, choices, feed.organizations, automation, online,
-                        onClose = {
-                            forms.close()
-                            selection.automationForm = null
-                        })
-                }
-                return
-            }
+            val form = editor.takeIf { formVisible && choices != null }
             val ref = selection.automation.takeUnless { listAlone }
-            AgentPanes(width, ref != null, list = {
-                AutomationsScreen(feed, acts, account.session, account.session.account.id, selection.automationsList,
+            AgentPanes(width, form != null || ref != null, whole = takesWholeRoom(form), list = {
+                // Back closes the form, also when the list came after it.
+                CompositionLocalProvider(LocalListAlone provides (listAlone || form != null)) { AutomationsScreen(feed, acts, account.session, account.session.account.id, selection.automationsList,
                     onOpen = {
                         onTake(HomeTab.Automate)
                         selection.automation = it.ref
@@ -176,9 +167,14 @@ internal fun SettingsScreen(account: SignedIn, savedCount: Int, scroll: ScrollSt
                     }, forms = forms, onCreate = { createAutomation(feed, forms, selection) }, onEdit = {
                         forms.edit(it)
                         selection.openForm(HomeSection.Settings)
-                    }, selected = ref)
+                    }, selected = ref) }
             }, chat = { split ->
-                if (ref == null) EmptyPane(R.string.automations_choose)
+                if (form != null && choices != null) AutomationFormScreen(form, choices, feed.organizations,
+                    form.edited?.let { feed.version(it.ref) }, online, onClose = {
+                        forms.close()
+                        selection.automationForm = null
+                    })
+                else if (ref == null) EmptyPane(R.string.automations_choose)
                 else key(ref) {
                     val page = remember(feed, account) {
                         AutomationPage(ref, feed, models = { account.session.modelCatalog(it, includeUnavailable = true) },

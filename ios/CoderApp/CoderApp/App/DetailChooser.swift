@@ -8,6 +8,7 @@ struct DetailChooser<Content: View>: View {
     let title: LocalizedStringKey
     let description: LocalizedStringKey
     @ViewBuilder var content: Content
+    @State private var height: CGFloat = 0
 
     var body: some View {
         ScrollView {
@@ -33,9 +34,11 @@ struct DetailChooser<Content: View>: View {
             }
             .frame(maxWidth: 640, alignment: .leading)
             .padding(24)
-            .frame(maxWidth: .infinity)
+            // In the middle where there is room. A scroll anchor cut the title when the
+            // window got lower or the content grew.
+            .frame(maxWidth: .infinity, minHeight: height)
         }
-        .defaultScrollAnchor(.center, for: .alignment)
+        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
         .scrollDismissesKeyboard(.interactively)
         .background(CoderColor.surfacePrimary)
         .foregroundStyle(CoderColor.contentPrimary)
@@ -102,7 +105,7 @@ struct WorkspaceStartPage: View {
             LetterTile(template, size: 38)
             StackingRow(spacing: 12, fills: true, stackedSpacing: 6) {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(verbatim: workspace.name).coderTextStyle(.rowTitle)
+                    Text(verbatim: workspace.name).coderTextStyle(.rowTitle).lineLimit(1)
                     Text(verbatim: "\(workspace.ownerName) · \(template)")
                         .coderTextStyle(.callout)
                         .foregroundStyle(CoderColor.contentSecondary)
@@ -110,6 +113,7 @@ struct WorkspaceStartPage: View {
                 .lineLimit(2)
             } trailing: {
                 WorkspaceStatusBadge(label: status.label, variant: status.variant, mark: status.mark)
+                    .fixedSize()
             }
         }
     }

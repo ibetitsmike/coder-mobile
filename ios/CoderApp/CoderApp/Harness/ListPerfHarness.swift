@@ -298,15 +298,11 @@ struct HarnessListPerf: View {
     private var regular: some View {
         RegularShellFrame(
             tabs: BottomBarTab.allCases, selection: BottomBarTab.allCases.first { $0.id == selection },
-            needsYou: HarnessWideList.needsYou, onSelect: { selection = $0.id }
+            needsYou: HarnessWideList.needsYou, isRailOpen: .constant(true), onSelect: { selection = $0.id }
         ) {
-            AccountButton(drawsGlass: true)
-                .task { await usage.observe(username: ListPerfHarness.username) }
-            UsageIndicatorButton(model: usage)
-        } trailing: {
-            TopBarButton(systemImage: "square.and.pencil", label: "New chat") {}
+            EmptyView().task { await usage.observe(username: ListPerfHarness.username) }
         } content: {
-            TwoPane {
+            TwoPane(hideLeading: nil) {
                 NavigationStack { agentsList }
             } detail: {
                 NavigationStack {

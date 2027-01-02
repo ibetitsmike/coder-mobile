@@ -33,20 +33,23 @@ import com.coder.agents.ui.theme.CoderTheme
 /** Brings back the list that Ctrl-Alt-S hid beside a chat. */
 internal val LocalShowList = compositionLocalOf<(() -> Unit)?> { null }
 
-/** The list of the chosen place, when the page beside it belongs to another one. [beside] is whether it also stands beside a page that took the whole room. */
-internal class PlaceList(val beside: Boolean, val onWhole: () -> Unit, val content: @Composable () -> Unit)
+/**
+ * The list of the chosen place. [content] is null when the page beside it belongs to the same place and brings its own
+ * list. [beside] is whether a list also stands beside a page that took the whole room, which [onWhole] gets.
+ */
+internal class PlaceList(val beside: Boolean, val onWhole: (Any?) -> Unit, val content: (@Composable () -> Unit)?)
 
 internal val LocalPlaceList = compositionLocalOf<PlaceList?> { null }
 
 /** Whether a screen shows its list alone, beside a page of another screen. */
 internal val LocalListAlone = compositionLocalOf { false }
 
-/** A page that takes the whole room until the user chooses another place. [visit] is what makes it a new one. */
+/** Whether [page] has the whole room, which it takes when it opens and keeps until the user chooses a place. Null is no such page. */
 @Composable
-internal fun WholeRoom(width: Dp, visit: Any, content: @Composable () -> Unit) {
+internal fun takesWholeRoom(page: Any?): Boolean {
     val places by rememberUpdatedState(LocalPlaceList.current)
-    LaunchedEffect(visit) { places?.onWhole?.invoke() }
-    AgentPanes(width, true, list = {}, chat = { content() }, whole = places?.beside != true)
+    LaunchedEffect(page) { places?.onWhole?.invoke(page) }
+    return page != null && places?.beside != true
 }
 
 @Composable
@@ -109,7 +112,7 @@ internal fun AgentPanes(
     whole: Boolean = false,
 ) {
     if (LocalListAlone.current) return list(true)
-    val places = LocalPlaceList.current
+    val placeList = LocalPlaceList.current?.content
     val rail = width >= railThreshold
     val fold = if (rail) separatingFold() else null
     var position by remember { mutableStateOf(Offset.Zero) }
@@ -143,7 +146,7 @@ internal fun AgentPanes(
             else -> Modifier.fillMaxSize().padding(start = split.first + split.gap)
         }
         if (!selected || split != null && !open) Box(side(true)) {
-            if (places != null) places.content() else list(rail)
+            if (placeList != null) placeList() else list(rail)
         }
         if (split != null && !open) {
             val middle = split.first + split.gap / 2

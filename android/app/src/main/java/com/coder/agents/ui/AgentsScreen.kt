@@ -331,8 +331,12 @@ internal class ChatSelection {
         private set
     // The place whose list shows in a wide window, whatever the right side shows.
     private var listed by mutableStateOf<HomeTab?>(null)
-    /** Whether the list of another place stands beside a page that took the whole room. */
+    /** Whether the list of a place stands beside a page that took the whole room. */
     var listBeside by mutableStateOf(false)
+        private set
+    private val wholePages = mutableMapOf<HomeSection, Any>()
+    // After a restore the pages are new objects, but the user has not opened them.
+    private var restoredBeside = false
     // The project a New Chat from a project page locks to.
     var creatingProjectId by mutableStateOf<String?>(null)
     /** The failed build New chat explains to an agent. */
@@ -351,6 +355,9 @@ internal class ChatSelection {
     var formHidden by mutableStateOf(false)
     val automationsList = LazyListState()
     val projectsList = LazyListState()
+    // Here, because the list of projects leaves the screen with its place.
+    var projectSearch by mutableStateOf("")
+    var searchesProjects by mutableStateOf(false)
 
     /** The tab of the bar for what shows now. Settings has none. */
     val tab: HomeTab?
@@ -364,7 +371,18 @@ internal class ChatSelection {
     val place: HomeTab?
         get() = if (section == HomeSection.Settings && !automations) null else listed ?: tab
 
-    /** Another place changes the list and leaves the right side alone. */
+    /** A [page] that opens in [section] takes the whole room. One that only shows again leaves the list beside it. */
+    fun takeRoom(section: HomeSection, page: Any?) {
+        if (page == null) {
+            wholePages -= section
+            return
+        }
+        val before = wholePages.put(section, page)
+        if (before !== page && !(before == null && restoredBeside)) listBeside = false
+        restoredBeside = false
+    }
+
+    /** A place shows its list and leaves the right side alone. */
     fun switchTo(tab: HomeTab) {
         if (section == HomeSection.Settings && !automations) backFromSettings()
         listed = tab
@@ -375,6 +393,7 @@ internal class ChatSelection {
     fun take(tab: HomeTab) {
         if (!wide) return
         show(tab)
+        automation = null
         formHidden = true
     }
 
@@ -400,7 +419,12 @@ internal class ChatSelection {
         when {
             section != HomeSection.Agents && agentsOpen -> section = HomeSection.Agents
             from != null && from != section -> returnToOrigin()
-            else -> show(listed ?: tab ?: HomeTab.Chats)
+            else -> {
+                // What is still open in the place shows beside the list that the user asked for.
+                val beside = listBeside
+                show(listed ?: tab ?: HomeTab.Chats)
+                listBeside = beside
+            }
         }
     }
 
@@ -586,7 +610,8 @@ internal class ChatSelection {
                 it.automation?.id.orEmpty(), it.feedback.toString(), it.automationForm.orEmpty(),
                 it.automationChatId.orEmpty(), it.inbox.toString(),
                 it.settingsFrom?.first?.name.orEmpty(), it.settingsFrom?.second?.toString().orEmpty(),
-                it.listed?.name.orEmpty(),
+                it.listed?.name.orEmpty(), it.formHidden.toString(), it.listBeside.toString(),
+                it.projectSearch, it.searchesProjects.toString(),
             ) },
             restore = { saved -> ChatSelection().apply {
                 filters = ChatFilters.restore(saved[0])
@@ -611,6 +636,11 @@ internal class ChatSelection {
                     saved.getOrNull(19)?.toBooleanStrictOrNull()?.let { page to it }
                 }
                 listed = HomeTab.entries.firstOrNull { it.name == saved.getOrNull(20) }
+                formHidden = saved.getOrNull(21).toBoolean()
+                listBeside = saved.getOrNull(22).toBoolean()
+                restoredBeside = listBeside
+                projectSearch = saved.getOrNull(23).orEmpty()
+                searchesProjects = saved.getOrNull(24).toBoolean()
             } },
         )
     }
@@ -838,6 +868,8 @@ internal fun AgentsScreen(
             onEdit = { project -> projectForm = project.id },
             onDelete = { project -> projectDelete = project.id },
             onBack = ::back,
+            search = PageSearch(selection.projectSearch, { selection.projectSearch = it }, R.string.projects_search,
+                selection.searchesProjects, { selection.searchesProjects = it }),
             selected = selection.projectPage, beside = selection.projectPage != null || selection.chatId != null)
     }
     @Composable

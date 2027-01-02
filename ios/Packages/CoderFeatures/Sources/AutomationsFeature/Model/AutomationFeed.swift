@@ -25,9 +25,6 @@ public final class AutomationFeed {
             if filter != oldValue { generation += 1 }
         }
     }
-    /// Active or paused only, in the wide layout. The narrow one shows both as
-    /// groups (DECISIONS O19) from the same rows, so this is not in `filter`.
-    public var enabledFilter: Bool?
     public var organizationID: String? {
         didSet {
             if organizationID != oldValue { generation += 1 }
@@ -72,6 +69,15 @@ public final class AutomationFeed {
 
     public var rows: [Automation] {
         shownOrganizations.flatMap { rows(of: $0.id) }
+    }
+
+    /// How many start a chat in each project. Empty while the list is filtered
+    /// or not read, as it would count too few.
+    public var projectCounts: [String: Int] {
+        guard isLoaded, filter == AutomationFilter(), organizationID == nil, failedOrganizations.isEmpty else { return [:] }
+        return rows.reduce(into: [:]) { counts, automation in
+            if case .newChat(_, let projectID?) = automation.target { counts[projectID, default: 0] += 1 }
+        }
     }
 
     public var failedOrganizations: [Organization] {

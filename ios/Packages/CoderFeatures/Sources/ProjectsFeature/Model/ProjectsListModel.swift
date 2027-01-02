@@ -30,7 +30,7 @@ public final class ProjectsListModel {
         public let kind: Kind
         /// Empty for the section after "Pinned", which has no header.
         public let title: String
-        public let rows: [Row]
+        public internal(set) var rows: [Row]
         public var id: Kind { kind }
     }
 
@@ -48,6 +48,9 @@ public final class ProjectsListModel {
         public let activity: Activity
         public let lastActivityAt: Date?
         public var isPinned = false
+        /// The user's own chats in the project.
+        public var chatCount = 0
+        public var unreadCount = 0
         public var id: String { project.id }
     }
 
@@ -58,8 +61,6 @@ public final class ProjectsListModel {
     @ObservationIgnored let knownChats: @MainActor () -> [Chat]
     @ObservationIgnored let pins: ProjectPins?
     public var toast: CoderToast?
-    /// Kept while the app runs; the web keeps it in `?tab=`.
-    public var tab: Tab = .yours
 
     @ObservationIgnored private let queries: QueryObservations
 
@@ -116,8 +117,6 @@ public final class ProjectsListModel {
         loadError == nil && (projects == nil || (!summariesUnavailable && summaries == nil))
     }
 
-    /// The selected tab's sections.
-    public var sections: [Section] { sections(for: tab) }
 
     /// The phone's page has both tabs as groups (DECISIONS O19), the pinned
     /// projects first in each.
@@ -159,6 +158,8 @@ public final class ProjectsListModel {
                     activity: summary.map(Self.activity) ?? .noChats,
                     lastActivityAt: summary?.lastActivityAt?.date
                 )
+                row.chatCount = summary?.ownChatCount ?? 0
+                row.unreadCount = summary?.ownUnreadCount ?? 0
                 if let summary, summary.pinned {
                     row.isPinned = true
                     pinned.append((row, summary.pinOrder))
@@ -171,9 +172,15 @@ public final class ProjectsListModel {
                 return timeA != timeB ? timeA > timeB : Self.precedes(a, b)
             }
         } else {
-            let activity = loadedActivity()
+            let chats = loadedChats()
             others = inTab
-                .map { Row(project: $0, activity: activity[$0.id] ?? .noChats, lastActivityAt: nil) }
+                .map { project in
+                    let own = chats[project.id] ?? []
+                    return Row(
+                        project: project, activity: Self.activity(of: own), lastActivityAt: nil,
+                        chatCount: own.count, unreadCount: own.filter(\.hasUnread).count
+                    )
+                }
                 .sorted(by: Self.precedes)
         }
         pinned.sort { $0.order != $1.order ? $0.order < $1.order : Self.precedes($0.row, $1.row) }
@@ -247,15 +254,33 @@ public final class ProjectsListModel {
         return parts.joined(separator: ". ") + "."
     }
 
-    /// The summaries' rules over the user's loaded top-level chats.
-    private func loadedActivity() -> [String: Activity] {
+    /// The user's loaded top-level chats by project.
+    private func loadedChats() -> [String: [Chat]] {
         let chats = knownChats().filter { !$0.archived && $0.parentChatID == nil && $0.ownerID == currentUserID }
-        let byProject = Dictionary(grouping: chats.filter { $0.projectID != nil }, by: { $0.projectID ?? "" })
-        return byProject.mapValues { chats in
-            if chats.contains(where: { [.requiresAction, .error, .paused].contains($0.shownStatus) }) { return .needsAttention }
-            if chats.contains(where: { $0.status == .running || $0.status == .interrupting }) { return .thinking }
-            let unread = chats.filter(\.hasUnread).count
-            return unread > 0 ? .unread(unread) : .read(chats.count)
+        return Dictionary(grouping: chats.filter { $0.projectID != nil }, by: { $0.projectID ?? "" })
+    }
+
+    /// The summaries' rules.
+    private static func activity(of chats: [Chat]) -> Activity {
+        if chats.isEmpty { return .noChats }
+        if chats.contains(where: { [.requiresAction, .error, .paused].contains($0.shownStatus) }) { return .needsAttention }
+        if chats.contains(where: { $0.status == .running || $0.status == .interrupting }) { return .thinking }
+        let unread = chats.filter(\.hasUnread).count
+        return unread > 0 ? .unread(unread) : .read(chats.count)
+    }
+
+    /// "7 chats · 1 automation" in the regular layout.
+    static func counts(_ row: Row, automations: Int) -> String {
+        var parts = [count(row.chatCount, one: "list.count.chat", many: "list.count.chats", none: "list.activity.none")]
+        if automations > 0 { parts.append(count(automations, one: "list.count.automation", many: "list.count.automations", none: "")) }
+        return parts.joined(separator: " · ")
+    }
+
+    private static func count(_ count: Int, one: String, many: String, none: String) -> String {
+        switch count {
+        case 0: L10n.string(none)
+        case 1: L10n.string(one)
+        default: L10n.format(many, count)
         }
     }
 
@@ -297,7 +322,7 @@ public final class ProjectsListModel {
     /// the tab, so a pin in the other tab cannot make the move a no-op.
     public func movePinned(_ projectID: String, by offset: Int) {
         guard let pins else { return }
-        let shown = sections(for: self.tab(of: projectID) ?? tab).first { $0.kind == .pinned }?.rows.map(\.id) ?? []
+        let shown = sections(for: self.tab(of: projectID) ?? .yours).first { $0.kind == .pinned }?.rows.map(\.id) ?? []
         guard let index = shown.firstIndex(of: projectID), shown.indices.contains(index + offset) else { return }
         var order = pins.pinnedIDs
         guard let from = order.firstIndex(of: projectID), let to = order.firstIndex(of: shown[index + offset]) else { return }
@@ -342,7 +367,7 @@ public final class ProjectsListModel {
 
     // MARK: Create
 
-    /// The open create or edit form; the regular top bar's add button
+    /// The open create or edit form; the add button of the regular layout's column
     /// presents it too.
     public var form: ProjectFormModel?
 

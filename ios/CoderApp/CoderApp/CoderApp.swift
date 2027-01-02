@@ -21,7 +21,7 @@ struct CoderApp: App {
         WindowGroup(for: WindowTarget.self) { target in
             rootView
                 .environment(\.windowTarget, target.wrappedValue)
-                .horizontalStatusBar()
+                .duoStatusBar()
                 .readsShellLayout()
                 .tint(CoderColor.contentPrimary)
                 .preferredColorScheme(appearance.colorScheme)

@@ -26,9 +26,9 @@ struct AccountPanelTests {
     @Test func tabsAreReadWithoutThem() async throws {
         let labels = try await labels(argument: "CoderInitialTab", value: "agents", until: "Search chats")
         #expect(!labels.contains("Exit Demo"))
-        let read = labels.filter { ["Chats", "Projects", "Workspaces", "New chat"].contains($0) }
+        let read = labels.filter { ["Agents", "Projects", "Workspaces", "New chat"].contains($0) }
         // The first is the page's title.
-        #expect(read == ["Chats", "New chat", "Chats", "Projects", "Workspaces"], "\(read)")
+        #expect(read == ["Agents", "New chat", "Agents", "Projects", "Workspaces"], "\(read)")
     }
 
     @Test func theBarKeepsTouchesFromTheRowsBehindIt() async throws {
@@ -41,17 +41,18 @@ struct AccountPanelTests {
         }
     }
 
-    /// The figure over a wide list takes touches with its body alone.
+    /// The list beside the rail keeps its touches down to the edge of the window.
     @Test func theFigureLeavesTheRowsBesideItTheirTouches() async throws {
-        _ = try await labels(
-            argument: "CoderInitialTab", value: "agents", until: "Collapse sidebar",
+        let labels = try await labels(
+            argument: "CoderInitialTab", value: "agents", until: "Close menu",
             layout: .regular, size: CGSize(width: 1000, height: 420)
         ) { window in
             let bottom = window.bounds.maxY
-            #expect(!reachesTheList(42, bottom - 20, in: window))
-            for x in [6, 76, 120, 260] { #expect(reachesTheList(CGFloat(x), bottom - 20, in: window), "\(x)") }
-            #expect(reachesTheList(42, bottom - 60, in: window))
+            #expect(!reachesTheList(45, bottom - 20, in: window))
+            for x in [110, 140, 260] { #expect(reachesTheList(CGFloat(x), bottom - 20, in: window), "\(x)") }
         }
+        #expect(labels.contains { $0.hasPrefix("Agents") })
+        #expect(labels.contains("New chat"))
     }
 
     private func reachesTheList(_ x: CGFloat, _ y: CGFloat, in window: UIWindow) -> Bool {
