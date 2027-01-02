@@ -29,7 +29,7 @@ the list. When a check fails, the page says what to check and shows the last
 request with its result. **Copy details** copies them for a bug report. They
 hold the address and versions, and no token.
 
-Select **Continue in Browser** to register a public client and sign in
+Select **Continue in browser** to register a public client and sign in
 through the system browser with PKCE. OAuth requests stay on the HTTPS
 origin you entered. If a proxy or tunnel exposes a deployment that advertises
 its issuer and all OAuth endpoints on one loopback origin, Android uses their
