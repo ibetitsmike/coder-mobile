@@ -4163,13 +4163,16 @@ Android has the same with Control in P144.
 
 ### P146 The Projects column opens into the chats of a project (2027-01-02)
 
-Asked for by the product owner, for the wide layout of both apps. Phones and narrow windows keep
-the list and the page of a project as they are.
+Asked for by the product owner, for the wide layout of both apps. Phones and narrow windows, such as
+the open Duo held upright on iOS, keep the list and the page of a project as they are.
 
-- **Below its row** a project shows its chats, with the order, the filter and the menu of its page:
-  the pinned ones first. The rows are those of Agents, without the name of the project, and their titles
-  line up with the project's. They have no swipes, as on the page. Ten show, then a row "Show all" opens
-  the page. Pinned chats count among the ten, and a chat with subagents counts as one.
+- **Below its row** a project shows all its chats, and the open one is selected (product owner,
+  2027-01-02). They have the order, the filter and the menu of its page: the pinned ones first. The rows
+  are those of Agents, without the name of the project, and their titles line up with the project's.
+  They have no swipes, as on the page. The pin of a project stays, also when its name is cut.
+- **The next page** of a project loads when the end of its loaded chats comes into view, for each open
+  project by itself, with the sign of the project's page. After a failed page the loaded chats stay, as
+  on that page.
 - **Subagents** open below their chat with its chevron, as in Agents. The list does not open them
   by itself.
 - **A project opens** with a tap on its row, which also shows its page, with its chevron, or by itself
@@ -4179,8 +4182,17 @@ the list and the page of a project as they are.
 - **The fill** is on what is open: the page's project, or the chat. An open subagent without a
   row gives the fill to its chat, and a chat without a row gives it to its project. A workspace or an
   automation that lies over a chat or a project changes nothing.
+- **The column scrolls to the open chat** when the column appears and when the chat opens from
+  somewhere else, but only if its row is not fully in view. Then the row stands about a third from the
+  top. It does not scroll after a tap in the column, after a refresh, or once the user scrolled or
+  closed the project.
+- **A chat that is not loaded yet** is looked for in the further pages, one after the other and at most
+  five for one open chat. Until it is found the project has the fill. A page that fails ends the search,
+  and so does another page or chat, closing the project or leaving the column.
 - **A tap on a chat** replaces the page on the right, and the list stays. When the Duo closes, Back leads
   to the projects.
+- **Control-Tab** goes through the loaded chats that the column shows, with the open subagents, over
+  all open projects and around the end. With the list hidden it does nothing in Projects.
 - Only open projects load their chats, while the list is on screen. Until then, and after a failure, the
   rows have the placeholders and texts of the lists.
 - The state of a project is "Expanded" or "Collapsed" for screen readers, with the action "Show chats" or
