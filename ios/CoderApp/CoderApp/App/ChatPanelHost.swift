@@ -206,6 +206,7 @@ struct ConversationWithPanel<Conversation: View>: View {
         .animation(reduceMotion ? nil : .default, value: isExpanded)
         .animation(reduceMotion ? nil : .default, value: isTypingBesidePreview)
         .onGeometryChange(for: Double.self) { $0.size.width } action: { hostWidth = $0 }
+        .background { FullSizeBackSwipe(isFull: showsPanel && isExpanded) { expanded = false } }
         .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.bottom } action: { safeBottom = $0 }
         .onChange(of: toggleInspector) {
             if isRegular { prefersOpen.toggle() } else { compactBinding.wrappedValue.toggle() }
