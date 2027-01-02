@@ -4,6 +4,7 @@ import android.view.KeyEvent
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -60,5 +61,57 @@ class KeyShortcutsTest {
         calls.clear()
         assertTrue(handlers.handle(KeyShortcut.Find))
         assertEquals(listOf("outer"), calls)
+    }
+
+    @Test fun `the numbers follow the bar and Settings has only the comma`() {
+        val numbers = listOf(KeyEvent.KEYCODE_1, KeyEvent.KEYCODE_2, KeyEvent.KEYCODE_3, KeyEvent.KEYCODE_4).map { KeyShortcut.of(it, ctrl) }
+        assertEquals(listOf(KeyShortcut.Agents, KeyShortcut.Projects, KeyShortcut.Automations, KeyShortcut.Workspaces), numbers)
+        assertEquals(HomeTab.entries.map { it.label }, numbers.map { it!!.label })
+        assertEquals(listOf(KeyEvent.KEYCODE_COMMA), KeyShortcut.entries.filter { it.name == "Settings" }.map { it.key })
+    }
+
+    @Test fun `without automations 3 does nothing and 4 stays Workspaces`() {
+        val handlers = ShortcutHandlers()
+        val calls = mutableListOf<KeyShortcut>()
+        handlers.add { calls += it; true }
+        handlers.automations = false
+        assertFalse(handlers.handle(KeyShortcut.Automations))
+        assertTrue(handlers.handle(KeyShortcut.Workspaces))
+        assertEquals(listOf(KeyShortcut.Workspaces), calls)
+        assertFalse(handlers.offers(KeyShortcut.Automations))
+        handlers.automations = true
+        assertTrue(handlers.handle(KeyShortcut.Automations))
+    }
+
+    @Test fun `a terminal keeps Escape and Space with Shift and gives the app Ctrl-Shift-bracket`() {
+        assertEquals(KeyShortcut.Back, KeyShortcut.of(KeyEvent.KEYCODE_LEFT_BRACKET, ctrl))
+        assertEquals(KeyShortcut.Back, KeyShortcut.of(KeyEvent.KEYCODE_LEFT_BRACKET, ctrl or shift))
+        assertEquals(KeyShortcut.PageDown, KeyShortcut.of(KeyEvent.KEYCODE_SPACE, 0))
+        assertEquals(KeyShortcut.PageUp, KeyShortcut.of(KeyEvent.KEYCODE_SPACE, shift))
+        assertNull(KeyShortcut.of(KeyEvent.KEYCODE_SPACE, ctrl))
+        assertEquals(listOf(KeyShortcut.Escape, KeyShortcut.PageDown, KeyShortcut.PageUp), KeyShortcut.entries.filter { it.plain })
+    }
+
+    @Test fun `Escape takes one step at a time and never leaves a chat`() {
+        val leave = {}
+        val smaller = {}
+        val close = {}
+        val escape = KeyShortcut.Escape
+        assertNull(stepBack(escape, typing = true, leave, smaller = smaller, closePanel = close))
+        assertSame(smaller, stepBack(escape, typing = false, leave, chat = true, smaller, close))
+        assertSame(close, stepBack(escape, typing = false, leave, chat = true, closePanel = close))
+        assertNull(stepBack(escape, typing = false, leave, chat = true))
+        assertSame(leave, stepBack(escape, typing = false, leave))
+        assertNull(stepBack(escape, typing = false, leave = null))
+    }
+
+    @Test fun `Ctrl-bracket ends full size, then leaves the page, and lets the panel be`() {
+        val leave = {}
+        val smaller = {}
+        val close = {}
+        assertSame(smaller, stepBack(KeyShortcut.Back, typing = true, leave, chat = true, smaller, close))
+        assertSame(leave, stepBack(KeyShortcut.Back, typing = true, leave, chat = true, closePanel = close))
+        assertNull(stepBack(KeyShortcut.Back, typing = false, leave = null, chat = true, closePanel = close))
+        assertNull(stepBack(KeyShortcut.Stop, typing = false, leave, smaller = smaller, closePanel = close))
     }
 }

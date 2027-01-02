@@ -219,13 +219,19 @@ internal fun AgentsHome(signedIn: SignedIn, home: Home, savedCount: Int, selecti
     if (!compact && workspace.page != null && selection.section == HomeSection.Agents && !selection.returnsToWorkspaces) {
         SideEffect { workspace.page = null }
     }
+    val keys = LocalShortcutHandlers.current
+    SideEffect { keys.automations = signedIn.showsAutomations }
     KeyShortcuts {
         when (it) {
             KeyShortcut.Search, KeyShortcut.Find -> search()
             KeyShortcut.NewChat -> create()
             KeyShortcut.Agents -> show(HomeTab.Chats)
+            KeyShortcut.Projects -> show(HomeTab.Projects)
+            KeyShortcut.Automations -> show(HomeTab.Automate)
             KeyShortcut.Workspaces -> show(HomeTab.Workspaces)
-            KeyShortcut.Settings, KeyShortcut.OpenSettings -> selection.openSettingsFromPanel()
+            KeyShortcut.Settings -> selection.openSettingsFromPanel()
+            // The page that shows takes its steps first. A device can turn an unused Escape into Back, which would leave a chat.
+            KeyShortcut.Escape -> if (compact) return@KeyShortcuts false else if (keys.typing()) focus.clearFocus()
             else -> return@KeyShortcuts false
         }
         true
@@ -1165,7 +1171,7 @@ internal fun AgentsScreen(
                             }, onEdit = { project -> projectForm = project.id },
                             onDelete = { project -> projectDelete = project.id },
                             onSkillsChanged = onSkillsChanged,
-                            onBack = ::back, beside = split && !selection.covers)
+                            onBack = ::back, beside = split && !selection.covers, covers = !compactList && selection.covers)
                     }
                 })
                 detail != null -> detail(width, list)
