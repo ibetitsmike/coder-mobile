@@ -22,7 +22,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -72,6 +71,8 @@ internal fun ProjectsScreen(
     onEdit: (ChatProject) -> Unit,
     onDelete: (ChatProject) -> Unit,
     onBack: () -> Unit,
+    // Only a wide window has the search so far.
+    search: PageSearch,
     // The project whose page or chat shows beside the list. Back belongs to that page.
     selected: String? = null,
     beside: Boolean = false,
@@ -88,21 +89,16 @@ internal fun ProjectsScreen(
     BackHandler(enabled = !beside && !LocalListAlone.current, onBack = onBack)
     val summaries = pins?.summaries
     val failure = pins?.failure
-    // Only a wide window has the search so far.
-    var search by rememberSaveable { mutableStateOf("") }
-    var searchOpen by rememberSaveable { mutableStateOf(false) }
     val wide = LocalWideHeader.current != null
-    val groups = remember(projects, summaries, now, search, wide) {
+    val groups = remember(projects, summaries, now, search.text, wide) {
         if (projects == null) emptyList()
-        else projectGroups(if (wide) projects.named(search) else projects, summaries, source.userId,
+        else projectGroups(if (wide) projects.named(search.text) else projects, summaries, source.userId,
             loadedActivity(feed?.rows.orEmpty(), source.userId))
     }
     // The rows wait for the projects and, when the server has them, the summaries.
     val loading = projects == null || (pins != null && !pins.routesMissing && failure == null && summaries == null)
     Column(Modifier.fillMaxSize().pageInsets()) {
-        PageHeader(R.string.projects_title, if (!wide) null else {
-            PageSearch(search, { search = it }, R.string.projects_search, searchOpen, { searchOpen = it })
-        })
+        PageHeader(R.string.projects_title, search.takeIf { wide })
         PullToRefreshBox(isRefreshing = false, onRefresh = ::reload, modifier = Modifier.weight(1f)) {
             LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(
                 start = 16.dp, end = 16.dp, top = 4.dp, bottom = if (canCreate) 88.dp else 32.dp)) {
@@ -121,9 +117,9 @@ internal fun ProjectsScreen(
                     groups.isEmpty() -> item {
                         Column(Modifier.fillParentMaxWidth().padding(vertical = 48.dp),
                             horizontalAlignment = Alignment.CenterHorizontally) {
-                            if (wide && search.isNotBlank()) Text(stringResource(R.string.projects_no_matches), style = type.listTitle)
+                            if (wide && search.text.isNotBlank()) Text(stringResource(R.string.projects_no_matches), style = type.listTitle)
                             else Text(stringResource(R.string.projects_empty_yours_title), style = type.listTitle)
-                            if (!wide || search.isBlank()) Text(stringResource(R.string.projects_empty_yours_description),
+                            if (!wide || search.text.isBlank()) Text(stringResource(R.string.projects_empty_yours_description),
                                 style = type.bodySmall, color = colors.contentSecondary)
                         }
                     }

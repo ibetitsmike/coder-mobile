@@ -565,6 +565,80 @@ class ChatSelectionTest {
         assertEquals(HomeTab.Projects, selection.place)
     }
 
+    @Test fun `a tap on the shown place puts its list beside the page that has the whole room`() {
+        for ((section, tab) in listOf(HomeSection.Workspaces to HomeTab.Workspaces, HomeSection.Settings to HomeTab.Automate)) {
+            val terminal = Any()
+            val selection = wide { take(tab) }
+            selection.takeRoom(section, terminal)
+            assertFalse(selection.listBeside)
+            selection.switchTo(tab)
+            selection.settle(page = true)
+            // The screen composes again with the same page.
+            selection.takeRoom(section, terminal)
+            assertTrue(selection.listBeside)
+            assertEquals(tab, selection.tab)
+            assertEquals(tab, selection.place)
+            // A page that opens new takes the whole room again, also after the other one closed.
+            selection.takeRoom(section, Any())
+            assertFalse(selection.listBeside)
+        }
+    }
+
+    @Test fun `a page comes back beside the list after another place and a chat`() {
+        val terminal = Any()
+        val selection = wide { take(HomeTab.Workspaces) }
+        selection.takeRoom(HomeSection.Workspaces, terminal)
+        selection.switchTo(HomeTab.Chats)
+        selection.settle(page = true)
+        assertTrue(selection.listBeside)
+        selection.take(HomeTab.Chats)
+        selection.open(chat)
+        selection.close()
+        selection.settle(page = false)
+        // The form of an automation has the room in between, which is another section.
+        selection.takeRoom(HomeSection.Settings, Any())
+        selection.switchTo(HomeTab.Workspaces)
+        selection.settle(page = false)
+        assertEquals(HomeTab.Workspaces, selection.tab)
+        selection.takeRoom(HomeSection.Workspaces, terminal)
+        assertTrue(selection.listBeside)
+        // The row of the workspace opens it for itself.
+        selection.take(HomeTab.Workspaces)
+        assertFalse(selection.listBeside)
+    }
+
+    @Test fun `a page that closed and opens again takes the whole room`() {
+        val form = Any()
+        val selection = wide { take(HomeTab.Workspaces) }
+        selection.takeRoom(HomeSection.Workspaces, form)
+        selection.switchTo(HomeTab.Workspaces)
+        selection.takeRoom(HomeSection.Workspaces, null)
+        selection.takeRoom(HomeSection.Workspaces, form)
+        assertFalse(selection.listBeside)
+    }
+
+    @Test fun `a restored window keeps the list beside the page, the hidden form and the search`() {
+        val selection = wide { take(HomeTab.Workspaces); switchTo(HomeTab.Workspaces); projectSearch = "store"; searchesProjects = true }
+        val again = restored(selection)
+        again.fit(true)
+        again.takeRoom(HomeSection.Workspaces, Any())
+        assertTrue(again.listBeside)
+        assertTrue(again.formHidden)
+        assertEquals("store", again.projectSearch)
+        assertTrue(again.searchesProjects)
+        again.takeRoom(HomeSection.Workspaces, Any())
+        assertFalse(again.listBeside)
+    }
+
+    @Test fun `a row replaces the automation for good`() {
+        val selection = wide { take(HomeTab.Automate); automation = ref }
+        selection.take(HomeTab.Workspaces)
+        assertNull(selection.automation)
+        selection.openForm(HomeSection.Settings)
+        selection.settle(page = false)
+        assertEquals(HomeTab.Workspaces, selection.tab)
+    }
+
     @Test fun `a chat of a project returns to its page`() {
         val selection = wide { take(HomeTab.Projects); openProject(project) }
         selection.open(chat, ofProject = true)
