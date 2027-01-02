@@ -1,11 +1,16 @@
+import os
 import SwiftUI
 
 /// Where the row that the closed card shows lies in the open list. The list's layout writes it, so the
-/// motion knows it as soon as the cell has its new size.
-@MainActor
-final class StepsWindow {
+/// motion knows it as soon as the cell has its new size. SwiftUI also lays out on other threads.
+final class StepsWindow: Sendable {
+    private let shift = OSAllocatedUnfairLock<CGFloat?>(initialState: nil)
+
     /// From its place in the open list to its place in the closed card. Nil while the list is not laid out.
-    var closedShift: CGFloat?
+    var closedShift: CGFloat? {
+        get { shift.withLock { $0 } }
+        set { shift.withLock { $0 = newValue } }
+    }
 }
 
 extension EnvironmentValues {
@@ -33,7 +38,7 @@ struct StepsListLayout: Layout {
             subview.place(at: CGPoint(x: bounds.minX, y: bounds.minY + y), proposal: ProposedViewSize(width: bounds.width, height: height))
             y += height
         }
-        MainActor.assumeIsolated { window?.closedShift = shift }
+        window?.closedShift = shift
     }
 
     private func heights(_ subviews: Subviews, width: CGFloat) -> [CGFloat] {
