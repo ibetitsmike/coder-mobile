@@ -122,7 +122,6 @@ internal fun ProjectFormSheet(
         if (model.isDirty) confirmDiscard = true
         return !confirmDiscard
     }
-    if (confirmDiscard) DiscardDialog(onDiscard = onDismiss) { confirmDiscard = false }
     AgentSheet(onDismiss, Modifier.semantics { paneTitle = title }, canHide = ::canClose) {
         SheetForm({
             Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 24.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -253,6 +252,7 @@ internal fun ProjectFormSheet(
             }
         }
     }
+    if (confirmDiscard) DiscardDialog(onDiscard = onDismiss) { confirmDiscard = false }
 }
 
 // A field's error, else its length counter. iOS attaches both under the
