@@ -820,6 +820,10 @@ an unfolded phone and on a tablet in both directions.
   a dot while auto-refresh reconnects or misses folders. Back and Escape leave it too. So does
   an opened chat, also the same one, because it would open behind the page. A sign-in ends full
   size before it starts, so that nobody signs in to a page without its address.
+- The page gets Escape first, and only one it does not use leaves full size. A native dialog
+  of the page is the exception: the browser closes it and still reports the key as not used, so
+  one Escape closes the dialog and leaves full size. Nothing loads again. Only a script in the
+  page could tell them apart, and the app puts none into a page that it does not trust.
 - Commit and a comment keep the panel open, leave full size and go to the message field. The
   sheet of a phone closes for Commit as before.
 - The project in the overview leads to its page, and Back to the chat with its panel. Back

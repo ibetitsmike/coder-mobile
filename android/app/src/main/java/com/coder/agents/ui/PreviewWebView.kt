@@ -133,7 +133,7 @@ internal class PreviewWebView(context: Context, private val model: PreviewModel)
             override fun onUnhandledKeyEvent(view: WebView, event: KeyEvent) {
                 val escape = model.onEscape?.takeIf { event.keyCode == KeyEvent.KEYCODE_ESCAPE && event.hasNoModifiers() }
                     ?: return super.onUnhandledKeyEvent(view, event)
-                if (event.action == KeyEvent.ACTION_DOWN) escape()
+                if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) escape()
             }
 
             override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
