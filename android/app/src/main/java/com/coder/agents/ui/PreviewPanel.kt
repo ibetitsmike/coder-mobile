@@ -59,18 +59,12 @@ internal fun PreviewPanel(previews: PanelPreviews, view: ConversationView, pane:
         val widths = LocalPaneWidths.current
         val keys = LocalShortcutHandlers.current
         DisposableEffect(widths, keys, place, previews, tab, ready) {
-            val smaller = { place.full = false }
             val model = if (ready) previews.model(tab) else null
             widths.fullPreview = FullPreview(place, previews.autoRefresh(tab), model?.let { it::reload })
-            keys.onEscape = smaller
-            // Nobody should sign in to a page whose address is not on the screen.
-            model?.onSignIn = smaller
-            model?.onEscape = smaller
+            keys.onEscape = { place.full = false }
             onDispose {
                 widths.fullPreview = null
                 keys.onEscape = null
-                model?.onSignIn = null
-                model?.onEscape = null
             }
         }
     }
@@ -226,7 +220,20 @@ private fun PreviewNotice(text: String, label: Int = R.string.chat_retry, action
 @Composable
 private fun PreviewFrame(model: PreviewModel, phase: PreviewPhase.Frame, title: String) {
     if (!remember { previewsSupported() }) return PreviewNotice(stringResource(R.string.preview_unsupported))
+    val place = LocalPanelPlace.current
     OneWindow(model.holder) {
+        // All windows share the model, so only the one that has the page sets these.
+        if (place?.full == true) DisposableEffect(model, place) {
+            val smaller = { place.full = false }
+            // Nobody should sign in to a page whose address is not on the screen.
+            model.onSignIn = smaller
+            model.onEscape = smaller
+            onDispose {
+                // The next window can be faster.
+                if (model.onSignIn === smaller) model.onSignIn = null
+                if (model.onEscape === smaller) model.onEscape = null
+            }
+        }
         val owner = remember(model) { Any() }
         val pickers = rememberPreviewPickers { (model.slot as? PreviewWebView)?.files }
         AndroidView(modifier = Modifier.fillMaxSize(),
